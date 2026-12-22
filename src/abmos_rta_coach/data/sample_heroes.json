@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "dataset_kind": "sample",
+  "notice": "Invented placeholders for development. Not Epic Seven data.",
+  "heroes": [
+    {
+      "id": "sample:1",
+      "name": "Sample Hero A",
+      "element": "Sample Element 1",
+      "hero_class": "Sample Class 1"
+    },
+    {
+      "id": "sample:2",
+      "name": "Sample Hero B",
+      "element": "Sample Element 1",
+      "hero_class": "Sample Class 2"
+    },
+    {
+      "id": "sample:3",
+      "name": "Sample Hero C",
+      "element": "Sample Element 2",
+      "hero_class": "Sample Class 1"
+    },
+    {
+      "id": "sample:4",
+      "name": "Sample Hero D",
+      "element": "Sample Element 2",
+      "hero_class": "Sample Class 2"
+    },
+    {
+      "id": "sample:5",
+      "name": "Sample Hero E",
+      "element": null,
+      "hero_class": "Sample Class 3"
+    },
+    {
+      "id": "sample:6",
+      "name": "Sample Hero F",
+      "element": "Sample Element 3",
+      "hero_class": null
+    }
+  ]
+}

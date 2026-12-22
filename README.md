@@ -3,16 +3,45 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Project brief and collaboration instructions are prepared. The application itself has not yet been implemented.
+Milestone **M1 (foundation)** of the [roadmap](ROADMAP.md). There is no window,
+draft tracker or recommendation yet.
+
+In place:
+- local database with independent player profiles (ownership, readiness,
+  temporary unavailability, optional speed, playstyles)
+- the eligibility rule used to decide which heroes may be recommended
+- error logging
+- **sample heroes only** (`Sample Hero A` and so on). They are invented
+  placeholders, not Epic Seven data. No data source is approved yet; see
+  [data sources](docs/data_sources.md).
 
 ## Development setup
-1. Install Python 3.11 or newer on Windows 10/11 x64.
-2. Open this folder in Claude Code.
-3. Ask Claude Code to inspect `CLAUDE.md` and implement the first milestone in small steps.
-4. Create a virtual environment and install dependencies once `requirements.txt` is added.
+Requires Python 3.11 or newer.
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
+python -m abmos_rta_coach
+```
+
+Run the tests with `python -m pytest`.
+
+## Your data
+On Windows it is stored in `%LOCALAPPDATA%\AbmosRTACoach` (database and logs),
+separate from the program. Set `ABMOS_DATA_DIR` to use another folder.
+
+Logs stay on your PC. They may contain file paths that include your Windows user
+name; review them before sharing. Privacy filtering arrives with Report a Bug
+(M4).
 
 ## Packaging
-The intended packaging tool is PyInstaller. Build and test the Windows executable on Windows; a build made on Linux or macOS is not a Windows executable.
+`build_windows.bat` runs the tests and builds with PyInstaller. It has **not yet
+been run on Windows** (milestone M3). A build made on Linux or macOS is not a
+Windows executable.
 
 ## Data integrity
-Do not treat sample data as the complete Epic Seven hero roster. Real hero and RTA data must be sourced, licensed, versioned, and attributed before being used for recommendations.
+Do not treat sample data as the complete Epic Seven hero roster. Real hero and
+RTA data must be sourced, licensed, versioned, and attributed before being used
+for recommendations.

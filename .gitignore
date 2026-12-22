@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+*.spec
+# Local user data and logs
+*.db
+*.log
+# Secrets and signing keys must never be committed
+.env
+*.pem
+*.key
