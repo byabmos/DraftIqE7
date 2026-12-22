@@ -1,0 +1,32 @@
+# Product brief
+
+## Product
+Abmos RTA Coach — a roster-aware Epic Seven Real-Time Arena draft assistant.
+
+## User journey
+1. Select owned heroes from a verified complete hero database.
+2. Mark gear readiness for each owned hero.
+3. Choose one or more playstyles.
+4. Start a draft and choose whether the player or opponent has first pick.
+5. Tap heroes as each side picks.
+6. Receive recommendations based on owned heroes, readiness, team synergy, opponent threats, draft order, and protected-slot rules.
+7. Receive pre-ban and final-ban suggestions with explanations.
+8. Browse counters to any opponent hero, filtered to the player's roster and readiness.
+
+## Data layers
+- Hero catalogue: identity, element, class, skills, awakenings, release/version, portrait reference.
+- Meta snapshots: rank band, season/patch, pick/ban/win rates, sample size, source, timestamp.
+- Strategy knowledge: counters, synergies, draft roles, caveats, confidence, evidence/source.
+
+These layers must not be conflated.
+
+## Reliability requirements
+- Offline cached data.
+- Online update checks.
+- Signed or hash-verified update manifests.
+- Data rollback on failed update.
+- User profile data preserved during updates.
+- Clear “unknown / unavailable” states instead of fabricated values.
+
+## Packaging target
+Windows 10/11 x64 desktop application, packaged with PyInstaller after the Python app is tested.
