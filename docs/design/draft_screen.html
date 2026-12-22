@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Draft screen design (not functional)</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; padding: 20px; width: 1160px; color: #1c2230; background: #f4f5f7; }
+  h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 13px; margin: 0 0 8px; color: #5a6272; text-transform: uppercase; }
+  .box { background: #fff; border: 1px solid #d6d9df; border-radius: 8px; padding: 12px; }
+  .note { background: #fff3cd; border-radius: 6px; padding: 8px 12px; margin: 10px 0; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .btn { border: 1px solid #b9bec8; border-radius: 6px; padding: 6px 12px; background: #fff; }
+  .cols { display: grid; grid-template-columns: 250px 1fr 250px; gap: 10px; }
+  .slot { border: 2px dashed #c3c8d2; border-radius: 6px; padding: 12px; margin-bottom: 8px; color: #7b8291; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+  .hero { border: 1px solid #d6d9df; border-radius: 6px; padding: 16px 4px; text-align: center; }
+  .search { border: 2px solid #3b6fd8; border-radius: 6px; padding: 8px; color: #7b8291; }
+  .rec { border-left: 4px solid #3b6fd8; padding: 6px 10px; margin-top: 8px; background: #f4f7fd; }
+</style>
+<h1>Draft screen: design proposal</h1>
+<div>Layout only. Nothing here works yet, and every name is a placeholder.</div>
+<div class="note">Number of picks, bans and protected slots, and their order, are <b>not decided here</b>. They depend on verified rules (R1).</div>
+<div class="bar box"><b>Who picks first:</b><span class="btn">Me</span><span class="btn">Opponent</span><span style="flex:1"></span><b>Step:</b> set by verified rules<span style="flex:1"></span><span class="btn">Undo</span><span class="btn">End draft</span></div>
+<div class="cols">
+  <div class="box"><h2>My team</h2><div class="slot">Pre-ban area</div><div class="slot">Pick slot</div><div class="slot">Pick slot</div><div class="slot">&hellip;</div></div>
+  <div class="box"><h2>Record a pick or ban</h2><div class="search">Type a hero name, press Enter</div>
+    <div class="grid"><div class="hero">Sample A</div><div class="hero">Sample B</div><div class="hero">Sample C</div><div class="hero">Sample D</div><div class="hero">Sample E</div></div>
+    <h2 style="margin-top:16px">Suggestions for you</h2>
+    <div class="rec"><b>Sample A</b> &middot; why it is suggested &middot; weaknesses &middot; trust label and sources</div>
+    <div class="rec"><b>Sample C</b> &middot; alternative &middot; what information is missing</div>
+  </div>
+  <div class="box"><h2>Opponent</h2><div class="slot">Pre-ban area</div><div class="slot">Pick slot</div><div class="slot">Pick slot</div><div class="slot">&hellip;</div></div>
+</div>

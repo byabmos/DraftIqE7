@@ -2,6 +2,7 @@ import logging
 import sys
 
 import pytest
+from PySide6.QtWidgets import QMessageBox
 
 from abmos_rta_coach.__main__ import main
 from abmos_rta_coach.logging_setup import LOGGER_NAME, setup_logging
@@ -39,9 +40,18 @@ def test_windows_data_goes_to_the_user_folder(tmp_path):
     assert data_dir({"LOCALAPPDATA": str(tmp_path)}, "win32") == tmp_path / "AbmosRTACoach"
 
 
-def test_entry_point_creates_user_data_and_reports_sample_state(tmp_path, monkeypatch, capsys):
+def test_entry_point_creates_user_data(tmp_path, monkeypatch):
     monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
-    assert main() == 0
+    assert main(run_event_loop=False) == 0
     assert (tmp_path / "user.db").exists()
     assert (tmp_path / "logs" / "app.log").exists()
-    assert "Hero data is not ready" in capsys.readouterr().out
+
+
+def test_unreadable_database_is_reported_and_left_alone(tmp_path, monkeypatch):
+    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    shown = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: shown.append(args))
+    (tmp_path / "user.db").write_bytes(b"not a database" * 100)
+    assert main(run_event_loop=False) == 1
+    assert shown
+    assert (tmp_path / "user.db").read_bytes() == b"not a database" * 100

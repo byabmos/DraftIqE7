@@ -28,6 +28,8 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
   counterattack/bruiser, flexible) can be combined. They change priorities and
   never hide heroes.
 - Built first for one user, with independent profiles for more.
+- Fribbels is optional, never required: integrate only for a real need we cannot
+  reasonably meet ourselves, and only with permission.
 - Recording your own heroes' speed is optional. Opponent speed stays unknown
   unless entered.
 - Automatic updates are on by default, with an off switch.

@@ -3,14 +3,16 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestone **M1 (foundation)** of the [roadmap](ROADMAP.md). There is no window,
-draft tracker or recommendation yet.
+Milestones **M1 and M2** of the [roadmap](ROADMAP.md). There is no draft tracker
+or recommendation yet.
 
 In place:
-- local database with independent player profiles (ownership, readiness,
-  temporary unavailability, optional speed, playstyles)
-- the eligibility rule used to decide which heroes may be recommended
-- error logging
+- a window with independent player profiles
+- roster screen: ownership, readiness, temporary unavailability, optional speed,
+  name search, and whether each hero can be recommended
+- playstyle screen
+- local database, saved settings and error logging
+- a [draft screen design](docs/design/draft_screen.png), for approval only
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
   [data sources](docs/data_sources.md).

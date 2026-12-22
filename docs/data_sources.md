@@ -52,6 +52,15 @@ fan-content and asset rules are unread. `epic7.onstove.com/robots.txt` disallows
 several automated crawlers, so we do not build a collector for that host without
 written permission. Contact: Help_epic7@smilegate.com.
 
+## Fribbels: optional, not a dependency
+
+Owner decision, 2026-12-22: use Fribbels only if it provides something we truly
+need and cannot reasonably handle ourselves. Nothing in the app depends on it.
+No current need has been shown: drafting uses the player's own readiness marks,
+not gear data. Reconsider only for a specific gap (for example skill data with no
+other permitted source), and only with permission. Data connectors stay
+replaceable, so it could be added later. No permission request is needed now.
+
 ## What this means
 
 - Hero facts (M5): no approved source. The app stays in "data not ready".
@@ -68,7 +77,7 @@ written permission. Contact: Help_epic7@smilegate.com.
 
 ## Draft permission requests
 
-### Data providers (gacha-data, Epic7RTAStats, slendy.gg, Fribbels)
+### Data providers (gacha-data, Epic7RTAStats, slendy.gg)
 
 > Hello. I am building a free Windows desktop app that helps players draft in
 > Epic Seven Real-Time Arena. Input is manual; it does not automate the game.

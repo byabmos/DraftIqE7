@@ -4,7 +4,7 @@ import pytest
 
 from abmos_rta_coach.db import database
 from abmos_rta_coach.db.database import SCHEMA_VERSION, DatabaseTooNewError, open_database
-from abmos_rta_coach.db.repositories import ProfileRepository
+from abmos_rta_coach.db.repositories import AppSettings, ProfileRepository
 from abmos_rta_coach.roster import Playstyle, Readiness
 
 
@@ -48,7 +48,7 @@ def test_newer_database_is_refused_and_untouched(tmp_path):
 def test_failed_schema_setup_leaves_nothing_behind(tmp_path, monkeypatch):
     broken = tmp_path / "broken.sql"
     broken.write_text("CREATE TABLE half_done (id INTEGER); THIS IS NOT SQL;")
-    monkeypatch.setattr(database, "SCHEMA_FILE", broken)
+    monkeypatch.setattr(database, "MIGRATIONS", (broken,))
     path = tmp_path / "user.db"
     with pytest.raises(sqlite3.Error):
         open_database(path)
@@ -65,3 +65,22 @@ def test_database_rejects_unknown_readiness(tmp_path):
             "INSERT INTO profile_heroes (profile_id, hero_id, readiness) VALUES (?, 'x', 'great')",
             (profile.id,),
         )
+
+
+def test_upgrade_from_version_1_keeps_user_data(tmp_path, monkeypatch):
+    path = tmp_path / "user.db"
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "MIGRATIONS", database.MIGRATIONS[:1])
+        patch.setattr(database, "SCHEMA_VERSION", 1)
+        connection = open_database(path)
+        repo = ProfileRepository(connection)
+        profile = repo.create("Player")
+        repo.set_readiness(profile.id, "sample:1", Readiness.READY)
+        connection.close()
+
+    connection = open_database(path)
+    assert version(connection) == SCHEMA_VERSION
+    assert ProfileRepository(connection).roster(profile.id)["sample:1"].readiness is Readiness.READY
+    settings = AppSettings(connection)
+    settings.set("k", "v")
+    assert settings.get("k") == "v"

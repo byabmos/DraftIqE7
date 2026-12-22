@@ -3,8 +3,10 @@
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
-SCHEMA_FILE = Path(__file__).resolve().parent / "schema.sql"
+_FOLDER = Path(__file__).resolve().parent
+# Entry N upgrades a database from version N to N + 1. Never edit a released one.
+MIGRATIONS = (_FOLDER / "schema.sql", _FOLDER / "schema_v2.sql")
+SCHEMA_VERSION = len(MIGRATIONS)
 
 
 class DatabaseTooNewError(RuntimeError):
@@ -30,11 +32,11 @@ def _migrate(connection: sqlite3.Connection) -> None:
         )
     if version == SCHEMA_VERSION:
         return
-    schema = SCHEMA_FILE.read_text(encoding="utf-8")
+    script = "\n".join(path.read_text(encoding="utf-8") for path in MIGRATIONS[version:])
     try:
         # One transaction: a failed upgrade leaves the database as it was.
         connection.executescript(
-            f"BEGIN;\n{schema}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
+            f"BEGIN;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
         )
     except sqlite3.Error:
         connection.rollback()

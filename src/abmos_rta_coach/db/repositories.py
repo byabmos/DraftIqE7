@@ -155,3 +155,22 @@ class ProfileRepository:
             "SELECT playstyle FROM profile_playstyles WHERE profile_id = ?", (profile_id,)
         )
         return frozenset(Playstyle(row[0]) for row in rows)
+
+
+class AppSettings:
+    """Settings that belong to the installation, not to one profile."""
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._db = connection
+
+    def get(self, key: str) -> str | None:
+        row = self._db.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+        return None if row is None else row[0]
+
+    def set(self, key: str, value: str) -> None:
+        with self._db:
+            self._db.execute(
+                "INSERT INTO app_settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
