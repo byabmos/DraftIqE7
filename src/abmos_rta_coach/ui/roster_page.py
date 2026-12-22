@@ -43,6 +43,15 @@ class _SteadySpinBox(QSpinBox):
         event.ignore()
 
 
+def _padded(control: QWidget) -> QWidget:
+    """Give a control inside a table cell some breathing room."""
+    holder = QWidget()
+    layout = QHBoxLayout(holder)
+    layout.setContentsMargins(0, 6, 0, 6)  # the stylesheet already pads the sides
+    layout.addWidget(control)
+    return holder
+
+
 class RosterPage(QWidget):
     def __init__(self, repo: ProfileRepository, catalog: HeroCatalog, parent=None):
         super().__init__(parent)
@@ -57,15 +66,26 @@ class RosterPage(QWidget):
         self.owned_only.toggled.connect(self._apply_filter)
         self.include_built = QCheckBox("Also recommend Built heroes")
         self.include_built.toggled.connect(self._set_include_built)
-        self.summary = QLabel()
+        self.summary = QLabel(objectName="muted")
 
         self.table = QTableWidget(len(catalog.heroes), len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(46)
+        self.table.setShowGrid(False)
+        self.table.setAlternatingRowColors(True)
+        self.table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(NAME, QHeaderView.ResizeMode.Stretch)
+
+        # Fixed widths: automatic sizing does not allow for controls inside cells.
+        for column, width in ((READINESS, 180), (UNAVAILABLE, 105), (SPEED, 90)):
+            self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            self.table.setColumnWidth(column, width)
 
         self.readiness: dict[str, QComboBox] = {}
         self.unavailable: dict[str, QCheckBox] = {}
@@ -77,7 +97,10 @@ class RosterPage(QWidget):
         filters.addWidget(self.search, 1)
         filters.addWidget(self.owned_only)
         filters.addWidget(self.include_built)
+        filters.setSpacing(16)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 14)
+        layout.setSpacing(12)
         layout.addLayout(filters)
         layout.addWidget(self.table)
         layout.addWidget(self.summary)
@@ -108,9 +131,9 @@ class RosterPage(QWidget):
         spin.setAccessibleName(f"Speed of {hero.name}")
         spin.valueChanged.connect(lambda value, h=hero.id: self._set_speed(h, value))
 
-        self.table.setCellWidget(row, READINESS, combo)
-        self.table.setCellWidget(row, UNAVAILABLE, box)
-        self.table.setCellWidget(row, SPEED, spin)
+        self.table.setCellWidget(row, READINESS, _padded(combo))
+        self.table.setCellWidget(row, UNAVAILABLE, _padded(box))
+        self.table.setCellWidget(row, SPEED, _padded(spin))
         self.readiness[hero.id] = combo
         self.unavailable[hero.id] = box
         self.speed[hero.id] = spin

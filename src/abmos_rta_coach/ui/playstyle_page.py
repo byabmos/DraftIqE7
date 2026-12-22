@@ -1,6 +1,6 @@
-"""Multi-select playstyle profile."""
+"""Multi-select playstyle profile with beginner-friendly explanations."""
 
-from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from abmos_rta_coach.db.repositories import ProfileRepository
 from abmos_rta_coach.roster import Playstyle
@@ -14,6 +14,37 @@ PLAYSTYLE_LABELS = {
     Playstyle.FLEXIBLE: "Flexible",
 }
 
+# General drafting ideas, not verified game data and not hero recommendations.
+PLAYSTYLE_DESCRIPTIONS = {
+    Playstyle.STANDARD: (
+        "A balanced team with a bit of everything: damage, durability and support. "
+        "Draft to cover your team's gaps. Typical fits: reliable heroes that work in "
+        "many line-ups."
+    ),
+    Playstyle.TANK_TURN_TWO: (
+        "Expect the opponent to move first, survive it, then strike back. Draft "
+        "protection early. Typical fits: tough heroes, healers, shields and cleanses."
+    ),
+    Playstyle.AGGRESSIVE_TEMPO: (
+        "Move first and win quickly, before the opponent gets going. Draft speed and "
+        "damage that work together. Typical fits: fast heroes, turn boosters and "
+        "heavy hitters."
+    ),
+    Playstyle.CONTROL: (
+        "Stop the opponent from using their plan. Draft answers to their key heroes. "
+        "Typical fits: heroes that disable, weaken or remove buffs."
+    ),
+    Playstyle.COUNTERATTACK_BRUISER: (
+        "Win longer fights by staying alive and hitting back. Draft a sturdy front "
+        "line. Typical fits: heroes with both durability and damage, especially ones "
+        "that respond when attacked."
+    ),
+    Playstyle.FLEXIBLE: (
+        "No fixed plan: adapt to what the opponent picks. Keep your options open early "
+        "and answer later. Typical fits: versatile heroes that suit several team styles."
+    ),
+}
+
 
 class PlaystylePage(QWidget):
     def __init__(self, repo: ProfileRepository, parent=None):
@@ -21,20 +52,55 @@ class PlaystylePage(QWidget):
         self._repo = repo
         self._profile_id: int | None = None
 
-        layout = QVBoxLayout(self)
+        body = QWidget(objectName="scrollBody")
+        cards = QVBoxLayout(body)
+        cards.setContentsMargins(0, 0, 0, 0)
+        cards.setSpacing(10)
+        self.boxes: dict[Playstyle, QCheckBox] = {}
+        self.descriptions: dict[Playstyle, QLabel] = {}
+        for style, label in PLAYSTYLE_LABELS.items():
+            cards.addWidget(self._card(style, label))
+        cards.addStretch()
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+
         note = QLabel(
-            "Choose any number. Once recommendations exist, these will change their "
-            "priorities. They never hide heroes."
+            "Choose any number. Hover over a style to learn about it. Once "
+            "recommendations exist, your choices will change their priorities. They "
+            "never hide heroes. The descriptions are general guidance, not verified "
+            "game data.",
+            objectName="muted",
         )
         note.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(14)
         layout.addWidget(note)
-        self.boxes: dict[Playstyle, QCheckBox] = {}
-        for style, label in PLAYSTYLE_LABELS.items():
-            box = QCheckBox(label)
-            box.toggled.connect(self._save)
-            layout.addWidget(box)
-            self.boxes[style] = box
-        layout.addStretch()
+        layout.addWidget(scroll)
+
+    def _card(self, style: Playstyle, label: str) -> QFrame:
+        card = QFrame(objectName="card")
+        # Rich text makes Qt wrap the tooltip instead of showing one long line.
+        card.setToolTip(f"<p style='width: 320px'>{PLAYSTYLE_DESCRIPTIONS[style]}</p>")
+        box = QCheckBox(label)
+        box.setAccessibleDescription(PLAYSTYLE_DESCRIPTIONS[style])
+        description = QLabel(PLAYSTYLE_DESCRIPTIONS[style], objectName="description")
+        description.setWordWrap(True)
+        description.setContentsMargins(26, 0, 0, 0)
+        description.hide()
+        box.toggled.connect(description.setVisible)
+        box.toggled.connect(self._save)
+
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.addWidget(box)
+        layout.addWidget(description)
+        self.boxes[style] = box
+        self.descriptions[style] = description
+        return card
 
     def show_profile(self, profile_id: int) -> None:
         self._profile_id = profile_id
@@ -43,6 +109,7 @@ class PlaystylePage(QWidget):
             box.blockSignals(True)
             box.setChecked(style in chosen)
             box.blockSignals(False)
+            self.descriptions[style].setVisible(style in chosen)
 
     def _save(self):
         chosen = [style for style, box in self.boxes.items() if box.isChecked()]

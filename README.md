@@ -10,7 +10,8 @@ In place:
 - a window with independent player profiles
 - roster screen: ownership, readiness, temporary unavailability, optional speed,
   name search, and whether each hero can be recommended
-- playstyle screen
+- playstyle screen with plain-language explanations
+- light and dark themes, remembered between starts
 - local database, saved settings and error logging
 - a [draft screen design](docs/design/draft_screen.png), for approval only
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
