@@ -3,8 +3,8 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestones **M1 and M2** of the [roadmap](ROADMAP.md) are approved and M4 has
-started. There is no draft tracker
+Milestones **M1 and M2** of the [roadmap](ROADMAP.md) are approved. **M4, Report a
+Bug**, is built but still needs checking on Windows. There is no draft tracker
 or recommendation yet.
 
 In place:
@@ -16,12 +16,41 @@ In place:
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
-- a privacy filter for future problem reports. Nothing in the app uses it yet
-  (Report a Bug has no screen), and it cannot recognise every private detail
+- **Report a Bug**: crash recording and a privacy-filtered report you save yourself
 - a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
   [data sources](docs/data_sources.md).
+
+## Report a Bug
+Press **Report a Bug**, describe what happened, read each tab, then **Save
+report…**. You get a ZIP containing:
+
+- `report.txt`: your steps and the app, system and data versions
+- `log.txt`: the recent app log
+- `crash.txt`: details recorded during hard crashes
+- `screenshot.png`: only if you tick it. It shows the app window as it was when
+  you opened the report, with the profile name painted over
+
+The app sends nothing. The text files pass through a privacy filter, and the
+review screen shows exactly what will be saved. The filter cannot recognise
+everything (for example an unlabelled password, or your name in a custom folder),
+so read a report before sharing it. The screenshot is not text-filtered: look at
+it before ticking it.
+
+If something fails while the app is running it offers to make a report. After a
+crash, the next start shows a notice. If the app cannot start at all, the error
+box has a **Save** button that opens the report screen.
+
+### Testing a crash on purpose
+Set `ABMOS_FORCE_CRASH` to `error` (a handled failure) or `native` (the app dies)
+before starting it, in PowerShell:
+
+```
+$env:ABMOS_FORCE_CRASH="native"; .\dist\AbmosRTACoach\AbmosRTACoach.exe
+```
+
+Remove it afterwards with `Remove-Item Env:ABMOS_FORCE_CRASH`.
 
 ## Development setup
 Requires Python 3.11 or newer.
@@ -49,15 +78,13 @@ When running from source, Python installed from the Microsoft Store may redirect
 this folder elsewhere, so the source and EXE versions could see different data.
 
 Logs stay on your PC. They may contain file paths that include your Windows user
-name; review them before sharing. A privacy filter exists, but nothing applies it
-to the logs until Report a Bug (M4) is finished. The filter works from patterns
-and known names, so always read a report before sharing it: it can miss, for
-example, an unlabelled password or your name in a custom folder.
+name. The files on disk are not filtered, so share a report ZIP rather than the
+log files.
 
 ## Packaging
 `build_windows.bat` runs the tests and builds with PyInstaller. The owner reports
 that the EXE builds and launches on Windows; saving and offline use are not yet
-confirmed (milestone M3). A build made on Linux or macOS is not a
+confirmed (milestone M3). Report a Bug has not been run on Windows. A build made on Linux or macOS is not a
 Windows executable.
 
 ## Data integrity

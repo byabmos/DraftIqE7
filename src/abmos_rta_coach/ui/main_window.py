@@ -1,8 +1,11 @@
 """Main window: profile selection and the setup screens."""
 
+import logging
 import sqlite3
+from pathlib import Path
 
-from PySide6.QtCore import QByteArray
+from PySide6.QtCore import QByteArray, QPoint, QRect
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -18,8 +21,11 @@ from PySide6.QtWidgets import (
 )
 
 from abmos_rta_coach.db.repositories import AppSettings, ProfileError, ProfileRepository
+from abmos_rta_coach.diagnostics import Report
+from abmos_rta_coach.logging_setup import LOGGER_NAME
 from abmos_rta_coach.models.hero import HeroCatalog
 from abmos_rta_coach.ui.playstyle_page import PlaystylePage
+from abmos_rta_coach.ui.report_dialog import ReportDialog
 from abmos_rta_coach.ui.roster_page import RosterPage
 from abmos_rta_coach.ui.saving import save, save_quietly
 from abmos_rta_coach.ui.theme import LIGHT, THEME_LABELS, apply_theme
@@ -31,8 +37,17 @@ FIRST_PROFILE_NAME = "My profile"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, connection: sqlite3.Connection, catalog: HeroCatalog):
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        catalog: HeroCatalog,
+        directory: Path | None = None,
+        previous_session_crashed: bool = False,
+    ):
         super().__init__()
+        self._catalog = catalog
+        self._directory = directory
+        self._previous_session_crashed = previous_session_crashed
         self.setWindowTitle("Abmos RTA Coach")
         self.resize(1000, 640)
         self._repo = ProfileRepository(connection)
@@ -60,6 +75,10 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         header.addWidget(QLabel("Abmos RTA Coach", objectName="appTitle"))
         header.addStretch()
+        self.report_button = QPushButton("Report a Bug")
+        self.report_button.clicked.connect(self.open_report)
+        self.report_button.setVisible(directory is not None)
+        header.addWidget(self.report_button)
         header.addWidget(QLabel("Theme", objectName="muted"))
         header.addWidget(self.theme)
 
@@ -79,6 +98,14 @@ class MainWindow(QMainWindow):
         self.data_notice.setWordWrap(True)
         self.data_notice.setVisible(not catalog.data_ready)
 
+        self.crash_notice = QLabel(
+            "The app did not close normally last time. You can use Report a Bug to "
+            "save the details.",
+            objectName="notice",
+        )
+        self.crash_notice.setWordWrap(True)
+        self.crash_notice.setVisible(previous_session_crashed)
+
         self.roster_page = RosterPage(self._repo, catalog)
         self.playstyle_page = PlaystylePage(self._repo)
         tabs = QTabWidget()
@@ -92,6 +119,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(header)
         layout.addLayout(bar)
         layout.addWidget(self.data_notice)
+        layout.addWidget(self.crash_notice)
         layout.addWidget(tabs)
         self.setCentralWidget(central)
 
@@ -102,6 +130,35 @@ class MainWindow(QMainWindow):
         geometry = self._settings.get(GEOMETRY)
         if geometry:
             self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
+
+    def screenshot(self) -> QPixmap:
+        """A picture of this window only, with the profile name painted over."""
+        picture = self.grab()
+        painter = QPainter(picture)
+        corner = self.profiles.mapTo(self, QPoint(0, 0))
+        painter.fillRect(QRect(corner, self.profiles.size()), QColor("#808080"))
+        painter.end()
+        return picture
+
+    def report_dialog(self) -> ReportDialog:
+        picture = self.screenshot()
+        try:
+            names = [profile.name for profile in self._repo.list()]
+        except sqlite3.Error:
+            names = [self.profiles.itemText(i) for i in range(self.profiles.count())]
+        report = Report(
+            self._directory, self._catalog, names, self._previous_session_crashed
+        )
+        return ReportDialog(report, picture, self)
+
+    def open_report(self) -> None:
+        try:
+            self.report_dialog().exec()
+        except Exception as error:  # never show unfiltered details instead
+            logging.getLogger(LOGGER_NAME).error("The report could not be made", exc_info=True)
+            QMessageBox.warning(
+                self, self.windowTitle(), f"The report could not be made ({type(error).__name__})."
+            )
 
     def _set_theme(self) -> None:
         used = apply_theme(QApplication.instance(), self.theme.currentData())
