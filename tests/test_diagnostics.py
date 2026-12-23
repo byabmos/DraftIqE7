@@ -205,3 +205,18 @@ def test_a_forced_hard_crash_can_be_diagnosed_from_the_zip(tmp_path):
     crash = files["crash.txt"].decode("utf-8")
     assert "most recent call first" in crash and "force_crash" in crash
     assert "ended unexpectedly: yes" in files["report.txt"].decode("utf-8")
+
+
+def test_a_normal_shutdown_logs_no_thread_warnings(tmp_path):
+    # Windows logged "QThreadStorage: ... destroyed before end of thread" after a
+    # forced hard crash. After a normal exit it would mean a real shutdown fault.
+    script = RUN.replace("8000", "1500")
+    env = dict(os.environ, ABMOS_DATA_DIR=str(tmp_path), ABMOS_FORCE_CRASH="",
+               QT_QPA_PLATFORM="offscreen", PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE="1")
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    everything = result.stderr + (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "Starting version" in everything
+    assert "QThread" not in everything
+    assert not (tmp_path / diagnostics.RUNNING_MARKER).exists()

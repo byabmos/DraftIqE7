@@ -181,6 +181,7 @@ _STRUCTURE = tuple(
     re.compile(pattern, re.MULTILINE)
     for pattern in (
         r"^\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d:\d\d(?:[,.]\d++)?(?: (?:DEBUG|INFO|WARNING|ERROR|CRITICAL))?)?",
+        r"Abmos RTA Coach",  # the app's own name, even on a PC or account named Abmos
         r"Traceback \(most recent call last\):",
         r"^[ \t]*+File (?=\")",
         r", line \d++(?:, in [<\w>]++)?",

@@ -301,3 +301,8 @@ def test_many_mixed_inputs_are_stable():
         text = "".join(chooser.choice(pieces) for _ in range(chooser.randint(1, 14)))
         once = redact(text, profile_names=["bob"])
         assert redact(once, profile_names=["bob"]) == once, repr(text)
+
+
+def test_the_app_name_survives_a_computer_with_the_same_name():
+    result = redact("Abmos RTA Coach problem report on Abmos", computer_names=["Abmos"])
+    assert result == "Abmos RTA Coach problem report on <computer>"

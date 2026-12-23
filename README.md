@@ -3,9 +3,9 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestones **M1 and M2** of the [roadmap](ROADMAP.md) are approved. **M4, Report a
-Bug**, is built but still needs checking on Windows. There is no draft tracker
-or recommendation yet.
+Milestones **M1 to M4** of the [roadmap](ROADMAP.md) are complete, including the
+first Windows build and Report a Bug. There is no draft tracker or
+recommendation yet.
 
 In place:
 - a window with independent player profiles
@@ -52,6 +52,14 @@ $env:ABMOS_FORCE_CRASH="native"; .\dist\AbmosRTACoach\AbmosRTACoach.exe
 
 Remove it afterwards with `Remove-Item Env:ABMOS_FORCE_CRASH`.
 
+### Qt warnings after a forced hard crash
+`log.txt` may show `QThreadStorage: entry … destroyed before end of thread` in a
+session that ended in a hard crash. In the owner's Windows reports they appear
+only in the session with the forced segmentation fault, about a second after it
+started, and in no normally closed session. The likely explanation is that the
+dying process unloads Qt without shutting it down first. They are not a fault of
+normal shutdown. If they ever appear after a normal close, report it.
+
 ## Development setup
 Requires Python 3.11 or newer.
 
@@ -82,10 +90,11 @@ name. The files on disk are not filtered, so share a report ZIP rather than the
 log files.
 
 ## Packaging
-`build_windows.bat` runs the tests and builds with PyInstaller. The owner reports
-that the EXE builds and launches on Windows; saving and offline use are not yet
-confirmed (milestone M3). Report a Bug has not been run on Windows. A build made on Linux or macOS is not a
-Windows executable.
+`build_windows.bat` runs the tests and builds with PyInstaller. On Windows the
+owner has run the tests and checked the built app: offline start, saved settings,
+normal shutdown, Windows sign-out, report export with privacy filtering,
+screenshot masking and both forced crashes. A build made on Linux or macOS is not
+a Windows executable.
 
 ## Data integrity
 Do not treat sample data as the complete Epic Seven hero roster. Real hero and

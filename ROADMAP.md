@@ -7,22 +7,22 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 
 | Step | State |
 |---|---|
-| M1 | Approved (Linux testing only) |
-| M2 | Approved, including the draft screen design (Linux testing only) |
+| M1 | Approved; tests pass on Linux and Windows |
+| M2 | Approved, including the draft screen design; tests pass on Linux and Windows |
 | R1 | Not started: needs official or in-game evidence |
 | R2 | First pass done; no source approved |
-| M3 | EXE builds and launches (owner's report); saving and offline use not yet confirmed |
-| M4 | Built; tested on Linux. Privacy filter also passed on Windows (owner's report). Windows checks of the report feature pending |
+| M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
+| M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
 | M5 onwards | Not started |
 
 ## Implemented and planned
 
 | Area | State |
 |---|---|
-| Profiles, roster, readiness, speed, playstyles, themes | Implemented, tested on Linux only |
-| Failed-save warnings, database backup before upgrade | Implemented, tested on Linux only |
+| Profiles, roster, readiness, speed, playstyles, themes | Implemented; tested on Linux and Windows |
+| Failed-save warnings, database backup before upgrade | Implemented; automated tests pass on Linux and Windows |
 | Privacy filter for reports | Implemented; tests passed on Linux and Windows; cannot catch every private detail |
-| Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented, tested on Linux only |
+| Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented; tested on Linux and Windows |
 | Draft history in reports | **Planned (M8). Not implemented** |
 | Hero data | Six bundled sample heroes only |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
@@ -226,5 +226,5 @@ data if required. Provider keys are held in Windows Credential Manager.
 | No complete permitted source of hero portraits | Release (M13) only |
 | Draft rules unverified | M7, M8, M11 |
 | Public data repository not yet created | Live updates |
-| Windows testing needs the owner's PC | M3, M13 |
+| Windows testing needs the owner's PC | M13 |
 | Unsigned EXE may trigger Windows warnings | M13 |
