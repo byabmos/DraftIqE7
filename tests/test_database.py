@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -13,8 +14,8 @@ def version(connection):
 
 
 def test_new_database_gets_current_schema(tmp_path):
-    connection = open_database(tmp_path / "user.db")
-    assert version(connection) == SCHEMA_VERSION
+    with closing(open_database(tmp_path / "user.db")) as connection:
+        assert version(connection) == SCHEMA_VERSION
 
 
 def test_choices_survive_reopening(tmp_path):
@@ -29,20 +30,23 @@ def test_choices_survive_reopening(tmp_path):
     repo.set_playstyles(profile.id, [Playstyle.CONTROL, Playstyle.FLEXIBLE])
     connection.close()
 
-    repo = ProfileRepository(open_database(path))
+    connection = open_database(path)
+    repo = ProfileRepository(connection)
     entry = repo.roster(profile.id)["sample:1"]
     assert (entry.readiness, entry.unavailable, entry.speed) == (Readiness.BUILT, True, 200)
     assert repo.get(profile.id).include_built
     assert repo.playstyles(profile.id) == {Playstyle.CONTROL, Playstyle.FLEXIBLE}
+    connection.close()
 
 
 def test_newer_database_is_refused_and_untouched(tmp_path):
     path = tmp_path / "user.db"
-    with sqlite3.connect(path) as raw:
+    with closing(sqlite3.connect(path)) as raw:
         raw.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
     with pytest.raises(DatabaseTooNewError):
         open_database(path)
-    assert version(sqlite3.connect(path)) == SCHEMA_VERSION + 1
+    with closing(sqlite3.connect(path)) as raw:
+        assert version(raw) == SCHEMA_VERSION + 1
 
 
 def test_failed_schema_setup_leaves_nothing_behind(tmp_path, monkeypatch):
@@ -52,9 +56,9 @@ def test_failed_schema_setup_leaves_nothing_behind(tmp_path, monkeypatch):
     path = tmp_path / "user.db"
     with pytest.raises(sqlite3.Error):
         open_database(path)
-    raw = sqlite3.connect(path)
-    assert version(raw) == 0
-    assert raw.execute("SELECT name FROM sqlite_master").fetchall() == []
+    with closing(sqlite3.connect(path)) as raw:
+        assert version(raw) == 0
+        assert raw.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
 def test_database_rejects_unknown_readiness(tmp_path):
@@ -65,6 +69,7 @@ def test_database_rejects_unknown_readiness(tmp_path):
             "INSERT INTO profile_heroes (profile_id, hero_id, readiness) VALUES (?, 'x', 'great')",
             (profile.id,),
         )
+    connection.close()
 
 
 def test_upgrade_from_version_1_keeps_user_data(tmp_path, monkeypatch):
@@ -84,3 +89,4 @@ def test_upgrade_from_version_1_keeps_user_data(tmp_path, monkeypatch):
     settings = AppSettings(connection)
     settings.set("k", "v")
     assert settings.get("k") == "v"
+    connection.close()

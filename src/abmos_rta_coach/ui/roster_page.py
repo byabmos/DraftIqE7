@@ -1,5 +1,8 @@
 """Ownership, readiness, temporary unavailability and speed for one profile."""
 
+import logging
+import sqlite3
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -19,6 +22,7 @@ from PySide6.QtWidgets import (
 from abmos_rta_coach.db.repositories import ProfileRepository
 from abmos_rta_coach.models.hero import HeroCatalog
 from abmos_rta_coach.roster import Readiness, eligible_hero_ids, is_eligible
+from abmos_rta_coach.ui.saving import save
 
 READINESS_LABELS = {
     Readiness.READY: "Ready",
@@ -138,14 +142,18 @@ class RosterPage(QWidget):
         self.unavailable[hero.id] = box
         self.speed[hero.id] = spin
 
-    def show_profile(self, profile_id: int) -> None:
+    def load(self, profile_id: int):
+        """Read everything this screen shows for a profile."""
+        return self._repo.get(profile_id), self._repo.roster(profile_id)
+
+    def show_profile(self, profile_id: int, loaded=None) -> None:
+        self._shown = loaded or self.load(profile_id)
         self._profile_id = profile_id
         self.refresh()
 
     def refresh(self) -> None:
-        """Make every control match the database without writing anything back."""
-        profile = self._repo.get(self._profile_id)
-        roster = self._repo.roster(profile.id)
+        """Make every control match what was last read, without writing anything."""
+        profile, roster = self._shown
         eligible = eligible_hero_ids(roster, self._catalog.ids(), include_built=profile.include_built)
 
         self._set_silently(self.include_built, lambda w: w.setChecked(profile.include_built))
@@ -190,19 +198,25 @@ class RosterPage(QWidget):
     def _set_readiness(self, hero_id):
         value = self.readiness[hero_id].currentData()
         if value is None:
-            self._repo.remove_hero(self._profile_id, hero_id)
+            self._store(lambda: self._repo.remove_hero(self._profile_id, hero_id))
         else:
-            self._repo.set_readiness(self._profile_id, hero_id, Readiness(value))
-        self.refresh()
+            self._store(
+                lambda: self._repo.set_readiness(self._profile_id, hero_id, Readiness(value))
+            )
 
     def _set_unavailable(self, hero_id, value):
-        self._repo.set_unavailable(self._profile_id, hero_id, value)
-        self.refresh()
+        self._store(lambda: self._repo.set_unavailable(self._profile_id, hero_id, value))
 
     def _set_speed(self, hero_id, value):
-        self._repo.set_speed(self._profile_id, hero_id, value or None)
-        self.refresh()
+        self._store(lambda: self._repo.set_speed(self._profile_id, hero_id, value or None))
 
     def _set_include_built(self, value):
-        self._repo.set_include_built(self._profile_id, value)
-        self.refresh()
+        self._store(lambda: self._repo.set_include_built(self._profile_id, value))
+
+    def _store(self, change):
+        save(self, change)
+        try:
+            self._shown = self.load(self._profile_id)
+        except sqlite3.Error:  # keep the last values read
+            logging.getLogger("abmos_rta_coach").warning("Could not reread", exc_info=True)
+        self.refresh()  # undoes on screen a change that was not stored

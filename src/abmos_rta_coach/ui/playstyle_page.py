@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayou
 
 from abmos_rta_coach.db.repositories import ProfileRepository
 from abmos_rta_coach.roster import Playstyle
+from abmos_rta_coach.ui.saving import save
 
 PLAYSTYLE_LABELS = {
     Playstyle.STANDARD: "Standard",
@@ -102,9 +103,15 @@ class PlaystylePage(QWidget):
         self.descriptions[style] = description
         return card
 
-    def show_profile(self, profile_id: int) -> None:
+    def load(self, profile_id: int) -> frozenset[Playstyle]:
+        return self._repo.playstyles(profile_id)
+
+    def show_profile(self, profile_id: int, loaded: frozenset[Playstyle] | None = None) -> None:
         self._profile_id = profile_id
-        chosen = self._repo.playstyles(profile_id)
+        self._render(self.load(profile_id) if loaded is None else loaded)
+
+    def _render(self, chosen: frozenset[Playstyle]) -> None:
+        self._shown = chosen
         for style, box in self.boxes.items():
             box.blockSignals(True)
             box.setChecked(style in chosen)
@@ -113,4 +120,7 @@ class PlaystylePage(QWidget):
 
     def _save(self):
         chosen = [style for style, box in self.boxes.items() if box.isChecked()]
-        self._repo.set_playstyles(self._profile_id, chosen)
+        if save(self, lambda: self._repo.set_playstyles(self._profile_id, chosen)):
+            self._shown = frozenset(chosen)
+        else:
+            self._render(self._shown)

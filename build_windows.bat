@@ -3,9 +3,9 @@ rem Builds the app on Windows 10/11 x64. Not yet validated on Windows (milestone
 setlocal
 cd /d "%~dp0"
 
-if not exist .venv\Scripts\python.exe (
-    py -3 -m venv .venv || goto :failed
-)
+if not exist .venv\Scripts\python.exe py -3 -m venv .venv
+if not exist .venv\Scripts\python.exe python -m venv .venv
+if not exist .venv\Scripts\python.exe goto :failed
 .venv\Scripts\python.exe -c "import sys; sys.exit(sys.version_info < (3, 11))" || (
     echo Python 3.11 or newer is required.
     goto :failed

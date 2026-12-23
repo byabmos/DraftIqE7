@@ -17,27 +17,58 @@ def open_database(path: Path | str) -> sqlite3.Connection:
     connection = sqlite3.connect(path)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
-        _migrate(connection)
+        if _version(connection) != SCHEMA_VERSION:
+            _migrate(connection, path)
     except BaseException:
         connection.close()
         raise
     return connection
 
 
-def _migrate(connection: sqlite3.Connection) -> None:
+def _version(connection: sqlite3.Connection) -> int:
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     if version > SCHEMA_VERSION:
         raise DatabaseTooNewError(
             f"Database version {version} is newer than this app supports ({SCHEMA_VERSION})"
         )
-    if version == SCHEMA_VERSION:
+    return version
+
+
+def _statements(script: str):
+    buffer = ""
+    for piece in script.split(";"):
+        buffer += piece + ";"
+        if sqlite3.complete_statement(buffer):
+            yield buffer
+            buffer = ""
+
+
+def _back_up(path: Path | str, version: int) -> None:
+    """Keep the data as it was before an upgrade, beside the database."""
+    if str(path) == ":memory:":
         return
-    script = "\n".join(path.read_text(encoding="utf-8") for path in MIGRATIONS[version:])
+    source = sqlite3.connect(path)
+    target = sqlite3.connect(f"{path}.v{version}.bak")
     try:
-        # One transaction: a failed upgrade leaves the database as it was.
-        connection.executescript(
-            f"BEGIN;\n{script}\nPRAGMA user_version = {SCHEMA_VERSION};\nCOMMIT;"
-        )
-    except sqlite3.Error:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+
+
+def _migrate(connection: sqlite3.Connection, path: Path | str) -> None:
+    # One write transaction: a failed upgrade changes nothing, and a second
+    # process waits here and then finds the work already done.
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        version = _version(connection)
+        if 0 < version < SCHEMA_VERSION:
+            _back_up(path, version)
+        for migration in MIGRATIONS[version:]:
+            for statement in _statements(migration.read_text(encoding="utf-8")):
+                connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        connection.commit()
+    except BaseException:
         connection.rollback()
         raise

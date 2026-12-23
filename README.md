@@ -13,6 +13,8 @@ In place:
 - playstyle screen with plain-language explanations
 - light and dark themes, remembered between starts
 - local database, saved settings and error logging
+- one running copy at a time, a warning if a change cannot be saved, and a
+  backup of the database before any upgrade
 - a [draft screen design](docs/design/draft_screen.png), for approval only
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
@@ -29,11 +31,19 @@ pip install -e .
 python -m abmos_rta_coach
 ```
 
-Run the tests with `python -m pytest`.
+Run the tests with `python -m pytest`. On Linux the interface tests also need
+the system libraries `libegl1`, `libgl1` and `libxkbcommon0`.
 
 ## Your data
 On Windows it is stored in `%LOCALAPPDATA%\AbmosRTACoach` (database and logs),
-separate from the program. Set `ABMOS_DATA_DIR` to use another folder.
+separate from the program, so replacing or deleting the program folder keeps it.
+Set `ABMOS_DATA_DIR` to use another folder.
+
+Before upgrading an older database the app saves a copy beside it, for example
+`user.db.v1.bak`.
+
+When running from source, Python installed from the Microsoft Store may redirect
+this folder elsewhere, so the source and EXE versions could see different data.
 
 Logs stay on your PC. They may contain file paths that include your Windows user
 name; review them before sharing. Privacy filtering arrives with Report a Bug

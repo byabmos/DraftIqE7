@@ -118,4 +118,6 @@ def test_rename_and_delete(start, tmp_path):
     assert window.profiles.count() == 1
     window.delete_profile()  # the last profile is kept
     assert window.profiles.count() == 1
-    assert len(ProfileRepository(open_database(tmp_path / "user.db")).list()) == 1
+    connection = open_database(tmp_path / "user.db")
+    assert len(ProfileRepository(connection).list()) == 1
+    connection.close()

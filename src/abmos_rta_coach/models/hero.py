@@ -70,6 +70,9 @@ def parse_catalog(raw: object) -> HeroCatalog:
         )
         if not hero.id.startswith(SAMPLE_PREFIX):
             raise CatalogError(f"Sample hero IDs must start with '{SAMPLE_PREFIX}'")
+        labels = (hero.name, hero.element, hero.hero_class)
+        if any(label is not None and not label.startswith("Sample ") for label in labels):
+            raise CatalogError("Sample names, elements and classes must start with 'Sample '")
         if hero.id in seen:
             raise CatalogError(f"Duplicate hero ID: {hero.id}")
         seen.add(hero.id)

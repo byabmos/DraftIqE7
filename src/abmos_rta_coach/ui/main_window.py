@@ -21,6 +21,7 @@ from abmos_rta_coach.db.repositories import AppSettings, ProfileError, ProfileRe
 from abmos_rta_coach.models.hero import HeroCatalog
 from abmos_rta_coach.ui.playstyle_page import PlaystylePage
 from abmos_rta_coach.ui.roster_page import RosterPage
+from abmos_rta_coach.ui.saving import save, save_quietly
 from abmos_rta_coach.ui.theme import LIGHT, THEME_LABELS, apply_theme
 
 LAST_PROFILE = "last_profile_id"
@@ -36,6 +37,7 @@ class MainWindow(QMainWindow):
         self.resize(1000, 640)
         self._repo = ProfileRepository(connection)
         self._settings = AppSettings(connection)
+        self._shown_profile: int | None = None
 
         self.theme = QComboBox()
         self.theme.setAccessibleName("Theme")
@@ -103,7 +105,7 @@ class MainWindow(QMainWindow):
 
     def _set_theme(self) -> None:
         used = apply_theme(QApplication.instance(), self.theme.currentData())
-        self._settings.set(THEME, used)
+        save(self, lambda: self._settings.set(THEME, used))
 
     def current_profile_id(self) -> int:
         return self.profiles.currentData()
@@ -120,9 +122,22 @@ class MainWindow(QMainWindow):
 
     def _show_selected(self) -> None:
         profile_id = self.current_profile_id()
-        self.roster_page.show_profile(profile_id)
-        self.playstyle_page.show_profile(profile_id)
-        self._settings.set(LAST_PROFILE, str(profile_id))
+        try:
+            # Read both screens before changing either, so they never disagree.
+            roster = self.roster_page.load(profile_id)
+            playstyles = self.playstyle_page.load(profile_id)
+        except sqlite3.Error as error:
+            if self._shown_profile is None:
+                raise  # still starting up: the startup message handles it
+            self.profiles.blockSignals(True)
+            self.profiles.setCurrentIndex(self.profiles.findData(self._shown_profile))
+            self.profiles.blockSignals(False)
+            QMessageBox.warning(self, self.windowTitle(), f"Could not open that profile.\n\n{error}")
+            return
+        self.roster_page.show_profile(profile_id, roster)
+        self.playstyle_page.show_profile(profile_id, playstyles)
+        self._shown_profile = profile_id
+        save_quietly(lambda: self._settings.set(LAST_PROFILE, str(profile_id)))
 
     def create_profile(self, name: str) -> None:
         self._reload_profiles(self._repo.create(name).id)
@@ -142,8 +157,10 @@ class MainWindow(QMainWindow):
         if accepted:
             try:
                 action(name)
-            except ProfileError as error:
+            except ProfileError as error:  # for example an empty or duplicate name
                 QMessageBox.warning(self, title, str(error))
+            except sqlite3.Error:
+                save(self, lambda: action(name))  # try once more, and report a failure
 
     def _ask_new(self):
         self._ask_name("New profile", "", self.create_profile)
@@ -161,8 +178,9 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         if answer == QMessageBox.StandardButton.Yes:
-            self.delete_profile()
+            save(self, self.delete_profile)
 
     def closeEvent(self, event):
-        self._settings.set(GEOMETRY, bytes(self.saveGeometry().toBase64()).decode("ascii"))
+        geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
+        save_quietly(lambda: self._settings.set(GEOMETRY, geometry))
         super().closeEvent(event)

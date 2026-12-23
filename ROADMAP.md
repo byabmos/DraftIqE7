@@ -3,6 +3,16 @@
 Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 `PROJECT_BRIEF.md`, which still apply.
 
+## Status (2026-12-23)
+
+| Step | State |
+|---|---|
+| M1 | Built and audited; awaiting approval |
+| M2 | Built and audited; draft screen design awaiting approval |
+| R1 | Not started: needs official or in-game evidence |
+| R2 | First pass done; no source approved |
+| M3 onwards | Not started. Nothing has been run on Windows |
+
 ## Standing rules
 
 - Hero facts, meta statistics, draft rules and strategy knowledge stay separate.
@@ -32,6 +42,8 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
   reasonably meet ourselves, and only with permission.
 - Recording your own heroes' speed is optional. Opponent speed stays unknown
   unless entered.
+- Only one copy of the app runs at a time.
+- Light and dark themes; the choice is remembered.
 - Automatic updates are on by default, with an off switch.
 - Nothing is ever sent from the app as a bug report automatically.
 
