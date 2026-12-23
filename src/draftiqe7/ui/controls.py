@@ -10,7 +10,15 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
 )
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QTabBar, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTabBar,
+    QWidget,
+)
 
 from draftiqe7.ui import icons
 from draftiqe7.ui.motion import NORMAL, Blend, mix
@@ -333,6 +341,53 @@ class Card(QFrame):
         painter.drawEllipse(disc, 22, 22)
         icons.draw(painter, self._emblem, QRectF(disc.x() - 12, disc.y() - 12, 24, 24),
                    mix(colour("muted"), colour("accent_hover"), chosen), 1.6)
+
+
+class WrapRow(QWidget):
+    """Two groups of controls: side by side where they fit, else one below the other.
+
+    It never asks for the width of both. All pages share one window, so a row that did
+    would keep every page from becoming narrow.
+    """
+
+    def __init__(self, main: list[QWidget], more: list[QWidget], gap: int = 16) -> None:
+        super().__init__()
+        self._gap = gap
+        self._groups = [QWidget(), QWidget()]
+        for group, controls in zip(self._groups, (main, more), strict=True):
+            row = QHBoxLayout(group)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(gap)
+            for control in controls:
+                row.addWidget(control)
+        self._groups[1].layout().addStretch()
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setHorizontalSpacing(gap)
+        self._grid.setVerticalSpacing(8)
+        self._grid.setColumnStretch(0, 1)
+        self.wrapped = False
+        self._place()
+
+    def _place(self) -> None:
+        for group in self._groups:
+            self._grid.removeWidget(group)
+        self._grid.addWidget(self._groups[0], 0, 0)
+        self._grid.addWidget(self._groups[1], *((1, 0) if self.wrapped else (0, 1)))
+
+    def _widths(self) -> list[int]:
+        return [group.minimumSizeHint().width() for group in self._groups]
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(max(self._widths()), super().minimumSizeHint().height())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        wrapped = self.width() < sum(self._widths()) + self._gap
+        if wrapped != self.wrapped:
+            self.wrapped = wrapped
+            self._place()
+            self.updateGeometry()
 
 
 class Empty(QWidget):

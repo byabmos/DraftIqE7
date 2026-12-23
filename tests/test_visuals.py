@@ -4,7 +4,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -158,6 +158,67 @@ def test_window_takes_every_size_after_being_large(open_window, size):
         area = card.parentWidget()
         assert card.geometry().right() <= area.width(), side
     assert page.spotlight.isVisible() == (size[0] >= 1600)
+
+
+@pytest.fixture
+def large_text():
+    """About what Windows shows with its text size turned well up.
+
+    Set by the width the words really take: test runs without a screen measure text very
+    differently on Windows and Linux.
+    """
+    app = QApplication.instance()
+    before, font = QFont(app.font()), QFont(app.font())
+    words, wanted = "Also recommend Built heroes", 300  # normally about 170 pixels
+    for _ in range(4):  # widths do not grow evenly with the size
+        font.setPointSizeF(font.pointSizeF() * wanted / QFontMetricsF(font).horizontalAdvance(words))
+    app.setFont(font)
+    yield
+    app.setFont(before)
+
+
+def test_large_text_does_not_keep_the_window_wide(large_text, open_window):
+    """Every page counts, also those not shown: they share one smallest width."""
+    window = open_window()
+    window.resize(2200, 1300)
+    QApplication.processEvents()
+    assert window.draft_page.spotlight.isVisible()
+    window.resize(1000, 640)
+    QApplication.processEvents()
+    assert window.width() == 1000
+    window.tabs.setCurrentWidget(window.roster_page)
+    QApplication.processEvents()
+    page = window.roster_page
+    controls = (page.search, page.element_filter, page.class_filter, page.owned_only,
+                page.include_built)
+    places = [QRect(c.mapTo(page, QPoint(0, 0)), c.size()) for c in controls]
+    for control, place in zip(controls, places, strict=True):
+        assert control.isVisible() and page.rect().contains(place)
+        assert control.width() >= control.minimumSizeHint().width()
+    assert not any(a.intersects(b) for n, a in enumerate(places) for b in places[n + 1:])
+
+
+def test_smallest_width_does_not_depend_on_how_wide_the_window_was(open_window):
+    window = open_window()
+    window.resize(1000, 640)
+    QApplication.processEvents()
+    narrow = window.minimumSizeHint().width()
+    window.resize(2200, 1300)
+    QApplication.processEvents()
+    assert window.draft_page.spotlight.width() == window.draft_page.spotlight.WIDTH
+    assert window.minimumSizeHint().width() == narrow
+
+
+def test_roster_filters_wrap_only_when_they_must(open_window):
+    window = open_window()
+    window.tabs.setCurrentWidget(window.roster_page)
+    row = window.roster_page.search.parentWidget().parentWidget()
+    order = []
+    for width in (2000, row.minimumSizeHint().width() + 60, 2000):
+        row.setFixedWidth(width)
+        QApplication.processEvents()
+        order.append(row.wrapped)
+    assert order == [False, True, False]
 
 
 def test_finished_draft_shows_the_line_ups(open_window):

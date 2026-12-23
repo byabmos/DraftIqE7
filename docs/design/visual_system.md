@@ -60,6 +60,7 @@ A screen takes colours from `COLOURS` and never writes its own colour for a comm
 | Message | Inside a page | Info (purple), warning (gold), error (red), each with its icon |
 | Confirmation | Something was kept | Appears below for under 3 seconds, takes no clicks |
 | Empty state | A list with nothing to show | Says why, and what to do |
+| Wrapping row | Filters above a list | One line, or two where the width or the text size asks for it |
 | Line-up | Two teams face to face | – |
 | Spotlight | One hero in full | Shown when the middle is at least 820 wide |
 | Turn track | Order of the picks | Done, now, still to come |
@@ -113,6 +114,10 @@ screen is designed around data that does not exist.
 | Roster as cards, playstyle with artwork | M13 | Today the roster is a table, and playstyle uses drawn emblems without heroes |
 
 ## Screen shapes
+All pages share one window, so the page that needs the most width sets the limit for all, even
+while it is hidden. Rows of controls therefore wrap, and extras such as the preview ask for no
+width of their own. Tests check this with enlarged text too.
+
 Today the layout has two steps: words become icons in narrow windows, and the preview appears
 in wide ones. Ultrawide, 4K and portrait windows work but are not rearranged. What is wanted, and
 when: [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).

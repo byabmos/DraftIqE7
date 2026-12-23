@@ -26,7 +26,7 @@ from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
-from draftiqe7.ui.controls import Empty
+from draftiqe7.ui.controls import Empty, WrapRow
 from draftiqe7.ui.hero_panel import HeroPanel
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import reveal
@@ -198,17 +198,12 @@ class RosterPage(QWidget):
         for row, hero in enumerate(catalog.heroes):
             self._build_row(row, hero)
 
-        filters = QHBoxLayout()
-        filters.addWidget(self.search, 1)
-        filters.addWidget(self.element_filter)
-        filters.addWidget(self.class_filter)
-        filters.addWidget(self.owned_only)
-        filters.addWidget(self.include_built)
-        filters.setSpacing(16)
+        filters = WrapRow([self.search, self.element_filter, self.class_filter],
+                          [self.owned_only, self.include_built])
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*PAGE)
         layout.setSpacing(GAP)
-        layout.addLayout(filters)
+        layout.addWidget(filters)
         body = QHBoxLayout()
         body.setSpacing(GAP)
         self.empty = Empty("search")

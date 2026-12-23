@@ -7,10 +7,22 @@ import pytest  # noqa: E402
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from draftiqe7.ui import motion  # noqa: E402
+
 
 @pytest.fixture(scope="session", autouse=True)
 def qt_app():
     yield QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def animations_allowed(monkeypatch):
+    """The tests must not depend on whether this PC has its animation effects on.
+
+    test_motion.py sets the other answer where it matters.
+    """
+    monkeypatch.setattr(motion, "_system_allows", lambda: True)
+    monkeypatch.setattr(motion, "_checked", (-10.0, True))
 
 
 @pytest.fixture(autouse=True)

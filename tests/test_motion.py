@@ -1,5 +1,6 @@
 """Movement must never get in the way, and must stop when Windows asks for that."""
 
+import sys
 import time
 
 import pytest
@@ -18,9 +19,16 @@ from test_visuals import open_window  # noqa: F401  (a fixture)
 MINE, THEIRS = Side.MINE, Side.THEIRS
 
 
-@pytest.fixture
-def still(monkeypatch):
-    monkeypatch.setenv(motion.REDUCED, "1")
+# As the module defines it, before conftest.py replaces it for the tests.
+ASK_THE_SYSTEM = motion._system_allows
+
+
+@pytest.fixture(params=["switch", "Windows setting"])
+def still(request, monkeypatch):
+    if request.param == "switch":
+        monkeypatch.setenv(motion.REDUCED, "1")
+    else:
+        monkeypatch.setattr(motion, "_system_allows", lambda: False)
 
 
 def running(window):
@@ -116,6 +124,31 @@ def test_nothing_moves_when_reduced_motion_is_set(open_window, still):  # noqa: 
     assert not QApplication.isEffectEnabled(Qt.UIEffect.UI_AnimateCombo)
 
 
+def test_drafting_by_keyboard_is_the_same_without_movement(open_window, still):  # noqa: F811
+    window = open_window()
+    page = window.draft_page
+    for number in range(1, 15):
+        QTest.keyClicks(page.search, f"Hero {number}")
+        QTest.keyClick(page.search, Qt.Key.Key_Return)
+        assert len(page.draft.actions) == number and not running(window)
+    card = page.slots[Kind.PICK, MINE, 0]
+    assert card._enter.value == 1 and card.name in card.accessibleName()
+    assert page.slots[Kind.FINAL_BAN, MINE, 0]._chosen.value == 1  # where to go next
+    QTest.keyClick(page.search, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    assert len(page.draft.actions) == 13
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows itself")
+def test_windows_really_answers():
+    """Whatever this PC is set to, the call works and the app reads the same."""
+    import ctypes
+
+    allowed = ctypes.c_int(7)
+    assert ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(allowed), 0)
+    assert allowed.value in (0, 1)
+    assert ASK_THE_SYSTEM() == bool(allowed.value)
+
+
 def test_windows_setting_is_respected(monkeypatch):
     monkeypatch.setattr(motion, "_checked", (-10.0, True))
     monkeypatch.setattr(motion, "_system_allows", lambda: False)
@@ -148,7 +181,7 @@ def test_curtain_takes_no_clicks_or_keys_and_goes_away(open_window):  # noqa: F8
 def test_blend_starts_again_from_where_it_is():
     owner = QWidget()
     owner.show()
-    blend = Blend(owner, ms=200)
+    blend = Blend(owner, ms=2000)  # long, so that a slow PC still sees the middle of it
     blend.to(1)
     QTest.qWait(60)
     middle = blend.value

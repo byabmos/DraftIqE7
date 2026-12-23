@@ -9,10 +9,12 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-23)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 591 automated tests, run by Claude on Linux with Python 3.11 and 3.13; all
+- **Tests**: 598 automated tests, one of them only for Windows, run by Claude on Linux with
+  Python 3.11 and 3.13, and with the Windows version of Python 3.13.17 under Wine; all
   passed.
-- **Package**: a PyInstaller build with the draft screen started on Linux. It is no Windows
-  executable.
+- **Package**: a PyInstaller build with the draft screen started on Linux. A Windows
+  executable was also built and started under Wine, which stands in for Windows but is no
+  check on it.
 - **Owner**: checks the owner did by hand on Windows and reported.
 
 | Step | Status | Evidence |

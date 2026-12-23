@@ -664,8 +664,15 @@ class Spotlight(QWidget):
         self._hero: Hero | None = None
         self._remark = ""
         self._layers = Layers(self, ms=NORMAL + 60)
-        self.setFixedWidth(self.WIDTH)
+        self.setMaximumWidth(self.WIDTH)
         art.ready.connect(self._art_ready)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.WIDTH, 200)
+
+    def minimumSizeHint(self) -> QSize:
+        """Nothing: it is an extra, and must not keep the window from becoming narrow."""
+        return QSize(0, 0)
 
     def show_hero(self, hero: Hero | None, remark: str = "") -> None:
         if (hero, remark) != (self._hero, self._remark) or self._layers.empty:
