@@ -3,14 +3,25 @@
 ## Product
 DRAFTIQᴱ⁷ — a roster-aware Epic Seven Real-Time Arena draft assistant.
 
-## Status
-Milestones M1 to M4R are complete, including the rebrand to DRAFTIQᴱ⁷, checked on Windows.
-**M5, the hero database,** has all 394 playable heroes and portraits once imported; Windows and
-in-game checks remain. Its requirements and all later milestones are in [ROADMAP.md](ROADMAP.md).
+## Purpose
+Help a player make better RTA draft decisions with the heroes they own, as they are built,
+in the style they play. Status is in [ROADMAP.md](ROADMAP.md), the releases and the scope of v1.0
+in [docs/release_plan.md](docs/release_plan.md).
+
+## Fixed decisions
+- Recommend only heroes the player owns and has ready. Owning a hero is not being ready.
+- Never invent skills, rules, statistics or counters. Say what is unknown.
+- Hero facts, statistics, rules and strategy stay separate layers.
+- Input is manual. The app never controls the game or changes gear.
+- Personal data stays on the PC. Updates never overwrite the player's choices.
+- v1.0 is a strong, complete draft coach, not a bare first version. Guild War, AI coaching,
+  video analysis and mobile apps stay apart from it.
 
 ## Use
-Private and non-commercial, for one household. Data stays on each PC; an external server is
-never needed during a match.
+Private and non-commercial, for the owner's household only, on the owner's authorised PCs. Data
+stays on each PC; an external server is never needed during a match. The fullest data that
+personal use allows: [data policy](docs/data_sources.md). Each installation needs a key that only
+the owner can make: [access keys](docs/access_keys.md) (planned).
 
 ## Identity
 - Product name: **DRAFTIQᴱ⁷**
@@ -40,7 +51,7 @@ See [docs/learning.md](docs/learning.md).
 ## Full vision
 Account and match history, rank-aware advice, gear importing and optimising, authentic game
 assets, Guild War, and all of them connected: [docs/product_vision.md](docs/product_vision.md).
-Planned, not built.
+Planned, not built. What belongs to which release: the release plan.
 
 ## Guild War
 A separate assistant follows the release (M14). It shares the roster, not RTA's rules or data.
@@ -61,4 +72,5 @@ These layers must not be conflated.
 - Clear “unknown / unavailable” states instead of fabricated values.
 
 ## Packaging target
-Windows 10/11 x64 desktop application, packaged with PyInstaller after the Python app is tested.
+Windows 10/11 x64 desktop application, packaged with PyInstaller after the Python app is tested,
+and installed by one self-contained installer for v1.0.

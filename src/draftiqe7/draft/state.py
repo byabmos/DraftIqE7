@@ -1,0 +1,304 @@
+"""One draft as a record that never changes: every step gives a new one.
+
+It knows the rules but no screen, no heroes' data and no advice, so every
+situation can be tested by itself.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from enum import StrEnum
+
+from draftiqe7.draft.rules import FIRST, Rule, RuleSet
+
+SCHEMA_VERSION = 1
+
+
+class DraftError(ValueError):
+    pass
+
+
+class Side(StrEnum):
+    MINE = "mine"
+    THEIRS = "theirs"
+
+    @property
+    def other(self) -> "Side":
+        return Side.THEIRS if self is Side.MINE else Side.MINE
+
+
+class Kind(StrEnum):
+    PRE_BAN = "pre_ban"
+    PICK = "pick"
+    FINAL_BAN = "final_ban"
+
+
+class Severity(StrEnum):
+    BLOCKED = "blocked"  # makes no sense, or breaks a verified rule
+    WARNING = "warning"  # breaks a rule that is not verified yet
+    NOTE = "note"
+
+
+@dataclass(frozen=True)
+class Action:
+    kind: Kind
+    side: Side  # who does it
+    hero: str
+
+
+@dataclass(frozen=True)
+class Problem:
+    severity: Severity
+    message: str
+    rule: str | None = None  # the rule it is about, if any
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What is expected next. For pre-bans both sides act at once, so side is None."""
+
+    kind: Kind
+    side: Side | None
+    left: int  # heroes still to choose in this turn
+
+
+class IllegalAction(DraftError):
+    def __init__(self, problems: list[Problem]) -> None:
+        super().__init__(" ".join(problem.message for problem in problems))
+        self.problems = problems
+
+
+@dataclass(frozen=True)
+class Draft:
+    rules: RuleSet  # the ones it started with, for good
+    first: Side  # who picks first
+    league: str | None = None
+    actions: tuple[Action, ...] = ()
+    undone: tuple[Action, ...] = ()  # newest last
+
+    def __post_init__(self) -> None:
+        self.rules.pre_bans(self.league)  # refuses an unknown league
+
+    # What has happened
+
+    def chosen(self, kind: Kind, side: Side) -> tuple[str, ...]:
+        return tuple(a.hero for a in self.actions if a.kind is kind and a.side is side)
+
+    def picks(self, side: Side) -> tuple[str, ...]:
+        """In pick order: the position decides which one is protected."""
+        return self.chosen(Kind.PICK, side)
+
+    def pre_banned(self) -> frozenset[str]:
+        return frozenset(a.hero for a in self.actions if a.kind is Kind.PRE_BAN)
+
+    def lineup(self, side: Side) -> tuple[str, ...]:
+        """The heroes that fight: the picks without those the other side banned."""
+        banned = self.chosen(Kind.FINAL_BAN, side.other)
+        return tuple(hero for hero in self.picks(side) if hero not in banned)
+
+    def protected(self, side: Side) -> tuple[str, ...]:
+        """Picks of this side that the other cannot ban."""
+        places = self.rules["protected_picks"].value or []
+        return tuple(h for place, h in enumerate(self.picks(side), 1) if place in places)
+
+    # What comes next
+
+    def _owner(self, who: str) -> Side:
+        return self.first if who == FIRST else self.first.other
+
+    def _open_places(self) -> list[Side]:
+        """Sides that still have to pick, in order, whatever was entered so far."""
+        done = {side: len(self.picks(side)) for side in Side}
+        places = []
+        for who in self.rules.order:
+            side = self._owner(who)
+            if done[side]:
+                done[side] -= 1
+            else:
+                places.append(side)
+        return places
+
+    def turn(self) -> Turn | None:
+        """The next step by the rules, or None when the draft is finished."""
+        places = self._open_places()
+        if places:
+            started = len(places) < len(self.rules.order)
+            wanted = self.rules.pre_bans(self.league).value
+            if not started and wanted:
+                left = sum(max(0, wanted - len(self.chosen(Kind.PRE_BAN, s))) for s in Side)
+                if left:
+                    return Turn(Kind.PRE_BAN, None, left)
+            side = places[0]
+            run = next((n for n, other in enumerate(places) if other is not side), len(places))
+            return Turn(Kind.PICK, side, run)
+        allowed = self.rules["final_bans"].value or 0
+        waiting = {side: allowed - len(self.chosen(Kind.FINAL_BAN, side)) for side in Side}
+        left = {side: count for side, count in waiting.items() if count > 0}
+        if not left:
+            return None
+        return Turn(Kind.FINAL_BAN, next(iter(left)) if len(left) == 1 else None,
+                    sum(left.values()))
+
+    @property
+    def finished(self) -> bool:
+        return self.turn() is None
+
+    # Whether something is allowed
+
+    def check(self, action: Action) -> list[Problem]:
+        """Everything wrong with doing this now. Empty means it follows the rules."""
+        if not action.hero:
+            return [Problem(Severity.BLOCKED, "No hero was named.")]
+        look = {Kind.PRE_BAN: self._check_pre_ban, Kind.PICK: self._check_pick,
+                Kind.FINAL_BAN: self._check_final_ban}
+        return look[action.kind](action)
+
+    @staticmethod
+    def _broken(rule: Rule, message: str) -> Problem:
+        severity = Severity.BLOCKED if rule.enforced else Severity.WARNING
+        if not rule.enforced:
+            message += " This rule is not confirmed yet."
+        return Problem(severity, message, rule.name)
+
+    def _season_ban(self, hero: str) -> list[Problem]:
+        rule = self.rules["season_banned_heroes"]
+        if hero in (rule.value or []):
+            return [self._broken(rule, "This hero is banned for the whole season.")]
+        return []
+
+    def _check_pre_ban(self, action: Action) -> list[Problem]:
+        found = []
+        own = self.chosen(Kind.PRE_BAN, action.side)
+        if action.hero in own:
+            return [Problem(Severity.BLOCKED, "This side has pre-banned that hero already.")]
+        rule = self.rules.pre_bans(self.league)
+        if rule.value is not None and len(own) >= rule.value:
+            found.append(self._broken(rule, f"Each side has {rule.value} pre-bans."))
+        may_match = self.rules["pre_bans_may_match"]
+        if may_match.value is False and action.hero in self.pre_banned():
+            found.append(self._broken(may_match, "The other side has pre-banned that hero."))
+        unavailable = self.rules["pre_banned_unavailable"]
+        if unavailable.value and any(action.hero in self.picks(side) for side in Side):
+            found.append(self._broken(unavailable, "That hero has been picked."))
+        elif any(self.picks(side) for side in Side):
+            found.append(Problem(Severity.NOTE, "Pre-bans come before the picks."))
+        return found + self._season_ban(action.hero)
+
+    def _check_pick(self, action: Action) -> list[Problem]:
+        own = self.picks(action.side)
+        if action.hero in own:
+            return [Problem(Severity.BLOCKED, "This side has picked that hero already.")]
+        if len(own) >= self.rules.team_size:
+            return [Problem(Severity.BLOCKED, f"This side has its {len(own)} picks.")]
+        if any(a.kind is Kind.FINAL_BAN for a in self.actions):
+            return [Problem(Severity.BLOCKED, "The final bans have begun.")]
+        found = []
+        if self._open_places()[0] is not action.side:
+            found.append(self._broken(self.rules["pick_order"], "It is the other side's turn."))
+        unavailable = self.rules["pre_banned_unavailable"]
+        if unavailable.value and action.hero in self.pre_banned():
+            found.append(self._broken(unavailable, "That hero was pre-banned."))
+        both = self.rules["same_hero_both_sides"]
+        if both.value is False and action.hero in self.picks(action.side.other):
+            found.append(self._broken(both, "The other side has picked that hero."))
+        return found + self._season_ban(action.hero)
+
+    def _check_final_ban(self, action: Action) -> list[Problem]:
+        target = action.side.other
+        if self._open_places():
+            return [Problem(Severity.BLOCKED, "The final ban comes after all picks.")]
+        if action.hero not in self.picks(target):
+            return [Problem(Severity.BLOCKED, "Only a hero the other side picked can be banned.")]
+        own = self.chosen(Kind.FINAL_BAN, action.side)
+        if action.hero in own:
+            return [Problem(Severity.BLOCKED, "This side has banned that hero already.")]
+        found = []
+        rule = self.rules["final_bans"]
+        if rule.value is not None and len(own) >= rule.value:
+            found.append(self._broken(rule, f"Each side has {rule.value} final ban."))
+        if action.hero in self.protected(target):
+            found.append(self._broken(
+                self.rules["protected_picks"], "That pick is protected and cannot be banned."))
+        return found
+
+    def legal(self, kind: Kind, side: Side, heroes: Iterable[str]) -> list[str]:
+        """The heroes this side could choose now without breaking any rule.
+
+        Unconfirmed rules count too: advice must never suggest a doubtful step.
+        """
+        return [hero for hero in heroes if not any(
+            problem.severity is not Severity.NOTE
+            for problem in self.check(Action(kind, side, hero)))]
+
+    def problems(self) -> list[tuple[int, Problem]]:
+        """What is wrong with the draft as entered, by position."""
+        found, so_far = [], replace(self, actions=(), undone=())
+        for place, action in enumerate(self.actions):
+            found += [(place, problem) for problem in so_far.check(action)]
+            so_far = replace(so_far, actions=(*so_far.actions, action))
+        return found
+
+    # Changing it
+
+    def add(self, action: Action) -> "Draft":
+        blocked = [p for p in self.check(action) if p.severity is Severity.BLOCKED]
+        if blocked:
+            raise IllegalAction(blocked)
+        return replace(self, actions=(*self.actions, action), undone=())
+
+    def undo(self) -> "Draft":
+        if not self.actions:
+            return self
+        return replace(self, actions=self.actions[:-1], undone=(*self.undone, self.actions[-1]))
+
+    def redo(self) -> "Draft":
+        if not self.undone:
+            return self
+        return replace(self, actions=(*self.actions, self.undone[-1]), undone=self.undone[:-1])
+
+    def correct(self, place: int, hero: str) -> "Draft":
+        """Another hero at one place, for example after a wrong tap many steps ago.
+
+        A final ban of the wrong hero moves to the right one. Refused if anything
+        else after it would then make no sense.
+        """
+        if not 0 <= place < len(self.actions):
+            raise DraftError("There is no such step")
+        actions = list(self.actions)
+        wrong = actions[place]
+        actions[place] = replace(wrong, hero=hero)
+        if wrong.kind is Kind.PICK:
+            ban = Action(Kind.FINAL_BAN, wrong.side.other, wrong.hero)
+            actions = [replace(a, hero=hero) if a == ban else a for a in actions]
+        changed = replace(self, actions=tuple(actions), undone=())
+        blocked = [p for _, p in changed.problems() if p.severity is Severity.BLOCKED]
+        if blocked:
+            raise IllegalAction(blocked)
+        return changed
+
+    # Saving
+
+    def to_dict(self) -> dict:
+        return {
+            "schema_version": SCHEMA_VERSION, "rules": self.rules.version,
+            "first": self.first.value, "league": self.league,
+            "actions": [[a.kind.value, a.side.value, a.hero] for a in self.actions],
+        }
+
+    @classmethod
+    def from_dict(cls, raw: object, known: dict[str, RuleSet]) -> "Draft":
+        """A saved draft, with the rules it was made under."""
+        try:
+            if raw["schema_version"] != SCHEMA_VERSION:  # type: ignore[index]
+                raise DraftError("This draft was saved by another version of the app")
+            if raw["rules"] not in known:  # type: ignore[index]
+                raise DraftError("This draft uses rules the app does not have")
+            draft = cls(known[raw["rules"]], Side(raw["first"]), raw["league"])  # type: ignore[index]
+            for kind, side, hero in raw["actions"]:  # type: ignore[index]
+                if not isinstance(hero, str):
+                    raise DraftError("The saved draft is damaged")
+                draft = draft.add(Action(Kind(kind), Side(side), hero))
+        except DraftError:
+            raise
+        except (KeyError, TypeError, ValueError) as error:
+            raise DraftError("The saved draft is damaged") from error
+        return draft

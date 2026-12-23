@@ -18,7 +18,9 @@ appear. Nothing runs by itself: automatic updates are M6.
 ```
 .\import_hero_data.bat --pack DraftIqE7-hero-data.zip
 ```
-Copy the ZIP and press **Import hero data** in the app there. Keep it private.
+Copy the ZIP and press **Import hero data** in the app there. Packs contain other people's
+data and artwork: use them only between PCs in your own household
+([data policy](data_sources.md)).
 
 ### Options
 

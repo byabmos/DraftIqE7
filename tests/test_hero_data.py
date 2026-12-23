@@ -196,7 +196,11 @@ def test_without_installed_data_there_are_no_heroes(tmp_path):
 
 def test_the_app_neither_contains_nor_shows_sample_heroes(tmp_path):
     package = Path(hero_data.__file__).parent.parent
-    assert not list(package.rglob("*.json"))
+    # The draft rules are our own work, name no heroes and are the only data shipped.
+    rules = package / "draft" / "draft_rules.json"
+    assert list(package.rglob("*.json")) == [rules]
+    listed = json.loads(rules.read_text(encoding="utf-8"))["rulesets"]
+    assert all(not entry["rules"]["season_banned_heroes"]["value"] for entry in listed)
     install(tmp_path, dataset())
     catalog, problem = load_hero_database(tmp_path)
     assert catalog is NO_DATA

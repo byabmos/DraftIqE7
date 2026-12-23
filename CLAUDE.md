@@ -1,7 +1,7 @@
 # DRAFTIQᴱ⁷ — Project Instructions
 
 ## Mission
-Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA) drafting. It must work for any player account, recommend only heroes the player owns and has marked sufficiently geared, and support offline use with transparent data updates.
+Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA) drafting. It is a private, non-commercial project for the owner's household only; do not design or restrict it for a public release. It must work for any player account, recommend only heroes the player owns and has marked sufficiently geared, and support offline use with transparent data updates.
 
 ## Product principles
 - Accuracy over confident guesses. Never invent hero skills, draft rules, statistics, counters, or pick rates.
@@ -10,13 +10,16 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 - Preserve player ownership, readiness, playstyle, and settings across data updates.
 - Recommendations must respect ownership and readiness filters.
 - The app is a draft coach, not an automated game client. Draft input is manual tap/click only.
-- Do not scrape sites or reuse datasets unless their terms and license permit it. Record provenance and licensing for every data source.
+- Use the fullest data that personal local use allows, following the data policy in `docs/data_sources.md`. Assess each source yourself. Drop one only for a specific restriction on this use, name it, and find an alternative. Never bypass an access control or describe a missing license as permission.
+- Third-party data and artwork never go into the repository, the app or the installer, and never leave the household.
+- The key maker for access keys and its private key stay separate from the app, the installer and the repository.
+- Record provenance, license, credit and date for every data source.
 
 ## Planned stack
 - Python 3.11+
 - PySide6 desktop UI
 - SQLite for local user data and cached state
-- Versioned JSON for packaged hero, meta, and strategy data
+- Versioned JSON for hero, meta, and strategy data; third-party data is collected on each PC, never packaged
 - PyInstaller for Windows packaging
 
 ## Core features
@@ -37,7 +40,7 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 ## Critical implementation rules
 - Verify the current RTA pick/ban order and protected-slot rule before implementing the state machine. Do not infer the full sequence from memory.
 - Verify rank-specific pre-ban rules before hardcoding them.
-- Do not seed a fake or incomplete “full roster.” If a complete licensed dataset is not yet available, ship a clearly labelled development dataset and show an explicit data-not-ready state.
+- Do not seed a fake or incomplete “full roster.” Without hero data, show an explicit data-not-ready state. Invented sample heroes exist only in the tests.
 - Do not treat pick rate as a counter relationship. Meta popularity and matchup knowledge are different.
 - Never recommend a hero marked Planned or Unavailable for a live draft. Built may be included only if the user enables it.
 - Make all draft state transitions testable independently of the UI.
@@ -52,14 +55,7 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 - Keep the README current.
 - Do not make a Windows EXE claim from a non-Windows build environment. Use a Windows build script and validate the executable on Windows 10/11 x64.
 
-## First milestone
-Create a clean Python project skeleton with:
-- app entry point and minimal PySide6 window
-- SQLite schema and persistence layer
-- hero data model and explicitly marked sample data only
-- ownership/readiness setup screen
-- playstyle profile screen
-- unit tests for database persistence and roster filtering
-- requirements.txt, README.md, and build_windows.bat
+## Current milestone
+The first milestone is finished. `ROADMAP.md` holds the status, order and acceptance criteria of all milestones; `docs/release_plan.md` holds the scope of v1.0. The v1.0 plan is approved: work through its order without asking again for decisions already made, document assumptions, and never weaken an acceptance criterion. Do not renumber milestones.
 
-Do not implement speculative live draft rules or fabricate meta/counter data in this milestone.
+Never implement speculative live draft rules or fabricate meta/counter data.

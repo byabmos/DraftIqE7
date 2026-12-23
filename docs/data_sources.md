@@ -4,34 +4,45 @@ Checked 2026-12-22 and 2026-12-23. Only documentation, terms, about and robots p
 no data API was called and no dataset was downloaded. Pages were read through an
 automated page reader, so re-read the exact wording before relying on it.
 
-## Position since 2026-12-23
-The owner decided that DRAFTIQᴱ⁷ is **private and non-commercial, for one household**,
-and that public resources may be used for it. Therefore:
+## Data policy (owner's decisions, 2026-12-23)
+DRAFTIQᴱ⁷ is **private, non-commercial and for the owner's household only**. It should use the
+fullest data that personal local use allows.
 
-- Data and pictures are collected by the importer onto the user's own PC. They are
-  never in the repository, the EXE or anything published.
-- "Private use" below means **no licence was found**. That is a choice the owner made
-  for private use, not a permission from the source. Publishing would need one.
-- Sources whose terms forbid this use are not used.
+1. Each household PC collects its own copy, or gets a data pack from another household PC.
+2. Hero data, pictures and statistics from others are never in the repository, the program
+   or the installer, and are never published or given to anyone outside the household. An
+   access key does not protect files inside a program.
+3. A source is dropped only for a **specific** restriction on this use, which is named here.
+   Then an alternative is found. A missing licence is recorded as what it is: neither
+   permission nor prohibition. It is never described as permission.
+4. No login, paywall, encryption or other barrier is bypassed, and requests stay few.
+5. Every source is approved by name in the code (`APPROVED_SOURCES`) and recorded here. Data
+   naming any other source is refused.
+6. What the player supplies (own files, own pictures, own records) may always be used on
+   their PC.
 
-| Source | Used for | Licence or terms | Freshness | Status |
+## Sources in use (terms read again on 2026-12-23)
+This is a careful reading, not legal advice.
+
+| Source | Used for | What its terms say | Specific restriction, and how it is met | Freshness |
 |---|---|---|---|---|
-| [Smilegate official game record](https://epic7.onstove.com/en/gg) | Which heroes and artifacts exist, class, element, rarity, all pictures | Public files; artwork is Smilegate's | 2026-12-12 list; site updates daily | **Used**, private |
-| [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | None found | 2026-12-11 | **Used**, private |
-| [e7meta](https://github.com/Joordy18/e7meta) (texts from [Epic7DB](https://epic7db.com/)) | Skills, enhancements, soulburn, effects, artifacts, equipment; RTA statistics (tested, not used yet) | None found; Epic7DB's robots.txt allows all | Skills 2026-11-11; RTA daily | **Used**, private |
-| [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, awakening table, current skill texts | MIT, (c) 2026 Takasss; the texts themselves came from CeciliaBot's API | 2026-12-18 | **Used** |
-| [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes. Its texts came from CeciliaBot's API | MIT, (c) 2024 EXCOFFee | 2026-10-27 | **Used** |
-| [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, buff kinds | MIT, (c) 2025 Travis Ma | 2025-11-20 | **Used** |
-| [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, recent release dates. **Never its API**, which it forbids | None found | 2026-12-18 | **Used**, private |
-| [Meowtoko E7 Tool](https://github.com/Motokochi/Meowtoko-E7-Tool) | Skill texts of the 5 newest heroes; it read them from the installed game | None found | 2026-12-19 | **Used**, private |
-| [gacha-data](https://gacha-data.com/terms) | Not needed | An application needs Pro (USD 3.99 a month); images and caching not addressed | 330 heroes, 2026-10-21 | Not used |
-| [E7Baron](https://e7baron.com/credits) | Count check (394) | No terms found; `/api/` closed to robots | Daily news | Not used |
-| [slendy.gg](https://www.slendy.gg/terms) | RTA research | "no automated scraping of the site or its API beyond normal use" | About daily | Not used |
-| [Epic7RTAStats](https://www.epic7rtastats.com/tos) | RTA research | No API or data licence offered | Not stated | Not used |
-| [E7GW](https://e7gw.xyz/) | Guild War research | No terms found; `/api/` closed to robots | Daily report | Not used ([details](guild_war.md)) |
-| [Epic7Tools](https://epic7tools.dev/legal/terms/) | None | Forbids copying into an app | | **Refused** |
-| [E7 RTA Bot](https://e7rtabot.com/terms) | None | Forbids bulk collection and training on it | | **Refused** |
-| [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper), [e7codex](https://github.com/Aikiooo/e7codex) tools | None | They unpack or decrypt game files, which Smilegate's terms do not allow | | **Refused** |
+| [Smilegate's official site](https://epic7.onstove.com/en/gg) | Who is playable, class, element, rarity, pictures; statistics later | [Terms](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=1&langCode=en): personal, non-commercial use; no copying of the games; no "unauthorized process" that collects the platform's information | **Yes: automated collecting must not be unauthorized.** The site's robots.txt allows automated reading of its public pages. Only public files those pages load are read, slowly, without login, kept private. No player records are collected. This is a judgement, not a written permission; if Smilegate objects, it stops | List 2026-12-12 |
+| [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | No licence | None found | 2026-12-11 |
+| [e7meta](https://github.com/Joordy18/e7meta), texts from [Epic7DB](https://epic7db.com/) | Skills, enhancements, effects, artifacts, equipment; RTA statistics later | No licence. Epic7DB claims copyright; its robots.txt allows all | None found | Skills 2026-11-11, statistics daily |
+| [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, current skill texts; awakening table (code) | MIT **for its code only**. Its [list of third-party material](https://github.com/Takasss/EpicSevenBuilds/blob/main/TERCEIROS.md) leaves game data and texts to their owners | None found | 2026-12-18 |
+| [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes | MIT for the software; game content stays Smilegate's | None found | 2026-10-27 |
+| [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, effects | MIT, (c) 2025 Travis Ma, for its files | None; the credit is shown | 2025-11-20 |
+| [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, release dates | No licence; **its API may not be used without permission** | API never used, only the public files | 2026-12-18 |
+| [Meowtoko E7 Tool](https://github.com/Motokochi/Meowtoko-E7-Tool) | Skill texts of the 5 newest heroes | Declares itself "UNLICENSED": it grants no rights | No ban on private reading found. Used last, and only until another source has these heroes | 2026-12-19 |
+
+| Not used | Specific restriction or reason |
+|---|---|
+| [Epic7Tools](https://epic7tools.dev/legal/terms/) | Forbids copying into an app |
+| [E7 RTA Bot](https://e7rtabot.com/terms) | Forbids bulk collection and training on its output |
+| [slendy.gg](https://www.slendy.gg/terms) | "no automated scraping of the site or its API beyond normal use" |
+| [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper), [e7codex](https://github.com/Aikiooo/e7codex) tools | They unpack or decrypt game files; Smilegate's terms forbid reverse engineering |
+| [gacha-data](https://gacha-data.com/terms) | An application needs the paid plan. Fewer heroes than we have |
+| [Epic7RTAStats](https://www.epic7rtastats.com/tos), [E7Baron](https://e7baron.com/credits), [E7GW](https://e7gw.xyz/) | Nothing forbidden was found, but no data access is offered; E7Baron and E7GW close `/api/` to robots |
 
 ## Publisher's rules (read 2026-12-23)
 
@@ -196,7 +207,7 @@ replaceable, so it could be added later. No permission request is needed now.
 
 ## Next actions
 
-1. Optional for private use, needed before publishing anything: send the requests below.
+1. Optional: the requests below would turn a missing licence into a clear yes.
 2. Start with Smilegate: its answer decides portraits, app approval and records.
 3. Record every reply here with date, scope and conditions.
 

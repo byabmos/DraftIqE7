@@ -3,11 +3,13 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestones **M1 to M4R** of the [roadmap](ROADMAP.md) are complete, including the
-first Windows build, Report a Bug and the rebrand from "Abmos RTA Coach".
-**M5, the hero database,** now holds all 394 playable heroes with portraits, once
-imported. It still needs checking on Windows and against the game. There is no
-draft tracker or recommendation yet.
+Version 0.1.0. The roster and the hero database work: milestones **M1 to M5** are
+complete. **There is no draft tracker, counter library or recommendation yet.** The
+draft rules engine (M7) exists underneath, without a screen yet.
+
+- [Engineering roadmap](ROADMAP.md): status with evidence, milestones, blockers
+- [Release plan](docs/release_plan.md): what v1.0 will be, and what comes later
+- [Product brief](PROJECT_BRIEF.md): purpose and fixed decisions
 
 In place:
 - a window with independent player profiles
@@ -32,7 +34,9 @@ In place:
 ## Hero data
 After building, run `.\import_hero_data.bat` once, then reopen the app. It collects
 394 heroes and their pictures from [public sources](docs/data_sources.md) onto your PC,
-for private household use only. Details, data packs for other PCs and using your own
+for private use only. This needs the source folder and Python; the packaged app
+can only open a data pack made that way. Data packs are for PCs in your own household
+([data policy](docs/data_sources.md)). Details, and using your own
 pictures: [docs/hero_import.md](docs/hero_import.md).
 
 ## Report a Bug
@@ -112,12 +116,12 @@ log files.
 
 ## Packaging
 `build_windows.bat` runs the tests and builds `dist\DraftIqE7\DraftIqE7.exe` with
-PyInstaller. Since the rebrand, the owner has run it on Windows (216 tests passed)
-and checked the built app: offline start, existing data carried over, normal
-shutdown, Windows sign-out, report export with privacy filtering, screenshot
-masking and both forced crashes. A build made on Linux or macOS is not
-a Windows executable.
+PyInstaller. The owner has checked the built app on Windows: after the rebrand (M4R)
+offline start, existing data carried over, normal shutdown, Windows sign-out, report
+export with privacy filtering, screenshot masking and both forced crashes; for M5, that
+it starts, and the hero data. There is no installer yet. A build made on Linux or macOS
+is not a Windows executable.
 
 ## Data integrity
 Every hero shows which source each part came from, and where sources disagree. Hero
-data and pictures belong to Smilegate and others: never publish or commit them.
+data and pictures belong to Smilegate and others: never publish, commit or pass them on.

@@ -238,9 +238,11 @@ def epicsevenbuilds(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceDa
     url = f"{_GITHUB}/Takasss/EpicSevenBuilds/main/data/stove_imprints.json"
     data = SourceData({
         "id": "epicsevenbuilds", "name": "EpicSevenBuilds",
-        "attribution": "Imprints and awakening table: EpicSevenBuilds, MIT License, "
-                       "Copyright (c) 2026 Takasss.",
-        "url": url, "permission": "MIT License.",
+        "attribution": "Imprints: EpicSevenBuilds. Awakening table from its code: "
+                       "MIT License, Copyright (c) 2026 Takasss.",
+        "url": url,
+        "permission": "MIT for its code only; game data stays with its owners. Private use "
+                      "only; not to be published.",
     })
     # The order of the four places was found by comparing 342 heroes with E7 Sidekick.
     places = ("right", "bottom", "top", "left")
@@ -292,7 +294,10 @@ def excoff(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
         "id": "excoff", "name": "EXCOFF E7 Builder",
         "attribution": "Some skill texts: EXCOFF E7 Builder, MIT License, "
                        "Copyright (c) 2024 EXCOFFee.",
-        "url": url, "permission": "MIT License.", "version": raw["_meta"]["generated_at"],
+        "url": url,
+        "permission": "MIT for the software; game content stays with Smilegate. Private use "
+                      "only; not to be published.",
+        "version": raw["_meta"]["generated_at"],
     })
     for hero in raw["heroes"]:
         skills = [{
@@ -396,7 +401,8 @@ def meowtoko(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
         "id": "meowtoko", "name": "Meowtoko E7 Tool",
         "attribution": "Skill texts of the newest heroes: Meowtoko E7 Tool.",
         "url": f"{base}/Psyche.json",
-        "permission": "No licence stated. Private use only; not to be published.",
+        "permission": "Declared UNLICENSED: no rights are granted. Private use only; not to be "
+                      "published.",
     })
     for name in NEWEST:
         raw = fetch.json(f"{base}/{name.replace(' ', '%20')}.json")

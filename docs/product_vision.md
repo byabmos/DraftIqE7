@@ -9,14 +9,14 @@ numbers; M12A, M15, M16 and M17 are new.
 |---|---|---|
 | A. Account and RTA match history | M12A | M5; own drafts in M8 help |
 | B. Rank-aware intelligence | R5, then M10, M11, M12, M12A | League rules (R5), statistics |
-| C. Fribbels and Aria importing | M15 | M5, and a real export of each |
-| D. Whole-roster gear optimiser | M16 | M15 |
+| C. Fribbels and Aria importing | M15: Fribbels in v1.0, Aria once tested and agreed | M5, and a real export of each |
+| D. Whole-roster gear optimiser | M16, in v1.1 | M15 |
 | E. Authentic game assets | M5 (heroes, done), M13 (the rest) | Source register |
 | F. Guild War intelligence | M14 | R4, M10; better with M15 |
 | G. One connected system | M10, M14, M16, proven in M17 | All of the above |
 
-M15 needs only M5, so the owner may pull it forward: it would fill in the roster
-automatically. That is a decision, not a plan.
+**Decided on 2026-12-23:** the Fribbels part of M15 belongs to v1.0 if it passes tests with
+real files, M16 to v1.1. What is in which release: the [release plan](release_plan.md).
 
 ## A. Account and match history (M12A)
 

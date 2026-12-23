@@ -1,0 +1,216 @@
+{
+ "schema_version": 1,
+ "rulesets": [
+  {
+   "version": "2026-12-23",
+   "leagues": [
+    "legend",
+    "emperor",
+    "warlord",
+    "champion",
+    "challenger",
+    "master",
+    "gold",
+    "silver",
+    "bronze"
+   ],
+   "rules": {
+    "pre_bans_champion_up": {
+     "value": 2,
+     "trust": "community",
+     "sources": [
+      {
+       "name": "In-game help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_below_champion": {
+     "value": 2,
+     "trust": "uncertain",
+     "sources": [
+      {
+       "name": "In-game help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_may_match": {
+     "value": true,
+     "trust": "uncertain",
+     "sources": [
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_banned_unavailable": {
+     "value": true,
+     "trust": "community",
+     "sources": [
+      {
+       "name": "In-game help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "pick_order": {
+     "value": [
+      [
+       "first",
+       1
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       1
+      ]
+     ],
+     "trust": "community",
+     "sources": [
+      {
+       "name": "First RTA patch note of 2019, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "same_hero_both_sides": {
+     "value": false,
+     "trust": "community",
+     "sources": [
+      {
+       "name": "In-game help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "First RTA patch note of 2019, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "final_bans": {
+     "value": 1,
+     "trust": "community",
+     "sources": [
+      {
+       "name": "In-game help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "First RTA patch note of 2019, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "protected_picks": {
+     "value": [
+      3
+     ],
+     "trust": "community",
+     "sources": [
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    },
+    "season_banned_heroes": {
+     "value": null,
+     "trust": "unknown",
+     "sources": [
+      {
+       "name": "First RTA patch note of 2019, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23"
+      }
+     ],
+     "confirmed": null
+    }
+   }
+  }
+ ]
+}

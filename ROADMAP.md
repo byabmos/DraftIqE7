@@ -1,39 +1,51 @@
-# DRAFTIQᴱ⁷ roadmap
+# DRAFTIQᴱ⁷ engineering roadmap
+
+What is built, in which order, and when each step counts as done. Which of it belongs
+to which release is in the [release plan](docs/release_plan.md).
 
 Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 `PROJECT_BRIEF.md`, which still apply.
 
-## Status (2026-12-23)
+## Status (reconciled 2026-12-23)
 
-| Step | State |
+Three kinds of evidence, kept apart:
+- **Tests**: 486 automated tests, run by Claude on Linux with Python 3.11 and 3.13; all
+  passed.
+- **Package**: a PyInstaller build started on Linux before M7 began. It is no Windows
+  executable.
+- **Owner**: checks the owner did by hand on Windows and reported.
+
+| Step | Status | Evidence |
+|---|---|---|
+| M1 Foundation, M2 Profiles and roster | Implemented and verified | Tests; Owner; approved |
+| M3 Early Windows build | Implemented and verified | Owner: starts, saves, works offline |
+| M4 Report a Bug | Implemented and verified | Tests; Owner: export, filter, masking, both forced crashes |
+| M4R Rebrand | Implemented and verified | Tests; Owner: all Windows checks |
+| M5 Hero database | Implemented and verified, with [known data gaps](docs/data_sources.md) | Tests; Package; Owner: Windows executable launched, hero data reviewed, checks finished (reported 2026-12-23; the build and heroes checked were not named) |
+| R2 Data sources | Done for private use; permission to publish: none | [Register](docs/data_sources.md) |
+| R1 Draft rules | In progress: evidence collected, **the owner's check in the game is missing** | [Register](docs/draft_rules.md) |
+| R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
+| R3 Knowledge base | Planned | None collected |
+| M6 Updates | Planned; parts exist in the importer | Validation, last good release, offline cache, loss check: Tests |
+| M7 Draft rules engine | Built, not accepted: its rules wait for R1. Until then it warns and does not forbid | Tests, both pick sides and all leagues; no screen yet |
+| M8 to M11, M13A | Planned | No code. The draft screen exists as an approved drawing |
+| M12 Statistics | Planned; format and one reader exist | Tests; one real season read once; not used by the app |
+| M12A to M17 | Planned | Research only |
+
+| Built, but not reachable in the app | Status |
 |---|---|
-| M1 | Approved; tests pass on Linux and Windows |
-| M2 | Approved, including the draft screen design; tests pass on Linux and Windows |
-| R1 | Not started: needs official or in-game evidence |
-| R2 | Done for private use: 8 sources in use, 4 refused ([register](docs/data_sources.md)) |
-| M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
-| M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
-| M4R Rebrand | Complete: repository renamed; 216 tests pass on Linux and Windows; EXE builds and launches, existing data carried over, all Windows checks passed (owner's checks) |
-| M5 Hero database | **In progress:** 394 of 394 playable heroes with stats, skills and portraits; every skill text compared with a second source; one details panel for all heroes. **Open:** this version on Windows, and spot checks against the game |
-| Learning foundation | Built and tested on simulated matches; not connected to the app |
-| M6 to M17 | Not started |
+| [Learning core](docs/learning.md) | Tests on simulated matches only. Never used with real ones |
+| RTA statistics reader | See M12 |
+| [Draft rules engine](docs/draft_rules.md) | See M7; the draft screen (M8) will use it |
 
-## Implemented and planned
-
-| Area | State |
-|---|---|
-| Profiles, roster, readiness, speed, playstyles | Implemented; tested on Linux and Windows |
-| Failed-save warnings, database backup before upgrade | Implemented; automated tests pass on Linux and Windows |
-| Privacy filter for reports | Implemented; tests passed on Linux and Windows; cannot catch every private detail |
-| Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented; tested on Linux and Windows |
-| DRAFTIQᴱ⁷ name, logo, icon, dark-only interface, copying data from the old folder | Implemented; tested on Linux and Windows |
-| Draft history in reports | **Planned (M8). Not implemented** |
-| Hero data format, validation, loader, last-good fallback, search, filters, hero details panel, portrait checks | Implemented (M5); tested on Linux only |
-| Learning from matches | Foundation only ([details](docs/learning.md)); no data, not used by the app |
-| Real hero data and portraits | Imported by hand on each PC ([how](docs/hero_import.md)); none in the app or repository |
-| Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
-| Statistics | **Planned (M12).** Format, checks and one adapter tested on real season data; not used by the app |
-| Rules, draft, library, recommendations, bans | **Planned (M7-M11). Not implemented** |
+**Limits worth knowing**
+- There is no draft, counter, recommendation or ban feature yet. "Recommend?" in the
+  roster only says whether a hero is eligible.
+- The packaged app cannot collect hero data itself. That needs the source folder and
+  Python, or a data pack from another PC in the household. M6 solves this.
+- New hero data shows only after a restart.
+- There is no installer, no first-start guidance and no export or restore of profiles.
+  A database copy is made only before an upgrade.
 
 ## Automation (added 2026-12-23)
 
@@ -48,7 +60,6 @@ For both: data is validated before it is published and again before it is
 installed; a failure keeps the last working version; and no update writes to
 ownership, gear readiness, speed, playstyles or settings. Data that fails
 validation is never published just because no approval is needed.
-
 
 Goal: the owner never types in heroes or updates statistics by hand.
 
@@ -74,7 +85,8 @@ Goal: the owner never types in heroes or updates statistics by hand.
   **Community-sourced**, **Uncertain** or **Unknown**. Strategy entries also get
   High, Medium or Low confidence.
 - Nothing is invented. Pick or win rates alone never prove a counter.
-- No scraping or redistribution without permission. Unavailable data is shown as
+- Collecting and passing on data follow the [data policy](docs/data_sources.md). Nothing
+  from others is redistributed without permission. Unavailable data is shown as
   unavailable.
 - Updates never overwrite profiles or change anything during a draft.
 - Draft input is manual. The app never controls the game.
@@ -96,13 +108,20 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Six playstyles (standard, tank/turn two, aggressive/tempo, control,
   counterattack/bruiser, flexible) can be combined. They change priorities and
   never hide heroes.
-- Private and non-commercial, for one household (owner's decision 2026-12-23). Public
-  resources may be used on that basis. Where no licence exists this is the owner's
-  choice, not a permission, so nothing collected may be published. Sources whose terms
-  forbid the use are not used.
+- Private and non-commercial, for the owner's household only (owner's final decision
+  2026-12-23). Nothing is designed or limited for a public release. What this means for
+  data is in the [data policy](docs/data_sources.md).
+- The v1.0 plan is approved with its 19 criteria and its order of work.
+- Every installation needs its own access key, made only by the owner with a separate
+  program ([design](docs/access_keys.md)).
 - Built first for one user, with independent profiles for more.
+- Fribbels import (M15) belongs to v1.0 if it passes tests with real export files. Aria and
+  other formats come only after the same tests and the owner's agreement. The whole gear
+  optimiser (M16) belongs to v1.1.
+- Automatic game-data updates go through a two-week unattended trial before v1.0.
 - Fribbels is optional, never required: integrate only for a real need we cannot
-  reasonably meet ourselves, and only with permission.
+  reasonably meet ourselves, and only with permission. Reading a player's own save
+  file (M15) is planned at the owner's request and stays optional.
 - Recording your own heroes' speed is optional. Opponent speed stays unknown
   unless entered.
 - Only one copy of the app runs at a time.
@@ -114,6 +133,8 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Nothing is ever sent from the app as a bug report automatically.
 
 ## Hero portraits (added 2026-12-23)
+
+**Now:** all 394 are collected from Smilegate's server onto each PC, for private use.
 
 - Every hero shows its real portrait wherever heroes appear: roster, hero
   selection, live draft, recommendations and counter library.
@@ -135,8 +156,8 @@ and M10 (recommendations).
 ahead without them, using test images and temporary frames. Only the release
 (M13) needs every hero's portrait.
 
-No single source is required. A refusal or silence moves the work to the next
-one ([findings](docs/data_sources.md)):
+**Parked with the public release.** Publishing portraits would need permission. No single
+source is required. A refusal or silence moves the work to the next one ([findings](docs/data_sources.md)):
 
 1. Smilegate, the artwork's owner: ask for unit portraits and the right to cache,
    resize and redistribute them.
@@ -177,15 +198,23 @@ what to do. Nothing is taken from game files or a site without permission.
 | M11 Ban assistance | Explained pre-ban and final-ban advice | R1, M9, M10 | Only legal final-ban targets; no rank-specific advice without verified rules |
 | M12 Statistics and trends | Permitted connectors, rank, season, sample size, source, time, snapshot history | R2 permission, M6 | Old or missing figures labelled; trends only between comparable snapshots. Without permission, reported as not delivered |
 | M12A Account and match history | Linking the player's own STOVE match history, checking and changing the link, saved matches beyond the last 100, personal performance ([details](docs/product_vision.md#a-account-and-match-history-m12a)) | M5, M12 | The player confirms the profile and can unlink or change it; every item in part A is shown with date and sample size or named as unavailable; data stays on the PC; no other player's history is collected |
+| M13A Access keys | Key check in the app; a separate key maker for the owner; revocation list ([design](docs/access_keys.md)) | M2 | A valid key for this installation opens the app, offline; a copied, changed, expired or revoked key does not, and the app says why; profiles are never locked away or lost; no build of the app contains the key maker or the private key |
 | M13 Release | Consistent layout, screen scaling, empty and error states, documentation, final EXE | M1-M12, missing data declared | Automated tests and owner's checklist pass on Windows 10 and 11 x64, including offline |
 | M14 Guild War Assistant | Separate from RTA: manual entry of both enemy defence teams, attack teams with alternatives and explanations, no hero reused between the two attacks, building and fortress priorities, round and hero availability tracking, history and results | M5, M10, M13, R4 | Verified rules only, including recovery and draws; owned and ready heroes only; both attacks never share a hero; popularity, hold rates and solutions appear only from licensed data; RTA and Guild War data never mix |
 | M15 Account import | Reading Fribbels `autosave.json` and Aria Importer exports: heroes, gear, sets, stats, artifacts, builds, locks ([details](docs/product_vision.md#c-fribbels-and-aria-importing-m15)) | M5, a real export of each | Each format has its own checked reader; bad or unknown data is refused or reported; an import is previewed and never overwrites readiness unasked |
 | M16 Whole-roster gear optimiser | Sharing the account's real gear between several heroes, with priorities, targets, alternatives and a swap list ([details](docs/product_vision.md#d-whole-roster-gear-optimiser-m16)) | M15 | No item is ever given to two heroes; locks and restrictions hold; gains and losses are shown and explained; RTA and Guild War stay separate; nothing is changed in the game |
 | M17 Connected intelligence | All parts of the vision working together ([details](docs/product_vision.md#g-one-connected-intelligence-system-m17)) | M10, M12A, M14, M16 | No recommendation of a hero the player does not own, cannot gear or has not marked ready; playstyle, rank and game mode count; missing parts are named, and advice still works without them |
 
-M12A, M15, M16 and M17 were added on 2026-12-23 without changing earlier numbers. They
-do not hold up the release (M13). The full vision, with every requirement:
+M12A, M13A, M15, M16 and M17 were added on 2026-12-23 without changing earlier numbers. Of
+these M13A belongs to v1.0, and of M15 the Fribbels part; if that fails its tests with
+real files, v1.0 goes ahead without it. No v1.0 milestone depends on M16. The full
+vision, with every requirement:
 [docs/product_vision.md](docs/product_vision.md).
+
+**Order.** Numbers are names, not a schedule; the "Depends on" column decides. The order
+approved for v1.0 is R1 with M7, M8, M6, M12, R3 with M9, M10, M11, M15, M13A, M13. It breaks no
+dependency. Compared with counting upwards, M7 and M8 come before M6, and M12 before M9
+so that real results can guide the knowledge review.
 
 M1 and M2 together complete the first milestone in `CLAUDE.md`.
 
@@ -198,6 +227,9 @@ These add to the milestone table; nothing there is removed.
 | R2 | Each permission states whether automated fetching is allowed, how often, and whether data and images may be cached and redistributed |
 | M5 | Portraits are matched by ID, cached and reported when missing, proven with test images. Every available permitted portrait matches the game on a sample. Format and loader work with sample data, so later milestones can be built before a source is approved |
 | M6 | A test adds a new hero with its portrait to a test server and the app shows it without reinstalling or any manual step; profiles are byte-for-byte unchanged; each category, including portraits, shows its last update; **Check for Updates** works; a failed update keeps the previous data |
+| M6 | The packaged app updates its own hero data and pictures, without Python or the source folder, shows progress, and uses the new data without a restart |
+| M6 | **Unattended trial, two weeks** on the owner's Windows PC, as defined in the [release plan](docs/release_plan.md#the-update-trial). It ends before M13 can be accepted |
+| M15 | For v1.0: the Fribbels reader passes with real, current files. The guide and the app name exactly the formats and program versions tested, and nothing else |
 | M8, M9, M10 | Portraits appear on every hero shown |
 | M6 | (updates, continued) Invalid data is rejected both before publishing and before installing; permitted hero and statistics releases need no approval; rules and strategy cannot be published without it; ownership, readiness, speed, playstyles and settings are unchanged after success, failure and rollback |
 | M5 | Artifacts, exclusive equipment, imprints, stats, skill enhancements, buffs, debuffs and mechanics are supported, and the app says which are unknown |
@@ -209,6 +241,7 @@ These add to the milestone table; nothing there is removed.
 | M10, M11, M12 | Rank-aware: found, chosen and target rank and the comparison bracket are kept apart; statistics of the right league are used, never one dataset for all; the player's own results are compared with that league |
 | M13 | Authentic game icons for skills, artifacts, sets, effects, elements, classes and leagues where available, under the same rules as portraits. The DRAFTIQᴱ⁷ identity stays original |
 | M14 | Records enemy teams seen, tracks heroes and restrictions across attacks, refuses teams the rules do not allow, and learns from the player's past attacks |
+| M13 | Installer, first-start guidance, profile backup and restore, and a user guide, as set out in the [release plan](docs/release_plan.md) |
 | M13 | No hero lacks a permitted portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
 
 ## Updates (M6)
@@ -235,7 +268,8 @@ update, source and status.
 |---|---|
 | Redistribution allowed | Signed package in a separate public data repository |
 | Access allowed, redistribution not | Direct connection to the provider; cached only if permitted; not signed by us, so HTTPS and data validation |
-| Neither or unknown | No connection; "source unavailable" with the reason |
+| Private use only ([data policy](docs/data_sources.md)) | From the approved source straight to each PC, as the importer does now. Never passed on, so no signing or hosting |
+| Neither, and terms that forbid the use | No connection; "source unavailable" with the reason |
 
 Unpermitted data never goes into either repository, the EXE or report ZIPs. A
 publication gate refuses items without recorded redistribution permission.
@@ -255,16 +289,22 @@ data if required. Provider keys are held in Windows Credential Manager.
 - GitHub pauses scheduled jobs in a public repository after 60 days without
   activity, so M6 includes a check that reports a stalled publishing job.
 
+**Parked.** The publishing job, its second key, the public data repository and M13's
+two-week run of that job assumed data for the public. By the owner's decision there is no
+public release, so they are not built. The 14-day trial of the in-app updates takes their
+place. Rules and strategy reviewed by the owner come with the app or as a signed file.
+
 ## Open blockers
 
 | Blocker | Affects |
 |---|---|
-| Publisher's rules read: unapproved programs may count as unauthorized, and unmodified artwork is not covered. Needs Smilegate's answer | Portraits, name, public repository, release |
-| Draft rules unverified | M7, M8, M11 |
-| Match statistics are totals, not single matches | Learning, M12 |
-| No current Fribbels or Aria export to study | M15, M16 |
+| Draft rules agree across several sources but are not yet confirmed in the game by the owner ([register](docs/draft_rules.md)) | Enforcing them in M7; accepting M8, M11 |
+| No reviewed counters or synergies, and no source chosen | M9, M10, M11 |
+| No current Fribbels export to test with | M15, so Fribbels import in v1.0; M16 |
+| No Aria export to study | Aria support, after v1.0 unless agreed |
+| Smilegate: unapproved programs may count as unauthorized | A risk for every user's game account |
+| Match statistics are totals, not single matches | Learning |
 | Official match history is undocumented and keeps 100 matches | M12A |
 | Guild War rules mostly unverified | M14 |
-| Public data repository not yet created | Live updates |
-| Windows testing needs the owner's PC | M13 |
-| Unsigned EXE may trigger Windows warnings | M13 |
+| Windows checks need the owner's PC | Every milestone's acceptance; M13 |
+| Unsigned program: Windows may warn when it is installed or started | M13; explained in the guide |
