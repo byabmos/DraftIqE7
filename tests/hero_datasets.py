@@ -37,7 +37,7 @@ def equipment(**changes):
 
 def dataset(*heroes, **changes):
     return {
-        "schema_version": 3, "dataset_kind": "sample", "data_version": "test-1",
+        "schema_version": 4, "dataset_kind": "sample", "data_version": "test-1",
         "updated": "2026-01-31", "elements": ["Sample Red", "Sample Blue"],
         "classes": ["Sample Guard", "Sample Caster"],
         "sources": [{"id": "sample", "name": "Test data", "attribution": "Made for tests."}],

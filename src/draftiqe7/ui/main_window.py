@@ -55,7 +55,7 @@ class MainWindow(QMainWindow):
         self._previous_session_crashed = previous_session_crashed
         self.setWindowTitle(PRODUCT)
         self.setWindowIcon(QIcon(str(ICON)))
-        self.resize(1080, 700)
+        self.resize(1260, 760)
         self._repo = ProfileRepository(connection)
         self._settings = AppSettings(connection)
         self._shown_profile: int | None = None

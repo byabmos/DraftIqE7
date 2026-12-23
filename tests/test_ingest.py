@@ -14,8 +14,9 @@ from draftiqe7.ingest import __main__ as cli
 from draftiqe7.ingest import images
 from draftiqe7.ingest.adapters import Names, awakenings, clean, day, fill, key, label
 from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing
-from draftiqe7.ingest.merge import originals
+from draftiqe7.ingest.merge import originals, specialty_bonuses
 from draftiqe7.ingest.rta import E7META_URL, e7meta_stats
+from draftiqe7.ingest.texts import EffectFinder, fill_holes, refresh, says_the_same, words
 from draftiqe7.models.hero import CatalogError, load_hero_database
 from draftiqe7.models.rta_stats import HeroRecord, StatsSnapshot, check
 from draftiqe7.portraits import FOLDER
@@ -82,6 +83,7 @@ def web():
         "hero-adjustments.json": [{"patchDate": "2026-03-01", "entries": [
             {"type": "Hero", "name": "TESTA"}, {"type": "Hero", "name": "Nobody"}]}],
         "main/heroes.json": [{
+            "skill1": "", "skill2": "", "skill3": "",
             "name": "Testa", "stars": "5", "zodiac": "Taurus", "releasedOn": "2025-02-01",
             "statEE": "Effectiveness,16%", "skill1EE": ["Hits harder."], "skill2EE": [],
             "skill3EE": []}],
@@ -161,6 +163,7 @@ def test_skills_are_read_in_full(fetcher):
     assert hit["description"] == "Attacks the enemy."
     assert hit["soulburn"].startswith("More")
     assert (hit["passive"], wait["passive"], big["cooldown"]) == (False, True, 4)
+    assert hit["cooldown"] == 0 and "cooldown" not in wait
     stun = next(e for e in dataset["effects"] if e["id"] == wait["effects"][0])
     assert (stun["name"], stun["kind"]) == ("Stun", "debuff")  # kind from another source
 
@@ -207,6 +210,95 @@ def test_without_the_official_list_nothing_is_built(fetcher, web):
     del web["epic7_hero.json"]
     with pytest.raises(FetchError):
         collect(fetcher)
+
+
+# Skill texts: which are current, and what they mention
+
+
+OLD = ("Attacks the enemy with a silver lance, with a 35% chance to decrease Defense for 1 turn, "
+       "before increasing Speed of the caster. A critical hit stuns whoever stands behind it "
+       "until morning, and briefly blinds its nearest neighbour.")
+NEW = ("Attacks the enemy with a silver lance, with a {{variable}} chance to decrease Defense for "
+       "2 turns, before increasing Speed of all allies. A critical hit stuns whoever stands "
+       "behind it until morning, and briefly blinds its nearest neighbour.")
+OTHER = "After dispelling all buffs from every foe, recovers Health of the ally with the least."
+
+
+def test_an_outdated_text_is_replaced_and_its_changing_number_kept():
+    changes, report = refresh({("A", 1): OLD, ("B", 1): OTHER}, [NEW, OTHER], {})
+    assert changes == {("A", 1): NEW.replace("{{variable}}", "35%")}
+    assert (report.confirmed, report.updated) == (1, ["A, skill 1"])
+
+
+def test_a_less_similar_text_needs_a_third_source():
+    old, new = "Strikes the weakest foe with a heavy lance for 1 turn.", (
+        "Strikes the weakest foe with a heavy lance and heals.")
+    assert refresh({("A", 1): old}, [new], {})[0] == {}
+    assert refresh({("A", 1): old}, [new], {("A", 1): [new]})[0] == {("A", 1): new}
+
+
+def test_texts_that_only_differ_in_small_words_are_left_alone():
+    assert says_the_same(words("Attacks an enemy by 35%."), words("Attack the enemy by {{x}}."))
+    assert not says_the_same(words("Attacks by 35%."), words("Attacks by 40%."))
+    assert not says_the_same(words("Attacks."), words("Attacks twice."))
+
+
+def test_a_match_that_is_not_certain_changes_nothing():
+    rival = NEW.replace("all allies", "a random ally")  # two candidates, equally close
+    changes, report = refresh({("A", 1): OLD}, [NEW, rival], {})
+    assert changes == {} and report.unsettled == ["A, skill 1"]
+    # A third source says the newer text belongs to someone else.
+    witnesses = {("A", 1): [OLD], ("Z", 1): [NEW.replace("{{variable}}", "35%")]}
+    changes, report = refresh({("A", 1): OLD, ("Z", 1): OTHER}, [NEW], witnesses)
+    assert changes == {} and "A, skill 1" in report.unsettled
+    changes, report = refresh({("A", 1): OTHER}, [NEW], {})
+    assert changes == {} and report.single == ["A, skill 1"]
+
+
+def test_a_number_is_never_guessed():
+    assert fill_holes("Hits by {{variable}}.", "Hits by 5%.") == "Hits by 5%."
+    assert fill_holes("Hits by {{variable}} and {{variable}}.", "Hits by 5%.") is None
+    assert fill_holes("Hits. Heals by {{variable}}.", "Hits.") is None
+
+
+def test_effects_are_recognised_in_the_games_own_phrases():
+    finder = EffectFinder(["Increase Attack", "Increase Attack (Greater)", "Dispel", "Cleanse",
+                           "Stun", "Immortal", "Healing", "Speed", "Target"])
+    assert finder.find("Grants increased Attack (Greater) to the caster.") == [
+        "Increase Attack (Greater)"]
+    assert finder.find("Dispels all debuffs from the caster and stuns the target.") == [
+        "Cleanse", "Stun"]
+    assert finder.find("Dispels one buff, grants immortality and recovers Health.") == [
+        "Dispel", "Healing", "Immortal"]
+    assert finder.find("Damage increases with the caster's Speed.") == []
+
+
+def test_newer_texts_reach_every_hero_the_same_way(fetcher, web):
+    web["skills.json"] = web.pop("public/data/skills.json")
+    web["skills.json"]["heroes"]["c1901"][0]["description"] = OLD
+    web["skills.json"]["heroes"]["c4902"] = [skill("One"), skill("Two"), skill("Three")]
+    web["skills.json"]["heroes"]["c4902"][1]["description"] = OLD  # shared by both heroes
+    web["batch_skills_02.json"] = {NEW: "x"}
+    heroes, *_ = collect(fetcher)
+    for name, slot in (("Testa", 0), ("Better Thing", 1)):
+        changed = heroes[name]["skills"][slot]
+        assert "all allies" in changed["description"] and "35%" in changed["description"]
+        assert changed["source"] == "epicsevenbuilds"
+        assert any("out of date" in note for note in heroes[name]["notes"])
+
+
+def test_missing_skill_names_come_from_the_guide(fetcher, web):
+    web["public/data/skills.json"]["heroes"]["c1901"][0]["name"] = ""
+    web["2026-05-28/hero/c1901.json"] = {"skills": ["First", "Second", "Third"]}
+    heroes, *_ = collect(fetcher)
+    assert [s["name"] for s in heroes["Testa"]["skills"]] == ["First", "Wait", "Big"]
+
+
+def test_specialty_bonuses_are_separated_from_the_skill():
+    skills = [{"name": "Light Step", "description": "Attacks the enemy."}]
+    text = "Attacks the enemy. When using Light Step, heals by 5%."
+    assert specialty_bonuses(skills, {1: text}) == ["Skill 1: When using Light Step, heals by 5%."]
+    assert specialty_bonuses(skills, {1: "Attacks the enemy."}) == []
 
 
 # Small rules

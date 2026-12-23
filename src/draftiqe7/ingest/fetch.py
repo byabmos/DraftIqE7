@@ -18,7 +18,7 @@ class FetchError(RuntimeError):
 
 
 class Missing(FetchError):
-    """The server answered that it has no such file."""
+    """There is no such file, or, when offline, none was fetched before."""
 
 
 def _download(url: str) -> bytes:
@@ -52,7 +52,7 @@ class Fetcher:
         if (self._offline or reuse) and path.exists():
             return path.read_bytes()
         if self._offline:
-            raise FetchError(f"Not in the cache: {url}")
+            raise Missing(f"Not in the cache: {url}")
         content = self._with_retries(url)
         self._cache.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".part")

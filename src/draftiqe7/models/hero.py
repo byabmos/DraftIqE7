@@ -15,7 +15,8 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+READABLE_VERSIONS = (3, SCHEMA_VERSION)  # an update must not lose installed data
 # "none" is what the app holds before any data is installed; no file may claim it.
 SAMPLE, VERIFIED, NONE = "sample", "verified", "none"
 SAMPLE_PREFIX = "sample:"
@@ -70,8 +71,9 @@ class Skill:
     passive: bool | None = None  # None means unknown
     enhancements: tuple[str | None, ...] | None = None  # by level; None means unknown
     effects: tuple[str, ...] | None = None  # IDs of buffs, debuffs and mechanics
-    cooldown: int | None = None  # turns, before enhancements; None means none or unknown
+    cooldown: int | None = None  # turns, before enhancements; 0 means none, None unknown
     soulburn: str | None = None
+    source: str | None = None  # only if not the source of the hero's other skills
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,7 @@ class Hero:
     icon: Portrait | None = None  # small square picture
     changes: tuple[date, ...] | None = None  # known balance changes; None means unknown
     provenance: tuple[tuple[str, str], ...] = ()  # field and the source it came from
+    skill_tree: tuple[str, ...] | None = None  # specialty change bonuses; None means unknown
     notes: tuple[str, ...] = ()  # disagreements between sources, and limits
 
 
@@ -364,7 +367,8 @@ def _skills(raw: object, who: str) -> tuple[Skill, ...] | None:
     for item in _list(raw, f"Skills of {who}"):
         entry = _object(
             item, f"A skill of {who}", {"slot", "name"},
-            {"description", "passive", "enhancements", "effects", "cooldown", "soulburn"},
+            {"description", "passive", "enhancements", "effects", "cooldown", "soulburn",
+             "source"},
         )
         passive = entry.get("passive")
         if passive is not None and type(passive) is not bool:
@@ -376,8 +380,10 @@ def _skills(raw: object, who: str) -> tuple[Skill, ...] | None:
             passive,
             _texts_with_gaps(entry.get("enhancements"), f"Skill enhancements of {who}"),
             _texts(entry.get("effects"), f"Skill effects of {who}"),
-            _maybe_number(entry.get("cooldown"), f"A cooldown of {who}"),
+            0 if entry.get("cooldown") == 0 and entry["cooldown"] is not False else _maybe_number(
+                entry.get("cooldown"), f"A cooldown of {who}"),
             _maybe_text(entry.get("soulburn"), f"A soulburn effect of {who}"),
+            _maybe_name(entry.get("source"), f"A skill source of {who}"),
         ))
     _unique([skill.slot for skill in skills], f"skill slot of {who}")
     return tuple(sorted(skills, key=lambda skill: skill.slot))
@@ -416,7 +422,7 @@ def _hero(raw: object) -> Hero:
     entry = _object(
         raw, "A hero", {"id", "name", "element", "hero_class", "source"},
         {"skills", "awakenings", "portrait", "version_of", "stats", "imprints", "rarity",
-         "zodiac", "released", "icon", "changes", "provenance", "notes"},
+         "zodiac", "released", "icon", "changes", "provenance", "notes", "skill_tree"},
     )
     hero_id = _identifier(entry["id"], "Hero ID")
     changes = entry.get("changes")
@@ -445,6 +451,7 @@ def _hero(raw: object) -> Hero:
         provenance=tuple(
             (_name(field, "A field name"), _name(source, f"Provenance of {hero_id}"))
             for field, source in provenance.items()),
+        skill_tree=_texts(entry.get("skill_tree"), f"Skill tree of {hero_id}"),
         notes=_texts(entry.get("notes"), f"Notes of {hero_id}") or (),
     )
 
@@ -466,7 +473,8 @@ def _require_sample_labels(catalog: HeroCatalog) -> None:
         for skill in hero.skills or ():
             labels += [skill.name, skill.description, skill.soulburn, *(skill.enhancements or ())]
         labels += [awakening.effect for awakening in hero.awakenings or ()]
-        labels += [*(hero.imprints or ()), *(name for name, _ in hero.stats or ()), hero.zodiac]
+        labels += [*(hero.imprints or ()), *(hero.skill_tree or ()), hero.zodiac,
+                   *(name for name, _ in hero.stats or ())]
     labels += [effect.description for effect in catalog.effects or ()]
     labels += [artifact.effect for artifact in catalog.artifacts or ()]
     for item in catalog.exclusive_equipment or ():
@@ -489,7 +497,9 @@ def _check_references(catalog: HeroCatalog) -> None:
             hero.version_of == hero.id or originals.get(hero.version_of, "") is not None
         ):
             raise CatalogError(f"{hero.id} must be a version of a listed original hero")
-        if not sources.issuperset(source for _, source in hero.provenance):
+        named = [source for _, source in hero.provenance]
+        named += [skill.source for skill in hero.skills or () if skill.source]
+        if not sources.issuperset(named):
             raise CatalogError(f"{hero.id} names a source that is not listed")
         for skill in hero.skills or ():
             if not effects.issuperset(skill.effects or ()):
@@ -512,7 +522,7 @@ def parse_catalog(raw: object, approved: frozenset[str] = APPROVED_SOURCES) -> H
     version = raw.get("schema_version")
     if type(version) is int and version > SCHEMA_VERSION:
         raise CatalogError("This hero data needs a newer version of the app")
-    if type(version) is not int or version != SCHEMA_VERSION:
+    if type(version) is not int or version not in READABLE_VERSIONS:
         raise CatalogError("Unsupported hero data format")
     data = _object(
         raw, "Hero data",

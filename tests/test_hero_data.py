@@ -62,7 +62,7 @@ def test_unknown_is_not_the_same_as_none():
     [
         [],
         dataset(schema_version=2),
-        dataset(schema_version="3"),
+        dataset(schema_version="4"),
         dataset(dataset_kind="guess"),
         dataset(updated="yesterday"),
         dataset(updated=None),
@@ -122,7 +122,10 @@ def test_unknown_is_not_the_same_as_none():
         dataset(hero(zodiac="Aries")),
         dataset(hero(provenance={"skills": "elsewhere"})),
         dataset(hero(provenance=["skills"])),
-        dataset(hero(skills=[{**SKILL, "cooldown": 0}])),
+        dataset(hero(skills=[{**SKILL, "cooldown": -1}])),
+        dataset(hero(skills=[{**SKILL, "cooldown": False}])),
+        dataset(hero(skills=[{**SKILL, "source": "elsewhere"}])),
+        dataset(hero(skill_tree=["More damage"])),
         dataset(hero(skills=[{**SKILL, "soulburn": "More damage"}])),
         dataset(hero(portrait=PORTRAIT, icon=PORTRAIT)),
         dataset(dataset_kind="none"),
@@ -142,7 +145,7 @@ def test_bad_data_is_refused(raw):
 
 def test_data_from_a_newer_app_says_so():
     with pytest.raises(CatalogError, match="newer version"):
-        parse_catalog(dataset(schema_version=4))
+        parse_catalog(dataset(schema_version=5))
 
 
 def test_data_from_a_source_that_is_not_approved_is_refused():
@@ -241,6 +244,11 @@ def test_descriptions_keep_their_lines_and_skills_are_put_in_order():
     loaded = parse_catalog(dataset(hero(skills=skills))).heroes[0].skills
     assert [skill.slot for skill in loaded] == [1, 2]
     assert loaded[0].description == "Sample one.\nTwo."
+
+
+def test_data_installed_by_the_last_version_still_opens():
+    """Format 3 was in use before; an update of the app must not lose it."""
+    assert parse_catalog(dataset(hero(1), schema_version=3)).ids() == {"sample:1"}
 
 
 def test_a_new_element_needs_no_change_to_the_app():

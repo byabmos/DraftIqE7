@@ -19,7 +19,7 @@ and that public resources may be used for it. Therefore:
 | [Smilegate official game record](https://epic7.onstove.com/en/gg) | Which heroes and artifacts exist, class, element, rarity, all pictures | Public files; artwork is Smilegate's | 2026-12-12 list; site updates daily | **Used**, private |
 | [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | None found | 2026-12-11 | **Used**, private |
 | [e7meta](https://github.com/Joordy18/e7meta) (texts from [Epic7DB](https://epic7db.com/)) | Skills, enhancements, soulburn, effects, artifacts, equipment; RTA statistics (tested, not used yet) | None found; Epic7DB's robots.txt allows all | Skills 2026-11-11; RTA daily | **Used**, private |
-| [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, awakening table | MIT, (c) 2026 Takasss | 2026-12-18 | **Used** |
+| [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, awakening table, current skill texts | MIT, (c) 2026 Takasss; the texts themselves came from CeciliaBot's API | 2026-12-18 | **Used** |
 | [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes. Its texts came from CeciliaBot's API | MIT, (c) 2024 EXCOFFee | 2026-10-27 | **Used** |
 | [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, buff kinds | MIT, (c) 2025 Travis Ma | 2025-11-20 | **Used** |
 | [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, recent release dates. **Never its API**, which it forbids | None found | 2026-12-18 | **Used**, private |
@@ -62,7 +62,10 @@ differ once, by an apostrophe. Aether is an element, added in December 2026 with
 | Field | Known | Gaps |
 |---|---|---|
 | Name, class, element, rarity, zodiac, stats, awakenings, icon, portrait | 394 | |
-| Skill descriptions | 394 | 5 newest heroes have no skill names, cooldowns, soulburn or enhancements; Lisette and Renoa have no enhancements; Estelle's first skill has no name |
+| Skill descriptions | 394 | See the check below. The improved form a skill gets at awakening step 3 is not collected for any hero |
+| Skill names | 393 | Nil, until the publisher's guide lists it |
+| Cooldowns, soulburn, enhancements | 387 | The 5 newest heroes, Lisette and Renoa |
+| Skill tree bonuses | All 27 specialty changes | From November 2025 |
 | Imprints | 393 | Mei Lin |
 | Release dates | 368 | 26, mostly heroes from launch |
 | Exclusive equipment | 143 heroes | About 26 have only the stat. "None listed" does not prove a hero has none |
@@ -70,7 +73,25 @@ differ once, by an apostrophe. Aether is an element, added in December 2026 with
 
 24 disagreements remain, 18 about zodiac signs and 6 about release dates. One is
 settled by the publisher: Death Dealer Ray changed from Cancer to Scorpio on
-2026-11-19. Not collected: skill multipliers, and balance history before 2024-09.
+2026-11-19.
+
+**Skill texts.** Epic7DB's texts proved partly out of date, so all 1,182 were compared
+with a newer collection that has no hero names, by the same rules for every hero:
+
+| Result | Skills |
+|---|---|
+| Both agree | 680 |
+| Brought up to date | 232 |
+| Differ, but the match is not certain: kept, with a note to check in the game | 38 |
+| Only one source | 232 |
+
+A text is replaced only if each is the other's best match by a clear margin, it is very
+similar or a third source supports it, and that source does not point to another hero.
+Checked afterwards: none of the 224 updated texts that E7 Sidekick also covers is closer
+to another hero, and EXCOFF's October texts agree with the update in 20 of 21 cases.
+Numbers that rise with enhancement still come from the older text.
+
+Not collected: skill multipliers, and balance history before 2024-09.
 
 ## Earlier notes per source
 

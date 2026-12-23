@@ -40,7 +40,10 @@ Copy the ZIP and press **Import hero data** in the app there. Keep it private.
    EpicSevenBuilds, EXCOFF, Sidekick, CeciliaBot, Meowtoko.
 4. Every hero records which source each field came from. Disagreements are kept as
    notes and shown in hero details.
-5. Texts older than a known balance patch get a note with the publisher's new text.
+5. Every skill text is compared with a newer collection and updated where the match is
+   certain; doubtful cases are kept and noted. Effects are recognised in the texts.
+   Rules and results: [data_sources.md](data_sources.md).
+6. Texts older than a known balance patch get a note with the publisher's new text.
 
 Awakening bonuses are worked out from class and zodiac sign. Checked against
 published stats, 359 of 394 heroes match exactly and the other 35 only exceed it.

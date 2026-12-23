@@ -5,7 +5,7 @@ import sqlite3
 from datetime import date
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -26,7 +26,7 @@ from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
-from draftiqe7.ui.hero_dialog import HeroDialog
+from draftiqe7.ui.hero_panel import HeroPanel
 from draftiqe7.ui.saving import save
 from draftiqe7.ui.theme import COLOURS
 
@@ -171,7 +171,8 @@ class RosterPage(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
 
@@ -186,8 +187,16 @@ class RosterPage(QWidget):
         self.unavailable: dict[str, QCheckBox] = _RowControls(self._build_controls)
         self.speed: dict[str, QSpinBox] = _RowControls(self._build_controls)
         self.table.verticalScrollBar().valueChanged.connect(self._build_visible)
-        # Double-click, or Enter on the keyboard.
-        self.table.cellActivated.connect(self._show_details)
+        self.panel = HeroPanel(catalog)
+        self.panel.hide()
+        self.panel.closed.connect(self.close_details)
+        # A click or Enter opens the panel. While it is open it follows the arrow keys.
+        self.table.currentCellChanged.connect(self._follow_row)
+        self.table.cellClicked.connect(self._show_row)
+        self.table.cellActivated.connect(self._show_row)
+        escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        escape.activated.connect(self.close_details)
         self.table.viewport().installEventFilter(self)
         for row, hero in enumerate(catalog.heroes):
             self._build_row(row, hero)
@@ -203,7 +212,11 @@ class RosterPage(QWidget):
         layout.setContentsMargins(20, 18, 20, 14)
         layout.setSpacing(12)
         layout.addLayout(filters)
-        layout.addWidget(self.table)
+        body = QHBoxLayout()
+        body.setSpacing(12)
+        body.addWidget(self.table, 1)
+        body.addWidget(self.panel)
+        layout.addLayout(body, 1)
         layout.addWidget(self.summary)
         layout.addWidget(self.credit)
         if self.missing_portraits:
@@ -225,10 +238,11 @@ class RosterPage(QWidget):
             picture = QPixmap.fromImage(image.scaled(
                 2 * PORTRAIT_SIZE, 2 * PORTRAIT_SIZE,
                 Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        self.table.item(row, NAME).setIcon(QIcon(picture))
+        icon = QIcon(picture)
+        icon.addPixmap(picture, QIcon.Mode.Selected)  # Qt would tint a selected picture
+        self.table.item(row, NAME).setIcon(icon)
         self.table.item(row, NAME).setToolTip(
-            (f"{hero.name} (no portrait)" if image is None else hero.name)
-            + "\nDouble-click for details")
+            f"{hero.name} (no portrait)" if image is None else hero.name)
 
     def _build_controls(self, hero_id: str) -> None:
         row = self._rows[hero_id]
@@ -286,14 +300,29 @@ class RosterPage(QWidget):
             self._build_visible()
         return super().eventFilter(watched, event)
 
-    def details(self, hero_id: str) -> HeroDialog:
+    def show_hero(self, hero_id: str) -> None:
+        """Show a hero in the panel beside the list."""
         hero = self._catalog.heroes[self._rows[hero_id]]
-        return HeroDialog(hero, self._catalog, self._portraits.load(hero), self)
+        if self.panel.hero_id != hero_id:
+            self.panel.show_hero(hero, self._portraits.load(hero))
+        self._open_panel(True)
 
-    def _show_details(self, row: int) -> None:
-        dialog = self.details(self._catalog.heroes[row].id)
-        dialog.exec()
-        dialog.deleteLater()  # otherwise every one opened would be kept
+    def close_details(self) -> None:
+        self._open_panel(False)
+        self.table.setFocus()
+
+    def _open_panel(self, shown: bool) -> None:
+        self.panel.setVisible(shown)
+        for column in (ELEMENT, HERO_CLASS):  # the panel says these; the list needs the room
+            self.table.setColumnHidden(column, shown)
+
+    def _follow_row(self, row: int, *_) -> None:
+        if not self.panel.isHidden():
+            self._show_row(row)
+
+    def _show_row(self, row: int, *_) -> None:
+        if row >= 0:
+            self.show_hero(self._catalog.heroes[row].id)
 
     def load(self, profile_id: int):
         """Read everything this screen shows for a profile."""

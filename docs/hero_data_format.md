@@ -1,4 +1,4 @@
-# Hero data format (version 3)
+# Hero data format (version 4)
 
 One UTF-8 JSON file holding **hero facts only**. Statistics, draft rules and
 strategy are separate layers and do not belong in it.
@@ -22,7 +22,7 @@ Fields marked * are required. Unknown fields are refused.
 
 | Field | Meaning |
 |---|---|
-| `schema_version`* | `3` |
+| `schema_version`* | `4`; files of version 3 still open |
 | `dataset_kind`* | `sample` or `verified` |
 | `data_version`* | Release label, shown in the app and in problem reports |
 | `updated`* | Date of the data, `YYYY-MM-DD` |
@@ -44,11 +44,12 @@ heroes need no change to the app.
 | `element`*, `hero_class`* | A listed value, or `null` for unknown |
 | `source`* | ID of the source of this entry |
 | `version_of` | ID of the original hero, for an alternate version |
-| `skills` | List of `slot`*, `name`* (or `null`), `description`, `cooldown` (turns), `soulburn`, `passive`, `enhancements` (text per level), `effects` (IDs). Missing or `null` means unknown; `[]` means none |
+| `skills` | List of `slot`*, `name`* (or `null`), `description`, `cooldown` (turns, `0` for none), `soulburn`, `source` (if not that of the other skills), `passive`, `enhancements` (text per level), `effects` (IDs). Missing or `null` means unknown; `[]` means none |
 | `stats` | Object of stat name and number |
 | `imprints` | List of texts |
 | `awakenings` | List of `rank`*, `effect`. Same rule |
 | `rarity`, `zodiac`, `released` | Stars, sign, date |
+| `skill_tree` | Specialty change bonuses |
 | `changes` | Dates of known balance changes |
 | `provenance` | Object of field name and source ID |
 | `notes` | Disagreements between sources and other limits |

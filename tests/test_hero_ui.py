@@ -6,7 +6,7 @@ import time
 from datetime import date
 
 import pytest
-from PySide6.QtCore import QBuffer, QByteArray, QCoreApplication, QEvent, QIODevice, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -17,7 +17,7 @@ from draftiqe7.diagnostics import Report
 from draftiqe7.models.hero import load_hero_database, parse_catalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Playstyle, Readiness
-from draftiqe7.ui.hero_dialog import HeroDialog
+from draftiqe7.ui.hero_panel import enhancements, trimmed
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.roster_page import NAME, _age
 from hero_datasets import SAMPLE_FILE, add_image, dataset, hero, install
@@ -175,22 +175,54 @@ def test_refused_data_is_explained_and_nothing_is_lost(tmp_path, start):
 
 def test_problem_reports_name_the_hero_data_version(tmp_path):
     report = Report(tmp_path, parse_catalog(dataset()))
-    assert "sample test-1, format 3, 1 heroes" in report.files("")["report.txt"]
+    assert "sample test-1, format 4, 1 heroes" in report.files("")["report.txt"]
+
+
+def shown(page, hero_id):
+    page.show_hero(hero_id)
+    return page.panel.text()
 
 
 def test_details_show_known_facts_and_admit_unknown_ones(start):
     page = start().roster_page
-    text = page.details("sample:1").text.toPlainText()
-    for wanted in ("Sample Skill 1", "(passive)", "+1: Sample enhancement 1", "Sample Buff",
-                   "Sample awakening effect 1", "Sample Stat 1: 100", "Sample option 1"):
-        assert wanted in text
-    assert "Alternate version of Sample Hero A" in page.details("sample:2").text.toPlainText()
-    assert "Awakenings\nUnknown" in page.details("sample:3").text.toPlainText()
+    text = shown(page, "sample:1")
+    for wanted in ("Sample Skill 1", "Passive", "+1: Sample enhancement 1", "Sample Buff",
+                   "Sample awakening effect 1", "Sample Stat 1", "Sample option 1",
+                   "Cooldown 4 turns", "Cooldown unknown", "Sample soulburn effect",
+                   "Sample Zodiac 1", "2026-01-01", "2026-02-01", "Sample imprint 1"):
+        assert wanted in text, wanted
+    assert "Version of Sample Hero A" in shown(page, "sample:2")
+    text = shown(page, "sample:3")
+    assert "Awakenings\nUnknown" in text and "Unknown rarity" in text
+
+
+def test_no_cooldown_is_not_an_unknown_cooldown(tmp_path, start):
+    skill = {"slot": 1, "name": "Sample Skill", "passive": False}
+    install(tmp_path, dataset(hero(1, skills=[{**skill, "cooldown": 0}]), hero(2, skills=[skill])))
+    page = start().roster_page
+    assert "No cooldown" in shown(page, "sample:1")
+    assert "Cooldown unknown" in shown(page, "sample:2")
+
+
+def test_equal_enhancements_are_joined():
+    assert enhancements(("a", "a", "b", None)) == "+1 to +2: a<br>+3: b<br>+4: Unknown"
+
+
+def test_where_a_newer_skill_text_came_from_is_shown(tmp_path, start):
+    skill = {"slot": 2, "name": "Sample Skill", "source": "other"}
+    sources = [{"id": "sample", "name": "Test data", "attribution": "Made for tests."},
+               {"id": "other", "name": "Newer texts", "attribution": "Made too."}]
+    install(tmp_path, dataset(hero(1, skills=[skill], notes=["Sample note"]), sources=sources))
+    text = shown(start().roster_page, "sample:1")
+    assert "Newer texts: text of skill 2" in text and "Sample note" in text
 
 
 def test_text_from_a_data_file_is_never_treated_as_markup(tmp_path, start):
     install(tmp_path, dataset(hero(name="Sample <img src=x> <b>bold</b>")))
-    text = start().roster_page.details("sample:1").text.toPlainText()
+    page = start().roster_page
+    page.show_hero("sample:1")
+    text = page.panel.name.text()
+    assert page.panel.name.textFormat() == Qt.TextFormat.PlainText
     assert "Sample <img src=x> <b>bold</b>" in text
 
 
@@ -245,32 +277,84 @@ def test_sample_data_is_labelled_wherever_it_appears(tmp_path, start):
     install(tmp_path, data)
     page = start().roster_page
     assert page.credit.text().startswith("Invented sample data")
-    assert "not Epic Seven data" in page.details("sample:1").text.toPlainText()
+    assert "not Epic Seven data" in shown(page, "sample:1")
 
 
-def test_details_open_once_by_mouse_or_keyboard(start, monkeypatch):
-    opened = []
-    monkeypatch.setattr(HeroDialog, "exec", lambda self: opened.append(self.windowTitle()))
+def test_details_open_in_the_window_by_mouse_or_keyboard(start):
     window = start()
     window.show()
-    table = window.roster_page.table
+    page = window.roster_page
+    table, panel = page.table, page.panel
+    window.activateWindow()
+    assert QTest.qWaitForWindowActive(window)
+    assert not panel.isVisible()
+    windows = len(visible_windows())
     point = table.visualItemRect(table.item(1, NAME)).center()
     QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=point)
-    assert opened == []
-    QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=point)
-    assert opened == ["Sample Hero B"]
-    table.setCurrentCell(2, NAME)
+    assert panel.isVisible() and panel.name.text() == "Sample Hero B"
+    QTest.keyClick(table, Qt.Key.Key_Down)
+    assert panel.name.text() == "Sample Hero C"
+    assert len(visible_windows()) == windows  # nothing popped up
+    QTest.keyClick(table, Qt.Key.Key_Escape)
+    assert not panel.isVisible()
+    QTest.keyClick(table, Qt.Key.Key_Down)
+    assert not panel.isVisible()  # closed stays closed while moving through the list
+    QTest.keyClick(table, Qt.Key.Key_Up)
     QTest.keyClick(table, Qt.Key.Key_Return)
-    assert opened == ["Sample Hero B", "Sample Hero C"]
+    assert panel.isVisible() and panel.name.text() == "Sample Hero C"
+    panel.close_button.click()
+    assert not panel.isVisible()
+    QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=table.visualItemRect(
+        table.item(2, NAME)).center())  # the same hero again
+    assert panel.isVisible()
 
 
-def test_closed_details_are_not_kept_in_memory(start, monkeypatch):
-    monkeypatch.setattr(HeroDialog, "exec", lambda self: 0)
-    page = start().roster_page
-    for _ in range(3):
-        page._show_details(0)
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    assert page.findChildren(HeroDialog) == []
+def visible_windows():
+    return [widget for widget in QApplication.topLevelWidgets() if widget.isVisible()]
+
+
+def test_the_panel_has_one_shape_for_every_hero_and_keeps_the_tab(tmp_path, start):
+    picture = add_image(tmp_path, "p.png", png("red"))
+    long = "Sample " + "Very Long Name " * 4
+    heroes = [hero(1), hero(2, name=long, portrait=picture, rarity=5, zodiac="Sample Sign",
+                            version_of="sample:1", notes=["Sample note"] * 9,
+                            skills=[{"slot": n, "name": "Sample Skill",
+                                     "description": "Sample " * 300} for n in (1, 2, 3)])]
+    install(tmp_path, dataset(*heroes))
+    window = start()
+    window.show()
+    panel = window.roster_page.panel
+    panel.tabs.setCurrentIndex(1)
+    shapes = set()
+    for entry in heroes * 2:
+        window.roster_page.show_hero(entry["id"])
+        QApplication.processEvents()
+        shapes.add((panel.geometry().getRect(), panel.tabs.geometry().getRect(),
+                    window.size().toTuple()))
+        assert panel.tabs.currentIndex() == 1
+    assert len(shapes) == 1
+
+
+def test_opening_details_changes_no_saved_choice(start):
+    window = start()
+    pick(window.roster_page.readiness["sample:1"], Readiness.READY.value)
+    before = window.roster_page.load(window.current_profile_id())
+    for hero_id in ("sample:1", "sample:2"):
+        window.roster_page.show_hero(hero_id)
+    window.roster_page.close_details()
+    assert window.roster_page.load(window.current_profile_id()) == before
+
+
+def test_empty_edges_of_a_portrait_are_trimmed():
+    image = QImage(400, 400, QImage.Format.Format_ARGB32)
+    image.fill(Qt.GlobalColor.transparent)
+    assert trimmed(image).size() == image.size()
+    for x in range(100, 200):
+        for y in range(150, 300):
+            image.setPixelColor(x, y, QColor("red"))
+    small = trimmed(image)
+    assert 100 <= small.width() <= 110 and 150 <= small.height() <= 160
+    assert small.pixelColor(50, 75) == QColor("red")
 
 
 def test_tab_moves_down_the_rows_even_when_built_out_of_order(tmp_path, start):

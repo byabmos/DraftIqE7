@@ -1,0 +1,297 @@
+"""The hero details beside the roster: one layout, filled the same way for every hero."""
+
+from html import escape
+from itertools import groupby
+
+from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtGui import QBitmap, QImage, QPixmap, QRegion
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTabWidget,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+from draftiqe7.models.hero import Hero, HeroCatalog, Skill
+from draftiqe7.ui.theme import COLOURS
+
+UNKNOWN = "Unknown"
+WIDTH = 400
+THUMB_WIDTH, THUMB_HEIGHT = 92, 138  # also the height of the heading, for every hero
+
+
+def _html(text: str | None) -> str:
+    """Text from the data file, never treated as markup, with its lines kept."""
+    return escape(text or UNKNOWN).replace("\n", "<br>")
+
+
+def _items(values) -> str:
+    """None is unknown; an empty list means the data lists none."""
+    if values is None:
+        return f"<p>{UNKNOWN}</p>"
+    if not values:
+        return "<p>None listed</p>"
+    return "".join(f"<p style='margin:2px 0'>{value}</p>" for value in values)
+
+
+def _muted(text: str) -> str:
+    return f"<span style='color:{COLOURS['muted']}'>{text}</span>"
+
+
+def _title(text: str) -> str:
+    return f"<h4 style='color:{COLOURS['accent']}; margin:14px 0 4px 0'>{text}</h4>"
+
+
+def enhancements(steps: tuple[str | None, ...]) -> str:
+    """Equal steps in a row are joined: "+1 to +3: +5% damage dealt"."""
+    parts, level = [], 1
+    for text, run in groupby(steps):
+        last = level + len(list(run)) - 1
+        levels = f"+{level}" if last == level else f"+{level} to +{last}"
+        parts.append(f"{levels}: {_html(text)}")
+        level = last + 1
+    return "<br>".join(parts)
+
+
+class Description:
+    """Everything known about one hero as simple HTML, one part per tab."""
+
+    def __init__(self, hero: Hero, catalog: HeroCatalog) -> None:
+        self._hero = hero
+        self._catalog = catalog
+        self._effects = {effect.id: effect for effect in catalog.effects or ()}
+        self._names = {entry.id: entry.name for entry in catalog.heroes}
+
+    def facts(self) -> str:
+        hero = self._hero
+        lines = [
+            f"{escape(hero.element or 'Unknown element')} &middot; "
+            f"{escape(hero.hero_class or 'Unknown class')}",
+            f"{'★' * hero.rarity if hero.rarity else 'Unknown rarity'} &middot; "
+            f"{escape(hero.zodiac or 'Unknown sign')}",
+            f"Released: {hero.released or UNKNOWN}",
+        ]
+        if hero.version_of:
+            lines.append(f"Version of {escape(self._names[hero.version_of])}")
+        if not self._catalog.data_ready:
+            lines.append("<b>Invented sample data, not Epic Seven data</b>")
+        elif hero.notes:
+            many = len(hero.notes)
+            lines.append(_muted(f"{many} note{'s' if many > 1 else ''} about this data: "
+                                "see About"))
+        return "<br>".join(lines)
+
+    def skills(self) -> str:
+        if not self._hero.skills:
+            return _items(self._hero.skills)
+        parts = [self._skill(skill) for skill in self._hero.skills]
+        if self._hero.skill_tree:
+            parts.append(_title("Skill tree bonuses")
+                         + _items([_html(text) for text in self._hero.skill_tree]))
+        used = dict.fromkeys(e for skill in self._hero.skills for e in skill.effects or ())
+        if used:
+            parts.append(_title("Effects explained") + _items([
+                f"<b>{escape(self._effects[e].name)}</b> "
+                f"{_muted(self._effects[e].kind)}: {_html(self._effects[e].description)}"
+                for e in used]))
+        return "".join(parts)
+
+    def _skill(self, skill: Skill) -> str:
+        if skill.passive:
+            turns = "Passive"
+        elif skill.cooldown is None:
+            turns = "Cooldown unknown"
+        else:
+            turns = f"Cooldown {skill.cooldown} turns" if skill.cooldown else "No cooldown"
+        if skill.passive is None:
+            turns += ", active or passive unknown"
+        rows = [
+            _title(f"{skill.slot}. {escape(skill.name or 'Name unknown')}"),
+            f"<p style='margin:0'>{_muted(turns)}</p>",
+            f"<p style='margin:4px 0'>{_html(skill.description)}</p>",
+        ]
+        if skill.soulburn:
+            rows.append(f"<p style='margin:4px 0'><b>Soulburn:</b> {_html(skill.soulburn)}</p>")
+        if skill.effects is None:
+            effects = UNKNOWN
+        else:
+            effects = ", ".join(escape(self._effects[e].name) for e in skill.effects)
+        rows.append(f"<p style='margin:4px 0'><b>Effects:</b> {effects or 'None listed'}</p>")
+        if skill.enhancements is None:
+            steps = UNKNOWN
+        else:
+            steps = enhancements(skill.enhancements) or "None listed"
+        rows.append(f"<p style='margin:4px 0'><b>Enhancements:</b><br>{steps}</p>")
+        return "".join(rows)
+
+    def build(self) -> str:
+        hero, catalog = self._hero, self._catalog
+        if hero.stats is None:
+            stats = _items(None)
+        else:
+            stats = "<table width='100%'>" + "".join(
+                f"<tr><td>{escape(name)}</td><td align='right'><b>{value:,}</b></td></tr>"
+                for name, value in hero.stats) + "</table>"
+        equipment = None
+        if catalog.exclusive_equipment is not None:
+            equipment = [
+                f"<b>{escape(item.name)}</b>"
+                f"{_items(item.options and [_html(option) for option in item.options])}"
+                for item in catalog.exclusive_equipment if item.hero == hero.id
+            ]
+        awakenings = hero.awakenings and [
+            f"{item.rank}: {_html(item.effect)}" for item in hero.awakenings]
+        imprints = hero.imprints and [_html(text) for text in hero.imprints]
+        return "".join((
+            _title("Stats at level 60, fully awakened"), stats,
+            _title("Exclusive equipment"), _items(equipment),
+            _title("Imprints"), _items(imprints), _title("Awakenings"), _items(awakenings),
+        ))
+
+    def about(self) -> str:
+        hero, catalog = self._hero, self._catalog
+        fields: dict[str, list[str]] = {}
+        for field, source in hero.provenance:
+            fields.setdefault(source, []).append(field.replace("_", " "))
+        for skill in hero.skills or ():
+            if skill.source:
+                fields.setdefault(skill.source, []).append(f"text of skill {skill.slot}")
+        sources = []
+        for source_id in fields or {hero.source: ["all"]}:
+            source = catalog.source(source_id)
+            dated = f", {source.version}" if source.version else ""
+            sources.append(f"<b>{escape(source.name + dated)}</b>: "
+                           f"{escape(', '.join(fields.get(source_id, ['all'])))}")
+        related = [entry.name for entry in catalog.heroes if entry.id != hero.id and (
+            entry.version_of == hero.id or entry.id == hero.version_of
+            or (hero.version_of and entry.version_of == hero.version_of))]
+        return "".join((
+            _title("Notes about this data"), _items([_html(note) for note in hero.notes]),
+            _title("Known balance changes"),
+            _items(hero.changes and [str(day) for day in reversed(hero.changes)]),
+            _title("Other versions"), _items([escape(name) for name in related]),
+            _title("Where it comes from"), _items(sources),
+            f"<p>{_muted(escape(catalog.source(hero.source).attribution))}</p>",
+        ))
+
+
+def trimmed(image: QImage) -> QImage:
+    """The picture without its empty, transparent edges. Only for showing it."""
+    if not image.hasAlphaChannel() or image.width() < 8 or image.height() < 8:
+        return image
+    step = max(1, image.width() // 128)  # a small copy is precise enough, and quick
+    small = image.scaled(image.width() // step, image.height() // step)
+    used = QRegion(QBitmap.fromImage(small.createAlphaMask())).boundingRect()
+    if used.isEmpty():
+        return image
+    return image.copy(QRect(used.x() * step, used.y() * step, (used.width() + 1) * step,
+                            (used.height() + 1) * step).intersected(image.rect()))
+
+
+class _Picture(QLabel):
+    """A portrait that always fits the space it has."""
+
+    def __init__(self) -> None:
+        super().__init__("No portrait", objectName="muted")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(1, 1)
+        self._image: QImage | None = None
+
+    def set_image(self, image: QImage | None) -> None:
+        self._image = image and trimmed(image)
+        self._draw()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._draw()
+
+    def _draw(self) -> None:
+        if self._image is None:
+            self.setText("No portrait")
+            return
+        ratio = self.devicePixelRatioF()  # sharp on scaled screens
+        picture = QPixmap.fromImage(self._image.scaled(
+            self.size() * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation))
+        picture.setDevicePixelRatio(ratio)
+        self.setPixmap(picture)
+
+
+class HeroPanel(QFrame):
+    """Stays in the window. Choosing another hero changes its content, never its shape."""
+
+    closed = Signal()
+
+    def __init__(self, catalog: HeroCatalog, parent=None) -> None:
+        super().__init__(parent, objectName="heroPanel")
+        self._catalog = catalog
+        self.hero_id: str | None = None
+        self.setFixedWidth(WIDTH)
+
+        self.name = QLabel(objectName="heroName")
+        self.name.setWordWrap(True)
+        self.name.setTextFormat(Qt.TextFormat.PlainText)
+        self.facts = QLabel()
+        self.facts.setWordWrap(True)
+        self.facts.setTextFormat(Qt.TextFormat.RichText)
+        self.close_button = QPushButton("×", objectName="closePanel")
+        self.close_button.setToolTip("Close (Esc)")
+        self.close_button.setFixedSize(28, 28)
+        self.close_button.setAccessibleName("Close hero details")
+        self.close_button.clicked.connect(self.closed)
+        self.thumb = _Picture()
+        self.thumb.setFixedSize(THUMB_WIDTH, THUMB_HEIGHT)
+
+        words = QVBoxLayout()
+        words.addWidget(self.name)
+        words.addWidget(self.facts)
+        words.addStretch()
+        heading = QWidget()
+        heading.setFixedHeight(THUMB_HEIGHT)
+        top = QHBoxLayout(heading)
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(12)
+        top.addWidget(self.thumb)
+        top.addLayout(words, 1)
+        top.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
+
+        self.tabs = QTabWidget(objectName="heroTabs")
+        self.pages: dict[str, QTextBrowser] = {}
+        for title in ("Skills", "Build", "About"):
+            page = QTextBrowser(objectName="heroText")
+            page.setOpenLinks(False)
+            page.setAccessibleName(f"Hero {title.lower()}")
+            self.pages[title] = page
+            self.tabs.addTab(page, title)
+        self.portrait = _Picture()
+        self.tabs.insertTab(2, self.portrait, "Portrait")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(6)
+        layout.addWidget(heading)
+        layout.addWidget(self.tabs, 1)
+
+    def show_hero(self, hero: Hero, portrait: QImage | None) -> None:
+        """Fill the panel. The tab in use stays, so heroes can be compared."""
+        self.hero_id = hero.id
+        text = Description(hero, self._catalog)
+        self.name.setText(hero.name)
+        self.facts.setText(text.facts())
+        for title, content in (
+            ("Skills", text.skills()), ("Build", text.build()), ("About", text.about())
+        ):
+            self.pages[title].setHtml(content)
+        for picture in (self.thumb, self.portrait):
+            picture.set_image(portrait)
+            picture.setAccessibleName(
+                f"Portrait of {hero.name}" if portrait else f"No portrait of {hero.name}")
+
+    def text(self) -> str:
+        """All the text in the panel, as the user can read it."""
+        return "\n".join([self.name.text(), self.facts.text(),
+                          *(page.toPlainText() for page in self.pages.values())])

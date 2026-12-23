@@ -53,6 +53,12 @@ QHeaderView::section {
     background: $surface; color: $muted; border: none; border-bottom: 2px solid $border;
     padding: 9px 10px; font-weight: 600;
 }
+QTableWidget::item:selected { background: $notice; color: $text; }
+QFrame#heroPanel { background: $window; border: 1px solid $notice_border; border-radius: 10px; }
+QLabel#heroName { color: $accent; font-size: 14pt; font-weight: 700; }
+QPushButton#closePanel { padding: 0; font-size: 13pt; }
+QTabWidget#heroTabs QTabBar::tab { padding: 8px 12px; }
+QTextBrowser#heroText { background: $surface; border: none; border-radius: 10px; padding: 6px; }
 QFrame#card { background: $surface; border: 1px solid $border; border-radius: 10px; }
 QFrame#card:hover { border-color: $secondary; }
 QFrame#card QCheckBox { font-weight: 600; }

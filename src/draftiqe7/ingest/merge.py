@@ -2,13 +2,16 @@
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
 from draftiqe7.ingest.adapters import SourceData, key
+from draftiqe7.ingest.texts import EffectFinder, TextReport, refresh
+from draftiqe7.models.hero import SCHEMA_VERSION
 
 NAMESPACE = "e7"
-FIELDS = ("zodiac", "stats", "awakenings", "skills", "imprints", "released")
+FIELDS = ("zodiac", "stats", "awakenings", "skills", "imprints", "released", "skill_tree")
 # Facts that several sources state, so that a disagreement means something.
 CHECKED = ("name", "element", "hero_class", "rarity", "zodiac", "released")
 DERIVED = {
@@ -26,6 +29,8 @@ class Report:
     unmatched: dict[str, list[str]] = field(default_factory=dict)
     repeated: list[str] = field(default_factory=list)  # possible duplicate heroes
     missing: dict[str, list[str]] = field(default_factory=dict)  # field: hero names
+    skill_texts: TextReport = field(default_factory=TextReport)
+    gaps_in_skills: dict[str, list[str]] = field(default_factory=dict)
 
 
 def hero_id(code: str) -> str:
@@ -63,8 +68,28 @@ def originals(roster: dict[str, dict]) -> dict[str, str]:
     return found
 
 
+def specialty_bonuses(skills: list[dict], other: dict[int, str]) -> list[str]:
+    """Skill tree bonuses, where a source runs them into the skill texts.
+
+    They are the sentences that name one of the hero's own skills and that the
+    plain text of the skill does not have.
+    """
+    names = [key(skill["name"]) for skill in skills if skill.get("name")]
+    plain = key(" ".join(skill["description"] for skill in skills))
+    found = []
+    for slot, text in sorted(other.items()):
+        extra = [sentence for sentence in re.split(r"(?<=[.)])\s+", text)
+                 if any(name in key(sentence) for name in names) and key(sentence) not in plain]
+        if extra:
+            found.append(f"Skill {slot}: {' '.join(extra)}")
+    return found
+
+
 def merge(
-    official: SourceData, others: list[SourceData], today: date
+    official: SourceData,
+    others: list[SourceData],
+    today: date,
+    skill_names: Callable[[str], list[str] | None] = lambda code: None,
 ) -> tuple[dict, Report]:
     """The dataset, in the documented file format, and what is wrong with it."""
     report = Report(playable=len(official.heroes))
@@ -82,6 +107,8 @@ def merge(
         if counts[key(hero["name"])] > 1)
 
     effects = _effects(others)
+    finder = EffectFinder([item["name"] for item in effects.values()])
+    renewed = _renew(official, others, report)
     parents = originals(official.heroes)
     heroes = []
     for code, base in official.heroes.items():
@@ -116,21 +143,45 @@ def merge(
                            f"{said}, {_name(everyone, provenance[name])} says {hero[name]}."
                     notes.append(note)
                     report.disagreements.append(f"{base['name']}. {note}")
-        hero["skills"] = _skills(hero.get("skills"), effects)
+        if hero.get("skills"):
+            names = None
+            if not all(skill.get("name") for skill in hero["skills"]):
+                names = skill_names(code)
+            hero["skills"], more = _skills(
+                hero["skills"], effects, finder, names, renewed.get(code, {}))
+            notes += more
+            for gap in ("name", "cooldown", "enhancements", "passive"):
+                if any(skill.get(gap) is None for skill in hero["skills"]):
+                    if gap == "cooldown" and all(
+                            "cooldown" in skill or skill.get("passive")
+                            for skill in hero["skills"]):
+                        continue
+                    report.gaps_in_skills.setdefault(gap, []).append(base["name"])
         if code in parents:
             hero["version_of"] = hero_id(parents[code])
             provenance["version_of"] = DERIVED["id"]
+        if code.startswith("c4") and "skill_tree" not in hero:
+            for data in others:
+                tree = specialty_bonuses(hero.get("skills") or [], data.witnesses.get(code, {}))
+                if tree:
+                    hero["skill_tree"], provenance["skill_tree"] = tree, data.source["id"]
+                    break
+        unsettled = [label.rpartition(" ")[2] for label in report.skill_texts.unsettled
+                     if label.startswith(f"{base['name']} ({code}),")]
+        if unsettled:
+            notes.append(f"Skill {', '.join(unsettled)}: a newer collection may word this "
+                         "differently, but the match is not certain. Check it in the game.")
         hero["provenance"] = provenance
         hero["notes"] = notes
         for name in FIELDS:
-            if not hero.get(name):
+            if not hero.get(name) and (name != "skill_tree" or code.startswith("c4")):
                 report.missing.setdefault(name, []).append(base["name"])
         heroes.append({name: value for name, value in hero.items() if value is not None})
     heroes.sort(key=lambda hero: (key(hero["name"]), hero["id"]))
 
     sources = [*(data.source for data in everyone), DERIVED]
     dataset = {
-        "schema_version": 3, "dataset_kind": "verified",
+        "schema_version": SCHEMA_VERSION, "dataset_kind": "verified",
         "data_version": today.isoformat(), "updated": today.isoformat(),
         "notice": "Private household use only. Contains material belonging to Smilegate and "
                   "others; do not publish. See docs/data_sources.md.",
@@ -172,19 +223,60 @@ def _effects(others: list[SourceData]) -> dict[str, dict]:
     return found
 
 
-def _skills(skills: list[dict] | None, effects: dict[str, dict]) -> list[dict] | None:
-    if skills is None:
-        return None
-    ready = []
+def _renew(
+    official: SourceData, others: list[SourceData], report: Report
+) -> dict[str, dict[int, tuple[str, str]]]:
+    """By hero and slot: a more recent text and the source it comes from."""
+    newer = next((data for data in others if data.texts), None)
+    if newer is None:
+        return {}
+    skills, witnesses, codes = {}, {}, {}
+    for code, base in official.heroes.items():
+        owner = next((data for data in others if data.heroes.get(code, {}).get("skills")), None)
+        if owner is None:
+            continue
+        # Names repeat between heroes only by mistake; the code keeps them apart.
+        name = f"{base['name']} ({code})"
+        codes[name] = code
+        for skill in owner.heroes[code]["skills"]:
+            where = (name, skill["slot"])
+            skills[where] = skill["description"]
+            witnesses[where] = [
+                data.witnesses[code][skill["slot"]] for data in others
+                if data.witnesses.get(code, {}).get(skill["slot"])]
+    changes, report.skill_texts = refresh(skills, newer.texts, witnesses)
+    found: dict[str, dict[int, tuple[str, str]]] = {}
+    for (name, slot), text in changes.items():
+        found.setdefault(codes[name], {})[slot] = (text, newer.source["id"])
+    return found
+
+
+def _skills(
+    skills: list[dict],
+    effects: dict[str, dict],
+    finder: EffectFinder,
+    names: list[str] | None,
+    renewed: dict[int, tuple[str, str]],
+) -> tuple[list[dict], list[str]]:
+    ready, notes = [], []
     for skill in skills:
-        names = skill.get("effect_names")
+        slot = skill["slot"]
         entry = {name: value for name, value in skill.items()
                  if name != "effect_names" and value is not None}
-        entry.setdefault("name", None)
-        if names is not None:
-            entry["effects"] = [effects[key(name)]["id"] for name in names]
+        listed = skill.get("effect_names") or []
+        if slot in renewed:
+            entry["description"], entry["source"] = renewed[slot]
+            listed = []  # they belonged to the older text
+        entry["name"] = skill.get("name") or (names[slot - 1] if names else None)
+        mentioned = finder.find(entry["description"])
+        entry["effects"] = list(dict.fromkeys(
+            effects[key(name)]["id"] for name in (*listed, *mentioned)))
         ready.append(entry)
-    return ready
+    if renewed:
+        notes.append("Skill " + ", ".join(map(str, sorted(renewed))) + ": the text was out of "
+                     "date and comes from a newer collection. Cooldown, enhancements and "
+                     "numbers that enhancements change may still be older.")
+    return ready, notes
 
 
 def _artifacts(official: SourceData, others: list[SourceData]) -> list[dict]:

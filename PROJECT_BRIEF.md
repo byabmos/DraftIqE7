@@ -37,6 +37,11 @@ Learns from permitted match results and, with consent, the player's own. Local f
 explained, honest about small or old samples, reversible, and never swayed by one match.
 See [docs/learning.md](docs/learning.md).
 
+## Full vision
+Account and match history, rank-aware advice, gear importing and optimising, authentic game
+assets, Guild War, and all of them connected: [docs/product_vision.md](docs/product_vision.md).
+Planned, not built.
+
 ## Guild War
 A separate assistant follows the release (M14). It shares the roster, not RTA's rules or data.
 

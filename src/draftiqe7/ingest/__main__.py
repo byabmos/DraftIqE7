@@ -9,7 +9,7 @@ from pathlib import Path
 
 from draftiqe7.data_pack import make_pack, remove_unused_pictures
 from draftiqe7.ingest import images
-from draftiqe7.ingest.adapters import ADAPTERS, Names, smilegate
+from draftiqe7.ingest.adapters import ADAPTERS, Names, guide_names, smilegate
 from draftiqe7.ingest.fetch import Fetcher, FetchError
 from draftiqe7.ingest.merge import Report, merge
 from draftiqe7.models.hero import (
@@ -39,7 +39,7 @@ def collect(fetch: Fetcher, today: date, say=print) -> tuple[dict, Report]:
         except (FetchError, KeyError, ValueError, TypeError, AttributeError, IndexError) as error:
             # One source being down or changing its format must not stop the rest.
             say(f"SKIPPED {adapter.__name__}: {type(error).__name__}: {error}")
-    return merge(official, others, today)
+    return merge(official, others, today, lambda code: guide_names(fetch, code))
 
 
 def refuse_losses(new: HeroCatalog, old: HeroCatalog) -> None:
@@ -105,6 +105,10 @@ def main(arguments: list[str] | None = None) -> int:
         print(f"  {label}: {known} of {total}")
     print(f"  artifacts: {summary['artifacts']}, exclusive equipment: "
           f"{summary['exclusive_equipment']}, effects: {summary['effects']}")
+    texts = report.skill_texts
+    print(f"  skill texts: {texts.confirmed} confirmed by a second source, "
+          f"{len(texts.updated)} brought up to date, {len(texts.unsettled)} unsettled, "
+          f"{len(texts.single)} with one source only")
     print(f"  disagreements between sources: {len(report.disagreements)}")
     print(f"Full report: {path}")
     if options.pack:

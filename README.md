@@ -16,7 +16,8 @@ In place:
 - a validated [hero data format](docs/hero_data_format.md) with skills,
   awakenings, sources and portraits, and the data's version, date and credit
   shown on the roster screen
-- hero details: double-click a hero, or press Enter, to see everything known, with gaps marked unknown
+- hero details beside the list: click any hero, or press Enter, for skills, build,
+  portrait and sources in one fixed layout, with gaps marked unknown
 - a [learning foundation](docs/learning.md), tested on simulated matches only and
   not connected to the app
 - playstyle screen with plain-language explanations

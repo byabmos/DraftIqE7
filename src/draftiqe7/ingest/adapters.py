@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from draftiqe7.ingest.awakening import TABLE, VALUES
-from draftiqe7.ingest.fetch import Fetcher
+from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing
 
 _GITHUB = "https://raw.githubusercontent.com"
 _OFFICIAL = "https://static-pubcomm.onstove.com/gameRecord/epic7"
@@ -44,6 +44,8 @@ class SourceData:
     artifacts: dict[str, dict] = field(default_factory=dict)
     equipment: dict[str, dict] = field(default_factory=dict)  # by hero code
     effects: dict[str, dict] = field(default_factory=dict)  # by effect name
+    texts: list[str] = field(default_factory=list)  # current skill texts, no hero named
+    witnesses: dict[str, dict[int, str]] = field(default_factory=dict)  # skill texts by hero
     unmatched: list[str] = field(default_factory=list)  # names no official hero has
 
 
@@ -63,6 +65,7 @@ def clean(text: str) -> str | None:
     text = re.sub(r"\r\n?", "\n", text.replace("\u00a0", " "))
     text = "".join(char for char in text if char in "\n\t" or unicodedata.category(char) != "Cc")
     text = re.sub(r"\*\*|\+\+|--(?=\S)|(?<=\S)--", "", text)
+    text = re.sub(r"\{\{(?!variable).*?\}\}", "(value unknown)", text)  # a source's own slip
     return re.sub(r"[ \t]+", " ", text).strip() or None
 
 
@@ -193,7 +196,8 @@ def e7meta(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
                 "description": clean(skill["description"]),
                 "passive": turns == "Passive", "effect_names": list(dict.fromkeys(names)),
                 "enhancements": [clean(step["text"]) for step in skill["upgrades"]],
-                "cooldown": int(turns.split()[0]) if turns[:1].isdigit() else None,
+                "cooldown": int(turns.split()[0]) if turns[:1].isdigit() else (
+                    None if turns == "Passive" else 0),
                 "soulburn": clean(skill["soulburn"]) if skill.get("soulburn") else None,
             })
         data.heroes[code] = {"skills": found}
@@ -250,7 +254,34 @@ def epicsevenbuilds(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceDa
                 grades = ", ".join(f"{g} {amount(part['tipo'], v)}" for g, v in part["graus"])
                 texts.append(f"{name}: {STATS.get(part['tipo'], part['tipo'])} {grades}")
         data.heroes[ALIASES.get(code, code)] = {"imprints": texts}
+    data.texts = _current_texts(fetch)
     return data
+
+
+def _current_texts(fetch: Fetcher) -> list[str]:
+    """Current English skill texts, kept there as the originals of translations."""
+    found: dict[str, None] = {}
+    for number in range(1, 40):
+        try:
+            batch = fetch.json(f"{_GITHUB}/Takasss/EpicSevenBuilds/main/translations/"
+                               f"batch_skills_{number:02}.json")
+        except Missing:
+            if number > 1 and found:
+                break
+            continue
+        found.update(dict.fromkeys(text for text in map(clean, batch) if text))
+    return list(found)
+
+
+def guide_names(fetch: Fetcher, code: str) -> list[str] | None:
+    """A hero's three skill names, in order, from the publisher's guide."""
+    base = f"{_GITHUB}/Joordy18/e7meta/main/public/data"
+    try:
+        week = fetch.json(f"{base}/index.json")["periods"][0]
+        names = fetch.json(f"{base}/{week}/hero/{code}.json")["skills"]
+    except (FetchError, KeyError, IndexError):
+        return None
+    return names if len(names) == 3 and all(names) else None
 
 
 def excoff(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
@@ -269,6 +300,7 @@ def excoff(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
             "description": clean(skill["description"]), "cooldown": skill.get("cooldown"),
         } for slot, skill in (hero.get("skills") or {}).items() if skill.get("description")]
         if skills:
+            data.witnesses[hero["hero_code"]] = {s["slot"]: s["description"] for s in skills}
             data.heroes[hero["hero_code"]] = {
                 "skills": skills,
                 "note": "Skill values are shown fully enhanced; enhancements are unknown.",
@@ -295,6 +327,12 @@ def sidekick(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
             "rarity": int(hero["stars"]), "zodiac": hero["zodiac"],
             "released": day(hero["releasedOn"]), "changes": [],
         }
+        parts = [hero[f"skill{n}"].partition("Skill Tree:") for n in "123"]
+        data.witnesses[code] = {n: clean(text) or "" for n, (text, _, _) in enumerate(parts, 1)}
+        tree = [f"Skill {n}: {clean(extra)}" for n, (_, _, extra) in enumerate(parts, 1)
+                if clean(extra)]
+        if tree:
+            data.heroes[code]["skill_tree"] = tree
         options = [clean(text) for n in "123" for text in hero[f"skill{n}EE"]]
         if hero["statEE"] and options:
             stat, value = hero["statEE"].split(",")

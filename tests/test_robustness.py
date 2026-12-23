@@ -210,7 +210,7 @@ def test_sample_data_cannot_look_like_real_data(extra):
     hero = {"id": "sample:1", "name": "Sample Hero A", "element": None,
             "hero_class": None, "source": "sample", **extra}
     data = {
-        "schema_version": 3, "dataset_kind": "sample", "data_version": "1",
+        "schema_version": 4, "dataset_kind": "sample", "data_version": "1",
         "updated": "2026-01-01", "heroes": [hero],
         "elements": [e for e in [hero["element"]] if e],
         "classes": [c for c in [hero["hero_class"]] if c],
