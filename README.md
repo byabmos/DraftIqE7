@@ -16,7 +16,8 @@ In place:
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
-- a privacy filter for future problem reports (Report a Bug has no screen yet)
+- a privacy filter for future problem reports. Nothing in the app uses it yet
+  (Report a Bug has no screen), and it cannot recognise every private detail
 - a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
@@ -49,7 +50,9 @@ this folder elsewhere, so the source and EXE versions could see different data.
 
 Logs stay on your PC. They may contain file paths that include your Windows user
 name; review them before sharing. A privacy filter exists, but nothing applies it
-to the logs until Report a Bug (M4) is finished.
+to the logs until Report a Bug (M4) is finished. The filter works from patterns
+and known names, so always read a report before sharing it: it can miss, for
+example, an unlabelled password or your name in a custom folder.
 
 ## Packaging
 `build_windows.bat` runs the tests and builds with PyInstaller. The owner reports
