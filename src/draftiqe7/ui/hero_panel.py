@@ -3,13 +3,20 @@
 from html import escape
 from itertools import groupby
 
-from PySide6.QtCore import QRect, Qt, Signal
-from PySide6.QtGui import QBitmap, QImage, QPixmap, QRegion
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QBitmap,
+    QColor,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPixmap,
+    QRegion,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QTabWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -17,11 +24,15 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.models.hero import Hero, HeroCatalog, Skill
+from draftiqe7.ui.art import Artwork, cutout, element_colour, fade
+from draftiqe7.ui.controls import Button, NavBar, rounded
+from draftiqe7.ui.icons import icon
+from draftiqe7.ui.motion import NORMAL, Layers, mix, reveal
 from draftiqe7.ui.theme import COLOURS
 
 UNKNOWN = "Unknown"
 WIDTH = 400
-THUMB_WIDTH, THUMB_HEIGHT = 92, 138  # also the height of the heading, for every hero
+BANNER_HEIGHT, ART_WIDTH = 156, 210  # the same for every hero
 
 
 def _html(text: str | None) -> str:
@@ -221,6 +232,55 @@ class _Picture(QLabel):
         self.setPixmap(picture)
 
 
+class _Banner(QWidget):
+    """The heading: the hero's artwork dissolving into the panel behind the words."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedHeight(BANNER_HEIGHT)
+        self._artwork: Artwork | None = None
+        self._element: str | None = None
+        self._layers = Layers(self, ms=NORMAL + 60)
+        self._ratio = 0.0
+
+    def set_hero(self, hero: Hero, portrait: QImage | None) -> None:
+        self._artwork = portrait and Artwork(portrait, hero.id)
+        self._element = hero.element
+        self._draw(moving=self.isVisible())
+
+    def _draw(self, moving: bool) -> None:
+        self._ratio = self.devicePixelRatioF()
+        picture = QPixmap(self.size() * self._ratio)
+        picture.setDevicePixelRatio(self._ratio)
+        picture.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(self.rect())
+        painter.setClipPath(rounded(box, 8))
+        glow = QLinearGradient(box.topLeft(), box.topRight())
+        glow.setColorAt(0.2, QColor(COLOURS["raised"]))
+        glow.setColorAt(1, mix(QColor(COLOURS["raised"]), element_colour(self._element), 0.28))
+        painter.fillRect(box, glow)
+        if self._artwork is not None:
+            size = QSize(ART_WIDTH, self.height())
+            painter.drawPixmap(QPointF(box.right() - ART_WIDTH, 0), fade(
+                cutout(self._artwork, size, 0.42, self._ratio), towards_right=False))
+        painter.end()
+        self._layers.show(picture, moving)
+        self.update()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if not self._layers.empty:
+            self._draw(moving=False)
+
+    def paintEvent(self, _event) -> None:
+        if not self._layers.empty and self._ratio != self.devicePixelRatioF():
+            self._draw(moving=False)  # moved to a screen with other scaling
+        painter = QPainter(self)
+        self._layers.paint(painter)
+
+
 class HeroPanel(QFrame):
     """Stays in the window. Choosing another hero changes its content, never its shape."""
 
@@ -238,28 +298,29 @@ class HeroPanel(QFrame):
         self.facts = QLabel()
         self.facts.setWordWrap(True)
         self.facts.setTextFormat(Qt.TextFormat.RichText)
-        self.close_button = QPushButton("×", objectName="closePanel")
+        self.close_button = Button(icon("close"), "", objectName="tool")
         self.close_button.setToolTip("Close (Esc)")
         self.close_button.setFixedSize(28, 28)
         self.close_button.setAccessibleName("Close hero details")
         self.close_button.clicked.connect(self.closed)
-        self.thumb = _Picture()
-        self.thumb.setFixedSize(THUMB_WIDTH, THUMB_HEIGHT)
 
-        words = QVBoxLayout()
+        heading = QWidget()
+        heading.setFixedWidth(230)  # clear of the hero's face
+        words = QVBoxLayout(heading)
+        words.setContentsMargins(0, 0, 0, 0)
         words.addWidget(self.name)
         words.addWidget(self.facts)
         words.addStretch()
-        heading = QWidget()
-        heading.setFixedHeight(THUMB_HEIGHT)
-        top = QHBoxLayout(heading)
-        top.setContentsMargins(0, 0, 0, 0)
+        self.banner = _Banner()
+        top = QHBoxLayout(self.banner)
+        top.setContentsMargins(12, 8, 8, 6)
         top.setSpacing(12)
-        top.addWidget(self.thumb)
-        top.addLayout(words, 1)
+        top.addWidget(heading)
+        top.addStretch()
         top.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
 
         self.tabs = QTabWidget(objectName="heroTabs")
+        self.tabs.setTabBar(NavBar())
         self.pages: dict[str, QTextBrowser] = {}
         for title in ("Skills", "Build", "About"):
             page = QTextBrowser(objectName="heroText")
@@ -269,11 +330,13 @@ class HeroPanel(QFrame):
             self.tabs.addTab(page, title)
         self.portrait = _Picture()
         self.tabs.insertTab(2, self.portrait, "Portrait")
+        self.tabs.currentChanged.connect(
+            lambda _: reveal(self.tabs.currentWidget(), slide=4))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(6)
-        layout.addWidget(heading)
+        layout.addWidget(self.banner)
         layout.addWidget(self.tabs, 1)
 
     def show_hero(self, hero: Hero, portrait: QImage | None) -> None:
@@ -286,8 +349,9 @@ class HeroPanel(QFrame):
             ("Skills", text.skills()), ("Build", text.build()), ("About", text.about())
         ):
             self.pages[title].setHtml(content)
-        for picture in (self.thumb, self.portrait):
-            picture.set_image(portrait)
+        self.portrait.set_image(portrait)
+        self.banner.set_hero(hero, portrait)
+        for picture in (self.banner, self.portrait):
             picture.setAccessibleName(
                 f"Portrait of {hero.name}" if portrait else f"No portrait of {hero.name}")
 

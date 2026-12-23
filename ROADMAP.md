@@ -9,9 +9,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-23)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 486 automated tests, run by Claude on Linux with Python 3.11 and 3.13; all
+- **Tests**: 591 automated tests, run by Claude on Linux with Python 3.11 and 3.13; all
   passed.
-- **Package**: a PyInstaller build started on Linux before M7 began. It is no Windows
+- **Package**: a PyInstaller build with the draft screen started on Linux. It is no Windows
   executable.
 - **Owner**: checks the owner did by hand on Windows and reported.
 
@@ -27,8 +27,9 @@ Three kinds of evidence, kept apart:
 | R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
 | R3 Knowledge base | Planned | None collected |
 | M6 Updates | Planned; parts exist in the importer | Validation, last good release, offline cache, loss check: Tests |
-| M7 Draft rules engine | Built, not accepted: its rules wait for R1. Until then it warns and does not forbid | Tests, both pick sides and all leagues; no screen yet |
-| M8 to M11, M13A | Planned | No code. The draft screen exists as an approved drawing |
+| M7 Draft rules engine | Built, not accepted: its rules wait for R1. Until then it warns and does not forbid | Tests, both pick sides and all leagues |
+| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted: the owner's review of the look, the Windows check and ten real drafts are missing | Tests; tried with all 394 heroes on Linux |
+| M9 to M11, M13A | Planned | No code |
 | M12 Statistics | Planned; format and one reader exist | Tests; one real season read once; not used by the app |
 | M12A to M17 | Planned | Research only |
 
@@ -36,11 +37,11 @@ Three kinds of evidence, kept apart:
 |---|---|
 | [Learning core](docs/learning.md) | Tests on simulated matches only. Never used with real ones |
 | RTA statistics reader | See M12 |
-| [Draft rules engine](docs/draft_rules.md) | See M7; the draft screen (M8) will use it |
 
 **Limits worth knowing**
-- There is no draft, counter, recommendation or ban feature yet. "Recommend?" in the
-  roster only says whether a hero is eligible.
+- A draft can be entered, checked and kept, but there are no suggestions, counters or ban
+  advice yet. "Recommend?" in the roster only says whether a hero is eligible.
+- Permission to learn from own drafts can be given in My drafts, but nothing learns yet.
 - The packaged app cannot collect hero data itself. That needs the source folder and
   Python, or a data pack from another PC in the household. M6 solves this.
 - New hero data shows only after a restart.
@@ -111,7 +112,8 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Private and non-commercial, for the owner's household only (owner's final decision
   2026-12-23). Nothing is designed or limited for a public release. What this means for
   data is in the [data policy](docs/data_sources.md).
-- The v1.0 plan is approved with its 19 criteria and its order of work.
+- The v1.0 plan is approved with its criteria and its order of work. Two criteria,
+  on screen shapes (20) and settings (21), were added the same day at the owner's request.
 - Every installation needs its own access key, made only by the owner with a separate
   program ([design](docs/access_keys.md)).
 - Built first for one user, with independent profiles for more.
@@ -125,6 +127,18 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Recording your own heroes' speed is optional. Opponent speed stays unknown
   unless entered.
 - Only one copy of the app runs at a time.
+- **Every new or rebuilt screen is designed for all screen shapes from the start** (owner,
+  2026-12-23): [part I](docs/product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
+  The draft screen follows when M10 adds the suggestions, since its layout changes then
+  anyway. M13 checks all screens.
+- Display and experience settings (animations, density, remembered filters, restore defaults)
+  belong to M13; each filter comes with its screen:
+  [part J](docs/product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters).
+  One settings screen, which may begin in M6 with the switch for automatic updates.
+- Performance analytics belongs to M12A, on charts begun in M12, and comes after v1.0:
+  [part H](docs/product_vision.md#h-performance-analytics-m12-m12a). No extra milestone.
+- Every screen follows the [visual system](docs/design/visual_system.md), begun in M8. It also
+  lists which later screen belongs to which milestone.
 - Dark interface only: charcoal, gold and subtle purple. The light theme and its
   selector were removed in M4R (owner's decision, replacing "light and dark
   themes"). The draft screen design approved in M2 was drawn in light colours:
@@ -241,6 +255,11 @@ These add to the milestone table; nothing there is removed.
 | M10, M11, M12 | Rank-aware: found, chosen and target rank and the comparison bracket are kept apart; statistics of the right league are used, never one dataset for all; the player's own results are compared with that league |
 | M13 | Authentic game icons for skills, artifacts, sets, effects, elements, classes and leagues where available, under the same rules as portraits. The DRAFTIQᴱ⁷ identity stays original |
 | M14 | Records enemy teams seen, tracks heroes and restrictions across attacks, refuses teams the rules do not allow, and learns from the player's past attacks |
+| M9, M10, M11, M12, M12A | Their screens rearrange themselves for small, standard, wide, very wide and portrait windows, each with a layout made for the shape, as set out in [part I](docs/product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen). M10 includes the draft screen. Each brings the filters that [part J](docs/product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters) names for it |
+| M12 | Its charts are parts that M12A can reuse: exact values by mouse and keyboard, gaps shown as gaps, date and number of matches always visible |
+| M12A | Everything in [part H](docs/product_vision.md#h-performance-analytics-m12-m12a), first from the drafts recorded by hand, then from the linked history. Every figure leads to its matches or its calculation; too few matches give no percentage; the two origins are never counted twice |
+| M13 | All screens pass on 16:9, 21:9, 32:9, 4K, portrait and small laptop windows at 100, 125, 150 and 200% scaling: nothing clipped, overlapping, out of reach, blurred, stretched or unreadably small, no large empty areas, in both densities, and a whole draft possible by keyboard. Checked by tests, and by the owner on the monitors available |
+| M13 | Settings as in [part J](docs/product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters): animations System, On and Off; Comfortable and Compact; choices survive a restart; restoring defaults changes no roster, draft or consent. With animations off, tests show that every state is still visible |
 | M13 | Installer, first-start guidance, profile backup and restore, and a user guide, as set out in the [release plan](docs/release_plan.md) |
 | M13 | No hero lacks a permitted portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
 

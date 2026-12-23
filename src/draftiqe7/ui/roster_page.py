@@ -4,8 +4,8 @@ import logging
 import sqlite3
 from datetime import date
 
-from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -26,9 +26,13 @@ from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
+from draftiqe7.ui.controls import Empty
 from draftiqe7.ui.hero_panel import HeroPanel
+from draftiqe7.ui.icons import icon
+from draftiqe7.ui.motion import reveal
+from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import COLOURS
+from draftiqe7.ui.theme import COLOURS, GAP, PAGE
 
 READINESS_LABELS = {
     Readiness.READY: "Ready",
@@ -39,7 +43,7 @@ READINESS_LABELS = {
 NOT_OWNED = "Not owned"
 HEADERS = ["Hero", "Element", "Class", "Readiness", "Unavailable", "Speed", "Recommend?"]
 NAME, ELEMENT, HERO_CLASS, READINESS, UNAVAILABLE, SPEED, ELIGIBLE = range(len(HEADERS))
-PORTRAIT_SIZE = 34
+PORTRAIT_SIZE = 40
 
 
 class _SteadyComboBox(QComboBox):
@@ -97,17 +101,6 @@ def _padded(control: QWidget) -> QWidget:
     return holder
 
 
-def _empty_frame() -> QPixmap:
-    """Marks a missing portrait. Deliberately not artwork."""
-    frame = QPixmap(PORTRAIT_SIZE, PORTRAIT_SIZE)
-    frame.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(frame)
-    painter.setPen(QPen(QColor(COLOURS["muted"]), 1, Qt.PenStyle.DashLine))
-    painter.drawRect(0, 0, PORTRAIT_SIZE - 1, PORTRAIT_SIZE - 1)
-    painter.end()
-    return frame
-
-
 def _filter_box(label: str, values: tuple[str, ...], unknown: bool) -> QComboBox:
     box = _SteadyComboBox()
     box.setAccessibleName(f"Filter by {label}")
@@ -120,6 +113,8 @@ def _filter_box(label: str, values: tuple[str, ...], unknown: bool) -> QComboBox
 
 
 class RosterPage(QWidget):
+    changed = Signal()  # ownership, readiness or anything else of a hero
+
     def __init__(
         self,
         repo: ProfileRepository,
@@ -129,6 +124,7 @@ class RosterPage(QWidget):
     ):
         super().__init__(parent)
         self._portraits = portraits or PortraitStore(None)
+        self.pictures = HeroPictures(self._portraits)
         self._index = HeroIndex(catalog)
         self.missing_portraits: list[str] = []  # hero IDs
         self._repo = repo
@@ -136,6 +132,7 @@ class RosterPage(QWidget):
         self._profile_id: int | None = None
 
         self.search = QLineEdit(placeholderText="Search heroes by name")
+        self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
         self.search.textChanged.connect(self._apply_filter)
@@ -162,7 +159,7 @@ class RosterPage(QWidget):
         self.table = QTableWidget(len(catalog.heroes), len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(46)
+        self.table.verticalHeader().setDefaultSectionSize(50)
         self.table.setIconSize(QSize(PORTRAIT_SIZE, PORTRAIT_SIZE))
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
@@ -209,12 +206,16 @@ class RosterPage(QWidget):
         filters.addWidget(self.include_built)
         filters.setSpacing(16)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(*PAGE)
+        layout.setSpacing(GAP)
         layout.addLayout(filters)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(GAP)
+        self.empty = Empty("search")
+        self.empty.say("No hero fits these filters", "Change the name or the filters above.")
+        self.empty.hide()
         body.addWidget(self.table, 1)
+        body.addWidget(self.empty, 1)
         body.addWidget(self.panel)
         layout.addLayout(body, 1)
         layout.addWidget(self.summary)
@@ -229,20 +230,12 @@ class RosterPage(QWidget):
         for column, text in texts.items():
             self.table.setItem(row, column, QTableWidgetItem(text))
 
-        image = self._portraits.load_icon(hero)
-        if image is None:
+        item = self.table.item(row, NAME)
+        item.setIcon(self.pictures.icon(hero))
+        missing = hero.id in self.pictures.missing
+        if missing:
             self.missing_portraits.append(hero.id)
-            picture = _empty_frame()
-        else:
-            # Twice the size shown, so it stays sharp on scaled screens.
-            picture = QPixmap.fromImage(image.scaled(
-                2 * PORTRAIT_SIZE, 2 * PORTRAIT_SIZE,
-                Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        icon = QIcon(picture)
-        icon.addPixmap(picture, QIcon.Mode.Selected)  # Qt would tint a selected picture
-        self.table.item(row, NAME).setIcon(icon)
-        self.table.item(row, NAME).setToolTip(
-            f"{hero.name} (no portrait)" if image is None else hero.name)
+        item.setToolTip(f"{hero.name} (no portrait)" if missing else hero.name)
 
     def _build_controls(self, hero_id: str) -> None:
         row = self._rows[hero_id]
@@ -312,9 +305,13 @@ class RosterPage(QWidget):
         self.table.setFocus()
 
     def _open_panel(self, shown: bool) -> None:
+        opening = shown and self.panel.isHidden()
         self.panel.setVisible(shown)
         for column in (ELEMENT, HERO_CLASS):  # the panel says these; the list needs the room
             self.table.setColumnHidden(column, shown)
+        if opening:
+            self.layout().activate()
+            reveal(self.panel)
 
     def _follow_row(self, row: int, *_) -> None:
         if not self.panel.isHidden():
@@ -352,7 +349,9 @@ class RosterPage(QWidget):
                 status = "No: unavailable"
             else:
                 status = f"No: {READINESS_LABELS[entry.readiness].lower()}"
-            self.table.item(row, ELIGIBLE).setText(status)
+            item = self.table.item(row, ELIGIBLE)
+            item.setText(status)
+            item.setForeground(QColor(COLOURS["accent" if status == "Yes" else "muted"]))
         self.summary.setText(
             f"Owned: {len(roster.keys() & self._catalog.ids())}   "
             f"Can be recommended: {len(eligible)}   "
@@ -389,6 +388,9 @@ class RosterPage(QWidget):
             matches &= self._shown[1].keys()
         for row, hero in enumerate(self._catalog.heroes):
             self.table.setRowHidden(row, hero.id not in matches)
+        nothing = not matches and bool(self._catalog.heroes)
+        self.table.setVisible(not nothing)
+        self.empty.setVisible(nothing)
         self._build_visible()
 
     def _set_readiness(self, hero_id):
@@ -416,3 +418,4 @@ class RosterPage(QWidget):
         except sqlite3.Error:  # keep the last values read
             logging.getLogger("draftiqe7").warning("Could not reread", exc_info=True)
         self.refresh()  # undoes on screen a change that was not stored
+        self.changed.emit()

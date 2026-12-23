@@ -17,10 +17,10 @@ quality is that of a finished product all the same.
 
 | Release | For the player | Milestones |
 |---|---|---|
-| Today (0.1.0) | A roster with readiness, and every hero's details. **No help in a draft yet** | M1 to M5 |
+| Today (0.1.0) | A roster with readiness, every hero's details, and a draft screen that records a draft and checks its rules. **No suggestions yet** | M1 to M5, M7 and M8 awaiting the owner's checks |
 | **v1.0** | A dependable coach for a whole RTA draft, from pre-bans to the last ban | M6 to M12, Fribbels part of M15, M13A, M13 |
 | v1.1 | Fixes and usability from real use; the whole-roster gear optimiser | M16 |
-| v1.x | Own match history, results compared with one's league, learning from own drafts | M12A, more of M12 |
+| v1.x | [Performance analytics](product_vision.md#h-performance-analytics-m12-m12a): first from the drafts recorded in the app, then from the linked match history; results compared with one's league; learning from own drafts | M12A, more of M12 |
 | Later | Guild War assistant; everything connected | M14, M17 |
 | Ideas, no milestone yet | Advanced AI coaching, video battle analysis, mobile apps | To be defined first |
 
@@ -47,7 +47,9 @@ quality is that of a finished product all the same.
 | Installer, first-start guidance, short help where it is needed, user guide with troubleshooting | M13 |
 | Access keys: each installation has its own, made only by the owner ([design](access_keys.md)) | M13A |
 | Backup and restore of profiles by the player | M13 |
-| Consistent dark look, sharp pictures at every screen scaling, game icons where available | M13 |
+| Consistent dark look, game icons where available | M13 |
+| [Every screen shape](product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen): ultrawide, 4K, portrait and small laptop windows get their own arrangement, sharp and readable at every Windows scaling | M9 to M13 |
+| [Display and experience settings](product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters): animations System, On or Off; Comfortable or Compact; useful filters remembered; restore defaults | M13, filters M9 to M12 |
 | Plain explanations of where data comes from, how old it is and what is uncertain | M9 to M13 |
 | Bug reports that include the draft | M8, M4 |
 
@@ -57,6 +59,7 @@ quality is that of a finished product all the same.
 |---|---|---|
 | Whole-roster gear optimiser and swap list | v1.1, M16 | Decided. Checked on 2026-12-23: no v1.0 milestone depends on it. v1.0 uses the player's present builds and readiness as they are |
 | Aria and other import formats | Not planned for v1.0; possible in any release | Each needs a real file, a passed test and the owner's agreement. The import is built so that formats can be added |
+| Performance analytics of the player's own matches | v1.x, M12A | Needs recorded matches to show anything true, and does not help within a draft. v1.0 already records the drafts it will use |
 | Match history and automatic rank | v1.x, M12A | Undocumented service; choosing the league by hand covers the need |
 | Learning from results inside the app | v1.x | Needs hundreds of recorded matches first. v1.0 can start recording them (M8) |
 | Guild War, AI coaching, video, mobile | Later | Separate products in effort; the owner wants them apart |
@@ -138,6 +141,13 @@ Each is checked on the final build. "Owner" means a check on Windows by the owne
 19. **Access.** The app works only with a key made for that installation. Neither installer
     nor program contains the key maker or the private key. A revoked key stops working once
     the PC receives the new list.
+20. **Screens.** Every screen is usable, with nothing clipped, overlapping, blurred or
+    stretched, on 16:9, 21:9, 32:9, 4K, portrait and small laptop windows at 100, 125, 150
+    and 200% scaling, and rearranges itself where the shape asks for it. (Added on
+    2026-12-23; tests for all, the owner's check on the monitors available)
+21. **Settings.** Animations, density and useful filters keep the player's choice after a
+    restart. With animations off nothing essential is lost. Compact stays readable. Restoring
+    defaults touches no profile data. (Added on 2026-12-23)
 
 No criterion is lowered to make the release look finished.
 
@@ -176,7 +186,7 @@ its own copy (about 140 MB) or opens a data pack from another household PC.
 | Audience | The owner's household only. No friends, no public release, no sale |
 | Data | The fullest data that personal local use allows; a source is dropped only for a specific restriction ([data policy](data_sources.md)) |
 | Access | A separate key maker that only the owner has |
-| Scope | The 19 criteria above |
+| Scope | The 21 criteria above; the 20th and 21st were added the same day, after the approval |
 | Updates | The 14-day trial above |
 | Imports | Fribbels in v1.0 if it passes with real files; others after tests and agreement |
 | Gear optimiser | Whole feature in v1.1 |
@@ -214,12 +224,14 @@ decide the calendar.
 | Fribbels import (M15, v1.0 part) | 600–1,000 | 0.5–1 | Medium, once files exist | Real, current export files |
 | Access keys (M13A) | 600–1,000 | 0.5–1 | High | Keep the private key safe |
 | Release quality and installer (M13) | 1,000–1,500 | 1–2 | Medium | Windows 10 and 11 checks |
-| **Total** | **8,500–13,000** | **9.5–17.5** | | |
+| Every screen shape (M10, M13) | 400–800 | 0.5–1 | Medium | A look at each monitor in the house |
+| Settings, density and filters (M9 to M13) | 300–600 | 0.5–1 | Medium | Try both densities |
+| **Total** | **9,200–14,400** | **10.5–19.5** | | |
 
 The trial adds at least 14 days to the calendar, but can run while M9 to M11 are built, so M6
 should not come last. Assumes no change of source formats and one round of corrections per
 milestone. By size, about 5,400 lines of application code exist; by purpose, the draft
-coach itself has not begun.
+coach itself had not begun when this was estimated.
 
 ## Where work stands
 The [engineering roadmap](../ROADMAP.md#status-reconciled-2026-12-23) shows what is done

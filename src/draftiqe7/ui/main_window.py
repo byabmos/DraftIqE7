@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
-    QPushButton,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -23,12 +22,18 @@ from PySide6.QtWidgets import (
 
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.data_pack import install_pack
+from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
 from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import CatalogError, HeroCatalog
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
+from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
+from draftiqe7.ui.draft_page import DraftPage
+from draftiqe7.ui.icons import icon
+from draftiqe7.ui.motion import apply_system_effects, reveal
 from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
@@ -61,40 +66,56 @@ class MainWindow(QMainWindow):
         self._shown_profile: int | None = None
 
         apply_theme(QApplication.instance())
+        apply_system_effects(QApplication.instance())
 
         self.profiles = QComboBox()
-        self.profiles.setMinimumWidth(220)
+        self.profiles.setMinimumWidth(150)
+        self.profiles.setAccessibleName("Profile")
         self.profiles.currentIndexChanged.connect(self._show_selected)
-        new = QPushButton("New profile", objectName="primary")
+        new = Button(objectName="tool")
         new.clicked.connect(self._ask_new)
-        rename = QPushButton("Rename")
+        rename = Button(objectName="tool")
         rename.clicked.connect(self._ask_rename)
-        self.delete_button = QPushButton("Delete")
+        self.delete_button = Button(objectName="tool")
         self.delete_button.clicked.connect(self._ask_delete)
 
-        header = QHBoxLayout()
-        mark = QLabel()
-        mark.setPixmap(QIcon(str(ICON)).pixmap(36, 36))
-        mark.setAccessibleName(f"{PRODUCT} logo")
-        header.addWidget(mark)
-        header.addWidget(QLabel(PRODUCT, objectName="appTitle"))
-        header.addStretch()
-        self.import_button = QPushButton("Import hero data")
-        self.import_button.clicked.connect(self._ask_import)
-        self.import_button.setVisible(directory is not None)
-        header.addWidget(self.import_button)
-        self.report_button = QPushButton("Report a Bug")
-        self.report_button.clicked.connect(self.open_report)
-        self.report_button.setVisible(directory is not None)
-        header.addWidget(self.report_button)
+        for button, name, tip in ((new, "add", "New profile"),
+                                  (rename, "rename", "Rename this profile"),
+                                  (self.delete_button, "delete", "Delete this profile")):
+            button.setIcon(icon(name))
+            button.setToolTip(tip)
+            button.setAccessibleName(tip)
 
-        bar = QHBoxLayout()
-        bar.setSpacing(8)
-        bar.addWidget(QLabel("Profile", objectName="muted"))
+        brand = QWidget()
+        marks = QHBoxLayout(brand)
+        marks.setContentsMargins(12, 0, 18, 4)
+        marks.setSpacing(8)
+        mark = QLabel()
+        mark.setPixmap(QIcon(str(ICON)).pixmap(34, 34))
+        mark.setAccessibleName(f"{PRODUCT} logo")
+        marks.addWidget(mark)
+        marks.addWidget(QLabel(PRODUCT, objectName="appTitle"))
+
+        self.import_button = Button(icon("import"), "")
+        self.import_button.clicked.connect(self._ask_import)
+        self.report_button = Button(icon("report"), "")
+        self.report_button.clicked.connect(self.open_report)
+        self._labelled = {self.import_button: "Import hero data", self.report_button: "Report a Bug"}
+        for button, text in self._labelled.items():
+            button.setToolTip(text)
+            button.setAccessibleName(text)
+            button.setMinimumWidth(38)
+            button.setVisible(directory is not None)
+        tools = QWidget()
+        bar = QHBoxLayout(tools)
+        bar.setContentsMargins(0, 0, 12, 4)
+        bar.setSpacing(6)
         bar.addWidget(self.profiles)
         for button in (new, rename, self.delete_button):
             bar.addWidget(button)
-        bar.addStretch()
+        bar.addSpacing(8)
+        for button in self._labelled:
+            bar.addWidget(button)
 
         notices = []
         if not catalog.heroes:
@@ -113,52 +134,61 @@ class MainWindow(QMainWindow):
                 + (f", so {catalog.data_version} is in use" if catalog.heroes else "")
                 + f". Reason: {data_problem}."
             )
-        self.data_notice = QLabel(objectName="notice")
-        self.data_notice.setTextFormat(Qt.TextFormat.PlainText)
-        self.data_notice.setText(" ".join(notices))
-        self.data_notice.setWordWrap(True)
+        self.data_notice = Notice(" ".join(notices), "warning" if data_problem else "info")
         self.data_notice.setVisible(bool(notices))
 
-        self.crash_notice = QLabel(
+        self.crash_notice = Notice(
             "The app did not close normally last time. You can use Report a Bug to "
-            "save the details.",
-            objectName="notice",
-        )
-        self.crash_notice.setWordWrap(True)
+            "save the details.", "warning")
         self.crash_notice.setVisible(previous_session_crashed)
 
         portraits = PortraitStore(directory / PORTRAIT_FOLDER if directory else None)
+        self._art = ArtLoader(portraits, self)
         self.roster_page = RosterPage(self._repo, catalog, portraits)
         self.playstyle_page = PlaystylePage(self._repo)
-        tabs = QTabWidget()
+        self.draft_page = DraftPage(
+            self._repo, DraftRepository(connection), catalog, self.roster_page.pictures,
+            self._art)
+        self.roster_page.changed.connect(self.draft_page.roster_changed)
+        self.tabs = tabs = QTabWidget(objectName="pages")
+        tabs.setTabBar(NavBar())
+        tabs.setCornerWidget(brand, Qt.Corner.TopLeftCorner)
+        tabs.setCornerWidget(tools, Qt.Corner.TopRightCorner)
+        tabs.addTab(self.draft_page, "Draft")
         tabs.addTab(self.roster_page, "Roster")
         tabs.addTab(self.playstyle_page, "Playstyle")
 
-        central = QWidget()
+        central = QWidget(objectName="root")
+        central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(14)
-        layout.addLayout(header)
-        layout.addLayout(bar)
+        layout.setContentsMargins(6, 10, 6, 12)
+        layout.setSpacing(10)
         layout.addWidget(self.data_notice)
         layout.addWidget(self.crash_notice)
         layout.addWidget(tabs)
         self.setCentralWidget(central)
+        tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
+        self.toast = Toast(self)
+        self.draft_page.kept.connect(self.toast.say)
 
         if not self._repo.list():
             self._repo.create(FIRST_PROFILE_NAME)
         last = self._settings.get(LAST_PROFILE)
         self._reload_profiles(int(last) if last and last.isdigit() else None)
+        # Someone without heroes starts by entering them.
+        tabs.setCurrentWidget(self.draft_page if self._repo.roster(self.current_profile_id()) else self.roster_page)
         geometry = self._settings.get(GEOMETRY)
         if geometry:
             self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
 
     def screenshot(self) -> QPixmap:
-        """A picture of this window only, with the profile name painted over."""
+        """A picture of this window only, with the player's own words painted over."""
         picture = self.grab()
         painter = QPainter(picture)
-        corner = self.profiles.mapTo(self, QPoint(0, 0))
-        painter.fillRect(QRect(corner, self.profiles.size()), QColor("#808080"))
+        for private in (self.profiles, self.draft_page.note):
+            if private.isVisibleTo(self):
+                corner = private.mapTo(self, QPoint(0, 0))
+                painter.fillRect(QRect(corner, private.size()), QColor("#808080"))
         painter.end()
         return picture
 
@@ -169,7 +199,8 @@ class MainWindow(QMainWindow):
         except sqlite3.Error:
             names = [self.profiles.itemText(i) for i in range(self.profiles.count())]
         report = Report(
-            self._directory, self._catalog, names, self._previous_session_crashed
+            self._directory, self._catalog, names, self._previous_session_crashed,
+            draft=self.draft_page.report_text(),
         )
         return ReportDialog(report, picture, self)
 
@@ -221,9 +252,10 @@ class MainWindow(QMainWindow):
     def _show_selected(self) -> None:
         profile_id = self.current_profile_id()
         try:
-            # Read both screens before changing either, so they never disagree.
+            # Read all screens before changing either, so they never disagree.
             roster = self.roster_page.load(profile_id)
             playstyles = self.playstyle_page.load(profile_id)
+            draft = self.draft_page.load(profile_id)
         except sqlite3.Error as error:
             if self._shown_profile is None:
                 raise  # still starting up: the startup message handles it
@@ -234,6 +266,7 @@ class MainWindow(QMainWindow):
             return
         self.roster_page.show_profile(profile_id, roster)
         self.playstyle_page.show_profile(profile_id, playstyles)
+        self.draft_page.show_profile(profile_id, draft)
         self._shown_profile = profile_id
         save_quietly(lambda: self._settings.set(LAST_PROFILE, str(profile_id)))
 
@@ -270,7 +303,7 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             "Delete profile",
-            f"Delete '{self.profiles.currentText()}' with its roster and playstyles? "
+            f"Delete '{self.profiles.currentText()}' with its roster, playstyles and drafts? "
             "This cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
@@ -278,7 +311,13 @@ class MainWindow(QMainWindow):
         if answer == QMessageBox.StandardButton.Yes:
             save(self, self.delete_profile)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        for button, text in self._labelled.items():  # words where there is room for them
+            button.setText(text if self.width() >= 1240 else "")
+
     def closeEvent(self, event):
+        self._art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self._settings.set(GEOMETRY, geometry))
         super().closeEvent(event)

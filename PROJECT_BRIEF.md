@@ -30,6 +30,8 @@ the owner can make: [access keys](docs/access_keys.md) (planned).
 - No hyphens in any of these.
 - Dark interface only: charcoal background, elegant gold accents and subtle purple highlights.
   There is no light theme or theme selector.
+- Look and components: [visual system](docs/design/visual_system.md). The heroes' own artwork is
+  central to it, shown only from the files on the user's PC.
 - Logo and icon are original artwork and use no game assets.
 - Formerly "Abmos RTA Coach". Data saved under that name must keep working.
 

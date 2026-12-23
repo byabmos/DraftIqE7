@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPlainTextEdit,
-    QPushButton,
     QScrollArea,
     QTabWidget,
     QVBoxLayout,
@@ -23,6 +22,8 @@ from PySide6.QtWidgets import (
 
 from draftiqe7.diagnostics import Report
 from draftiqe7.logging_setup import LOGGER_NAME
+from draftiqe7.ui.controls import Button, NavBar
+from draftiqe7.ui.motion import reveal
 
 log = logging.getLogger(LOGGER_NAME)
 TITLE = "Report a Bug"
@@ -42,12 +43,15 @@ class ReportDialog(QDialog):
             "recognised: check each tab first."
         )
         intro.setWordWrap(True)
+        intro.setObjectName("muted")
         self.steps = QPlainTextEdit(placeholderText="What were you doing when the problem happened?")
         self.steps.setMaximumHeight(100)
         self.steps.textChanged.connect(self._show_report)
 
         self.previews: dict[str, QPlainTextEdit] = {}
-        tabs = QTabWidget()
+        tabs = QTabWidget(objectName="parts")
+        tabs.setTabBar(NavBar())
+        tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget(), slide=4))
         for name, text in report.files("").items():
             view = QPlainTextEdit(readOnly=True)
             view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
@@ -69,9 +73,9 @@ class ReportDialog(QDialog):
             layout.addWidget(area)
             tabs.addTab(page, "Screenshot (optional)")
 
-        save = QPushButton("Save report…", objectName="primary")
+        save = Button("Save report…", objectName="primary")
         save.clicked.connect(self._ask_where)
-        cancel = QPushButton("Close")
+        cancel = Button("Close")
         cancel.clicked.connect(self.reject)
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -79,8 +83,11 @@ class ReportDialog(QDialog):
         buttons.addWidget(save)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(10)
+        layout.addWidget(QLabel("Report a Bug", objectName="dialogTitle"))
         layout.addWidget(intro)
-        layout.addWidget(QLabel("Steps to reproduce"))
+        layout.addWidget(QLabel("STEPS TO REPRODUCE", objectName="caption"))
         layout.addWidget(self.steps)
         layout.addWidget(tabs)
         layout.addLayout(buttons)

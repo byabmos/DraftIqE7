@@ -1,0 +1,787 @@
+"""Reusable hero cards. Each is one light widget that draws itself.
+
+Shadows and glows are drawn as gradients and borders: Qt's own effects redraw a whole
+card on the processor each time, which older PCs would feel.
+"""
+
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QPixmap,
+    QRadialGradient,
+)
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QListView,
+    QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
+    QWidget,
+)
+
+from draftiqe7.draft.state import Side
+from draftiqe7.models.hero import Hero
+from draftiqe7.ui import icons
+from draftiqe7.ui.art import ArtLoader, cutout, element_colour, fade, greyed
+from draftiqe7.ui.controls import colour, rounded
+from draftiqe7.ui.motion import NORMAL, QUICK, SLOW, Blend, Layers, mix
+from draftiqe7.ui.pictures import HeroPictures
+from draftiqe7.ui.theme import RADIUS, title_font
+
+SIDE_COLOUR = {Side.MINE: "accent", Side.THEIRS: "secondary"}
+
+
+def sized(font: QFont, change: float, bold: bool = False) -> QFont:
+    result = QFont(font)
+    result.setPointSizeF(max(7.0, font.pointSizeF() + change))
+    result.setBold(bold)
+    return result
+
+
+def lines_of(text: str, metrics: QFontMetricsF, width: float, most: int) -> list[str]:
+    """Whole words on up to `most` lines; what does not fit ends in an ellipsis."""
+    lines, words = [], text.split()
+    while words:
+        if len(lines) == most - 1:
+            return [*lines, metrics.elidedText(" ".join(words), Qt.TextElideMode.ElideRight, width)]
+        line = words.pop(0)
+        while words and metrics.horizontalAdvance(f"{line} {words[0]}") <= width:
+            line += f" {words.pop(0)}"
+        lines.append(metrics.elidedText(line, Qt.TextElideMode.ElideRight, width))
+    return lines
+
+
+def write(painter: QPainter, box: QRectF, text: str, font: QFont, ink: QColor, most: int = 1,
+          align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft) -> float:
+    """Write from the top of the box and return where the text ends."""
+    metrics = QFontMetricsF(font)
+    painter.setFont(font)
+    painter.setPen(ink)
+    y = box.top()
+    for line in lines_of(text, metrics, box.width(), most):
+        painter.drawText(QRectF(box.left(), y, box.width(), metrics.height()),
+                         align | Qt.AlignmentFlag.AlignVCenter, line)
+        y += metrics.height()
+    return y
+
+
+class HeroCard(QAbstractButton):
+    """One place in a team: empty, waiting for a hero, or filled with one.
+
+    Checked means that the next hero goes here.
+    """
+
+    def __init__(self, side: Side, pictures: HeroPictures, art: ArtLoader,
+                 number: int | None = None) -> None:
+        super().__init__()
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._side, self._pictures, self._art = side, pictures, art
+        self._number = number  # None for the small card of a ban
+        self._hero: Hero | None = None
+        self.name = self.what = self.remark = ""
+        self.banned = self.protected = False
+        self._drawn: tuple | None = None  # what the pictures below were made for
+        self._picture: QPixmap | None = None
+        self._grey: QPixmap | None = None
+        self._leaving: QPixmap | None = None  # the artwork of the hero taken away
+        self._hover, self._chosen = Blend(self), Blend(self, ms=NORMAL)
+        self._enter = Blend(self, ms=NORMAL + 40, value=1)  # a hero comes or goes
+        self._sharp = Blend(self, ms=NORMAL, value=1)  # the face gives way to the artwork
+        self._ban = Blend(self, ms=SLOW)  # the colour drains and the line is drawn
+        self.toggled.connect(self._chosen.to)
+        art.ready.connect(self._art_ready)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding if number else QSizePolicy.Policy.Fixed)
+        if number:
+            self.setMinimumHeight(50)
+            self.setMaximumHeight(140)
+        else:
+            self.setFixedHeight(40)
+
+    def sizeHint(self) -> QSize:
+        return QSize(120, 66 if self._number else 40)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(80, 50 if self._number else 40)
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self._hover.to(1)
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover.to(0)
+
+    def show_step(self, what: str, hero: Hero | None, name: str, *, banned: bool = False,
+                  protected: bool = False) -> None:
+        changed = name != self.name
+        if changed:
+            self._leaving = self._picture if self._hero and not name else None
+        self.what, self.name, self._hero = what, name, hero
+        self.banned, self.protected = banned, protected
+        self.remark = "Banned" if banned else "Protected" if protected else ""
+        tip = (f"{what}: {name}. Click to change it." if name
+               else f"{what}: click to enter it now.")
+        self.setToolTip(f"{tip} The final ban cannot take this pick." if protected else tip)
+        self.setAccessibleName(", ".join(filter(None, (what, name or "empty", self.remark))))
+        self._ban.to(banned)
+        if changed:
+            waiting = self._number and hero is not None and self._art.get(hero) is None
+            self._sharp.stop()
+            self._sharp.value = self._sharp.target = 0.0 if waiting else 1.0
+            self._enter.restart()
+        self.update()
+
+    def _art_ready(self, hero_id: str) -> None:
+        if self._hero is not None and self._hero.id == hero_id and self._number:
+            self._sharp.to(1)
+            self.update()
+
+    def _cut(self, frame: QSize) -> QPixmap | None:
+        """The artwork for this card, made again only when something changed."""
+        artwork = self._art.get(self._hero)
+        if artwork is None:
+            return None
+        key = (self._hero.id, frame, self.devicePixelRatioF())
+        if key != self._drawn:
+            self._picture = fade(cutout(artwork, frame, 0.36, self.devicePixelRatioF()),
+                                 towards_right=self._side is Side.MINE)
+            self._grey, self._drawn = None, key
+        if self._ban.value and self._grey is None:
+            self._grey = greyed(self._picture)
+        return self._picture
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        hover, chosen = self._hover.value, self._chosen.value
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, RADIUS - 2)
+        ground = QLinearGradient(box.topLeft(), box.bottomLeft())
+        top = mix(colour("raised"), colour("hover"), hover)
+        ground.setColorAt(0, mix(top, QColor("#3a3019"), chosen))
+        ground.setColorAt(1, mix(colour("surface" if self._hero else "window"),
+                                 QColor("#1a1712"), chosen))
+        painter.fillPath(shape, ground)
+        painter.save()
+        painter.setClipPath(shape)
+        if self._number:
+            self._paint_pick(painter, box)
+        else:
+            self._paint_ban(painter, box)
+        painter.restore()
+
+        own = colour(SIDE_COLOUR[self._side])
+        edge = mix(colour("border"), colour("secondary"), max(hover, float(self.hasFocus())))
+        if self.name:  # a new hero lights the edge in its side's colour for a moment
+            edge = mix(own, edge, self._enter.value)
+        edge = mix(edge, colour("accent"), chosen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for step in range(1, 5):  # light falling inwards from the edge of the chosen place
+            glow = colour("accent", round(chosen * 46 / step))
+            if chosen:
+                painter.setPen(QPen(glow, 2))
+                painter.drawPath(rounded(box.adjusted(step * 1.6, step * 1.6, -step * 1.6,
+                                                      -step * 1.6), RADIUS - 2 - step))
+        painter.setPen(QPen(edge, 1 + max(chosen, 0.5 * hover)))
+        painter.drawPath(shape)
+        if self.hasFocus() and self.isChecked():  # both states stay visible
+            painter.setPen(QPen(colour("secondary"), 1.2))
+            painter.drawPath(rounded(box.adjusted(3, 3, -3, -3), RADIUS - 4))
+
+    def _paint_ban(self, painter: QPainter, box: QRectF) -> None:
+        face = QRectF(box.left() + 5, box.center().y() - 15, 30, 30)
+        words = QRectF(face.right() + 7, box.top(), box.right() - face.right() - 12, box.height())
+        if self.name:
+            painter.setOpacity(self._enter.value)
+            grown = 5 * (1 - self._enter.value)
+            if self._hero:
+                self._pictures.icon(self._hero).paint(
+                    painter, face.adjusted(grown, grown, -grown, -grown).toRect())
+            painter.setOpacity(1)
+        else:
+            icons.draw(painter, "ban", face.adjusted(5, 5, -5, -5), colour("border_strong"))
+        font = sized(self.font(), -0.5, bool(self.name))
+        metrics = QFontMetricsF(font)
+        text = self.name or "Not entered"
+        count = len(lines_of(text, metrics, words.width(), 2))
+        words.setTop(box.center().y() - count * metrics.height() / 2)
+        write(painter, words, text, font, colour("text" if self.name else "muted"), 2)
+
+    def _paint_pick(self, painter: QPainter, box: QRectF) -> None:
+        mine = self._side is Side.MINE
+        frame = QSize(round(min(box.width() * 0.52, box.height() * 1.7)), round(box.height()))
+        left = box.left() if mine else box.right() - frame.width()
+        enter, ban = self._enter.value, self._ban.value
+        corner = QPointF(left + (1 - enter) * (-14 if mine else 14), box.top())
+        if self._hero:
+            glow = QRadialGradient(QPointF(left + frame.width() / 2, box.center().y()),
+                                   frame.width() * 0.6)
+            tint = element_colour(self._hero.element)
+            tint.setAlphaF((0.27 + 0.08 * self._hover.value) * (1 - ban) * enter)
+            glow.setColorAt(0, tint)
+            glow.setColorAt(1, QColor(0, 0, 0, 0))
+            painter.fillRect(QRectF(left, box.top(), frame.width(), box.height()), glow)
+            art = self._cut(frame)
+            sharp = self._sharp.value if art is not None else 0.0
+            if sharp < 1:  # until the artwork is loaded, or if there is none
+                size = min(box.height() - 12, 56)
+                middle = left + frame.width() / 2
+                painter.setOpacity(enter * (1 - sharp) * (1 - 0.6 * ban))
+                self._pictures.icon(self._hero).paint(
+                    painter, QRectF(middle - size / 2, box.center().y() - size / 2, size, size)
+                    .toRect())
+            if art is not None:
+                painter.setOpacity(enter * sharp * (1 - ban))
+                painter.drawPixmap(corner, art)
+                if ban and self._grey is not None:
+                    painter.setOpacity(enter * sharp * ban * 0.5)
+                    painter.drawPixmap(corner, self._grey)
+            painter.setOpacity(1)
+        else:
+            if self._leaving is not None and enter < 1:
+                painter.setOpacity(1 - enter)
+                painter.drawPixmap(QPointF(left, box.top()), self._leaving)
+                painter.setOpacity(1)
+            write(painter, QRectF(left, box.center().y() - QFontMetricsF(title_font(24)).height() / 2,
+                                  frame.width(), 40),
+                  str(self._number), title_font(24),
+                  mix(colour("border_strong"), colour("accent"), 0.75 * self._chosen.value),
+                  align=Qt.AlignmentFlag.AlignHCenter)
+        if ban and self._hero:  # a line drawn through the artwork
+            start = QPointF(left + frame.width() * 0.2, box.bottom() - box.height() * 0.2)
+            way = QPointF(frame.width() * 0.6, -box.height() * 0.6)
+            pen = QPen(colour("danger", 210), 2.4)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(start, start + way * ban)
+
+        words = QRectF(left + frame.width() - 6 if mine else box.left() + 10, box.top(),
+                       box.width() - frame.width() - 6, box.height())
+        self._paint_words(painter, words)
+
+    def _paint_words(self, painter: QPainter, words: QRectF) -> None:
+        name_font, small = sized(self.font(), 0.5, True), sized(self.font(), -1)
+        name_height, line = QFontMetricsF(name_font).height(), QFontMetricsF(small).height()
+        text = self.name or f"Pick {self._number}"
+        rows = len(lines_of(text, QFontMetricsF(name_font), words.width(), 2))
+        facts = " · ".join(filter(None, (
+            self._hero.element, self._hero.hero_class))) if self._hero else ""
+        room = words.height() - rows * name_height - 6
+        # Low cards show what matters most: the name, then the remark, then the facts.
+        remark = bool(self.remark) and room >= line
+        facts = facts if room >= line * (2 if remark else 1) else ""
+        height = rows * name_height + line * (bool(facts) + remark)
+        words.setTop(words.center().y() - height / 2)
+        ink = colour("muted" if self.banned or not self.name else "text")
+        words.setTop(write(painter, words, text, name_font, ink, 2))
+        if facts:
+            dot = QPointF(words.left() + 3.5, words.top() + line / 2)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(element_colour(self._hero.element))
+            painter.drawEllipse(dot, 3.2, 3.2)
+            words.setTop(write(painter, words.adjusted(11, 0, 0, 0), facts, small, colour("muted")))
+        if remark:
+            ink = colour("danger" if self.banned else "accent")
+            icons.draw(painter, "ban" if self.banned else "shield",
+                       QRectF(words.left() - 1, words.top() + 1, line - 2, line - 2), ink, 2.2)
+            write(painter, words.adjusted(line + 1, 0, 0, 0), self.remark, small, ink)
+
+
+class TurnTrack(QWidget):
+    """The order of picks as small marks: gold for the player, purple for the opponent.
+
+    The larger mark glides to the pick that is due, and the marks behind it fill up.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedHeight(14)
+        self.setMinimumWidth(120)
+        self._sides: list[Side] = []
+        self._done: list[bool] = []
+        self._place = Blend(self, ms=SLOW - 100, value=-1)  # -1 before the picks begin
+
+    def show_order(self, sides: list[Side], done: list[bool], now: int | None) -> None:
+        self._sides, self._done = sides, done
+        self._place.to(now if now is not None else len(sides) if all(done) and sides else -1)
+        self.setToolTip(f"{sum(done)} of {len(sides)} picks entered. "
+                        "Gold: your picks. Purple: the opponent's.")
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        count = len(self._sides)
+        if not count:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        width = min(26.0, (self.width() - 4 * count) / count)
+        first, middle = (self.width() - count * (width + 4) + 4) / 2, self.height() / 2
+        place = self._place.value
+        inks = [colour(SIDE_COLOUR[side]) for side in self._sides]
+        painter.setPen(Qt.PenStyle.NoPen)
+        for number, ink in enumerate(inks):
+            ink = QColor(ink)
+            filled = min(1.0, max(0.0, place - number)) if self._done[number] else 0.0
+            ink.setAlpha(round(60 + 195 * filled))
+            painter.setBrush(ink)
+            painter.drawRoundedRect(QRectF(first + number * (width + 4), middle - 2, width, 4), 2, 2)
+        shown = min(1.0, max(0.0, place + 1), max(0.0, count - place))
+        if not shown:
+            return
+        near = min(count - 1, max(0, int(place)))
+        ink = mix(inks[near], inks[min(count - 1, near + 1)], min(1.0, max(0.0, place - near)))
+        x = first + min(count - 1.0, max(0.0, place)) * (width + 4)
+        painter.setOpacity(shown)
+        soft = QColor(ink)
+        for spread, alpha in ((4, 34), (2, 60)):
+            soft.setAlpha(alpha)
+            painter.setBrush(soft)
+            painter.drawRoundedRect(QRectF(x - spread, middle - 3.5 - spread / 2,
+                                           width + 2 * spread, 7 + spread), 5, 5)
+        painter.setPen(QPen(colour("text"), 1.2))
+        painter.setBrush(ink)
+        painter.drawRoundedRect(QRectF(x, middle - 3.5, width, 7), 3.5, 3.5)
+
+
+class _Follow:
+    """How strongly each tile is lit while the mouse or the choice moves on."""
+
+    def __init__(self, view: QListView, ms: int) -> None:
+        self._view = view
+        self.row = self._old = -1
+        self._blend = Blend(view, self._redraw, ms=ms, value=1)
+
+    def move(self, row: int) -> None:
+        if row != self.row:
+            self._old, self.row = self.row, row
+            self._blend.restart()
+
+    def forget(self) -> None:
+        self._blend.stop()
+        self.row = self._old = -1
+
+    def light(self, row: int) -> float:
+        if row == self.row:
+            return self._blend.value
+        return 1 - self._blend.value if row == self._old else 0.0
+
+    def _redraw(self) -> None:
+        model = self._view.model()
+        for row in (self.row, self._old):  # only these two tiles, never the whole list
+            if row >= 0:
+                self._view.viewport().update(self._view.visualRect(model.index(row, 0)))
+
+
+class HeroGrid(QListView):
+    """Heroes to choose from. Few of them, as at the final ban, get large artwork."""
+
+    LARGE_UP_TO = 5
+
+    def __init__(self, pictures: HeroPictures, art: ArtLoader) -> None:
+        super().__init__(objectName="heroGrid")
+        self.large = False
+        self.hover, self.marked = _Follow(self, QUICK), _Follow(self, QUICK + 40)
+        self.setItemDelegate(HeroTile(pictures, art, self))
+        self.setViewMode(QListView.ViewMode.IconMode)
+        self.setResizeMode(QListView.ResizeMode.Adjust)
+        self.setMovement(QListView.Movement.Static)
+        self.setUniformItemSizes(True)
+        self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.verticalScrollBar().setSingleStep(40)
+        self.setMouseTracking(True)
+        self.entered.connect(lambda index: self.hover.move(index.row()))
+        self.viewportEntered.connect(lambda: self.hover.move(-1))
+        self.setMinimumHeight(self.itemDelegate().cell(self.font()).height() + 8)
+        art.ready.connect(self._art_ready)
+
+    def setModel(self, model) -> None:
+        super().setModel(model)
+        model.modelReset.connect(self._start_again)
+        self.selectionModel().currentChanged.connect(
+            lambda index, _: self.marked.move(index.row()))
+
+    def _start_again(self) -> None:
+        self.hover.forget()
+        self.marked.forget()
+
+    def _art_ready(self) -> None:
+        if self.large and self.isVisible():
+            self.viewport().update()
+
+    def set_large(self, large: bool) -> None:
+        if large != self.large:
+            self.large = large
+            self.fit()
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self.hover.move(-1)
+
+    def resizeEvent(self, event) -> None:
+        self.fit()
+        super().resizeEvent(event)
+
+    def fit(self) -> None:
+        """Tiles share the full width, so that no gap is left at the side."""
+        # Qt keeps room for the scroll bar when it decides how many tiles fit in a row.
+        width = self.width() - self.verticalScrollBar().sizeHint().width() - 6
+        if self.large:
+            each = max(60, width // self.LARGE_UP_TO)
+            size = QSize(each, max(120, min(self.height() - 6, round(each * 3.2))))
+        else:
+            cell = self.itemDelegate().cell(self.font())
+            size = QSize(width // max(1, width // cell.width()), cell.height())
+        if size != self.gridSize():
+            self.setGridSize(size)
+
+
+class HeroTile(QStyledItemDelegate):
+    """A hero in the grid. The model gives the hero and a remark through HERO and REMARK."""
+
+    HERO, REMARK = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
+    FACE = 72  # the pictures are 112 pixels, so this stays sharp up to 150% scaling
+
+    def __init__(self, pictures: HeroPictures, art: ArtLoader, grid: HeroGrid) -> None:
+        super().__init__(grid)
+        self._pictures, self._art, self._grid = pictures, art, grid
+        self._cache: dict = {}
+
+    def cell(self, font: QFont) -> QSize:
+        small = QFontMetricsF(sized(font, -1)).height()
+        return QSize(112, round(self.FACE + 2 * QFontMetricsF(sized(font, -0.5)).height()
+                                + small + 24))
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        hero, remark = index.data(self.HERO), index.data(self.REMARK)
+        chosen, over = self._grid.marked.light(index.row()), self._grid.hover.light(index.row())
+        painter.save()
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        box = QRectF(option.rect).adjusted(4, 4, -4, -4)
+        shape = rounded(box, RADIUS - 2)
+        ground = QLinearGradient(box.topLeft(), box.bottomLeft())
+        ground.setColorAt(0, mix(mix(colour("raised"), colour("hover"), over),
+                                 QColor("#3f3419"), chosen))
+        ground.setColorAt(1, mix(colour("surface"), QColor("#1a1712"), chosen))
+        painter.fillPath(shape, ground)
+        dim = 1 - 0.55 * (1 - max(chosen, 0.5 * over)) if remark else 1.0
+        if self._grid.large:
+            self._paint_large(painter, box, shape, hero, remark, dim, option.font)
+        else:
+            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if chosen:
+            for step in (1, 2, 3):
+                painter.setPen(QPen(colour("accent", round(chosen * 60 / step)), 2))
+                painter.drawPath(rounded(box.adjusted(step, step, -step, -step), RADIUS - 3))
+        painter.setPen(QPen(mix(mix(colour("border"), colour("secondary"), over),
+                                colour("accent"), chosen), 1 + chosen))
+        painter.drawPath(shape)
+        painter.restore()
+
+    def _paint_small(self, painter: QPainter, box: QRectF, hero: Hero, remark: str, dim: float,
+                     lift: float, base: QFont) -> None:
+        face = QRectF(box.center().x() - self.FACE / 2, box.top() + 6, self.FACE, self.FACE)
+        painter.save()
+        painter.translate(0, -lift)
+        painter.setOpacity(dim)
+        self._pictures.icon(hero).paint(painter, face.toRect())
+        painter.setOpacity(1)
+        if hero.element:
+            painter.setPen(QPen(colour("surface"), 2))
+            painter.setBrush(element_colour(hero.element))
+            painter.drawEllipse(QPointF(face.right() - 8, face.bottom() - 8), 6, 6)
+        painter.restore()
+        words = QRectF(box.left() + 4, face.bottom() + 3, box.width() - 8, 0)
+        words.setTop(write(painter, words, hero.name, sized(base, -0.5, True),
+                           colour("muted" if remark else "text"), 2,
+                           Qt.AlignmentFlag.AlignHCenter))
+        if remark:
+            write(painter, words, remark, sized(base, -1), colour("muted"), 1,
+                  Qt.AlignmentFlag.AlignHCenter)
+
+    def _paint_large(self, painter: QPainter, box: QRectF, shape, hero: Hero, remark: str,
+                     dim: float, base: QFont) -> None:
+        painter.save()
+        painter.setClipPath(shape)
+        painter.setOpacity(dim)
+        if len(self._cache) > 24:
+            self._cache.clear()
+        paint_figure(painter, box, hero, self._art, self._pictures, 0.55,
+                     self._grid.devicePixelRatioF(), self._cache)
+        painter.setOpacity(1)
+        name, small = sized(base, 0, True), sized(base, -1)
+        rows = len(lines_of(hero.name, QFontMetricsF(name), box.width() - 10, 2))
+        high = rows * QFontMetricsF(name).height() + QFontMetricsF(small).height()
+        words = QRectF(box.left() + 5, box.bottom() - high - 6, box.width() - 10, high)
+        shade(painter, box, words.top() - 30)
+        words.setTop(write(painter, words, hero.name, name, colour("text"), 2,
+                           Qt.AlignmentFlag.AlignHCenter))
+        write(painter, words, remark or f"{hero.element or ''}", small,
+              colour("danger" if remark else "muted"), 1, Qt.AlignmentFlag.AlignHCenter)
+        painter.restore()
+
+    def sizeHint(self, option, index) -> QSize:
+        return self._grid.gridSize()
+
+
+def shade(painter: QPainter, box: QRectF, top: float) -> None:
+    """Darkens the lower part of a picture, so that words on it stay readable."""
+    dark = QLinearGradient(QPointF(0, top), QPointF(0, box.bottom()))
+    dark.setColorAt(0, QColor(8, 8, 11, 0))
+    dark.setColorAt(0.5, QColor(8, 8, 11, 195))
+    dark.setColorAt(1, QColor(8, 8, 11, 240))
+    painter.fillRect(QRectF(box.left(), top, box.width(), box.bottom() - top), dark)
+
+
+def paint_figure(painter: QPainter, box: QRectF, hero: Hero, art: ArtLoader,
+                 pictures: HeroPictures, share: float, ratio: float,
+                 cache: dict | None = None) -> None:
+    """Artwork on a dark stage lit in the hero's element, or the face until it is loaded."""
+    stage = QLinearGradient(box.topLeft(), box.bottomLeft())
+    tint = element_colour(hero.element)
+    stage.setColorAt(0, colour("raised"))
+    stage.setColorAt(0.65, QColor((tint.red() + 60) // 4, (tint.green() + 56) // 4,
+                                  (tint.blue() + 72) // 4))
+    stage.setColorAt(1, colour("window"))
+    painter.fillRect(box, stage)
+    size = QSize(round(box.width()), round(box.height()))
+    key = (hero.id, size, ratio, share)
+    picture = cache.get(key) if cache is not None else None
+    if picture is None:
+        artwork = art.get(hero)
+        if artwork is not None:
+            picture = cutout(artwork, size, share, ratio)
+            if cache is not None:
+                cache[key] = picture
+    if picture is not None:
+        painter.drawPixmap(box.topLeft(), picture)
+        return
+    side = min(box.width(), box.height(), 112) * 0.7
+    pictures.icon(hero).paint(painter, QRect(
+        round(box.center().x() - side / 2), round(box.center().y() - side / 2),
+        round(side), round(side)))
+
+
+class Lineup(QWidget):
+    """The heroes that fight, once the draft is finished: both teams face to face."""
+
+    def __init__(self, pictures: HeroPictures, art: ArtLoader) -> None:
+        super().__init__()
+        self._pictures, self._art = pictures, art
+        self._teams: dict[Side, list[tuple[Hero | None, str]]] = {}
+        self._cache: dict = {}
+        self._come = Blend(self, ms=SLOW, value=1)  # the heroes step in one after another
+        art.ready.connect(self.update)
+        self.setMinimumHeight(150)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def show_teams(self, mine: list[tuple[Hero | None, str]],
+                   theirs: list[tuple[Hero | None, str]]) -> None:
+        teams = {Side.MINE: mine, Side.THEIRS: theirs}
+        if teams != self._teams:
+            self._teams = teams
+            self._cache.clear()
+            self._come.restart()
+        self.setAccessibleName(
+            "Your heroes: " + ", ".join(name for _, name in mine)
+            + ". The opponent's heroes: " + ", ".join(name for _, name in theirs))
+        self.update()
+
+    def resizeEvent(self, event) -> None:
+        self._cache.clear()
+        super().resizeEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        middle = 30
+        height = (self.height() - middle) / 2
+        for row, side in enumerate((Side.MINE, Side.THEIRS)):
+            team = self._teams.get(side) or []
+            top = row * (height + middle)
+            gap = 10
+            width = min((self.width() - gap * 3) / 4, height * 1.15)
+            x = (self.width() - len(team) * (width + gap) + gap) / 2
+            for number, (hero, name) in enumerate(team):
+                share = min(1.0, max(0.0, self._come.value * 1.6 - 0.15 * number))
+                painter.setOpacity(share)
+                rise = 14 * (1 - share) * (1 if row else -1)
+                self._paint_hero(
+                    painter, QRectF(x, top + rise, width, height).adjusted(1, 1, -1, -1),
+                    hero, name, side)
+                x += width + gap
+        painter.setOpacity(1)
+        y = height + middle / 2
+        font = title_font(13)
+        painter.setPen(QPen(colour("border_strong"), 1))
+        painter.drawLine(QPointF(20, y), QPointF(self.width() / 2 - 26, y))
+        painter.drawLine(QPointF(self.width() / 2 + 26, y), QPointF(self.width() - 20, y))
+        text = QFontMetricsF(font).height()
+        write(painter, QRectF(self.width() / 2 - 24, y - text / 2, 48, text), "VS", font,
+              colour("accent"), align=Qt.AlignmentFlag.AlignHCenter)
+
+    def _paint_hero(self, painter: QPainter, box: QRectF, hero: Hero | None, name: str,
+                    side: Side) -> None:
+        shape = rounded(box, RADIUS - 2)
+        painter.save()
+        painter.setClipPath(shape)
+        painter.fillRect(box, colour("raised"))
+        if hero is not None:
+            paint_figure(painter, box, hero, self._art, self._pictures, 0.5,
+                         self.devicePixelRatioF(), self._cache)
+        font = sized(self.font(), 0, True)
+        metrics = QFontMetricsF(font)
+        count = len(lines_of(name, metrics, box.width() - 12, 2))
+        words = QRectF(box.left() + 6, box.bottom() - count * metrics.height() - 5,
+                       box.width() - 12, count * metrics.height())
+        shade(painter, box, words.top() - 26)
+        write(painter, words, name, font, colour("text"), 2, Qt.AlignmentFlag.AlignHCenter)
+        painter.restore()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(colour(SIDE_COLOUR[side], 170), 1.2))
+        painter.drawPath(shape)
+
+
+class Spotlight(QWidget):
+    """One hero in full, beside the grid when the window has room for it."""
+
+    WIDTH = 270
+
+    def __init__(self, pictures: HeroPictures, art: ArtLoader) -> None:
+        super().__init__()
+        self._pictures, self._art = pictures, art
+        self._hero: Hero | None = None
+        self._remark = ""
+        self._layers = Layers(self, ms=NORMAL + 60)
+        self.setFixedWidth(self.WIDTH)
+        art.ready.connect(self._art_ready)
+
+    def show_hero(self, hero: Hero | None, remark: str = "") -> None:
+        if (hero, remark) != (self._hero, self._remark) or self._layers.empty:
+            self._hero, self._remark = hero, remark
+            self.setAccessibleName(f"Artwork of {hero.name}" if hero else "No hero chosen")
+            self._renew()
+
+    def _art_ready(self, hero_id: str) -> None:
+        if self._hero is not None and self._hero.id == hero_id:
+            self._renew()
+
+    def _renew(self, moving: bool = True) -> None:
+        if self.isVisible():
+            self._layers.show(self._picture(), moving)
+            self.update()
+        else:
+            self._layers.clear()  # drawn when it is needed
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._renew(moving=False)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._renew(moving=False)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        self._layers.paint(painter)
+
+    def _picture(self) -> QPixmap:
+        """The whole panel drawn once, so that dissolving costs next to nothing."""
+        ratio = self.devicePixelRatioF()
+        picture = QPixmap(self.size() * ratio)
+        picture.setDevicePixelRatio(ratio)
+        picture.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, RADIUS)
+        painter.setClipPath(shape)
+        painter.fillRect(box, colour("window"))
+        if self._hero is None:
+            icons.draw(painter, "search", QRectF(box.center().x() - 16, box.center().y() - 52,
+                                                 32, 32), colour("border_strong"), 1.4)
+            write(painter, QRectF(box.left() + 24, box.center().y() - 6, box.width() - 48, 40),
+                  "Type a name to see the hero here", self.font(), colour("muted"), 2,
+                  Qt.AlignmentFlag.AlignHCenter)
+        else:
+            self._paint_hero(painter, box, self._hero, ratio)
+        painter.setClipping(False)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(colour("border_strong"), 1))
+        painter.drawPath(shape)
+        painter.end()
+        return picture
+
+    def _paint_hero(self, painter: QPainter, box: QRectF, hero: Hero, ratio: float) -> None:
+        paint_figure(painter, box, hero, self._art, self._pictures, 0.72, ratio)
+        name, small = title_font(16), sized(self.font(), 0)
+        metrics, line = QFontMetricsF(name), QFontMetricsF(small).height()
+        rows = len(lines_of(hero.name, metrics, box.width() - 32, 2))
+        height = rows * metrics.height() + line * (2 + bool(self._remark))
+        top = box.bottom() - height - 14
+        shade(painter, box, top - 60)
+        words = QRectF(box.left() + 16, top, box.width() - 32, height)
+        words.setTop(write(painter, words, hero.name, name, colour("accent_hover"), 2))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(element_colour(hero.element))
+        painter.drawEllipse(QPointF(words.left() + 4, words.top() + line / 2), 4, 4)
+        words.setTop(write(
+            painter, words.adjusted(14, 0, 0, 0),
+            f"{hero.element or 'Unknown element'} · {hero.hero_class or 'Unknown class'}",
+            small, colour("text")))
+        words.setLeft(box.left() + 16)
+        words.setTop(write(painter, words, "★" * hero.rarity if hero.rarity
+                           else "Unknown rarity", small, colour("accent")))
+        if self._remark:
+            write(painter, words, self._remark, small, colour("muted"))
+
+
+class TeamFaces(QStyledItemDelegate):
+    """A team in a table row as faces. The cell's text still names the heroes."""
+
+    TEAM = Qt.ItemDataRole.UserRole + 10  # a list of (hero, banned)
+    FACE, STEP = 38, 42
+
+    def __init__(self, pictures: HeroPictures, parent=None) -> None:
+        super().__init__(parent)
+        self._pictures = pictures
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        team = index.data(self.TEAM)
+        if not team:
+            super().paint(painter, option, index)
+            return
+        painter.save()
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, colour("notice"))
+        x, y = option.rect.left() + 8, option.rect.center().y() - self.FACE / 2
+        for hero, banned in team:
+            face = QRectF(x, y, self.FACE, self.FACE)
+            painter.setOpacity(0.3 if banned else 1)
+            if hero is not None:
+                self._pictures.icon(hero).paint(painter, face.toRect())
+            painter.setOpacity(1)
+            if banned or hero is None:
+                icons.draw(painter, "ban", face.adjusted(6, 6, -6, -6),
+                           colour("danger" if banned else "border_strong"), 2)
+            x += self.STEP
+        painter.setPen(QPen(colour("border"), 1))  # the line the other cells have
+        painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        painter.restore()
+
+    def sizeHint(self, option, index) -> QSize:
+        return QSize(16 + 5 * self.STEP, self.FACE + 14)

@@ -51,6 +51,12 @@ class Problem:
     message: str
     rule: str | None = None  # the rule it is about, if any
 
+    @property
+    def about_hero(self) -> bool:
+        """False if every other hero would have the same problem at this point."""
+        return self.rule not in {
+            "pick_order", "pre_bans_champion_up", "pre_bans_below_champion", "final_bans"}
+
 
 @dataclass(frozen=True)
 class Turn:
@@ -258,22 +264,47 @@ class Draft:
     def correct(self, place: int, hero: str) -> "Draft":
         """Another hero at one place, for example after a wrong tap many steps ago.
 
-        A final ban of the wrong hero moves to the right one. Refused if anything
-        else after it would then make no sense.
+        A final ban of the wrong hero moves to the right one. Naming another pick of
+        the same side swaps the two, since their order decides which is protected.
+        Refused if anything else after it would then make no sense.
         """
         if not 0 <= place < len(self.actions):
             raise DraftError("There is no such step")
         actions = list(self.actions)
         wrong = actions[place]
         actions[place] = replace(wrong, hero=hero)
-        if wrong.kind is Kind.PICK:
+        swapped = Action(Kind.PICK, wrong.side, hero)
+        if wrong.kind is Kind.PICK and swapped in self.actions:
+            actions[self.actions.index(swapped)] = wrong
+        elif wrong.kind is Kind.PICK:
             ban = Action(Kind.FINAL_BAN, wrong.side.other, wrong.hero)
             actions = [replace(a, hero=hero) if a == ban else a for a in actions]
+        return self._changed(actions)
+
+    def remove(self, place: int) -> "Draft":
+        """Take out one step that never happened, for example a pre-ban."""
+        if not 0 <= place < len(self.actions):
+            raise DraftError("There is no such step")
+        return self._changed([a for n, a in enumerate(self.actions) if n != place])
+
+    def _changed(self, actions: list[Action]) -> "Draft":
         changed = replace(self, actions=tuple(actions), undone=())
         blocked = [p for _, p in changed.problems() if p.severity is Severity.BLOCKED]
         if blocked:
             raise IllegalAction(blocked)
         return changed
+
+    def swap_first(self) -> "Draft":
+        """The other side picks first after all.
+
+        Picks and final bans made so far change sides with it, because they were
+        entered in turn. Pre-bans stay: they do not depend on who is first.
+        """
+        def swap(actions: tuple[Action, ...]) -> tuple[Action, ...]:
+            return tuple(a if a.kind is Kind.PRE_BAN else replace(a, side=a.side.other)
+                         for a in actions)
+        return replace(self, first=self.first.other, actions=swap(self.actions),
+                       undone=swap(self.undone))
 
     # Saving
 
@@ -286,7 +317,11 @@ class Draft:
 
     @classmethod
     def from_dict(cls, raw: object, known: dict[str, RuleSet]) -> "Draft":
-        """A saved draft, with the rules it was made under."""
+        """A saved draft, with the rules it was made under.
+
+        It is a record of what happened, so a step against a rule that was confirmed
+        only later stays readable. Only what makes no sense is refused.
+        """
         try:
             if raw["schema_version"] != SCHEMA_VERSION:  # type: ignore[index]
                 raise DraftError("This draft was saved by another version of the app")
@@ -296,7 +331,11 @@ class Draft:
             for kind, side, hero in raw["actions"]:  # type: ignore[index]
                 if not isinstance(hero, str):
                     raise DraftError("The saved draft is damaged")
-                draft = draft.add(Action(Kind(kind), Side(side), hero))
+                action = Action(Kind(kind), Side(side), hero)
+                if any(p.severity is Severity.BLOCKED and p.rule is None
+                       for p in draft.check(action)):
+                    raise DraftError("The saved draft is damaged")
+                draft = replace(draft, actions=(*draft.actions, action))
         except DraftError:
             raise
         except (KeyError, TypeError, ValueError) as error:

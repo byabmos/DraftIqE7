@@ -1,0 +1,371 @@
+"""The app's own versions of everyday controls, with soft transitions between states."""
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QColor,
+    QFontMetricsF,
+    QIcon,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QTabBar, QWidget
+
+from draftiqe7.ui import icons
+from draftiqe7.ui.motion import NORMAL, Blend, mix
+from draftiqe7.ui.theme import COLOURS, RADIUS, title_font
+
+
+def colour(name: str, alpha: int = 255) -> QColor:
+    result = QColor(COLOURS[name])
+    result.setAlpha(alpha)
+    return result
+
+
+def rounded(rect: QRectF, radius: float) -> QPainterPath:
+    path = QPainterPath()
+    path.addRoundedRect(rect, radius, radius)
+    return path
+
+
+def paint_halo(painter: QPainter, box: QRectF, radius: float, ink: QColor, strength: float,
+               width: int = 9) -> None:
+    """A soft edge around a box: a shadow in black, or light in gold and purple.
+
+    A few thin outlines cost far less than Qt's blur effects.
+    """
+    if strength <= 0:
+        return
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for step in range(width):
+        tone = QColor(ink)
+        tone.setAlphaF(min(1.0, strength * (1 - step / width) ** 2))
+        painter.setPen(QPen(tone, 1.4))
+        painter.drawPath(rounded(box.adjusted(-step, -step, step, step), radius + step))
+
+
+class Button(QPushButton):
+    """A button whose hover, press and chosen states glide into each other.
+
+    The object name "primary" makes it gold, "tool" leaves out the frame until needed.
+    """
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._hover, self._down, self._on = Blend(self), Blend(self, ms=70), Blend(self)
+        self.pressed.connect(lambda: self._down.to(1))
+        self.released.connect(lambda: self._down.to(0))
+        self.toggled.connect(self._on.to)
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self._hover.to(1)
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover.to(0)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        usable = self.isEnabled()
+        hover = self._hover.value if usable else 0.0
+        down = self._down.value
+        # signals can be blocked while a page is filled, so the state itself decides
+        if not self._on.state() == Blend.State.Running:
+            self._on.value = self._on.target = float(self.isChecked())
+        on = self._on.value
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, 7)
+        kind = self.objectName()
+        ink = colour("text" if usable else "disabled")
+        if kind == "primary" and usable:
+            top = mix(colour("accent_hover"), QColor("#f7dc8a"), hover)
+            bottom = mix(colour("accent"), colour("accent_hover"), hover)
+            edge, ink = bottom, colour("on_accent")
+        else:
+            top = mix(colour("raised"), colour("hover"), hover)
+            bottom = mix(colour("surface"), colour("raised"), hover)
+            edge = mix(colour("border"), colour("secondary"), hover)
+            top, bottom = mix(top, QColor("#3a3019"), on), mix(bottom, QColor("#1f1b13"), on)
+            edge = mix(edge, colour("accent"), on)
+            if usable:
+                ink = mix(ink, colour("accent_hover"), on)
+            else:
+                top = bottom = colour("backdrop")
+        shown = max(hover, on, down) if kind == "tool" else 1.0
+        ground = QLinearGradient(box.topLeft(), box.bottomLeft())
+        ground.setColorAt(0, mix(top, bottom, down))
+        ground.setColorAt(1, mix(bottom, top, down * 0.4))
+        painter.setOpacity(shown)
+        painter.fillPath(shape, ground)
+        if usable and shown:  # light along the upper edge, which gives the surface depth
+            painter.setPen(QPen(QColor(255, 255, 255, round(18 * (1 - down))), 1))
+            painter.drawLine(QPointF(box.left() + 7, box.top() + 1),
+                             QPointF(box.right() - 7, box.top() + 1))
+        painter.setPen(QPen(edge, 1))
+        painter.drawPath(shape)
+        painter.setOpacity(1)
+        if self.hasFocus():
+            painter.setPen(QPen(colour("text" if kind == "primary" else "secondary"), 1.6))
+            painter.drawPath(rounded(box.adjusted(1, 1, -1, -1), 6))
+
+        painter.translate(0, down)  # the label gives way a little
+        self._paint_label(painter, box, ink, usable)
+
+    def _paint_label(self, painter: QPainter, box: QRectF, ink: QColor, usable: bool) -> None:
+        metrics = QFontMetricsF(self.font())
+        text = self.text().replace("&", "")
+        words = metrics.horizontalAdvance(text)
+        size = self.iconSize().width() if not self.icon().isNull() else 0
+        gap = 6 if size and text else 0
+        x = box.center().x() - (size + gap + words) / 2
+        if size:
+            mode = QIcon.Mode.Normal if usable else QIcon.Mode.Disabled
+            self.icon().paint(painter, round(x), round(box.center().y() - size / 2), size, size,
+                              Qt.AlignmentFlag.AlignCenter, mode)
+        painter.setPen(ink)
+        painter.setFont(self.font())
+        painter.drawText(QRectF(x + size + gap, box.top(), words + 2, box.height()),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+
+
+class NavBar(QTabBar):
+    """The pages of the app, with one gold line that travels to the chosen one."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setDrawBase(False)  # Qt's own line above or below the tabs
+        self._from = self._to = QRectF()
+        self._way = Blend(self, ms=NORMAL, value=1)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.currentChanged.connect(self._travel)
+
+    def _travel(self, index: int) -> None:
+        self._from = self._line()
+        self._to = QRectF(self.tabRect(index))
+        self._way.restart()
+
+    def _line(self) -> QRectF:
+        share, a, b = self._way.value, self._from, self._to
+        return QRectF(a.x() + (b.x() - a.x()) * share, b.y(),
+                      a.width() + (b.width() - a.width()) * share, b.height())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self._way.state() != Blend.State.Running:  # also right after a resize
+            self._from = self._to = QRectF(self.tabRect(self.currentIndex()))
+        line = self._line()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        ink = QLinearGradient(line.topLeft(), line.topRight())
+        for place, alpha in ((0, 0), (0.18, 255), (0.82, 255), (1, 0)):
+            ink.setColorAt(place, colour("secondary" if self.hasFocus() else "accent", alpha))
+        painter.fillRect(QRectF(line.x(), line.bottom() - 2, line.width(), 2.4), ink)
+
+
+class FadeLabel(QLabel):
+    """A title that lets a new text rise into place."""
+
+    def __init__(self, points: float, ink: str = "text", **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.setFont(title_font(points))
+        self._ink = self._next = colour(ink)
+        self._move, self._tone = Blend(self, ms=NORMAL, value=1), Blend(self, ms=NORMAL, value=1)
+
+    def setText(self, text: str) -> None:
+        if text != self.text():
+            super().setText(text)
+            self._move.restart()
+
+    def set_ink(self, name: str) -> None:
+        if colour(name) != self._next:
+            self._ink, self._next = mix(self._ink, self._next, self._tone.value), colour(name)
+            self._tone.restart()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        share = self._move.value
+        painter.setOpacity(0.15 + 0.85 * share)
+        painter.setFont(self.font())
+        painter.setPen(mix(self._ink, self._next, self._tone.value))
+        text = QFontMetricsF(self.font()).elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, self.width())
+        painter.drawText(QRectF(self.rect()).translated(0, 5 * (1 - share)),
+                         self.alignment(), text)
+
+
+class Notice(QLabel):
+    """A message inside a page: what it is about shows in its icon and colour."""
+
+    KINDS = {"info": ("info", "secondary"), "warning": ("report", "accent"),
+             "error": ("ban", "danger")}
+
+    def __init__(self, text: str = "", kind: str = "info") -> None:
+        super().__init__(text)
+        self._kind = kind
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.setContentsMargins(38, 9, 12, 9)
+        self._come = Blend(self, ms=NORMAL, value=1)
+
+    def say(self, text: str, kind: str) -> None:
+        new = (text, kind) != (self.text(), self._kind) or self.isHidden()
+        self._kind = kind
+        self.setText(text)
+        self.setVisible(True)
+        if new:
+            self._come.restart()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setOpacity(self._come.value)
+        name, tone = self.KINDS[self._kind]
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, RADIUS - 2)
+        painter.fillPath(shape, mix(colour("surface"), colour(tone), 0.13))
+        painter.setPen(QPen(mix(colour("border"), colour(tone), 0.6), 1))
+        painter.drawPath(shape)
+        painter.save()
+        painter.setClipPath(shape)
+        painter.fillRect(QRectF(box.left(), box.top(), 3, box.height()), colour(tone))
+        painter.restore()
+        icons.draw(painter, name, QRectF(12, box.center().y() - 9, 18, 18), colour(tone))
+        painter.setPen(colour("text"))
+        painter.setFont(self.font())
+        painter.drawText(QRectF(self.contentsRect()), int(Qt.AlignmentFlag.AlignVCenter)
+                         | int(Qt.TextFlag.TextWordWrap), self.text())
+
+
+class Toast(QWidget):
+    """A short confirmation over the window. It asks for nothing and takes no clicks."""
+
+    STAYS = 2600
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.text = ""
+        self._come = Blend(self, ms=NORMAL)
+        self._come.finished.connect(self._gone)
+        self._stay = QTimer(self, singleShot=True, interval=self.STAYS)
+        self._stay.timeout.connect(self._leave)
+        self.hide()
+
+    def sizeHint(self) -> QSize:
+        metrics = QFontMetricsF(self.font())
+        return QSize(round(metrics.horizontalAdvance(self.text)) + 64, 42)
+
+    def say(self, text: str) -> None:
+        self.text = text
+        self.setAccessibleName(text)
+        self.resize(self.sizeHint())
+        area = self.parentWidget().rect()
+        self.move((area.width() - self.width()) // 2, area.height() - self.height() - 34)
+        self.show()
+        self.raise_()
+        self._come.to(1)
+        self._stay.start()
+
+    def _leave(self) -> None:
+        self._come.to(0)
+        self._gone()
+
+    def _gone(self) -> None:
+        if self._come.value == 0:
+            self.hide()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setOpacity(self._come.value)
+        painter.translate(0, 6 * (1 - self._come.value))
+        box = QRectF(self.rect()).adjusted(4, 1, -4, -7)
+        paint_halo(painter, box, 17, QColor("black"), 0.35, 5)
+        shape = rounded(box, box.height() / 2)
+        painter.fillPath(shape, colour("raised"))
+        painter.setPen(QPen(colour("accent", 170), 1))
+        painter.drawPath(shape)
+        icons.draw(painter, "done", QRectF(box.left() + 12, box.center().y() - 9, 18, 18),
+                   colour("accent"))
+        painter.setPen(colour("text"))
+        painter.drawText(box.adjusted(37, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter, self.text)
+
+
+class Card(QFrame):
+    """A panel that lights up under the mouse and turns gold when chosen."""
+
+    def __init__(self, emblem: str) -> None:
+        super().__init__(objectName="card")
+        self._emblem = emblem
+        self._hover, self.chosen = Blend(self), Blend(self, ms=NORMAL)
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self._hover.to(1)
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover.to(0)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        hover, chosen = self._hover.value, self.chosen.value
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, RADIUS)
+        ground = QLinearGradient(box.topLeft(), box.bottomRight())
+        ground.setColorAt(0, mix(mix(colour("raised"), colour("hover"), hover),
+                                 QColor("#332a17"), chosen))
+        ground.setColorAt(1, mix(colour("surface"), QColor("#17150f"), chosen))
+        painter.fillPath(shape, ground)
+        painter.setPen(QPen(mix(mix(colour("border"), colour("secondary"), hover),
+                                colour("accent"), chosen), 1 + 0.6 * chosen))
+        painter.drawPath(shape)
+        disc = QPointF(box.left() + 38, box.top() + 38)
+        painter.setPen(QPen(mix(colour("border_strong"), colour("accent"), chosen), 1.2))
+        painter.setBrush(mix(colour("window"), QColor("#2a2314"), chosen))
+        painter.drawEllipse(disc, 22, 22)
+        icons.draw(painter, self._emblem, QRectF(disc.x() - 12, disc.y() - 12, 24, 24),
+                   mix(colour("muted"), colour("accent_hover"), chosen), 1.6)
+
+
+class Empty(QWidget):
+    """What to say, and what to do, where a list has nothing to show."""
+
+    def __init__(self, emblem: str) -> None:
+        super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._emblem = emblem
+        self.title = self.hint = ""
+
+    def say(self, title: str, hint: str) -> None:
+        self.title, self.hint = title, hint
+        self.setAccessibleName(f"{title} {hint}")
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        middle, y = self.width() / 2, max(6.0, self.height() * 0.38 - 50)
+        painter.setPen(QPen(colour("border_strong"), 1.2))
+        painter.setBrush(colour("window"))
+        painter.drawEllipse(QPointF(middle, y + 28), 28, 28)
+        icons.draw(painter, self._emblem, QRectF(middle - 14, y + 14, 28, 28), colour("muted"), 1.5)
+        font = title_font(13)
+        high = QFontMetricsF(font).height()
+        painter.setFont(font)
+        painter.setPen(colour("text"))
+        painter.drawText(QRectF(12, y + 66, self.width() - 24, high),
+                         Qt.AlignmentFlag.AlignCenter, QFontMetricsF(font).elidedText(
+                             self.title, Qt.TextElideMode.ElideRight, self.width() - 24))
+        painter.setFont(self.font())
+        painter.setPen(colour("muted"))
+        painter.drawText(QRectF(12, y + 70 + high, self.width() - 24, 60),
+                         int(Qt.AlignmentFlag.AlignHCenter) | int(Qt.TextFlag.TextWordWrap),
+                         self.hint)

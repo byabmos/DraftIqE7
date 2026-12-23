@@ -4,8 +4,8 @@ A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
 Version 0.1.0. The roster and the hero database work: milestones **M1 to M5** are
-complete. **There is no draft tracker, counter library or recommendation yet.** The
-draft rules engine (M7) exists underneath, without a screen yet.
+complete. The draft rules (M7) and the draft screen (M8) are built and await the owner's
+checks. **There is no counter library, ban advice or recommendation yet.**
 
 - [Engineering roadmap](ROADMAP.md): status with evidence, milestones, blockers
 - [Release plan](docs/release_plan.md): what v1.0 will be, and what comes later
@@ -23,12 +23,13 @@ In place:
 - a [learning foundation](docs/learning.md), tested on simulated matches only and
   not connected to the app
 - playstyle screen with plain-language explanations
-- a dark-only interface in charcoal, gold and subtle purple
+- a dark-only interface in charcoal, gold and subtle purple, with the heroes' artwork
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
 - **Report a Bug**: crash recording and a privacy-filtered report you save yourself
-- a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
+- **draft screen**: see below. Built after an approved [layout](docs/design/draft_screen.png), in the
+  look described in the [visual system](docs/design/visual_system.md)
 - **real hero data**, imported by you: see below. The app itself contains none
 
 ## Hero data
@@ -39,6 +40,32 @@ can only open a data pack made that way. Data packs are for PCs in your own hous
 ([data policy](docs/data_sources.md)). Details, and using your own
 pictures: [docs/hero_import.md](docs/hero_import.md).
 
+## Entering a draft
+Open **Draft** and choose who picks first. Type part of a hero's name and press Enter; the
+app knows whose turn it is.
+
+| To | Do |
+|---|---|
+| Choose another match | Arrow keys, or click a hero |
+| Take a step back or forward | Ctrl+Z, Ctrl+Y |
+| Change an earlier step | Click its place in the team, then enter the right hero. Naming another pick of that team swaps the two |
+| Leave out pre-bans | **Go to the picks** |
+| Enter something out of turn | Click the empty place first |
+| Leave a change | Esc |
+
+For your own picks, ready heroes come first; the others say why they do not. The
+[rules](docs/draft_rules.md) are not confirmed in the game yet, so a step against them is
+marked but not refused.
+
+Every step is saved at once. **End draft** moves it to **My drafts**, where you can set the
+result, write a note or delete it. Drafts stay on your PC, and nothing learns from them.
+
+Opening your data with this version upgrades its database; a copy is made first. Older
+versions of the app cannot open the upgraded one.
+
+Movement in the app follows Windows: switch off **Animation effects** (Settings, Accessibility,
+Visual effects) and nothing moves.
+
 ## Report a Bug
 Press **Report a Bug**, describe what happened, read each tab, then **Save
 report…**. You get a ZIP containing:
@@ -46,8 +73,9 @@ report…**. You get a ZIP containing:
 - `report.txt`: your steps and the app, system and data versions
 - `log.txt`: the recent app log
 - `crash.txt`: details recorded during hard crashes
+- `draft.txt`: the current or last draft, without your note
 - `screenshot.png`: only if you tick it. It shows the app window as it was when
-  you opened the report, with the profile name painted over
+  you opened the report, with the profile name and your draft note painted over
 
 The app sends nothing. The text files pass through a privacy filter, and the
 review screen shows exactly what will be saved. The filter cannot recognise

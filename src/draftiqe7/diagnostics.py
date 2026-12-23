@@ -148,6 +148,7 @@ class Report:
         profile_names: Iterable[str] = (),
         previous_session_crashed: bool = False,
         env: Mapping[str, str] | None = None,
+        draft: str = "",
     ) -> None:
         users, computers = local_identifiers(env)
         self._names = {
@@ -176,6 +177,7 @@ class Report:
         logs = directory / "logs"
         self._log = _latest(self._filter(_read(logs / "app.log.1", logs / "app.log")))
         self._crash = _latest(self._filter(_read(logs / CRASH_LOG)))
+        self._draft = self._filter(draft)
 
     def _filter(self, text: str) -> str:
         return redact(text, **self._names)
@@ -183,11 +185,12 @@ class Report:
     def files(self, steps: str) -> dict[str, str]:
         """Exactly what the ZIP will hold, by file name."""
         report = f"{self._system}\n\nSteps to reproduce:\n{steps.strip() or '(not described)'}\n"
-        return {
+        files = {
             "report.txt": self._filter(report),
             "log.txt": self._log,
             "crash.txt": self._crash,
         }
+        return files | {"draft.txt": self._draft} if self._draft else files
 
     def export(self, path: Path, steps: str, screenshot: bytes | None = None) -> None:
         """Write the ZIP. A failure leaves no half-written file behind."""

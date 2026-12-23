@@ -197,8 +197,8 @@ def test_correcting_an_early_step():
     assert changed.chosen(Kind.FINAL_BAN, THEIRS) == ("right",)
     assert len(changed.actions) == len(full.actions) and not changed.problems()
     assert full.picks(MINE)[0] == "mine-1"
-    with pytest.raises(IllegalAction):
-        full.correct(place, "mine-2")
+    with pytest.raises(IllegalAction):  # both pre-bans of one side cannot be the same hero
+        full.correct(0, full.actions[1].hero)
     for wrong in (-1, len(full.actions)):
         with pytest.raises(DraftError):
             full.correct(wrong, "x")
@@ -235,3 +235,10 @@ def test_damaged_saved_draft_is_refused():
 def test_unknown_league_is_refused():
     with pytest.raises(RulesError):
         Draft(RULES, MINE, "wood")
+
+
+def test_old_draft_stays_readable_after_a_rule_is_confirmed():
+    draft = pre_banned(Draft(RULES, MINE)).add(Action(Kind.PICK, MINE, "pre-mine-0"))
+    later = verified()
+    again = Draft.from_dict(draft.to_dict(), {later.version: later})
+    assert again.actions == draft.actions and again.problems()

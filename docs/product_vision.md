@@ -14,6 +14,9 @@ numbers; M12A, M15, M16 and M17 are new.
 | E. Authentic game assets | M5 (heroes, done), M13 (the rest) | Source register |
 | F. Guild War intelligence | M14 | R4, M10; better with M15 |
 | G. One connected system | M10, M14, M16, proven in M17 | All of the above |
+| H. Performance analytics | M12 (charts), M12A (the player's own) | Recorded matches; parts A and B |
+| I. Every screen shape | Each new screen from now on; M10 (draft), M13 (all) | The visual system of M8 |
+| J. Display and experience settings | M13; filters with the screen they belong to | Parts H and I; the visual system of M8 |
 
 **Decided on 2026-12-23:** the Fribbels part of M15 belongs to v1.0 if it passes tests with
 real files, M16 to v1.1. What is in which release: the [release plan](release_plan.md).
@@ -200,3 +203,191 @@ game mode.
 - Layers stay separate in storage and join only when advice is made, so each reason can
   name its source, age and sample size.
 - RTA and Guild War results never mix.
+
+## H. Performance analytics (M12, M12A)
+Added by the owner on 2026-12-23. **Not started; no part of M8.** It extends part A, which
+says what is retrieved. This part says what is made of it and how it is shown.
+
+**Purpose:** help the player draft better next time. A figure that supports no drafting
+decision stays out.
+
+| Wanted | From | Step |
+|---|---|---|
+| Matches, wins, losses, win rate, streaks | Own matches | M12A |
+| Trend over time, activity, comparison of seasons and leagues | Own matches with date and league | M12A |
+| First pick against second pick | Own matches | M12A |
+| Per hero: how often picked, won with, banned by opponents | Own matches | M12A |
+| With another hero, against a hero | Own matches, only with enough of them | M12A |
+| Pick, ban and win rates of the season | Statistics of others, always shown apart from the player's own | M12 |
+| The player against their league | Both, with the league named | M12A |
+| Which compositions work, common weaknesses | Own matches and the reviewed roles of heroes | M12A, needs M9 |
+| Coaching observations in words | Calculated from the figures above | M12A, needs M10 |
+
+**Charts asked for**
+- win rate over time as an interactive line
+- wins against losses
+- match activity
+- seasons side by side
+- performance per hero
+- draft compositions, and how well heroes work together
+
+Filters: dates, season, league, and match type once more than RTA is recorded. How they are
+remembered: [part J](#j-display-and-experience-settings-m13-and-each-screen-with-filters).
+
+**On the screen**
+- first an overview: matches, wins, losses, win rate, streaks and the trend
+- the charts named above, all answering to the same filters
+- ranked lists of picks and bans, with hero faces, rates and numbers of matches
+- per hero: pick, win and ban rate, and results with and against other heroes
+- recent matches, each opening the whole draft
+- coaching observations, each with the matches it rests on
+
+**Rules**
+- Every figure can be opened to show the matches behind it, or the calculation and its inputs.
+- Each shows its number of matches. Below a set minimum it says "not enough matches yet"
+  and gives no percentage.
+- Nothing is estimated to fill a gap. An empty period is a gap in the line, not a zero.
+- Results by hand and results from the match history are told apart, and never counted twice.
+- Showing the player's own results needs no permission to learn. Learning from them does.
+- A result shows what happened, not why. Observations are worded accordingly.
+
+**What exists already.** M8 stores each ended draft with date, league, first pick, both teams,
+all bans and, if entered, the result. That is enough for the first five rows without any
+online service. The season is not stored; it follows from the date and a list of seasons.
+
+**Open question.** The observations are planned as sentences built from rules and figures,
+on the PC, so that each can be checked. Text written by a language model would need an
+online service or a much larger program, and could state things no figure supports. That
+would be the owner's decision; until then it stays with "Advanced AI coaching" among the ideas.
+
+**Look.** The [visual system](design/visual_system.md) of M8: dark surfaces, gold for the
+player, purple for the opponent or the league, hero artwork where it helps to recognise.
+From the owner's ten reference pictures of 2026-12-23, as inspiration only:
+- a row of a few key figures, then one main chart, then details
+- filters above, always visible; exact values on hover and by keyboard
+- pick and ban rates as short ranked lists with faces and bars
+- recent matches as rows of faces with a clear result
+- "you against your league" as paired bars
+
+**The ten pictures.** They belong to other products and games, so they are described here and
+not kept in the repository. None of their figures or layouts is copied.
+
+| # | Shows | Worth keeping |
+|---|---|---|
+| 1 | Esports team dashboard | Key figures with a small trend each; details when a point is touched |
+| 2 | Yearly review | Buttons for the period and for the figure shown; match cards tinted by result |
+| 3 | Page of one hero | Artwork banner with key figures; win rate and pick rate side by side |
+| 4 | Statistics of early picks | Filters above a sortable table; a row opens the drafts behind it, with both teams' faces |
+| 5 | Progress analysis | Earlier, difference, now; several lines with the match shown on touch |
+| 6 | Match companion | Share of wins as one bar; most played heroes; recent matches as rows |
+| 7 | Training dashboard | Last 20 matches as a strip of wins and losses; advice beside the figures |
+| 8 | Pick and ban analysis | Ranked bans; "if we pick this hero, we tend to ban these" |
+| 9 | Tournament statistics | Highest and lowest rates with the number of games; most contested heroes |
+| 10 | Personal dashboard | The player and their league as paired bars; mistakes in order of weight |
+
+Not taken over: scores without a stated calculation (skill webs, ratings, "tilt"), praise in
+superlatives, many colours at once, advertising for paid versions.
+
+## I. Every screen shape (M10, M13, and every new screen)
+Added by the owner on 2026-12-23. **Not started; no part of M8.**
+
+**Must work well on**
+- 16:9, 21:9 and 32:9 monitors, 4K, portrait monitors and small laptops
+- other high-resolution displays, any window size, full screen, and resizing while in use
+- Windows scaling of 100, 125, 150 and 200%
+
+**Must**
+- rearrange content instead of stretching or shrinking it, in landscape and portrait
+- adapt columns, panels, navigation and hero cards
+- keep pictures in proportion and sharp, and text readable
+- never clip controls, overlap panels, put a control out of reach or leave large empty areas
+- never become unreadably small: on large displays cards and text take a step up in size too
+- give each main screen a layout made on purpose for every shape below
+- let secondary panels be folded away where that helps
+- keep the full keyboard use and the speed of drafting
+
+**Today, measured on 2026-12-23 with the M8 version.** Nothing is clipped from 1024×640 to
+5120×1440, and 150% scaling is sharp. But the layout does not rearrange itself:
+
+| Window | What is wrong |
+|---|---|
+| 1080×1920 (portrait) | Both teams stay narrow columns beside the list, and their lower half is empty |
+| 3440×1440 | 20 heroes in a row; the teams use a small part of the width |
+| 5120×1440 | 35 heroes in a row; eyes travel far between the two teams |
+| 3840×2160 at 100% | Everything small; the space goes to more heroes, not larger ones |
+
+**Direction, to be designed with real pictures when it is built**
+
+| Shape | Draft screen |
+|---|---|
+| Small | Icons instead of words, lower cards (exists) |
+| Standard | Three columns (exists) |
+| Wide | Larger team cards, suggestions and preview as own columns, the list limited in width |
+| Very wide | The draft kept together in the middle; statistics or counters beside it |
+| Portrait | The two teams side by side on top as rows of cards, the list below at full width |
+
+| Screen | Wide and very wide | Portrait and small |
+|---|---|---|
+| Roster and hero details | List and details side by side, details with a second column | Details over the list or below it, less important columns folded away |
+| Playstyle | Three cards in a row, a limited width | One card in a row |
+| My drafts, match history | Rows with both teams and the chosen draft beside them | Each draft as a card with the teams one above the other |
+| Counter library | List, hero and counters as three columns | One step at a time, with a way back |
+| Statistics, analytics | Overview on top, charts in two or three columns | One column in order of importance; filters fold into one button |
+| Settings, reports, questions | A limited, centred width | Full width, buttons always in view |
+
+The shape is found from the window, not chosen by the player. Comfortable or Compact (part J)
+is the player's choice and works in every shape.
+
+No monitor pictures were among the ten references, so these directions are ours.
+
+## J. Display and experience settings (M13, and each screen with filters)
+Added by the owner on 2026-12-23. **Not started; no part of M8.**
+
+| Setting | Choices | Starts as |
+|---|---|---|
+| Animations | **System**: follows Windows, so reduced motion there means reduced here. **On**: always. **Off**: never | System |
+| Display density | **Comfortable**: as now. **Compact**: less space between and inside things, more heroes and rows in view | Comfortable |
+| Filters | Kept per screen, see below | Nothing filtered |
+
+**Animations**
+- Without them every sign stays: colour, border, icon and text change at once. Hover, focus,
+  the chosen hero, whose turn it is, bans, errors and confirmations are as clear as before.
+- Loading is still shown.
+
+**Density**
+- Compact saves space, not legibility. Text keeps a least size, controls stay easy to hit, and
+  artwork stays recognisable and in proportion.
+- Changes at once, without a restart, and never during a step of a draft in a way that moves
+  what the player is about to click.
+
+**Filters**
+- Each screen offers those that make sense there:
+
+| Screen | Filters | With |
+|---|---|---|
+| Roster | Name, element, class, owned (exist); readiness, rarity | M13 |
+| Hero list in the draft | Element, class; ready heroes stay first | M10 |
+| Counter library | Element, class, owned, readiness, trust | M9 |
+| Statistics | Season, league, first or second pick | M12 |
+| My drafts, match history, analytics | Dates, season, league, match type, result, hero | M12A |
+
+- Useful choices are remembered per profile and screen. Typed names are not.
+- Active filters are always visible, with one step to clear them, so nobody wonders where a
+  hero has gone.
+- **In a live draft nothing starts filtered**: a forgotten filter must not hide a hero.
+
+**All settings**
+- Remembered between starts, on this PC only. Animations and density belong to the
+  installation, filters to the profile.
+- **Restore defaults** resets these settings and nothing else: never the roster, readiness,
+  playstyles, drafts, notes or consent.
+- A setting that cannot be read falls back to its default, and the app still starts.
+- Everything works by keyboard, has a name for screen readers, and holds at 100, 125, 150 and
+  200% scaling.
+
+**What exists already.** M8 follows the Windows animation setting, and one place in the code
+decides about all movement. The app remembers its window size and the last profile. There is no
+settings screen, no density and no remembered filter.
+
+**One settings screen.** The switch for automatic updates (M6) needs a place first, so the
+screen may begin there. M13 completes it. There is never a second one.

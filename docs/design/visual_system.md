@@ -1,0 +1,130 @@
+# Visual system
+
+One look for the whole app: near-black and charcoal, gold first, purple second, with the
+heroes' own artwork as the main decoration. Begun in M8 with the draft screen; later
+screens reuse the same parts. There is no light theme.
+
+## Principles
+1. **The heroes carry the look.** Panels stay quiet so that the artwork stands out.
+2. **Gold means the player**, the current step or the main action. **Purple means the
+   opponent**, hover or keyboard focus. Red appears only on a banned hero.
+3. **Colour is never the only sign.** Every state is also written or drawn as an icon.
+4. **Facts and gaps look honest.** Unknown values are written as unknown. A missing portrait
+   is an empty frame, never other art.
+5. **Light on old PCs.** Shadows and light are a few thin lines, never Qt's blur effects. No
+   lasting animation, no new library.
+6. **Movement explains.** It shows what changed or where to look, and never makes anyone wait.
+
+## Where it lives
+
+| File in `src/draftiqe7/ui/` | Holds |
+|---|---|
+| `theme.py` | Colours, sizes, fonts, and the style of all standard controls |
+| `controls.py` | Button, page tabs, titles, messages, confirmation, cards, empty states, light and shadow |
+| `motion.py` | All movement: timing, reduced motion, dissolving, page changes |
+| `cards.py` | Hero card, hero grid and tile, line-up, spotlight, team faces, turn track |
+| `art.py` | Cropping, background loading, element colours |
+| `icons.py` | One set of line icons, drawn in code |
+| `pictures.py` | Small round faces, shared by all screens |
+
+A screen takes colours from `COLOURS` and never writes its own colour for a common purpose.
+
+## Colours
+
+| Use | Name | Value |
+|---|---|---|
+| Behind everything | `window` | `#0e0e11`, with a faint purple light from above |
+| Panels, raised parts | `surface`, `raised` | `#17171c`, `#1f1f26` |
+| Lines | `border`, `border_strong` | `#302e38`, `#484452` |
+| Text, quieter text | `text`, `muted` | `#f0ece3`, `#a9a3b0` |
+| Gold | `accent` | `#d8b24a` |
+| Purple | `secondary` | `#9d82d6` |
+| Banned | `danger` | `#c4606a` |
+| Elements | `element_…` | A small dot beside the written name |
+
+## Type and spacing
+- Titles and hero names: Palatino Linotype, which Windows 10 and 11 include. All else: the
+  system font, Segoe UI. No font is shipped.
+- 12 between panels, 8 or less inside them. Corners: 10 for panels, 8 for cards, 7 for
+  buttons and fields.
+
+## Parts
+
+| Part | Use | States |
+|---|---|---|
+| Hero card | One place in a team | Empty with its number, waiting (gold), filled, hover or focus (purple), protected, banned (grey) |
+| Hero tile | Choosing from many heroes | Normal, hover, marked (gold), dimmed with the reason written below |
+| Large hero tile | Choosing from up to five, at the final ban | The same, with full artwork |
+| Team panel | A whole side | Lit from behind while it is that side's turn |
+| Button | Every action | Normal, hover, pressed, focus (purple ring), chosen (gold), disabled; gold for the main action, frameless for tools |
+| Message | Inside a page | Info (purple), warning (gold), error (red), each with its icon |
+| Confirmation | Something was kept | Appears below for under 3 seconds, takes no clicks |
+| Empty state | A list with nothing to show | Says why, and what to do |
+| Line-up | Two teams face to face | – |
+| Spotlight | One hero in full | Shown when the middle is at least 820 wide |
+| Turn track | Order of the picks | Done, now, still to come |
+| Team faces | A team in a table row | Banned heroes crossed out |
+
+## Artwork
+- Only pictures already on the PC are shown. None is in the repository, the program or
+  this document ([data policy](../data_sources.md)).
+- Never stretched and never enlarged beyond the file: more of the figure is shown instead.
+- The head is found from the picture's outline. For 17 heroes whose wings or weapons mislead
+  this, the place is noted in `art.py` (all 394 were looked at on 2026-12-23).
+- Loaded one at a time in the background; the round face stands in until then. At most 16
+  artworks stay in memory.
+
+## Movement
+
+| What | How | Milliseconds |
+|---|---|---|
+| Hover, press, choosing a tile | Colours and light glide | 70 to 160 |
+| A hero is entered | Artwork slides in from its side; the edge lights up in the side's colour | 240 |
+| A hero is taken back | Its artwork fades | 240 |
+| Final ban | Colour drains while a red line is drawn | 420 |
+| Turn | The mark travels to the next pick, the title rises, light moves to the other team | 200 to 420 |
+| Finished draft | The heroes step in one after another | 420 |
+| Preview and hero banner | One picture dissolves into the next | 260 |
+| Pages, tabs, hero details | The new content brightens and settles; the gold line travels | 200 |
+| Dropdown lists, tooltips | Qt's own effects | set by Qt |
+
+Rules for new movement:
+- The state changes at once; only the drawing glides (`Blend`). Typing never waits.
+- Nothing lasts longer than 420 ms, repeats or flashes. A test checks that everything ends.
+- Only what moves is redrawn: two tiles, one card, the edge of a panel.
+- `motion.enabled()` decides. It follows Windows (Settings, Accessibility, Visual effects,
+  Animation effects). The variable `DRAFTIQE7_REDUCED_MOTION=1` switches everything off too.
+- Dialog windows open with Windows' own effect.
+- Planned for M13: a choice of System, On or Off in the app. It will act through the same
+  `motion.enabled()`. Off must keep every sign of a state.
+
+## Later screens
+Recorded here, not built in M8. Each comes with the milestone that brings its content, so no
+screen is designed around data that does not exist.
+
+| Screen | With | Notes |
+|---|---|---|
+| Counter library | M9 | Hero tiles, spotlight |
+| Suggestions in the draft | M10, M11 | Large cards with reasons, in place of the present line of text |
+| Statistics | M12 | Charts with date and number of matches always visible, as reusable parts |
+| Account and gear | M15 | – |
+| [Settings](../product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters), first-start guidance | M13 | One settings screen; may begin in M6 |
+| Dashboard, match history and [analytics](../product_vision.md#h-performance-analytics-m12-m12a) | M12A | One screen family, after v1.0, since it needs real matches. "My drafts" is its beginning |
+| Roster as cards, playstyle with artwork | M13 | Today the roster is a table, and playstyle uses drawn emblems without heroes |
+
+## Screen shapes
+Today the layout has two steps: words become icons in narrow windows, and the preview appears
+in wide ones. Ultrawide, 4K and portrait windows work but are not rearranged. What is wanted, and
+when: [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
+
+## Density
+Today there is one density, which becomes Comfortable. Compact is planned with the settings. For
+that, sizes and gaps must come from `theme.py` instead of being written in each part; new screens
+should do so from the start.
+
+## Known unevenness
+- The roster stays a table: it edits many heroes quickly, but shows less artwork than the draft.
+- An unselected playstyle card shows only its name; the explanation appears on hover or when
+  chosen, as decided in M2.
+- Windows draws the frame of dialogs and the file chooser itself.
+- Importing hero data shows a waiting cursor, no progress (M6).

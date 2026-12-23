@@ -29,3 +29,17 @@ class HeroIndex:
             and (hero_class is ANY or hero.hero_class == hero_class)
             and all(word in name for word in words)
         ]
+
+    def best_first(self, text: str) -> list[tuple[int, Hero]]:
+        """The same heroes with how well the name fits: 0 is best."""
+        words = _fold(text).split()
+        typed = " ".join(words)
+        if not words:
+            return [(0, hero) for hero, _ in self._entries]
+        found = []
+        for hero, name in self._entries:
+            if all(word in name for word in words):
+                fit = (0 if name == typed else 1 if name.startswith(typed)
+                       else 2 if f" {typed}" in name else 3)
+                found.append((fit, hero))
+        return sorted(found, key=lambda entry: entry[0])

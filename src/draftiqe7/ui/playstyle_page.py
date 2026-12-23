@@ -1,10 +1,20 @@
 """Multi-select playstyle profile with beginner-friendly explanations."""
 
-from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QFrame,
+    QGridLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.roster import Playstyle
+from draftiqe7.ui.controls import Card, FadeLabel
 from draftiqe7.ui.saving import save
+from draftiqe7.ui.theme import GAP, PAGE
 
 PLAYSTYLE_LABELS = {
     Playstyle.STANDARD: "Standard",
@@ -47,6 +57,13 @@ PLAYSTYLE_DESCRIPTIONS = {
 }
 
 
+EMBLEMS = {
+    Playstyle.STANDARD: "balance", Playstyle.TANK_TURN_TWO: "shield",
+    Playstyle.AGGRESSIVE_TEMPO: "bolt", Playstyle.CONTROL: "lock",
+    Playstyle.COUNTERATTACK_BRUISER: "swords", Playstyle.FLEXIBLE: "paths",
+}
+
+
 class PlaystylePage(QWidget):
     def __init__(self, repo: ProfileRepository, parent=None):
         super().__init__(parent)
@@ -54,14 +71,16 @@ class PlaystylePage(QWidget):
         self._profile_id: int | None = None
 
         body = QWidget(objectName="scrollBody")
-        cards = QVBoxLayout(body)
+        cards = QGridLayout(body)
         cards.setContentsMargins(0, 0, 0, 0)
-        cards.setSpacing(10)
+        cards.setSpacing(GAP)
         self.boxes: dict[Playstyle, QCheckBox] = {}
         self.descriptions: dict[Playstyle, QLabel] = {}
-        for style, label in PLAYSTYLE_LABELS.items():
-            cards.addWidget(self._card(style, label))
-        cards.addStretch()
+        for place, (style, label) in enumerate(PLAYSTYLE_LABELS.items()):
+            cards.addWidget(self._card(style, label), place // 2, place % 2)
+        cards.setRowStretch(len(PLAYSTYLE_LABELS), 1)
+        cards.setColumnStretch(0, 1)
+        cards.setColumnStretch(1, 1)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -77,28 +96,34 @@ class PlaystylePage(QWidget):
         note.setWordWrap(True)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(14)
+        layout.setContentsMargins(*PAGE)
+        layout.setSpacing(GAP)
+        title = FadeLabel(15)
+        title.setText("How do you like to win?")
+        layout.addWidget(title)
         layout.addWidget(note)
         layout.addWidget(scroll)
 
     def _card(self, style: Playstyle, label: str) -> QFrame:
-        card = QFrame(objectName="card")
+        card = Card(EMBLEMS[style])
+        card.setMinimumHeight(98)
         # Rich text makes Qt wrap the tooltip instead of showing one long line.
         card.setToolTip(f"<p style='width: 320px'>{PLAYSTYLE_DESCRIPTIONS[style]}</p>")
         box = QCheckBox(label)
         box.setAccessibleDescription(PLAYSTYLE_DESCRIPTIONS[style])
         description = QLabel(PLAYSTYLE_DESCRIPTIONS[style], objectName="description")
         description.setWordWrap(True)
-        description.setContentsMargins(26, 0, 0, 0)
         description.hide()
         box.toggled.connect(description.setVisible)
         box.toggled.connect(self._save)
+        box.toggled.connect(lambda chosen: self._mark(style, chosen))
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(74, 24, 16, 12)  # the emblem is to the left
+        layout.setSpacing(8)
         layout.addWidget(box)
         layout.addWidget(description)
+        layout.addStretch()
         self.boxes[style] = box
         self.descriptions[style] = description
         return card
@@ -117,6 +142,10 @@ class PlaystylePage(QWidget):
             box.setChecked(style in chosen)
             box.blockSignals(False)
             self.descriptions[style].setVisible(style in chosen)
+            self._mark(style, style in chosen)
+
+    def _mark(self, style: Playstyle, chosen: bool) -> None:
+        self.boxes[style].parentWidget().chosen.to(chosen)
 
     def _save(self):
         chosen = [style for style, box in self.boxes.items() if box.isChecked()]
