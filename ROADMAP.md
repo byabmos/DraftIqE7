@@ -13,6 +13,37 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | R2 | First pass done; no source approved |
 | M3 onwards | Not started. Nothing has been run on Windows |
 
+## Implemented and planned
+
+| Area | State |
+|---|---|
+| Profiles, roster, readiness, speed, playstyles, themes | Implemented, tested on Linux only |
+| Failed-save warnings, database backup before upgrade | Implemented, tested on Linux only |
+| Hero data | Six bundled sample heroes only |
+| Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
+| Real hero data and portraits | **Planned (M5). Not implemented; no permitted source** |
+| Statistics | **Planned (M12). Not implemented; no permitted source** |
+| Rules, draft, library, recommendations, bans | **Planned (M7-M11). Not implemented** |
+
+## Automation (added 2026-12-23)
+
+Goal: the owner never types in heroes or updates statistics by hand.
+
+| Category | How it stays current | Owner's part |
+|---|---|---|
+| Heroes, versions, skills, awakenings, elements, classes, balance changes | Automatic from a permitted source | None after setup |
+| Portraits and unit images | Automatic with the hero channel | None after setup |
+| Statistics and trends | Automatic from a permitted source | None after setup |
+| Draft rules | Changes researched and drafted, then reviewed | Approve |
+| Counters, synergies, strategies | Changes researched and drafted, then reviewed | Approve |
+
+- Without a permitted source a category shows "unavailable". It is not filled by
+  hand or by scraping.
+- Scheduling the research for rules and strategy is set up only when the owner asks.
+- The publishing job rejects suspicious data (for example missing heroes, broken
+  images or a sharp drop in records), keeps the last release and reports the
+  failure.
+
 ## Standing rules
 
 - Hero facts, meta statistics, draft rules and strategy knowledge stay separate.
@@ -26,7 +57,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 - Draft input is manual. The app never controls the game.
 - The app does not train itself. Knowledge improves through reviewed updates.
 - Planned file changes are shown before each milestone; exact test results after.
-- Nothing is pushed or published without the owner's approval.
+- Nothing is pushed or published without the owner's approval. Once the owner has
+  approved the publishing job, its releases of permitted hero and statistics data
+  need no approval each time. Code, rules and strategy still do.
 
 ## Decisions
 
@@ -55,15 +88,16 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
   specialty changes have their own images.
 - Images are cached in the user data folder, work offline, are checked for
   integrity and update through the hero channel without reinstalling.
-- No invented or placeholder art is presented as a portrait. A missing image
-  shows an empty "No portrait" frame.
+- No invented or placeholder art is presented as a portrait.
+- An empty "No portrait" frame is only a temporary state, for example when an
+  image fails to download. The app counts and reports these and retries.
 - Images are used only with permission, and never in the repository, EXE or
   update packages unless redistribution is allowed.
 - Profile data is never touched by image updates.
 
 Delivered in M5 (storage, roster, search), M6 (updates), M8 (draft), M9 (library)
 and M10 (recommendations). **Release (M13) is blocked until portraits are
-permitted and complete, unless the owner waives this.**
+permitted and every hero has its own.**
 
 CeciliaBot / E7Tools has been investigated ([findings](docs/data_sources.md)).
 It is integrated only with permission, and only for what it can reliably provide.
@@ -96,6 +130,19 @@ It is integrated only with permission, and only for what it can reliably provide
 
 M1 and M2 together complete the first milestone in `CLAUDE.md`.
 
+## Added acceptance criteria
+
+These add to the milestone table; nothing there is removed.
+
+| Step | Also accepted only when |
+|---|---|
+| R2 | Each permission states whether automated fetching is allowed, how often, and whether data and images may be cached and redistributed |
+| M5 | Every hero and version has its own matching portrait, checked against the game on a sample; a test fails if any is missing |
+| M6 | A test adds a new hero with its portrait to a test server and the app shows it without reinstalling or any manual step; profiles are byte-for-byte unchanged; each category, including portraits, shows its last update; **Check for Updates** works; a failed update keeps the previous data |
+| M8, M9, M10 | Portraits appear on every hero shown |
+| M12 | New statistics arrive on schedule with no owner action; missed updates are shown as out of date |
+| M13 | No hero lacks a portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
+
 ## Updates (M6)
 
 Channels: hero database, RTA statistics and trends, verified draft rules,
@@ -127,12 +174,15 @@ data if required. Provider keys are held in Windows Credential Manager.
 ### Signing
 
 - The app contains only public keys. Each channel has its own signed manifest.
-- At first the owner signs releases on their own PC. The private key is
-  passphrase-protected, backed up offline and never enters GitHub or chat.
-- Only if a permitted daily source exists: a second key, limited to hero and
-  statistics data, held as a GitHub Actions environment secret the owner adds.
-  Main branch only, never exposed to pull requests, minimal permissions,
-  third-party actions pinned to exact versions.
+- Rules and strategy: the owner signs releases on their own PC. The private key
+  is passphrase-protected, backed up offline and never enters GitHub or chat.
+- Heroes, portraits and statistics, once a source permits redistribution: a
+  second key, limited to these, held as a GitHub Actions environment secret the
+  owner adds, so publishing needs no owner action. Main branch only, never
+  exposed to pull requests, minimal permissions, third-party actions pinned to
+  exact versions.
+- GitHub pauses scheduled jobs in a public repository after 60 days without
+  activity, so M6 includes a check that reports a stalled publishing job.
 
 ## Open blockers
 

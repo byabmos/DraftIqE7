@@ -140,7 +140,8 @@ replaceable, so it could be added later. No permission request is needed now.
 
 > Hello. I am building a free Windows desktop draft assistant for Epic Seven
 > Real-Time Arena. May I use your hero list and hero images? Specifically:
-> 1. May the app download them and keep an offline copy?
+> 1. May the app, or an automated job, check for and download updates (about
+>    every 6 hours) and keep an offline copy?
 > 2. May I redistribute them in update files, or must the app fetch from you?
 > 3. Which files or endpoints may it use, how often, and how should I credit you?
 > 4. Where do the data and images come from, and do you have Smilegate's
