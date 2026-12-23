@@ -3,10 +3,10 @@ from contextlib import closing
 
 import pytest
 
-from abmos_rta_coach.db import database
-from abmos_rta_coach.db.database import SCHEMA_VERSION, DatabaseTooNewError, open_database
-from abmos_rta_coach.db.repositories import AppSettings, ProfileRepository
-from abmos_rta_coach.roster import Playstyle, Readiness
+from draftiqe7.db import database
+from draftiqe7.db.database import SCHEMA_VERSION, DatabaseTooNewError, open_database
+from draftiqe7.db.repositories import AppSettings, ProfileRepository
+from draftiqe7.roster import Playstyle, Readiness
 
 
 def version(connection):

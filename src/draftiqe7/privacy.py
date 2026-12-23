@@ -181,12 +181,16 @@ _STRUCTURE = tuple(
     re.compile(pattern, re.MULTILINE)
     for pattern in (
         r"^\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d:\d\d(?:[,.]\d++)?(?: (?:DEBUG|INFO|WARNING|ERROR|CRITICAL))?)?",
-        r"Abmos RTA Coach",  # the app's own name, even on a PC or account named Abmos
+        # The app's own names, even on a PC or account that shares a word with them.
+        # "Abmos RTA Coach" is the previous name, still found in copied logs.
+        r"DRAFTIQᴱ⁷",
+        r"(?<![\w-])DraftIqE7(?![\w-])",
+        r"Abmos RTA Coach",
         r"Traceback \(most recent call last\):",
         r"^[ \t]*+File (?=\")",
         r", line \d++(?:, in [<\w>]++)?",
         r"(?<![\w-])[\w-]++\.py\b",
-        r"(?<![\w.])abmos_rta_coach(?:\.\w++)*+",
+        r"(?<![\w.])(?:draftiqe7|abmos_rta_coach)(?:\.\w++)*+",
         r"(?<!\w)__\w++",
         r"(?<!\w)\w++(?:(?<=Error)|(?<=Exception)|(?<=Warning))",
         r"(?<![\d.])\d++\.\d++\.\d++(?![\d.])",

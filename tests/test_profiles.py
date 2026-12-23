@@ -1,13 +1,13 @@
 import pytest
 
-from abmos_rta_coach.db.database import open_database
-from abmos_rta_coach.db.repositories import (
+from draftiqe7.db.database import open_database
+from draftiqe7.db.repositories import (
     DuplicateProfileError,
     ProfileError,
     ProfileNotFoundError,
     ProfileRepository,
 )
-from abmos_rta_coach.roster import Playstyle, Readiness, eligible_hero_ids
+from draftiqe7.roster import Playstyle, Readiness, eligible_hero_ids
 
 
 @pytest.fixture

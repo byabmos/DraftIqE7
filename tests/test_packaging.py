@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = ROOT / "src" / "abmos_rta_coach"
+PACKAGE = ROOT / "src" / "draftiqe7"
 
 
 def data_files():

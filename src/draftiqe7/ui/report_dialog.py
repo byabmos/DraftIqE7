@@ -21,8 +21,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from abmos_rta_coach.diagnostics import Report
-from abmos_rta_coach.logging_setup import LOGGER_NAME
+from draftiqe7.diagnostics import Report
+from draftiqe7.logging_setup import LOGGER_NAME
 
 log = logging.getLogger(LOGGER_NAME)
 TITLE = "Report a Bug"
@@ -112,7 +112,7 @@ class ReportDialog(QDialog):
         folder = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.DocumentsLocation
         )
-        suggested = Path(folder) / f"abmos-report-{datetime.now():%Y%m%d-%H%M%S}.zip"
+        suggested = Path(folder) / f"draftiqe7-report-{datetime.now():%Y%m%d-%H%M%S}.zip"
         chosen, _ = QFileDialog.getSaveFileName(self, "Save report", str(suggested), "ZIP (*.zip)")
         if chosen and self.save_to(Path(chosen)):
             QMessageBox.information(self, TITLE, "The report was saved. Nothing was sent.")

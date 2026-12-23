@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
-from abmos_rta_coach.__main__ import main
-from abmos_rta_coach.db import database
-from abmos_rta_coach.db.database import open_database
-from abmos_rta_coach.db.repositories import AppSettings, ProfileRepository
-from abmos_rta_coach.models.hero import CatalogError, load_sample_catalog, parse_catalog
-from abmos_rta_coach.roster import Playstyle, Readiness
-from abmos_rta_coach.ui.main_window import MainWindow
+from draftiqe7.__main__ import main
+from draftiqe7.db import database
+from draftiqe7.db.database import open_database
+from draftiqe7.db.repositories import AppSettings, ProfileRepository
+from draftiqe7.models.hero import CatalogError, load_sample_catalog, parse_catalog
+from draftiqe7.roster import Playstyle, Readiness
+from draftiqe7.ui.main_window import MainWindow
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 
@@ -69,12 +69,6 @@ def test_failed_include_built_save_is_reverted(window, locked, messages):
     assert not window.roster_page.include_built.isChecked()
 
 
-def test_failed_theme_save_is_reported(window, locked, messages):
-    window.theme.setCurrentIndex(window.theme.findData("dark"))
-    assert len(messages) == 1
-    window.theme.setCurrentIndex(window.theme.findData("light"))
-
-
 def test_closing_while_locked_does_not_raise(window, locked):
     assert window.close()
 
@@ -82,7 +76,7 @@ def test_closing_while_locked_does_not_raise(window, locked):
 def test_unreadable_saved_value_shows_a_message_instead_of_crashing(
     tmp_path, monkeypatch, messages
 ):
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     connection = open_database(tmp_path / "user.db")
     profile = ProfileRepository(connection).create("Player")
     connection.execute("PRAGMA ignore_check_constraints = 1")
@@ -97,7 +91,7 @@ def test_unreadable_saved_value_shows_a_message_instead_of_crashing(
 
 
 def test_second_copy_is_refused_and_lock_is_released_afterwards(tmp_path, monkeypatch, messages):
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     holder = subprocess.Popen(
         [
             sys.executable,
@@ -132,7 +126,7 @@ def test_two_processes_creating_the_database_at_once(tmp_path):
     script = textwrap.dedent(
         """
         import sys
-        from abmos_rta_coach.db.database import open_database
+        from draftiqe7.db.database import open_database
         print("ready", flush=True)
         sys.stdin.readline()
         open_database(sys.argv[1]).close()
@@ -223,7 +217,7 @@ def test_app_starts_with_networking_disabled(tmp_path, monkeypatch):
     def no_network(*args, **kwargs):
         raise AssertionError("the app tried to use the network")
 
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(socket, "socket", no_network)
     monkeypatch.setattr(socket, "getaddrinfo", no_network)
     assert main(run_event_loop=False) == 0

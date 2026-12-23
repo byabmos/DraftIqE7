@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "abmos-rta-coach"
+name = "draftiqe7"
 version = "0.1.0"
 description = "Roster-aware Epic Seven Real-Time Arena draft coach"
 requires-python = ">=3.11"
@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 where = ["src"]
 
 [tool.setuptools.package-data]
-abmos_rta_coach = ["data/*.json", "db/*.sql"]
+draftiqe7 = ["data/*.json", "db/*.sql", "assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

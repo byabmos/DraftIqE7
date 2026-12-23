@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from abmos_rta_coach.models.hero import CatalogError, load_catalog, load_sample_catalog, parse_catalog
+from draftiqe7.models.hero import CatalogError, load_catalog, load_sample_catalog, parse_catalog
 
 HERO = {"id": "sample:1", "name": "Sample Hero A", "element": None, "hero_class": None}
 

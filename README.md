@@ -1,18 +1,19 @@
-# Abmos RTA Coach
+# DRAFTIQᴱ⁷
 
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
 Milestones **M1 to M4** of the [roadmap](ROADMAP.md) are complete, including the
-first Windows build and Report a Bug. There is no draft tracker or
-recommendation yet.
+first Windows build and Report a Bug. The rebrand from "Abmos RTA Coach" (M4R) is
+built but not yet checked on Windows. There is no draft tracker or recommendation
+yet.
 
 In place:
 - a window with independent player profiles
 - roster screen: ownership, readiness, temporary unavailability, optional speed,
   name search, and whether each hero can be recommended
 - playstyle screen with plain-language explanations
-- light and dark themes, remembered between starts
+- a dark-only interface in charcoal, gold and subtle purple
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
@@ -43,14 +44,14 @@ crash, the next start shows a notice. If the app cannot start at all, the error
 box has a **Save** button that opens the report screen.
 
 ### Testing a crash on purpose
-Set `ABMOS_FORCE_CRASH` to `error` (a handled failure) or `native` (the app dies)
+Set `DRAFTIQE7_FORCE_CRASH` to `error` (a handled failure) or `native` (the app dies)
 before starting it, in PowerShell:
 
 ```
-$env:ABMOS_FORCE_CRASH="native"; .\dist\AbmosRTACoach\AbmosRTACoach.exe
+$env:DRAFTIQE7_FORCE_CRASH="native"; .\dist\DraftIqE7\DraftIqE7.exe
 ```
 
-Remove it afterwards with `Remove-Item Env:ABMOS_FORCE_CRASH`.
+Remove it afterwards with `Remove-Item Env:DRAFTIQE7_FORCE_CRASH`.
 
 ### Qt warnings after a forced hard crash
 `log.txt` may show `QThreadStorage: entry … destroyed before end of thread` in a
@@ -68,16 +69,24 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
-python -m abmos_rta_coach
+python -m draftiqe7
 ```
 
 Run the tests with `python -m pytest`. On Linux the interface tests also need
 the system libraries `libegl1`, `libgl1` and `libxkbcommon0`.
 
 ## Your data
-On Windows it is stored in `%LOCALAPPDATA%\AbmosRTACoach` (database and logs),
+On Windows it is stored in `%LOCALAPPDATA%\DraftIqE7` (database and logs),
 separate from the program, so replacing or deleting the program folder keeps it.
-Set `ABMOS_DATA_DIR` to use another folder.
+Set `DRAFTIQE7_DATA_DIR` to use another folder.
+
+### Coming from Abmos RTA Coach
+On its first start DraftIqE7 copies your database, backups and logs from
+`%LOCALAPPDATA%\AbmosRTACoach`. Close the old app first. The old folder is left
+untouched; changes made in the old app after that are not copied again. If the
+copy fails, the app says so and does not start with an empty roster. If you set
+`ABMOS_DATA_DIR`, that folder is still used as it is. Once you are satisfied, you
+can delete the old program and folder.
 
 Before upgrading an older database the app saves a copy beside it, for example
 `user.db.v1.bak`.
@@ -90,8 +99,9 @@ name. The files on disk are not filtered, so share a report ZIP rather than the
 log files.
 
 ## Packaging
-`build_windows.bat` runs the tests and builds with PyInstaller. On Windows the
-owner has run the tests and checked the built app: offline start, saved settings,
+`build_windows.bat` runs the tests and builds `dist\DraftIqE7\DraftIqE7.exe` with
+PyInstaller. **It has not been run on Windows since the rebrand.** Before it, the
+owner had run the tests and checked the built app: offline start, saved settings,
 normal shutdown, Windows sign-out, report export with privacy filtering,
 screenshot masking and both forced crashes. A build made on Linux or macOS is not
 a Windows executable.

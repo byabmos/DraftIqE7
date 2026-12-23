@@ -1,7 +1,17 @@
 # Product brief
 
 ## Product
-Abmos RTA Coach — a roster-aware Epic Seven Real-Time Arena draft assistant.
+DRAFTIQᴱ⁷ — a roster-aware Epic Seven Real-Time Arena draft assistant.
+
+## Identity
+- Product name: **DRAFTIQᴱ⁷**
+- Repository, executable and data folder: `DraftIqE7`
+- Technical names: `draftiqe7`
+- No hyphens in any of these.
+- Dark interface only: charcoal background, elegant gold accents and subtle purple highlights.
+  There is no light theme or theme selector.
+- Logo and icon are original artwork and use no game assets.
+- Formerly "Abmos RTA Coach". Data saved under that name must keep working.
 
 ## User journey
 1. Select owned heroes from a verified complete hero database.

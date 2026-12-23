@@ -19,10 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from abmos_rta_coach.db.repositories import ProfileRepository
-from abmos_rta_coach.models.hero import HeroCatalog
-from abmos_rta_coach.roster import Readiness, eligible_hero_ids, is_eligible
-from abmos_rta_coach.ui.saving import save
+from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
+from draftiqe7.ui.saving import save
 
 READINESS_LABELS = {
     Readiness.READY: "Ready",
@@ -218,5 +218,5 @@ class RosterPage(QWidget):
         try:
             self._shown = self.load(self._profile_id)
         except sqlite3.Error:  # keep the last values read
-            logging.getLogger("abmos_rta_coach").warning("Could not reread", exc_info=True)
+            logging.getLogger("draftiqe7").warning("Could not reread", exc_info=True)
         self.refresh()  # undoes on screen a change that was not stored

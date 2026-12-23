@@ -7,12 +7,12 @@ from PySide6.QtCore import QPoint
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from abmos_rta_coach.__main__ import main
-from abmos_rta_coach.db.database import open_database
-from abmos_rta_coach.logging_setup import LOGGER_NAME
-from abmos_rta_coach.models.hero import load_sample_catalog
-from abmos_rta_coach.ui.main_window import MainWindow
-from abmos_rta_coach.ui.report_dialog import ReportDialog
+from draftiqe7.__main__ import main
+from draftiqe7.db.database import open_database
+from draftiqe7.logging_setup import LOGGER_NAME
+from draftiqe7.models.hero import load_sample_catalog
+from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.report_dialog import ReportDialog
 
 
 @pytest.fixture
@@ -100,7 +100,7 @@ def test_crash_notice_appears_only_after_a_crash(window, tmp_path):
 
 def test_a_report_can_be_made_when_the_app_cannot_start(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     (tmp_path / "user.db").write_bytes(b"not a database" * 100)
     monkeypatch.setattr(QMessageBox, "critical", lambda *args: QMessageBox.StandardButton.Save)
     opened = []

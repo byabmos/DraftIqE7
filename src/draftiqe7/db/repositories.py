@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from abmos_rta_coach.roster import Playstyle, Readiness, RosterEntry
+from draftiqe7.roster import Playstyle, Readiness, RosterEntry
 
 
 class ProfileError(ValueError):

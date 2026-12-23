@@ -4,9 +4,9 @@ import sys
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
-from abmos_rta_coach.__main__ import main
-from abmos_rta_coach.logging_setup import LOGGER_NAME, setup_logging
-from abmos_rta_coach.paths import data_dir
+from draftiqe7.__main__ import main
+from draftiqe7.logging_setup import LOGGER_NAME, setup_logging
+from draftiqe7.paths import data_dir
 
 
 @pytest.fixture(autouse=True)
@@ -37,18 +37,18 @@ def test_setting_up_twice_does_not_duplicate_lines(tmp_path):
 
 
 def test_windows_data_goes_to_the_user_folder(tmp_path):
-    assert data_dir({"LOCALAPPDATA": str(tmp_path)}, "win32") == tmp_path / "AbmosRTACoach"
+    assert data_dir({"LOCALAPPDATA": str(tmp_path)}, "win32") == tmp_path / "DraftIqE7"
 
 
 def test_entry_point_creates_user_data(tmp_path, monkeypatch):
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     assert main(run_event_loop=False) == 0
     assert (tmp_path / "user.db").exists()
     assert (tmp_path / "logs" / "app.log").exists()
 
 
 def test_unreadable_database_is_reported_and_left_alone(tmp_path, monkeypatch):
-    monkeypatch.setenv("ABMOS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRAFTIQE7_DATA_DIR", str(tmp_path))
     shown = []
     monkeypatch.setattr(QMessageBox, "critical", lambda *args: shown.append(args))
     (tmp_path / "user.db").write_bytes(b"not a database" * 100)

@@ -2,9 +2,9 @@
 
 from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from abmos_rta_coach.db.repositories import ProfileRepository
-from abmos_rta_coach.roster import Playstyle
-from abmos_rta_coach.ui.saving import save
+from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.roster import Playstyle
+from draftiqe7.ui.saving import save
 
 PLAYSTYLE_LABELS = {
     Playstyle.STANDARD: "Standard",

@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from abmos_rta_coach.logging_setup import LOGGER_NAME, setup_logging
-from abmos_rta_coach.privacy import local_identifiers, redact
+from draftiqe7.logging_setup import LOGGER_NAME, setup_logging
+from draftiqe7.privacy import local_identifiers, redact
 
 
 @pytest.mark.parametrize(

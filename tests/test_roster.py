@@ -1,6 +1,6 @@
 import pytest
 
-from abmos_rta_coach.roster import Readiness, RosterEntry, eligible_hero_ids
+from draftiqe7.roster import Readiness, RosterEntry, eligible_hero_ids
 
 
 def roster(*entries):

@@ -1,11 +1,11 @@
 import pytest
 
-from abmos_rta_coach.db.database import open_database
-from abmos_rta_coach.db.repositories import ProfileRepository
-from abmos_rta_coach.models.hero import load_sample_catalog
-from abmos_rta_coach.roster import Playstyle, Readiness
-from abmos_rta_coach.ui.main_window import MainWindow
-from abmos_rta_coach.ui.roster_page import ELIGIBLE
+from draftiqe7.db.database import open_database
+from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.models.hero import load_sample_catalog
+from draftiqe7.roster import Playstyle, Readiness
+from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.roster_page import ELIGIBLE
 
 HERO = "sample:1"
 

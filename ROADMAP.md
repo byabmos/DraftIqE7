@@ -1,4 +1,4 @@
-# Abmos RTA Coach roadmap
+# DRAFTIQᴱ⁷ roadmap
 
 Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 `PROJECT_BRIEF.md`, which still apply.
@@ -13,16 +13,18 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | R2 | First pass done; no source approved |
 | M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
 | M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
+| M4R Rebrand | Built and tested on Linux. **Not complete:** Windows checks and the GitHub repository rename are outstanding |
 | M5 onwards | Not started |
 
 ## Implemented and planned
 
 | Area | State |
 |---|---|
-| Profiles, roster, readiness, speed, playstyles, themes | Implemented; tested on Linux and Windows |
+| Profiles, roster, readiness, speed, playstyles | Implemented; tested on Linux and Windows |
 | Failed-save warnings, database backup before upgrade | Implemented; automated tests pass on Linux and Windows |
 | Privacy filter for reports | Implemented; tests passed on Linux and Windows; cannot catch every private detail |
 | Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented; tested on Linux and Windows |
+| DRAFTIQᴱ⁷ name, logo, icon, dark-only interface, copying data from the old folder | Implemented; tested on Linux only |
 | Draft history in reports | **Planned (M8). Not implemented** |
 | Hero data | Six bundled sample heroes only |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
@@ -94,7 +96,10 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Recording your own heroes' speed is optional. Opponent speed stays unknown
   unless entered.
 - Only one copy of the app runs at a time.
-- Light and dark themes; the choice is remembered.
+- Dark interface only: charcoal, gold and subtle purple. The light theme and its
+  selector were removed in M4R (owner's decision, replacing "light and dark
+  themes"). The draft screen design approved in M2 was drawn in light colours:
+  its layout stands, and it is built dark.
 - Automatic updates are on by default, with an off switch.
 - Nothing is ever sent from the app as a bug report automatically.
 
@@ -150,6 +155,7 @@ what to do. Nothing is taken from game files or a site without permission.
 | M2 Profiles and roster | Window, profile switching, ownership, readiness, unavailability, playstyles, saved settings, draft screen design | M1 | Choices survive restarts; profiles never mix; design approved |
 | M3 Early Windows build | First EXE | M2, owner's PC | Starts, saves data, works offline |
 | M4 Report a Bug | Reproduction steps, app/Windows/data versions, logs, crash diagnostics, optional app screenshots, privacy filter, review screen, ZIP export | M1-M3 (draft history in M8) | Forced crash is diagnosable from the ZIP; planted private details removed; nothing sent |
+| M4R Rebrand to DRAFTIQᴱ⁷ | Product name, `DraftIqE7` repository, executable and data folder, `draftiqe7` package and identifiers, logo, icon, dark-only charcoal/gold/purple interface, safe copy of existing data | M4 | Old name remains only where old data or logs need it; data from an earlier build appears unchanged, with the old folder untouched; tests pass; the Windows build passes its tests, shows the name and icon and keeps the user's data; repository renamed |
 | M5 Hero database | Versioned format, stable IDs, skills, awakenings, elements, classes, portraits, attribution, fast search | M2, R2 | Bad data refused; spot checks match; new heroes arrive unowned without reinstalling; without permission shows "data not ready" |
 | M6 Updates | Four channels, schedule, Updates screen, offline cache, signing, rollback | M5; hosting for live use | See "Updates" below |
 | M7 Draft rules engine | Versioned rules for picks, protection, bans, ranks, undo | R1, M1 | Each verified scenario tested, first and second pick separately; a draft keeps its starting rules version; unverified rules are not enforced |

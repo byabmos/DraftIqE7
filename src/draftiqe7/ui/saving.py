@@ -6,9 +6,9 @@ from collections.abc import Callable
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from abmos_rta_coach.db.repositories import ProfileError
+from draftiqe7.db.repositories import ProfileError
 
-log = logging.getLogger("abmos_rta_coach")
+log = logging.getLogger("draftiqe7")
 
 
 def save(parent: QWidget, action: Callable[[], object]) -> bool:
@@ -19,7 +19,7 @@ def save(parent: QWidget, action: Callable[[], object]) -> bool:
         log.error("A change could not be saved", exc_info=True)
         QMessageBox.warning(
             parent,
-            "Abmos RTA Coach",
+            "DRAFTIQᴱ⁷",
             "Your change was not saved. Close other programs that may be using the "
             f"app's data, then try again.\n\n{error}",
         )

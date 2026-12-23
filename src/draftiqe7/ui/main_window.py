@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPoint, QRect
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -20,19 +20,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from abmos_rta_coach.db.repositories import AppSettings, ProfileError, ProfileRepository
-from abmos_rta_coach.diagnostics import Report
-from abmos_rta_coach.logging_setup import LOGGER_NAME
-from abmos_rta_coach.models.hero import HeroCatalog
-from abmos_rta_coach.ui.playstyle_page import PlaystylePage
-from abmos_rta_coach.ui.report_dialog import ReportDialog
-from abmos_rta_coach.ui.roster_page import RosterPage
-from abmos_rta_coach.ui.saving import save, save_quietly
-from abmos_rta_coach.ui.theme import LIGHT, THEME_LABELS, apply_theme
+from draftiqe7.branding import ICON, PRODUCT
+from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
+from draftiqe7.diagnostics import Report
+from draftiqe7.logging_setup import LOGGER_NAME
+from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.ui.playstyle_page import PlaystylePage
+from draftiqe7.ui.report_dialog import ReportDialog
+from draftiqe7.ui.roster_page import RosterPage
+from draftiqe7.ui.saving import save, save_quietly
+from draftiqe7.ui.theme import apply_theme
 
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
-THEME = "theme"
 FIRST_PROFILE_NAME = "My profile"
 
 
@@ -48,19 +48,14 @@ class MainWindow(QMainWindow):
         self._catalog = catalog
         self._directory = directory
         self._previous_session_crashed = previous_session_crashed
-        self.setWindowTitle("Abmos RTA Coach")
+        self.setWindowTitle(PRODUCT)
+        self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1000, 640)
         self._repo = ProfileRepository(connection)
         self._settings = AppSettings(connection)
         self._shown_profile: int | None = None
 
-        self.theme = QComboBox()
-        self.theme.setAccessibleName("Theme")
-        for key, label in THEME_LABELS.items():
-            self.theme.addItem(label, key)
-        used = apply_theme(QApplication.instance(), self._settings.get(THEME) or LIGHT)
-        self.theme.setCurrentIndex(self.theme.findData(used))
-        self.theme.currentIndexChanged.connect(self._set_theme)
+        apply_theme(QApplication.instance())
 
         self.profiles = QComboBox()
         self.profiles.setMinimumWidth(220)
@@ -73,14 +68,16 @@ class MainWindow(QMainWindow):
         self.delete_button.clicked.connect(self._ask_delete)
 
         header = QHBoxLayout()
-        header.addWidget(QLabel("Abmos RTA Coach", objectName="appTitle"))
+        mark = QLabel()
+        mark.setPixmap(QIcon(str(ICON)).pixmap(36, 36))
+        mark.setAccessibleName(f"{PRODUCT} logo")
+        header.addWidget(mark)
+        header.addWidget(QLabel(PRODUCT, objectName="appTitle"))
         header.addStretch()
         self.report_button = QPushButton("Report a Bug")
         self.report_button.clicked.connect(self.open_report)
         self.report_button.setVisible(directory is not None)
         header.addWidget(self.report_button)
-        header.addWidget(QLabel("Theme", objectName="muted"))
-        header.addWidget(self.theme)
 
         bar = QHBoxLayout()
         bar.setSpacing(8)
@@ -159,10 +156,6 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self, self.windowTitle(), f"The report could not be made ({type(error).__name__})."
             )
-
-    def _set_theme(self) -> None:
-        used = apply_theme(QApplication.instance(), self.theme.currentData())
-        save(self, lambda: self._settings.set(THEME, used))
 
     def current_profile_id(self) -> int:
         return self.profiles.currentData()

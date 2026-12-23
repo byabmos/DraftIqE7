@@ -7,21 +7,25 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 # Absolute imports so that PyInstaller can use this file as its entry script.
-from abmos_rta_coach import __version__
-from abmos_rta_coach.db.database import open_database
-from abmos_rta_coach.diagnostics import FORCE_CRASH, CrashCapture, Report, force_crash
-from abmos_rta_coach.logging_setup import setup_logging
-from abmos_rta_coach.models.hero import load_sample_catalog
-from abmos_rta_coach.paths import data_dir
-from abmos_rta_coach.ui.main_window import MainWindow
-from abmos_rta_coach.ui.report_dialog import ReportDialog
+from draftiqe7 import __version__
+from draftiqe7.branding import ICON, PRODUCT, SLUG, TECHNICAL
+from draftiqe7.db.database import open_database
+from draftiqe7.diagnostics import FORCE_CRASH, CrashCapture, Report, force_crash
+from draftiqe7.logging_setup import setup_logging
+from draftiqe7.models.hero import load_sample_catalog
+from draftiqe7.migration import migrate_legacy_data
+from draftiqe7.paths import data_dir, legacy_data_dir
+from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.report_dialog import ReportDialog
+from draftiqe7.ui.theme import apply_theme
 
 
-TITLE = "Abmos RTA Coach"
-log = logging.getLogger("abmos_rta_coach")
+TITLE = PRODUCT
+log = logging.getLogger(TECHNICAL)
 
 
 def _cannot_start(error: Exception, directory: Path | None = None) -> int:
@@ -54,6 +58,9 @@ def _tell_user(window: MainWindow) -> None:
 
 def main(run_event_loop: bool = True) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName(SLUG)
+    app.setWindowIcon(QIcon(str(ICON)))
+    apply_theme(app)  # before any message box, including the ones shown on failure
     try:
         directory = data_dir()
         directory.mkdir(parents=True, exist_ok=True)
@@ -65,16 +72,21 @@ def main(run_event_loop: bool = True) -> int:
     lock.setStaleLockTime(0)  # only a lock whose program has ended counts as stale
     if not lock.tryLock(0):
         if lock.error() == QLockFile.LockError.LockFailedError:
-            QMessageBox.information(None, TITLE, "Abmos RTA Coach is already open.")
+            QMessageBox.information(None, TITLE, f"{PRODUCT} is already open.")
             return 1
         return _cannot_start(OSError(f"Cannot write to {directory}"))
     try:
-        return _run(app, directory, run_event_loop)
+        try:
+            legacy = legacy_data_dir()
+            copied = legacy is not None and migrate_legacy_data(legacy, directory)
+        except Exception as error:  # never carry on with an empty roster instead
+            return _cannot_start(error)
+        return _run(app, directory, run_event_loop, copied)
     finally:
         lock.unlock()
 
 
-def _run(app: QApplication, directory: Path, run_event_loop: bool) -> int:
+def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool = False) -> int:
     connection = None
     capture = None
     finished_normally = False
@@ -84,6 +96,8 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool) -> int:
             capture = CrashCapture(directory)
             capture.start()
             log.info("Starting version %s", __version__)
+            if copied:
+                log.info("Copied saved data from the previous app name")
             catalog = load_sample_catalog()
             connection = open_database(directory / "user.db")
             window = MainWindow(connection, catalog, directory, capture.previous_session_crashed)

@@ -1,4 +1,4 @@
-# Abmos RTA Coach — Project Instructions
+# DRAFTIQᴱ⁷ — Project Instructions
 
 ## Mission
 Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA) drafting. It must work for any player account, recommend only heroes the player owns and has marked sufficiently geared, and support offline use with transparent data updates.

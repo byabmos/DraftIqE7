@@ -5,7 +5,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-LOGGER_NAME = "abmos_rta_coach"
+LOGGER_NAME = "draftiqe7"
 
 
 def setup_logging(log_dir: Path) -> Path:

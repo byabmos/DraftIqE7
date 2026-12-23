@@ -13,13 +13,17 @@ if not exist .venv\Scripts\python.exe goto :failed
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto :failed
 .venv\Scripts\python.exe -m pytest || goto :failed
 .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onedir --windowed ^
-    --name AbmosRTACoach --paths src ^
-    --add-data "src\abmos_rta_coach\data\sample_heroes.json;abmos_rta_coach\data" ^
-    --add-data "src\abmos_rta_coach\db\schema.sql;abmos_rta_coach\db" ^
-    --add-data "src\abmos_rta_coach\db\schema_v2.sql;abmos_rta_coach\db" ^
-    src\abmos_rta_coach\__main__.py || goto :failed
+    --name DraftIqE7 --paths src ^
+    --icon src\draftiqe7\assets\icon.ico ^
+    --add-data "src\draftiqe7\assets\icon.ico;draftiqe7\assets" ^
+    --add-data "src\draftiqe7\assets\icon.png;draftiqe7\assets" ^
+    --add-data "src\draftiqe7\assets\logo.svg;draftiqe7\assets" ^
+    --add-data "src\draftiqe7\data\sample_heroes.json;draftiqe7\data" ^
+    --add-data "src\draftiqe7\db\schema.sql;draftiqe7\db" ^
+    --add-data "src\draftiqe7\db\schema_v2.sql;draftiqe7\db" ^
+    src\draftiqe7\__main__.py || goto :failed
 
-echo Built dist\AbmosRTACoach\AbmosRTACoach.exe
+echo Built dist\DraftIqE7\DraftIqE7.exe
 exit /b 0
 
 :failed

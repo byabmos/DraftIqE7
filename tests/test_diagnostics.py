@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import qWarning
 
-from abmos_rta_coach import diagnostics
-from abmos_rta_coach.diagnostics import CrashCapture, Report
-from abmos_rta_coach.logging_setup import LOGGER_NAME, setup_logging
-from abmos_rta_coach.models.hero import load_sample_catalog
+from draftiqe7 import diagnostics
+from draftiqe7.diagnostics import CrashCapture, Report
+from draftiqe7.logging_setup import LOGGER_NAME, setup_logging
+from draftiqe7.models.hero import load_sample_catalog
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 ENV = {"USERNAME": "janedoe", "COMPUTERNAME": "JANE-PC"}
@@ -114,7 +114,7 @@ def test_making_a_report_opens_no_connection(tmp_path, monkeypatch):
 def test_the_app_imports_no_network_module():
     banned = ("import socket", "import urllib", "from urllib", "import http", "from http",
               "import requests", "QtNetwork", "smtplib", "ftplib")
-    for path in (SRC / "abmos_rta_coach").rglob("*.py"):
+    for path in (SRC / "draftiqe7").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert not [word for word in banned if word in text], path
 
@@ -166,7 +166,7 @@ RUN = """
 import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
-import abmos_rta_coach.__main__ as entry
+import draftiqe7.__main__ as entry
 app = QApplication([])
 entry._tell_user = lambda window: (print("told"), app.quit())
 QTimer.singleShot(8000, app.quit)
@@ -175,7 +175,7 @@ sys.exit(entry.main())
 
 
 def run_app(tmp_path, mode):
-    env = dict(os.environ, ABMOS_DATA_DIR=str(tmp_path), ABMOS_FORCE_CRASH=mode,
+    env = dict(os.environ, DRAFTIQE7_DATA_DIR=str(tmp_path), DRAFTIQE7_FORCE_CRASH=mode,
                QT_QPA_PLATFORM="offscreen", PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run([sys.executable, "-c", RUN], env=env, capture_output=True,
                           text=True, timeout=60)
@@ -211,7 +211,7 @@ def test_a_normal_shutdown_logs_no_thread_warnings(tmp_path):
     # Windows logged "QThreadStorage: ... destroyed before end of thread" after a
     # forced hard crash. After a normal exit it would mean a real shutdown fault.
     script = RUN.replace("8000", "1500")
-    env = dict(os.environ, ABMOS_DATA_DIR=str(tmp_path), ABMOS_FORCE_CRASH="",
+    env = dict(os.environ, DRAFTIQE7_DATA_DIR=str(tmp_path), DRAFTIQE7_FORCE_CRASH="",
                QT_QPA_PLATFORM="offscreen", PYTHONPATH=str(SRC), PYTHONDONTWRITEBYTECODE="1")
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
                             text=True, timeout=60)

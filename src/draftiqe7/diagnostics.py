@@ -18,12 +18,13 @@ from pathlib import Path
 from PySide6 import __version__ as pyside_version
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler, qVersion
 
-from abmos_rta_coach import __version__
-from abmos_rta_coach.db.database import SCHEMA_VERSION
-from abmos_rta_coach.logging_setup import LOGGER_NAME
-from abmos_rta_coach.models.hero import SCHEMA_VERSION as HERO_FORMAT
-from abmos_rta_coach.models.hero import HeroCatalog
-from abmos_rta_coach.privacy import local_identifiers, redact
+from draftiqe7 import __version__
+from draftiqe7.branding import PRODUCT
+from draftiqe7.db.database import SCHEMA_VERSION
+from draftiqe7.logging_setup import LOGGER_NAME
+from draftiqe7.models.hero import SCHEMA_VERSION as HERO_FORMAT
+from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.privacy import local_identifiers, redact
 
 log = logging.getLogger(LOGGER_NAME)
 
@@ -31,7 +32,7 @@ CRASH_LOG = "crash.log"
 RUNNING_MARKER = "session.running"  # present only while the app is running
 CRASH_LOG_LIMIT = 200_000
 REPORT_LOG_LIMIT = 300_000
-FORCE_CRASH = "ABMOS_FORCE_CRASH"  # for testing: "error" or "native"
+FORCE_CRASH = "DRAFTIQE7_FORCE_CRASH"  # for testing: "error" or "native"
 
 
 def force_crash(mode: str) -> None:
@@ -161,7 +162,7 @@ class Report:
         )
         self._system = "\n".join(
             [
-                "Abmos RTA Coach problem report",
+                f"{PRODUCT} problem report",
                 f"Created: {datetime.now():%Y-%m-%d %H:%M}",
                 f"App version: {__version__} ({'packaged' if getattr(sys, 'frozen', False) else 'source'})",
                 f"System: {platform.platform()}",
