@@ -27,6 +27,19 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 
 ## Automation (added 2026-12-23)
 
+Two kinds of update, kept separate:
+
+| Kind | Content | Approval | Checks before release |
+|---|---|---|---|
+| **Automatic** | Permitted hero data, portraits and RTA statistics | None per release | Automated validation |
+| **Verified** | Draft rules, counters, synergies, strategic guidance | Owner verifies each release | Automated validation and evidence |
+
+For both: data is validated before it is published and again before it is
+installed; a failure keeps the last working version; and no update writes to
+ownership, gear readiness, speed, playstyles or settings. Data that fails
+validation is never published just because no approval is needed.
+
+
 Goal: the owner never types in heroes or updates statistics by hand.
 
 | Category | How it stays current | Owner's part |
@@ -91,16 +104,30 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - No invented or placeholder art is presented as a portrait.
 - An empty "No portrait" frame is only a temporary state, for example when an
   image fails to download. The app counts and reports these and retries.
-- Images are used only with permission, and never in the repository, EXE or
-  update packages unless redistribution is allowed.
+- Images are used only as their terms or a permission allow, and never in the
+  repository, EXE or update packages unless redistribution is allowed.
 - Profile data is never touched by image updates.
 
 Delivered in M5 (storage, roster, search), M6 (updates), M8 (draft), M9 (library)
-and M10 (recommendations). **Release (M13) is blocked until portraits are
-permitted and every hero has its own.**
+and M10 (recommendations).
 
-CeciliaBot / E7Tools has been investigated ([findings](docs/data_sources.md)).
-It is integrated only with permission, and only for what it can reliably provide.
+**Portraits are a release requirement, not a development blocker.** M1-M12 go
+ahead without them, using test images and temporary frames. Only the release
+(M13) needs every hero's portrait.
+
+No single source is required. A refusal or silence moves the work to the next
+one ([findings](docs/data_sources.md)):
+
+1. Smilegate, the artwork's owner: ask for unit portraits and the right to cache,
+   resize and redistribute them.
+2. CeciliaBot / E7Tools: only with its permission, and only if the rights to the
+   artwork are also covered.
+3. Smilegate's official media gallery: partial coverage, personal and
+   non-commercial use with credit, unmodified. Not enough on its own.
+4. Any other source that shows it has the right to grant this use.
+
+If every route fails, the release stays open and the owner is asked to choose
+what to do. Nothing is taken from game files or a site without permission.
 
 ## Research (alongside development)
 
@@ -137,11 +164,12 @@ These add to the milestone table; nothing there is removed.
 | Step | Also accepted only when |
 |---|---|
 | R2 | Each permission states whether automated fetching is allowed, how often, and whether data and images may be cached and redistributed |
-| M5 | Every hero and version has its own matching portrait, checked against the game on a sample; a test fails if any is missing |
+| M5 | Portraits are matched by ID, cached and reported when missing, proven with test images. Every available permitted portrait matches the game on a sample. Format and loader work with sample data, so later milestones can be built before a source is approved |
 | M6 | A test adds a new hero with its portrait to a test server and the app shows it without reinstalling or any manual step; profiles are byte-for-byte unchanged; each category, including portraits, shows its last update; **Check for Updates** works; a failed update keeps the previous data |
 | M8, M9, M10 | Portraits appear on every hero shown |
+| M6 | (updates, continued) Invalid data is rejected both before publishing and before installing; permitted hero and statistics releases need no approval; rules and strategy cannot be published without it; ownership, readiness, speed, playstyles and settings are unchanged after success, failure and rollback |
 | M12 | New statistics arrive on schedule with no owner action; missed updates are shown as out of date |
-| M13 | No hero lacks a portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
+| M13 | No hero lacks a permitted portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
 
 ## Updates (M6)
 
@@ -190,7 +218,7 @@ data if required. Provider keys are held in Windows Credential Manager.
 |---|---|
 | No data source approved | M5, M12 |
 | Publisher's rules on fan tools, artwork and names unread | Portraits, public repository, release |
-| No permitted source of hero portraits | M5, M8-M10, M13 |
+| No complete permitted source of hero portraits | Release (M13) only |
 | Draft rules unverified | M7, M8, M11 |
 | Public data repository not yet created | Live updates |
 | Windows testing needs the owner's PC | M3, M13 |

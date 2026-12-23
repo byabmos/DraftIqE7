@@ -98,6 +98,21 @@ either. Ask Smilegate about artwork first, since that decides portraits whatever
 the host. Then ask gacha-data about hero facts, and CeciliaBot about using its
 images and hero list.
 
+## Artwork sources (checked 2026-12-23)
+
+| Source | What was found | Use possible now |
+|---|---|---|
+| [Smilegate media gallery](https://newsroom.smilegate.com/en/main/multigallery.html) | "may be used freely with proper credit to Smilegate". The [Epic Seven page](https://newsroom.smilegate.com/en/main/multigallery_epicseven.html) showed 30 illustrations and wallpapers, naming about 14 heroes; more may sit behind "View more". No unit portraits identified | Partial (see policy) |
+| [Smilegate newsroom policy](https://newsroom.smilegate.com/bbs/content.php?co_id=rule) (Korean, translated by us) | Materials, including pictures: non-commercial and personal use only, credit required, no modification, no commercial use. Redistribution not addressed. Company names and logos need prior permission | Personal use of unmodified images; **no** packaging or publishing. Whether resizing or cropping counts as modification is unknown |
+| [Game licence agreement](https://store.steampowered.com/eula/5019180_eula_0) (linked from the Steam listing; the text does not name the game) | Smilegate owns the artwork; bans copying and reverse engineering beyond what it allows | Taking images from game files is ruled out |
+| [E7 Codex](https://e7codex.com/) | Fan archive rebuilt from game files; no licence | No |
+| Fandom wikis | Pages did not load. A wiki's text licence would not grant Smilegate's artwork | Unknown |
+| STOVE community, smilegate.com, Steam listing | No grant found; one page did not render, the others reserve rights | No |
+
+The gallery is the only source found with any stated permission from the artwork's
+owner. It cannot supply a portrait for every hero. The requests below remain the
+route to a complete set.
+
 ## Fribbels: optional, not a dependency
 
 Owner decision, 2026-12-22: use Fribbels only if it provides something we truly
@@ -155,7 +170,10 @@ replaceable, so it could be added later. No permission request is needed now.
 > Real-Time Arena. It takes manual input only and does not interact with the game
 > client or account. Could you tell me:
 > 1. Are such companion tools permitted?
-> 2. May the app show hero names, skill descriptions and portraits? On what terms?
+> 2. May the app show hero names, skill descriptions and unit portraits for every
+>    hero? May it download them automatically, keep an offline copy, resize them
+>    and redistribute them in free update files? Do your newsroom's "used freely
+>    with proper credit" images include such use?
 > 3. May it use statistics from your public hero record pages? Is there an
 >    approved API or data feed?
 >
