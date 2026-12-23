@@ -20,7 +20,7 @@ forbid the use we would need.
 | [E7Baron](https://e7baron.com/) | Heroes, guides, news | No public API; robots.txt disallows `/api/` | No terms page (404) | Pending |
 | [Epic7DB](https://epic7db.com/) | Heroes, tier lists, guides | No API found | No terms page (404) | Pending |
 | [Smilegate / STOVE](https://epic7.onstove.com/en) | Original game data and artwork | No documented public API found | Terms text did not render | Pending |
-| Epic7Tools | Unknown | Not identified; `epic7.tools` did not resolve | None read | Pending |
+| [CeciliaBot / E7Tools](https://github.com/CeciliaBot/E7Tools) | Hero list, portraits and game images | Public GitHub files; a web API | No licence file; site code forbids using the API without permission | Pending |
 
 ## Notes per source
 
@@ -51,6 +51,52 @@ optimizer is in maintenance mode, though new units are still added.
 fan-content and asset rules are unread. `epic7.onstove.com/robots.txt` disallows
 several automated crawlers, so we do not build a collector for that host without
 written permission. Contact: Help_epic7@smilegate.com.
+
+## CeciliaBot / E7Tools (checked 2026-12-23)
+
+The "Epic7Tools" entry earlier in this register is taken to mean this project.
+Read from three public repositories by listing files and opening a few text and
+data files. The API was not called, no image was downloaded, and the temporary
+copy was deleted afterwards.
+
+Confidence: **High** = seen directly in their files. **Medium** = inferred.
+**Unknown** = nothing found.
+
+| Finding | Confidence |
+|---|---|
+| [ceciliabot.github.io](https://github.com/CeciliaBot/CeciliaBot.github.io) is the built website; [E7Tools](https://github.com/CeciliaBot/E7Tools) is its source, last commit April 2023, so older than the live site | High |
+| `data/HeroDatabase.json`: 397 entries with game ID, URL ID, name, rarity, element, class, sex, zodiac and tags. Last repository commit 2026-12-18 | High |
+| That file has no skills, awakenings, stats or imprints | High |
+| The built site calls `cecilia-bot-api.vercel.app`; it may supply skills and stats | Medium |
+| Also in `data/`: skins (64 heroes), artifacts, camping values, event timelines including balance and specialty changes | High |
+| [E7Assets-Temp](https://github.com/CeciliaBot/E7Assets-Temp) holds images: hero faces, skills, artifacts, buffs and more. Last commit 2026-12-10 | High |
+| All 397 listed heroes have face files in three sizes, named by game ID | High (file names only; images not viewed, so correctness is unverified) |
+| Versions have their own IDs (for example Ras `c1001`, Adventurer Ras `c5001`, Cecilia `c1002`, Fallen Cecilia `c2002`); skins use suffixes such as `c1002_s01` | High |
+| The images and IDs come from the game's own files | Medium (naming; no origin statement found) |
+| Where the hero list comes from and how it is updated | Unknown |
+
+**Licence and permission.** No LICENSE or COPYING file in any of the three
+repositories, and `package.json` marks the source private. With no licence,
+public visibility grants no right to copy or redistribute. The built site prints
+"DO NOT USE / COPY THE CECILIABOT API WITHOUT PERMISSION". No attribution or
+redistribution terms were found. **Nothing may be used or copied yet.** Their
+permission could not license Smilegate's artwork.
+
+**Compared with the other sources.**
+
+| Need | CeciliaBot | gacha-data | Fribbels | Smilegate |
+|---|---|---|---|---|
+| Hero list, element, class | Yes | Yes | Hero stats file | Original owner |
+| Skills, awakenings | Not in the files read | Documented API | Partial, unverified | Original owner |
+| Portraits | Yes | Not in API documentation | Not confirmed | Original owner |
+| Documented, permitted route | No | Yes, paid Pro tier for apps | No | None found |
+| RTA statistics | None found | No | No | Public record pages, terms unread |
+
+**Recommendation.** CeciliaBot is not a complete hero database for this app: no
+skills or awakenings in its files, and no permission. No alternative is approved
+either. Ask Smilegate about artwork first, since that decides portraits whatever
+the host. Then ask gacha-data about hero facts, and CeciliaBot about using its
+images and hero list.
 
 ## Fribbels: optional, not a dependency
 
@@ -89,6 +135,18 @@ replaceable, so it could be added later. No permission request is needed now.
 > 5. If other people use the app, does each need their own key or subscription?
 >
 > If the answer to any of these is no, I will not use the data that way. Thank you.
+
+### CeciliaBot (open an issue on the E7Tools repository)
+
+> Hello. I am building a free Windows desktop draft assistant for Epic Seven
+> Real-Time Arena. May I use your hero list and hero images? Specifically:
+> 1. May the app download them and keep an offline copy?
+> 2. May I redistribute them in update files, or must the app fetch from you?
+> 3. Which files or endpoints may it use, how often, and how should I credit you?
+> 4. Where do the data and images come from, and do you have Smilegate's
+>    permission to share them?
+>
+> Without a clear yes I will not use them. Thank you.
 
 ### Smilegate (Help_epic7@smilegate.com)
 

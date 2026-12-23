@@ -13,19 +13,23 @@
   .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
   .hero { border: 1px solid #d6d9df; border-radius: 6px; padding: 16px 4px; text-align: center; }
   .search { border: 2px solid #3b6fd8; border-radius: 6px; padding: 8px; color: #7b8291; }
-  .rec { border-left: 4px solid #3b6fd8; padding: 6px 10px; margin-top: 8px; background: #f4f7fd; }
+  .rec { border-left: 4px solid #3b6fd8; padding: 6px 10px; margin-top: 8px; background: #f4f7fd; display: flex; gap: 10px; align-items: center; }
+  .face { width: 48px; height: 48px; flex: none; border: 1px solid #b9bec8; border-radius: 6px; background: #eceef2; color: #6b7280; font-size: 9px; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .hero .face { width: 64px; height: 64px; margin: 0 auto 6px; }
+  .hero { padding: 10px 4px !important; }
+  .slot { display: flex; gap: 10px; align-items: center; }
 </style>
 <h1>Draft screen: design proposal</h1>
-<div>Layout only. Nothing here works yet, and every name is a placeholder.</div>
+<div>Layout only. Nothing here works yet, and every name is a placeholder. Grey frames show where real portraits will go.</div>
 <div class="note">Number of picks, bans and protected slots, and their order, are <b>not decided here</b>. They depend on verified rules (R1).</div>
 <div class="bar box"><b>Who picks first:</b><span class="btn">Me</span><span class="btn">Opponent</span><span style="flex:1"></span><b>Step:</b> set by verified rules<span style="flex:1"></span><span class="btn">Undo</span><span class="btn">End draft</span></div>
 <div class="cols">
-  <div class="box"><h2>My team</h2><div class="slot">Pre-ban area</div><div class="slot">Pick slot</div><div class="slot">Pick slot</div><div class="slot">&hellip;</div></div>
+  <div class="box"><h2>My team</h2><div class="slot"><span class="face">No portrait</span>Pre-ban area</div><div class="slot"><span class="face">No portrait</span>Pick slot</div><div class="slot"><span class="face">No portrait</span>Pick slot</div><div class="slot">&hellip;</div></div>
   <div class="box"><h2>Record a pick or ban</h2><div class="search">Type a hero name, press Enter</div>
-    <div class="grid"><div class="hero">Sample A</div><div class="hero">Sample B</div><div class="hero">Sample C</div><div class="hero">Sample D</div><div class="hero">Sample E</div></div>
+    <div class="grid"><div class="hero"><span class="face">No portrait</span>Sample A</div><div class="hero"><span class="face">No portrait</span>Sample B</div><div class="hero"><span class="face">No portrait</span>Sample C</div><div class="hero"><span class="face">No portrait</span>Sample D</div><div class="hero"><span class="face">No portrait</span>Sample E</div></div>
     <h2 style="margin-top:16px">Suggestions for you</h2>
-    <div class="rec"><b>Sample A</b> &middot; why it is suggested &middot; weaknesses &middot; trust label and sources</div>
-    <div class="rec"><b>Sample C</b> &middot; alternative &middot; what information is missing</div>
+    <div class="rec"><span class="face">No portrait</span><span><b>Sample A</b> &middot; why it is suggested &middot; weaknesses &middot; trust label and sources</span></div>
+    <div class="rec"><span class="face">No portrait</span><span><b>Sample C</b> &middot; alternative &middot; what information is missing</span></div>
   </div>
-  <div class="box"><h2>Opponent</h2><div class="slot">Pre-ban area</div><div class="slot">Pick slot</div><div class="slot">Pick slot</div><div class="slot">&hellip;</div></div>
+  <div class="box"><h2>Opponent</h2><div class="slot"><span class="face">No portrait</span>Pre-ban area</div><div class="slot"><span class="face">No portrait</span>Pick slot</div><div class="slot"><span class="face">No portrait</span>Pick slot</div><div class="slot">&hellip;</div></div>
 </div>

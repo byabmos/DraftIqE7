@@ -47,6 +47,27 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 - Automatic updates are on by default, with an off switch.
 - Nothing is ever sent from the app as a bug report automatically.
 
+## Hero portraits (added 2026-12-23)
+
+- Every hero shows its real portrait wherever heroes appear: roster, hero
+  selection, live draft, recommendations and counter library.
+- Portraits match by stable hero ID, never by name. Alternate versions and
+  specialty changes have their own images.
+- Images are cached in the user data folder, work offline, are checked for
+  integrity and update through the hero channel without reinstalling.
+- No invented or placeholder art is presented as a portrait. A missing image
+  shows an empty "No portrait" frame.
+- Images are used only with permission, and never in the repository, EXE or
+  update packages unless redistribution is allowed.
+- Profile data is never touched by image updates.
+
+Delivered in M5 (storage, roster, search), M6 (updates), M8 (draft), M9 (library)
+and M10 (recommendations). **Release (M13) is blocked until portraits are
+permitted and complete, unless the owner waives this.**
+
+CeciliaBot / E7Tools has been investigated ([findings](docs/data_sources.md)).
+It is integrated only with permission, and only for what it can reliably provide.
+
 ## Research (alongside development)
 
 | Step | Delivers | Depends on | Accepted when |
@@ -119,6 +140,7 @@ data if required. Provider keys are held in Windows Credential Manager.
 |---|---|
 | No data source approved | M5, M12 |
 | Publisher's rules on fan tools, artwork and names unread | Portraits, public repository, release |
+| No permitted source of hero portraits | M5, M8-M10, M13 |
 | Draft rules unverified | M7, M8, M11 |
 | Public data repository not yet created | Live updates |
 | Windows testing needs the owner's PC | M3, M13 |
