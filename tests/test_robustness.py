@@ -13,9 +13,10 @@ from draftiqe7.__main__ import main
 from draftiqe7.db import database
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
-from draftiqe7.models.hero import CatalogError, load_sample_catalog, parse_catalog
+from draftiqe7.models.hero import CatalogError, parse_catalog
 from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.ui.main_window import MainWindow
+from hero_datasets import load_sample_catalog
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 
@@ -209,7 +210,7 @@ def test_sample_data_cannot_look_like_real_data(extra):
     hero = {"id": "sample:1", "name": "Sample Hero A", "element": None,
             "hero_class": None, "source": "sample", **extra}
     data = {
-        "schema_version": 2, "dataset_kind": "sample", "data_version": "1",
+        "schema_version": 3, "dataset_kind": "sample", "data_version": "1",
         "updated": "2026-01-01", "heroes": [hero],
         "elements": [e for e in [hero["element"]] if e],
         "classes": [c for c in [hero["hero_class"]] if c],

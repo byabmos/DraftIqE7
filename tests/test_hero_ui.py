@@ -1,5 +1,6 @@
 """The roster screen with hero data: filters, portraits, credit and new heroes."""
 
+import shutil
 import socket
 import time
 from datetime import date
@@ -19,7 +20,7 @@ from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.ui.hero_dialog import HeroDialog
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.roster_page import NAME, _age
-from hero_datasets import add_image, dataset, hero, install
+from hero_datasets import SAMPLE_FILE, add_image, dataset, hero, install
 
 
 def png(colour, kind="PNG"):
@@ -34,11 +35,14 @@ def png(colour, kind="PNG"):
 
 @pytest.fixture
 def start(tmp_path):
-    """Open the app as it starts: load the hero data, then the user's database."""
+    """Open the app as it starts, except that invented heroes are allowed."""
+    if not (tmp_path / "hero_data").exists():
+        (tmp_path / "hero_data").mkdir()
+        shutil.copy(SAMPLE_FILE, tmp_path / "hero_data" / "heroes.json")
     opened = []
 
     def _start():
-        catalog, problem = load_hero_database(tmp_path)
+        catalog, problem = load_hero_database(tmp_path, allow_sample=True)
         connection = open_database(tmp_path / "user.db")
         window = MainWindow(connection, catalog, tmp_path, data_problem=problem)
         opened.append((window, connection))
@@ -84,7 +88,7 @@ def test_unknown_element_can_be_chosen(start):
 
 def test_the_data_version_date_and_credit_are_shown(start):
     text = start().roster_page.credit.text()
-    assert "sample-2" in text and "2026-12-23" in text and "not Epic Seven data" in text
+    assert "sample-3" in text and "not Epic Seven data" in text
 
 
 def test_each_portrait_is_matched_to_its_own_hero(tmp_path, start):
@@ -163,7 +167,7 @@ def test_refused_data_is_explained_and_nothing_is_lost(tmp_path, start):
     install(tmp_path, dataset(hero(1), hero(1)))
     window = start()
     assert "refused" in window.data_notice.text()
-    assert window.roster_page.readiness["sample:1"].currentData() == Readiness.BUILT.value
+    assert window.roster_page.table.rowCount() == 0
     connection = open_database(tmp_path / "user.db")
     assert ProfileRepository(connection).roster(1) == before
     connection.close()
@@ -171,7 +175,7 @@ def test_refused_data_is_explained_and_nothing_is_lost(tmp_path, start):
 
 def test_problem_reports_name_the_hero_data_version(tmp_path):
     report = Report(tmp_path, parse_catalog(dataset()))
-    assert "sample test-1, format 2, 1 heroes" in report.files("")["report.txt"]
+    assert "sample test-1, format 3, 1 heroes" in report.files("")["report.txt"]
 
 
 def test_details_show_known_facts_and_admit_unknown_ones(start):

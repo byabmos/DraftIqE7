@@ -13,7 +13,7 @@ from PySide6.QtCore import qWarning
 from draftiqe7 import diagnostics
 from draftiqe7.diagnostics import CrashCapture, Report
 from draftiqe7.logging_setup import LOGGER_NAME, setup_logging
-from draftiqe7.models.hero import load_sample_catalog
+from hero_datasets import load_sample_catalog
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 ENV = {"USERNAME": "janedoe", "COMPUTERNAME": "JANE-PC"}
@@ -69,7 +69,7 @@ def test_report_holds_versions_and_steps_and_matches_the_preview(tmp_path):
     files = {name: data.decode("utf-8") for name, data in unzip(tmp_path / "r.zip").items()}
     assert files == report.files("clicked Ready")
     for wanted in ("App version: 0.1.0", "System: ", "Database format: 2",
-                   "Hero data: sample sample-2, format 2", "clicked Ready"):
+                   "Hero data: sample sample-3, format 3", "clicked Ready"):
         assert wanted in files["report.txt"]
 
 
@@ -112,11 +112,14 @@ def test_making_a_report_opens_no_connection(tmp_path, monkeypatch):
 
 
 def test_the_app_imports_no_network_module():
+    """Only the importer, which the user runs by hand, may use the internet."""
     banned = ("import socket", "import urllib", "from urllib", "import http", "from http",
               "import requests", "QtNetwork", "smtplib", "ftplib")
     for path in (SRC / "draftiqe7").rglob("*.py"):
+        if path.parent.name == "ingest":
+            continue
         text = path.read_text(encoding="utf-8")
-        assert not [word for word in banned if word in text], path
+        assert not [word for word in (*banned, "draftiqe7.ingest") if word in text], path
 
 
 def test_capture_records_errors_threads_and_qt_warnings(tmp_path):

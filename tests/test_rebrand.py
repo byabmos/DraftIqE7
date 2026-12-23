@@ -16,7 +16,7 @@ from draftiqe7.branding import ASSETS, ICON, PRODUCT, SLUG
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.migration import OldAppRunningError, migrate_legacy_data
-from draftiqe7.models.hero import load_sample_catalog
+from hero_datasets import load_sample_catalog
 from draftiqe7.paths import data_dir, legacy_data_dir
 from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.ui.main_window import MainWindow

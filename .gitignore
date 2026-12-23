@@ -13,3 +13,7 @@ dist/
 .env
 *.pem
 *.key
+# Hero data and pictures are for private use and never committed
+hero_data/
+import_cache/
+*.zip

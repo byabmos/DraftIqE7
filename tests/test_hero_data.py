@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -7,23 +8,32 @@ from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models import hero as hero_data
 from draftiqe7.models.hero import (
     APPROVED_SOURCES,
+    NO_DATA,
     PREVIOUS_FILE,
     CatalogError,
     install_hero_data,
     load_catalog,
     load_hero_database,
-    load_sample_catalog,
     parse_catalog,
 )
 from draftiqe7.roster import Readiness
-from hero_datasets import artifact, dataset, effect, equipment, hero, install, verified
+from hero_datasets import (
+    artifact,
+    dataset,
+    effect,
+    equipment,
+    hero,
+    install,
+    load_sample_catalog,
+    verified,
+)
 
 SKILL = {"slot": 1, "name": "Sample Skill", "description": "Sample text."}
 AWAKENING = {"rank": 1, "effect": "Sample effect."}
 PORTRAIT = {"file": "one.png", "sha256": "0" * 64}
 
 
-def test_packaged_data_is_labelled_sample_and_not_ready():
+def test_sample_data_is_labelled_and_not_ready():
     catalog = load_sample_catalog()
     assert catalog.dataset_kind == "sample"
     assert not catalog.data_ready
@@ -51,8 +61,8 @@ def test_unknown_is_not_the_same_as_none():
     "raw",
     [
         [],
-        dataset(schema_version=1),
-        dataset(schema_version="2"),
+        dataset(schema_version=2),
+        dataset(schema_version="3"),
         dataset(dataset_kind="guess"),
         dataset(updated="yesterday"),
         dataset(updated=None),
@@ -106,6 +116,16 @@ def test_unknown_is_not_the_same_as_none():
         dataset(hero(skills=[{**SKILL, "passive": "yes"}])),
         dataset(hero(skills=[{**SKILL, "enhancements": ["Damage up"]}])),
         dataset(hero(skills=[{**SKILL, "effects": ["sample:nowhere"]}])),
+        dataset(hero(rarity=0)),
+        dataset(hero(released="2026-02-30")),
+        dataset(hero(changes=["soon"])),
+        dataset(hero(zodiac="Aries")),
+        dataset(hero(provenance={"skills": "elsewhere"})),
+        dataset(hero(provenance=["skills"])),
+        dataset(hero(skills=[{**SKILL, "cooldown": 0}])),
+        dataset(hero(skills=[{**SKILL, "soulburn": "More damage"}])),
+        dataset(hero(portrait=PORTRAIT, icon=PORTRAIT)),
+        dataset(dataset_kind="none"),
         dataset(effects=[effect(kind="spell")]),
         dataset(effects=[effect(), effect()]),
         dataset(artifacts=[artifact(hero_class="Sample Cook")]),
@@ -122,11 +142,11 @@ def test_bad_data_is_refused(raw):
 
 def test_data_from_a_newer_app_says_so():
     with pytest.raises(CatalogError, match="newer version"):
-        parse_catalog(dataset(schema_version=3))
+        parse_catalog(dataset(schema_version=4))
 
 
-def test_no_source_is_approved_so_real_data_is_refused():
-    assert APPROVED_SOURCES == frozenset()
+def test_data_from_a_source_that_is_not_approved_is_refused():
+    assert "test-source" not in APPROVED_SOURCES
     with pytest.raises(CatalogError, match="not approved"):
         parse_catalog(verified())
 
@@ -144,7 +164,7 @@ def test_an_approved_source_still_needs_its_record(missing):
 
 @pytest.mark.parametrize(
     "content",
-    [b"{not json", b"\xff\xfe", b"[" * 100_000, b'{"schema_version": 2, "schema_version": 2}'],
+    [b"{not json", b"\xff\xfe", b"[" * 100_000, b'{"schema_version": 3, "schema_version": 3}'],
 )
 def test_unreadable_or_ambiguous_files_are_refused(tmp_path, content):
     path = tmp_path / "heroes.json"
@@ -164,15 +184,25 @@ def test_missing_and_oversized_files_are_refused(tmp_path, monkeypatch):
         load_catalog(path)
 
 
-def test_without_installed_data_the_sample_is_used(tmp_path):
+def test_without_installed_data_there_are_no_heroes(tmp_path):
     catalog, problem = load_hero_database(tmp_path)
-    assert catalog == load_sample_catalog()
+    assert catalog is NO_DATA
+    assert not catalog.heroes and not catalog.data_ready
     assert problem is None
 
 
-def test_installed_data_replaces_the_bundled_sample(tmp_path):
-    install(tmp_path, dataset(hero(1), hero(99)))
+def test_the_app_neither_contains_nor_shows_sample_heroes(tmp_path):
+    package = Path(hero_data.__file__).parent.parent
+    assert not list(package.rglob("*.json"))
+    install(tmp_path, dataset())
     catalog, problem = load_hero_database(tmp_path)
+    assert catalog is NO_DATA
+    assert "invented" in problem
+
+
+def test_installed_data_is_used(tmp_path):
+    install(tmp_path, dataset(hero(1), hero(99)))
+    catalog, problem = load_hero_database(tmp_path, allow_sample=True)
     assert catalog.ids() == {"sample:1", "sample:99"}
     assert problem is None
 
@@ -181,8 +211,8 @@ def test_installed_data_replaces_the_bundled_sample(tmp_path):
 def test_refused_installed_data_falls_back_and_says_why(tmp_path, bad):
     path = install(tmp_path, bad)
     before = path.read_bytes()
-    catalog, problem = load_hero_database(tmp_path)
-    assert catalog == load_sample_catalog()
+    catalog, problem = load_hero_database(tmp_path, allow_sample=True)
+    assert catalog is NO_DATA
     assert problem
     assert path.read_bytes() == before  # left for inspection
 
@@ -228,7 +258,7 @@ def encoded(data):
 def test_a_good_release_is_used_and_the_last_one_kept(tmp_path):
     install_hero_data(tmp_path, encoded(dataset(data_version="one")))
     install_hero_data(tmp_path, encoded(dataset(data_version="two")))
-    assert load_hero_database(tmp_path)[0].data_version == "two"
+    assert load_hero_database(tmp_path, allow_sample=True)[0].data_version == "two"
     assert load_catalog(tmp_path / PREVIOUS_FILE).data_version == "one"
 
 
@@ -252,8 +282,8 @@ def test_a_full_disk_leaves_no_partial_files(tmp_path, monkeypatch):
 
 def test_an_unreadable_release_does_not_stop_the_app(tmp_path):
     (tmp_path / "hero_data" / "heroes.json").mkdir(parents=True)  # cannot be opened as a file
-    catalog, problem = load_hero_database(tmp_path)
-    assert catalog == load_sample_catalog()
+    catalog, problem = load_hero_database(tmp_path, allow_sample=True)
+    assert catalog is NO_DATA
     assert problem
 
 
@@ -277,14 +307,14 @@ def test_a_failed_save_keeps_the_release_in_use(tmp_path, monkeypatch):
     with pytest.raises(CatalogError, match="No space"):
         install_hero_data(tmp_path, encoded(dataset(data_version="two")))
     monkeypatch.undo()
-    assert load_hero_database(tmp_path)[0].data_version == "one"
+    assert load_hero_database(tmp_path, allow_sample=True)[0].data_version == "one"
 
 
 def test_a_damaged_release_falls_back_to_the_last_good_one(tmp_path):
     install_hero_data(tmp_path, encoded(dataset(data_version="one")))
     install_hero_data(tmp_path, encoded(dataset(data_version="two")))
     (tmp_path / "hero_data" / "heroes.json").write_bytes(b"{")
-    catalog, problem = load_hero_database(tmp_path)
+    catalog, problem = load_hero_database(tmp_path, allow_sample=True)
     assert catalog.data_version == "one"
     assert problem
     # The damaged file must not replace the good copy at the next update.

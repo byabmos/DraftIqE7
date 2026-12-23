@@ -5,9 +5,9 @@ A Windows desktop Epic Seven RTA drafting assistant.
 ## Current status
 Milestones **M1 to M4R** of the [roadmap](ROADMAP.md) are complete, including the
 first Windows build, Report a Bug and the rebrand from "Abmos RTA Coach".
-**M5, the hero database, is in progress:** its structure works with sample data,
-but no source of real heroes or portraits is approved, and the M5 changes have not
-been tested on Windows. There is no draft tracker or recommendation yet.
+**M5, the hero database,** now holds all 394 playable heroes with portraits, once
+imported. It still needs checking on Windows and against the game. There is no
+draft tracker or recommendation yet.
 
 In place:
 - a window with independent player profiles
@@ -26,9 +26,13 @@ In place:
   backup of the database before any upgrade
 - **Report a Bug**: crash recording and a privacy-filtered report you save yourself
 - a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
-- **sample heroes only** (`Sample Hero A` and so on). They are invented
-  placeholders, not Epic Seven data. No data source is approved yet; see
-  [data sources](docs/data_sources.md).
+- **real hero data**, imported by you: see below. The app itself contains none
+
+## Hero data
+After building, run `.\import_hero_data.bat` once, then reopen the app. It collects
+394 heroes and their pictures from [public sources](docs/data_sources.md) onto your PC,
+for private household use only. Details, data packs for other PCs and using your own
+pictures: [docs/hero_import.md](docs/hero_import.md).
 
 ## Report a Bug
 Press **Report a Bug**, describe what happened, read each tab, then **Save
@@ -114,6 +118,5 @@ masking and both forced crashes. A build made on Linux or macOS is not
 a Windows executable.
 
 ## Data integrity
-Do not treat sample data as the complete Epic Seven hero roster. Real hero and
-RTA data must be sourced, licensed, versioned, and attributed before being used
-for recommendations.
+Every hero shows which source each part came from, and where sources disagree. Hero
+data and pictures belong to Smilegate and others: never publish or commit them.

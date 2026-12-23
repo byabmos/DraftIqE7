@@ -10,11 +10,11 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | M1 | Approved; tests pass on Linux and Windows |
 | M2 | Approved, including the draft screen design; tests pass on Linux and Windows |
 | R1 | Not started: needs official or in-game evidence |
-| R2 | First pass done; no source approved |
+| R2 | Done for private use: 8 sources in use, 4 refused ([register](docs/data_sources.md)) |
 | M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
 | M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
 | M4R Rebrand | Complete: repository renamed; 216 tests pass on Linux and Windows; EXE builds and launches, existing data carried over, all Windows checks passed (owner's checks) |
-| M5 Hero database | **In progress:** all code built and tested on Linux with sample data. **Not complete:** no approved source, so no real heroes, spot checks or portraits; no Windows test |
+| M5 Hero database | **In progress:** 394 of 394 playable heroes with stats, skills and portraits, imported from several sources; earlier M5 build launched on Windows. **Open:** this version on Windows, and spot checks against the game |
 | Learning foundation | Built and tested on simulated matches; not connected to the app |
 | M6 to M14 | Not started |
 
@@ -30,10 +30,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | Draft history in reports | **Planned (M8). Not implemented** |
 | Hero data format, validation, loader, last-good fallback, search, filters, hero details, portrait checks | Implemented (M5); tested on Linux only |
 | Learning from matches | Foundation only ([details](docs/learning.md)); no data, not used by the app |
-| Hero data | Six bundled sample heroes only |
+| Real hero data and portraits | Imported by hand on each PC ([how](docs/hero_import.md)); none in the app or repository |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
-| Real hero data and portraits | **Format ready. No data: no permitted source** |
-| Statistics | **Planned (M12). Not implemented; no permitted source** |
+| Statistics | **Planned (M12).** Format, checks and one adapter tested on real season data; not used by the app |
 | Rules, draft, library, recommendations, bans | **Planned (M7-M11). Not implemented** |
 
 ## Automation (added 2026-12-23)
@@ -97,6 +96,10 @@ Goal: the owner never types in heroes or updates statistics by hand.
 - Six playstyles (standard, tank/turn two, aggressive/tempo, control,
   counterattack/bruiser, flexible) can be combined. They change priorities and
   never hide heroes.
+- Private and non-commercial, for one household (owner's decision 2026-12-23). Public
+  resources may be used on that basis. Where no licence exists this is the owner's
+  choice, not a permission, so nothing collected may be published. Sources whose terms
+  forbid the use are not used.
 - Built first for one user, with independent profiles for more.
 - Fribbels is optional, never required: integrate only for a real need we cannot
   reasonably meet ourselves, and only with permission.
@@ -245,11 +248,9 @@ data if required. Provider keys are held in Windows Credential Manager.
 
 | Blocker | Affects |
 |---|---|
-| No data source approved | M5, M12 |
 | Publisher's rules read: unapproved programs may count as unauthorized, and unmodified artwork is not covered. Needs Smilegate's answer | Portraits, name, public repository, release |
-| No complete permitted source of hero portraits | Release (M13) only |
 | Draft rules unverified | M7, M8, M11 |
-| No permitted match data | Learning, M12 |
+| Match statistics are totals, not single matches | Learning, M12 |
 | Guild War rules mostly unverified | M14 |
 | Public data repository not yet created | Live updates |
 | Windows testing needs the owner's PC | M13 |

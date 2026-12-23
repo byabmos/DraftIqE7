@@ -2,11 +2,21 @@
 
 from html import escape
 
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QTextBrowser,
+    QVBoxLayout,
+)
 
 from draftiqe7.models.hero import Hero, HeroCatalog
 
 UNKNOWN = "Unknown"
+PORTRAIT_WIDTH, PORTRAIT_HEIGHT = 340, 514
 
 
 def _html(text: str | None) -> str:
@@ -30,20 +40,39 @@ def describe(hero: Hero, catalog: HeroCatalog) -> str:
     parts = [
         f"<h2>{escape(hero.name)}</h2>",
         f"<p>{escape(hero.element or 'Unknown element')} &middot; "
-        f"{escape(hero.hero_class or 'Unknown class')}</p>",
+        f"{escape(hero.hero_class or 'Unknown class')} &middot; "
+        f"{'★' * hero.rarity if hero.rarity else 'Unknown rarity'} &middot; "
+        f"{escape(hero.zodiac or 'Unknown sign')}</p>",
+        f"<p>Released: {hero.released or UNKNOWN}</p>",
     ]
+    came_from = dict(hero.provenance)
+
+    def source_of(field: str) -> str:
+        """Who a part comes from, and how old it is if they say."""
+        if field not in came_from:
+            return ""
+        source = catalog.source(came_from[field])
+        dated = f", {source.version}" if source.version else ""
+        return f" <small>({escape(source.name + dated)})</small>"
+
     if not catalog.data_ready:
         parts.append("<p><b>Invented sample data, not Epic Seven data.</b></p>")
     if hero.version_of:
         parts.append(f"<p>Alternate version of {escape(names[hero.version_of])}</p>")
 
-    parts.append("<h3>Skills</h3>")
+    if hero.notes:
+        parts.append("<h3>Please note</h3>" + _items([_html(note) for note in hero.notes]))
+    parts.append(f"<h3>Skills{source_of('skills')}</h3>")
     if not hero.skills:
         parts.append(_items(hero.skills))
     for skill in hero.skills or ():
         kind = {True: " (passive)", False: "", None: " (active or passive: unknown)"}[skill.passive]
-        parts.append(f"<p><b>{skill.slot}. {escape(skill.name)}</b>{kind}<br>"
+        name = escape(skill.name or "Name unknown")
+        turns = f", cooldown {skill.cooldown} turns" if skill.cooldown else ""
+        parts.append(f"<p><b>{skill.slot}. {name}</b>{kind}{turns}<br>"
                      f"{_html(skill.description)}</p>")
+        if skill.soulburn:
+            parts.append(f"<p>Soulburn: {_html(skill.soulburn)}</p>")
         if skill.effects is None:
             parts.append(f"<p>Effects: {UNKNOWN}</p>")
         for effect_id in skill.effects or ():
@@ -68,25 +97,44 @@ def describe(hero: Hero, catalog: HeroCatalog) -> str:
             f"{escape(item.name)}{_items(item.options and [_html(o) for o in item.options])}"
             for item in catalog.exclusive_equipment if item.hero == hero.id
         ]
-    for title, values in (("Awakenings", awakenings), ("Imprints", imprints), ("Stats", stats),
-                          ("Exclusive equipment", equipment)):
-        parts.append(f"<h3>{title}</h3>{_items(values)}")
+    changes = hero.changes and [str(day) for day in reversed(hero.changes)]
+    for title, field, values in (
+        ("Stats at level 60, fully awakened", "stats", stats),
+        ("Awakenings", "awakenings", awakenings), ("Imprints", "imprints", imprints),
+        ("Exclusive equipment", "", equipment), ("Known balance changes", "changes", changes),
+    ):
+        parts.append(f"<h3>{title}{source_of(field)}</h3>{_items(values)}")
 
-    source = next(item for item in catalog.sources if item.id == hero.source)
-    parts.append(f"<p>Source: {escape(source.attribution)}</p>")
+    parts.append(f"<p>Listed by: {escape(catalog.source(hero.source).attribution)}</p>")
     return "".join(parts)
 
 
 class HeroDialog(QDialog):
-    def __init__(self, hero: Hero, catalog: HeroCatalog, parent=None):
+    def __init__(
+        self, hero: Hero, catalog: HeroCatalog, portrait: QImage | None = None, parent=None
+    ):
         super().__init__(parent)
         self.setWindowTitle(hero.name)
-        self.resize(560, 520)
+        self.resize(920, 620)
         self.text = QTextBrowser()
         self.text.setOpenLinks(False)
         self.text.setHtml(describe(hero, catalog))
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.text)
+        self.portrait = QLabel("No portrait", objectName="muted")
+        self.portrait.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.portrait.setFixedWidth(PORTRAIT_WIDTH)
+        if portrait is not None:
+            ratio = self.devicePixelRatioF()  # sharp on scaled screens
+            picture = QPixmap.fromImage(portrait.scaled(
+                round(PORTRAIT_WIDTH * ratio), round(PORTRAIT_HEIGHT * ratio),
+                Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            picture.setDevicePixelRatio(ratio)
+            self.portrait.setPixmap(picture)
+            self.portrait.setAccessibleName(f"Portrait of {hero.name}")
+        columns = QHBoxLayout()
+        columns.addWidget(self.portrait)
+        columns.addWidget(self.text, 1)
+        layout.addLayout(columns)
         layout.addWidget(buttons)

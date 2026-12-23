@@ -4,27 +4,34 @@ Checked 2026-12-22 and 2026-12-23. Only documentation, terms, about and robots p
 no data API was called and no dataset was downloaded. Pages were read through an
 automated page reader, so re-read the exact wording before relying on it.
 
-**No source is approved for use yet.** Being reachable, or having no rule against
-automation, is not permission.
+## Position since 2026-12-23
+The owner decided that DRAFTIQᴱ⁷ is **private and non-commercial, for one household**,
+and that public resources may be used for it. Therefore:
 
-Status: **Pending** = permission or facts still needed. **Refused** = current terms
-forbid the use we would need.
+- Data and pictures are collected by the importer onto the user's own PC. They are
+  never in the repository, the EXE or anything published.
+- "Private use" below means **no licence was found**. That is a choice the owner made
+  for private use, not a permission from the source. Publishing would need one.
+- Sources whose terms forbid this use are not used.
 
-| Source | Data | Access | Terms found | Status |
+| Source | Used for | Licence or terms | Freshness | Status |
 |---|---|---|---|---|
-| [gacha-data](https://gacha-data.com/terms) | Hero database: skills, elements, classes, awakenings, imprints | Documented API with key | Attribution required; no redistribution outside its terms; an application on the API needs the paid Pro tier | Pending |
-| [Epic7RTAStats](https://www.epic7rtastats.com/tos) | RTA statistics, first/second pick, pairings, counters | No public API documented | "All original content is owned by Epic7RTAStats"; nothing on automation | Pending |
-| [slendy.gg](https://www.slendy.gg/terms) | RTA statistics from public battle records, about daily | No public API documented (terms mention "its API") | "no automated scraping of the site or its API beyond normal use" | Pending |
-| [E7 RTA Bot](https://e7rtabot.com/terms) | Draft predictions, hero statistics | No public API | Bans scripts, bots, scrapers, bulk collection and republishing | Refused |
-| [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | `herodata.json`: hero stats | JSON download | No licence file found | Pending |
-| [E7Baron](https://e7baron.com/credits) | Heroes, guides, news | No public API; robots.txt disallows `/api/` | No terms page found. Credits say the data comes from "Stove and the game itself" and began with CeciliaBot's | Pending |
-| [Epic7DB](https://epic7db.com/) | Heroes, tier lists, guides | No API found | No terms page (404) | Pending |
-| [Smilegate / STOVE](https://common.game.onstove.com/terms/preview?gameType=EPIC7&termsType=16&langCode=en) | Original game data and artwork | No documented public API found | Read; see "Publisher's rules" | Pending |
-| [E7 Sidekick Resources](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Skills, base stats, imprints, exclusive equipment, artifacts, buffs, balance history, a few images | JSON files | MIT licence, "Copyright (c) 2025 Travis Ma"; origin of the data not stated | Pending: last updated 2025-11-21 |
-| [Epic7Tools](https://epic7tools.dev/legal/terms/) | Heroes, equipment, artifacts | robots.txt disallows `/api/` | Bans copying "to another site, a wiki, an app or a bot, even with credit" | Refused |
-| [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper) | A tool, not data: extracts files from the game's `data.pack` | Runs on game files | No licence; Smilegate's terms ban reverse engineering | Refused |
-| [E7GW](https://e7gw.xyz/) | Guild War battles and solutions | robots.txt disallows `/api/` | No terms found | Pending ([details](guild_war.md)) |
-| [CeciliaBot / E7Tools](https://github.com/CeciliaBot/E7Tools) | Hero list, portraits and game images | Public GitHub files; a web API | No licence file; site code forbids using the API without permission | Pending |
+| [Smilegate official game record](https://epic7.onstove.com/en/gg) | Which heroes and artifacts exist, class, element, rarity, all pictures | Public files; artwork is Smilegate's | 2026-12-12 list; site updates daily | **Used**, private |
+| [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | None found | 2026-12-11 | **Used**, private |
+| [e7meta](https://github.com/Joordy18/e7meta) (texts from [Epic7DB](https://epic7db.com/)) | Skills, enhancements, soulburn, effects, artifacts, equipment; RTA statistics (tested, not used yet) | None found; Epic7DB's robots.txt allows all | Skills 2026-11-11; RTA daily | **Used**, private |
+| [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, awakening table | MIT, (c) 2026 Takasss | 2026-12-18 | **Used** |
+| [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes. Its texts came from CeciliaBot's API | MIT, (c) 2024 EXCOFFee | 2026-10-27 | **Used** |
+| [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, buff kinds | MIT, (c) 2025 Travis Ma | 2025-11-20 | **Used** |
+| [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, recent release dates. **Never its API**, which it forbids | None found | 2026-12-18 | **Used**, private |
+| [Meowtoko E7 Tool](https://github.com/Motokochi/Meowtoko-E7-Tool) | Skill texts of the 5 newest heroes; it read them from the installed game | None found | 2026-12-19 | **Used**, private |
+| [gacha-data](https://gacha-data.com/terms) | Not needed | An application needs Pro (USD 3.99 a month); images and caching not addressed | 330 heroes, 2026-10-21 | Not used |
+| [E7Baron](https://e7baron.com/credits) | Count check (394) | No terms found; `/api/` closed to robots | Daily news | Not used |
+| [slendy.gg](https://www.slendy.gg/terms) | RTA research | "no automated scraping of the site or its API beyond normal use" | About daily | Not used |
+| [Epic7RTAStats](https://www.epic7rtastats.com/tos) | RTA research | No API or data licence offered | Not stated | Not used |
+| [E7GW](https://e7gw.xyz/) | Guild War research | No terms found; `/api/` closed to robots | Daily report | Not used ([details](guild_war.md)) |
+| [Epic7Tools](https://epic7tools.dev/legal/terms/) | None | Forbids copying into an app | | **Refused** |
+| [E7 RTA Bot](https://e7rtabot.com/terms) | None | Forbids bulk collection and training on it | | **Refused** |
+| [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper), [e7codex](https://github.com/Aikiooo/e7codex) tools | None | They unpack or decrypt game files, which Smilegate's terms do not allow | | **Refused** |
 
 ## Publisher's rules (read 2026-12-23)
 
@@ -36,37 +43,38 @@ Read in a browser from STOVE's own pages. This is a reading, not legal advice.
 | [Operation Policy](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=3&langCode=en) 6.1.7, newest version listed 2026-11-05 | "All programs and applications that are not officially provided or approved by the company may be considered as unauthorized programs." | A **risk for any companion app**, this one included, although it never touches the game. Ask for approval before release |
 | [Terms of Service](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=1&langCode=en), newest version listed 2022-12-29 | Personal, non-commercial licence; no copying or derivative works "except as expressly permitted"; no unauthorized process that "mines" platform information | Collecting data from STOVE or game files needs permission |
 
-## Coverage of the sources (checked 2026-12-23)
+## Coverage (checked record by record, 2026-12-23)
 
-**Verified real heroes in DRAFTIQᴱ⁷: 0.** Counts below are what each site states.
+Smilegate's list has 396 entries. Three are one hero, Mercedes, under three codes, so
+there are **394 playable heroes**.
 
-| Reference | Heroes | Date |
+| Reference | Entries | Why it differs |
 |---|---|---|
-| Epic7Tools | 394, including 1 of the new Aether element | 2026-12-23 |
-| E7Baron | 394 | 2026-12-23 |
-| E7GW | 396 | 2026-12-23 |
-| CeciliaBot | 397 entries | 2026-12-18 |
-| gacha-data | 330, no Aether | 2026-10-21 |
+| Fribbels | 396 | The same 394, plus 2 monsters (Mighty Scout, Wild Angara) |
+| CeciliaBot | 397 | The same 394, plus 3 unreleased (Azure Blood Dancer Ravi, Acolyte of the End Kayron, Scythe of Illusion Sigret) |
+| Epic7Tools, E7Baron | 394 | Count only |
+| E7GW | 396 | Count only |
+| gacha-data | 330 | Count only; its page is from October and has no Aether |
 
-- The two exact matches suggest about 394, but the lists were not compared name by
-  name and the sites may share an origin. The differences are unexplained.
-- [Aether](https://www.invenglobal.com/articles/29404/epic-seven-reveals-december-update-featuring-new-element-aether-after-8-years)
-  is a new **element**, added in December 2026 with the hero Psyche, not a hero.
-- E7 Sidekick has the widest set of fields and the only open licence, but misses
-  over a year of heroes and changes. MIT covers its author's work; it cannot
-  license Smilegate's texts and images.
-- gacha-data (terms dated 2026-10-05): an application needs Pro, USD 3.99 a month.
-  Credit is required "wherever you display data". Caching and images are not
-  addressed. No exclusive equipment or skill enhancements were seen.
+Class, element and rarity agree for all 394 between Smilegate and Fribbels. Names
+differ once, by an apostrophe. Aether is an element, added in December 2026 with Psyche.
 
-| Need | Best candidate if permitted |
-|---|---|
-| Heroes, skills, awakenings, imprints, artifacts, buffs | gacha-data (current), E7 Sidekick (older) |
-| Exclusive equipment, balance history | E7 Sidekick |
-| Skill enhancements, mechanics | None confirmed |
-| Portraits | Smilegate's permission first, then any host |
+| Field | Known | Gaps |
+|---|---|---|
+| Name, class, element, rarity, zodiac, stats, awakenings, icon, portrait | 394 | |
+| Skill descriptions | 394 | 5 newest heroes have no skill names, cooldowns, soulburn or enhancements; Lisette and Renoa have no enhancements; Estelle's first skill has no name |
+| Imprints | 393 | Mei Lin |
+| Release dates | 368 | 26, mostly heroes from launch |
+| Exclusive equipment | 143 heroes | About 26 have only the stat. "None listed" does not prove a hero has none |
+| Artifacts | 290 | 17 have no effect text |
 
-## Notes per source
+24 disagreements remain, 18 about zodiac signs and 6 about release dates. One is
+settled by the publisher: Death Dealer Ray changed from Cancer to Scorpio on
+2026-11-19. Not collected: skill multipliers, and balance history before 2024-09.
+
+## Earlier notes per source
+
+Written before the decision above; kept for reference.
 
 **gacha-data.** The most complete documented option for hero facts found so far.
 Free tier: 10 requests per minute, 200 per day, about 24 hours behind, for
@@ -165,16 +173,9 @@ not gear data. Reconsider only for a specific gap (for example skill data with n
 other permitted source), and only with permission. Data connectors stay
 replaceable, so it could be added later. No permission request is needed now.
 
-## What this means
-
-- Hero facts (M5): no approved source. The app stays in "data not ready".
-- Statistics (M12): no approved source. Shown as unknown.
-- Portraits: no permitted source found.
-- Nothing may go into the public data repository today.
-
 ## Next actions
 
-1. Send the requests below (you send them; I do not contact anyone).
+1. Optional for private use, needed before publishing anything: send the requests below.
 2. Start with Smilegate: its answer decides portraits, app approval and records.
 3. Record every reply here with date, scope and conditions.
 

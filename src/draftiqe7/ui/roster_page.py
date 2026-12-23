@@ -77,6 +77,17 @@ def _age(updated: date, today: date) -> str:
     return {0: "today", 1: "1 day ago"}.get(days, f"{days} days ago")
 
 
+def _credit(catalog: HeroCatalog) -> str:
+    if not catalog.heroes:
+        return "No hero data is installed."
+    if not catalog.data_ready:
+        return (f"Invented sample data {catalog.data_version}, not Epic Seven data. "
+                f"{catalog.attribution()}")
+    return (f"Hero data of {catalog.updated:%Y-%m-%d} ({_age(catalog.updated, date.today())}). "
+            f"Epic Seven content belongs to Smilegate. "
+            f"Sources: {', '.join(source.name for source in catalog.sources)}.")
+
+
 def _padded(control: QWidget) -> QWidget:
     """Give a control inside a table cell some breathing room."""
     holder = QWidget()
@@ -140,17 +151,13 @@ class RosterPage(QWidget):
         for box in (self.element_filter, self.class_filter):
             box.currentIndexChanged.connect(self._apply_filter)
         self.summary = QLabel(objectName="muted")
-        kind = "Hero" if catalog.data_ready else "Invented sample"
-        self.credit = QLabel(
-            f"{kind} data {catalog.data_version}, updated {catalog.updated:%Y-%m-%d} "
-            f"({_age(catalog.updated, date.today())}). "
-            f"{catalog.attribution()}",
-            objectName="muted",
-        )
+        self.credit = QLabel(_credit(catalog), objectName="muted")
         self.credit.setWordWrap(True)
         self.credit.setTextFormat(Qt.TextFormat.PlainText)  # text from data files
-        self.credit.setToolTip("Known so far: " + ", ".join(
-            f"{label} {known} of {total}" for label, (known, total) in catalog.coverage().items()))
+        self.credit.setToolTip("\n".join([
+            *(source.attribution for source in catalog.sources),
+            "Known: " + ", ".join(f"{label} {known} of {total}"
+                                  for label, (known, total) in catalog.coverage().items())]))
 
         self.table = QTableWidget(len(catalog.heroes), len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
@@ -169,7 +176,7 @@ class RosterPage(QWidget):
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
 
         # Fixed widths: automatic sizing does not allow for controls inside cells.
-        for column, width in ((READINESS, 180), (UNAVAILABLE, 105), (SPEED, 90)):
+        for column, width in ((READINESS, 155), (UNAVAILABLE, 100), (SPEED, 85)):
             self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.table.setColumnWidth(column, width)
 
@@ -209,7 +216,7 @@ class RosterPage(QWidget):
         for column, text in texts.items():
             self.table.setItem(row, column, QTableWidgetItem(text))
 
-        image = self._portraits.load(hero)
+        image = self._portraits.load_icon(hero)
         if image is None:
             self.missing_portraits.append(hero.id)
             picture = _empty_frame()
@@ -280,7 +287,8 @@ class RosterPage(QWidget):
         return super().eventFilter(watched, event)
 
     def details(self, hero_id: str) -> HeroDialog:
-        return HeroDialog(self._catalog.heroes[self._rows[hero_id]], self._catalog, self)
+        hero = self._catalog.heroes[self._rows[hero_id]]
+        return HeroDialog(hero, self._catalog, self._portraits.load(hero), self)
 
     def _show_details(self, row: int) -> None:
         dialog = self.details(self._catalog.heroes[row].id)

@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -21,10 +22,11 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.branding import ICON, PRODUCT
+from draftiqe7.data_pack import install_pack
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
 from draftiqe7.logging_setup import LOGGER_NAME
-from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.models.hero import CatalogError, HeroCatalog
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.ui.playstyle_page import PlaystylePage
@@ -53,7 +55,7 @@ class MainWindow(QMainWindow):
         self._previous_session_crashed = previous_session_crashed
         self.setWindowTitle(PRODUCT)
         self.setWindowIcon(QIcon(str(ICON)))
-        self.resize(1000, 640)
+        self.resize(1080, 700)
         self._repo = ProfileRepository(connection)
         self._settings = AppSettings(connection)
         self._shown_profile: int | None = None
@@ -77,6 +79,10 @@ class MainWindow(QMainWindow):
         header.addWidget(mark)
         header.addWidget(QLabel(PRODUCT, objectName="appTitle"))
         header.addStretch()
+        self.import_button = QPushButton("Import hero data")
+        self.import_button.clicked.connect(self._ask_import)
+        self.import_button.setVisible(directory is not None)
+        header.addWidget(self.import_button)
         self.report_button = QPushButton("Report a Bug")
         self.report_button.clicked.connect(self.open_report)
         self.report_button.setVisible(directory is not None)
@@ -91,15 +97,21 @@ class MainWindow(QMainWindow):
         bar.addStretch()
 
         notices = []
-        if not catalog.data_ready:
+        if not catalog.heroes:
+            notices.append(
+                "No hero data is installed yet. Use Import hero data to add a data pack. "
+                "Your saved choices are kept."
+            )
+        elif not catalog.data_ready:
             notices.append(
                 "Hero data is not ready. These are invented sample heroes for testing, "
                 "not Epic Seven data."
             )
         if data_problem:
             notices.append(
-                f"The newest hero data was refused, so {catalog.data_version} is in use. "
-                f"Reason: {data_problem}."
+                "The newest hero data was refused"
+                + (f", so {catalog.data_version} is in use" if catalog.heroes else "")
+                + f". Reason: {data_problem}."
             )
         self.data_notice = QLabel(objectName="notice")
         self.data_notice.setTextFormat(Qt.TextFormat.PlainText)
@@ -169,6 +181,29 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self, self.windowTitle(), f"The report could not be made ({type(error).__name__})."
             )
+
+    def _ask_import(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(
+            self, "Import hero data", "", "Hero data pack (*.zip)")
+        if name:
+            self.import_pack(Path(name))
+
+    def import_pack(self, path: Path) -> None:
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            catalog = install_pack(self._directory, path)
+        except CatalogError as error:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(
+                self, self.windowTitle(),
+                f"The hero data in use was not changed.\n\n{error}")
+            return
+        QApplication.restoreOverrideCursor()
+        logging.getLogger(LOGGER_NAME).info("Imported hero data %s", catalog.data_version)
+        QMessageBox.information(
+            self, self.windowTitle(),
+            f"{len(catalog.heroes)} heroes are installed. Close and reopen the app to see "
+            "them. Your profiles and choices were not changed.")
 
     def current_profile_id(self) -> int:
         return self.profiles.currentData()

@@ -1,7 +1,7 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "dataset_kind": "sample",
-  "data_version": "sample-2",
+  "data_version": "sample-3",
   "updated": "2026-12-23",
   "notice": "Invented placeholders for development. Not Epic Seven data.",
   "elements": [
@@ -91,7 +91,9 @@
         {
           "slot": 3,
           "name": "Sample Skill 3",
-          "description": "Sample description. It describes nothing in the game."
+          "description": "Sample description. It describes nothing in the game.",
+          "cooldown": 4,
+          "soulburn": "Sample soulburn effect"
         }
       ],
       "awakenings": [
@@ -110,6 +112,12 @@
       },
       "imprints": [
         "Sample imprint 1"
+      ],
+      "rarity": 5,
+      "zodiac": "Sample Zodiac 1",
+      "released": "2026-01-01",
+      "changes": [
+        "2026-02-01"
       ]
     },
     {

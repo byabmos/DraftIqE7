@@ -2,6 +2,16 @@
 
 import hashlib
 import json
+from pathlib import Path
+
+from draftiqe7.models.hero import load_catalog
+
+SAMPLE_FILE = Path(__file__).parent / "data" / "sample_heroes.json"
+
+
+def load_sample_catalog():
+    """Invented heroes. The app itself never contains or accepts them."""
+    return load_catalog(SAMPLE_FILE)
 
 
 def hero(number=1, **changes):
@@ -27,7 +37,7 @@ def equipment(**changes):
 
 def dataset(*heroes, **changes):
     return {
-        "schema_version": 2, "dataset_kind": "sample", "data_version": "test-1",
+        "schema_version": 3, "dataset_kind": "sample", "data_version": "test-1",
         "updated": "2026-01-31", "elements": ["Sample Red", "Sample Blue"],
         "classes": ["Sample Guard", "Sample Caster"],
         "sources": [{"id": "sample", "name": "Test data", "attribution": "Made for tests."}],

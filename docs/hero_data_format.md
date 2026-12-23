@@ -1,36 +1,37 @@
-# Hero data format (version 2)
+# Hero data format (version 3)
 
 One UTF-8 JSON file holding **hero facts only**. Statistics, draft rules and
 strategy are separate layers and do not belong in it.
 
-The bundled [sample file](../src/draftiqe7/data/sample_heroes.json) is a complete
-example. Everything in it is invented.
+The [sample file](../tests/data/sample_heroes.json) used by the tests is a complete
+example. Everything in it is invented, and the app refuses to show it.
 
 ## Where the app looks
 1. `hero_data/heroes.json` in the user data folder.
 2. `hero_data/heroes.previous.json`, the last good release.
-3. The bundled sample.
+
+If neither is valid the app opens without heroes and says so.
 
 The first valid one is used. If a newer one was refused, the app says why.
 `install_hero_data` checks a release before putting it in place, keeps the last
-good one and never touches the user's database. **Nothing downloads or installs
-data yet:** that is M6.
+good one and never touches the user's database. The [importer](hero_import.md)
+or a data pack brings the data; automatic updates are M6.
 
 ## Fields
 Fields marked * are required. Unknown fields are refused.
 
 | Field | Meaning |
 |---|---|
-| `schema_version`* | `2` |
+| `schema_version`* | `3` |
 | `dataset_kind`* | `sample` or `verified` |
 | `data_version`* | Release label, shown in the app and in problem reports |
 | `updated`* | Date of the data, `YYYY-MM-DD` |
 | `notice` | Free text for whoever opens the file |
 | `elements`*, `classes`* | The only values heroes may use |
-| `sources`* | `id`*, `name`*, `attribution`* (shown in the app), `url`, `permission` |
+| `sources`* | `id`*, `name`*, `attribution`* (shown in the app), `url`, `permission` (terms and limits), `version` (its own date), `retrieved` |
 | `heroes`* | See below |
 | `effects` | Buffs, debuffs and mechanics: `id`*, `name`*, `kind`* (`buff`, `debuff`, `mechanic`), `source`*, `description` |
-| `artifacts` | `id`*, `name`*, `hero_class`* (or `null`), `any_class`, `source`*, `effect` |
+| `artifacts` | `id`*, `name`*, `hero_class`* (or `null`), `any_class`, `source`*, `effect`, `rarity` |
 | `exclusive_equipment` | `id`*, `name`*, `hero`* (hero ID), `source`*, `options` |
 
 A missing collection means the data does not cover it. New elements, classes and
@@ -43,11 +44,15 @@ heroes need no change to the app.
 | `element`*, `hero_class`* | A listed value, or `null` for unknown |
 | `source`* | ID of the source of this entry |
 | `version_of` | ID of the original hero, for an alternate version |
-| `skills` | List of `slot`*, `name`*, `description`, `passive`, `enhancements` (text per level), `effects` (IDs). Missing or `null` means unknown; `[]` means none |
+| `skills` | List of `slot`*, `name`* (or `null`), `description`, `cooldown` (turns), `soulburn`, `passive`, `enhancements` (text per level), `effects` (IDs). Missing or `null` means unknown; `[]` means none |
 | `stats` | Object of stat name and number |
 | `imprints` | List of texts |
 | `awakenings` | List of `rank`*, `effect`. Same rule |
-| `portrait` | `file`* and `sha256`* |
+| `rarity`, `zodiac`, `released` | Stars, sign, date |
+| `changes` | Dates of known balance changes |
+| `provenance` | Object of field name and source ID |
+| `notes` | Disagreements between sources and other limits |
+| `portrait`, `icon` | `file`* and `sha256`* |
 
 ## Validation
 One error refuses the whole file. Besides types and required fields: no repeated
@@ -59,8 +64,7 @@ one line per name and 4000 characters per description; no control characters.
   `Sample `.
 - **Verified** data: no sample IDs, and every source has a `url`, a `permission`
   record and an ID listed in `APPROVED_SOURCES` in
-  `src/draftiqe7/models/hero.py`. That list is empty, so **no real data can load
-  until the owner approves a source** and it is added in a code change.
+  `src/draftiqe7/models/hero.py`. See [data sources](data_sources.md).
 
 The approval list guards against mistakes. It does not prove where a file came
 from; signing (M6) does that.

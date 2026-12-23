@@ -15,17 +15,20 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
-SCHEMA_VERSION = 2
-SAMPLE, VERIFIED = "sample", "verified"
+SCHEMA_VERSION = 3
+# "none" is what the app holds before any data is installed; no file may claim it.
+SAMPLE, VERIFIED, NONE = "sample", "verified", "none"
 SAMPLE_PREFIX = "sample:"
-SAMPLE_FILE = Path(__file__).resolve().parent.parent / "data" / "sample_heroes.json"
 # Where installed hero data lives inside the user data folder.
 INSTALLED_FILE = Path("hero_data") / "heroes.json"
 PREVIOUS_FILE = Path("hero_data") / "heroes.previous.json"
 
-# Sources the owner has approved, each backed by recorded permission in
-# docs/data_sources.md. Empty on purpose: until one is added, only sample data loads.
-APPROVED_SOURCES: frozenset[str] = frozenset()
+# Sources the owner has approved for this private, household app. Terms and limits
+# of each are recorded in docs/data_sources.md. Data naming any other is refused.
+APPROVED_SOURCES: frozenset[str] = frozenset({
+    "smilegate", "fribbels", "e7meta", "epicsevenbuilds", "excoff", "sidekick",
+    "ceciliabot", "meowtoko", "draftiqe7",
+})
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_HEROES = 5000  # a sanity limit, not the size of the game's roster
@@ -54,17 +57,21 @@ class Source:
     name: str
     attribution: str
     url: str | None
-    permission: str | None  # where the permission to use it is recorded
+    permission: str | None  # what allows its use here, and any limit
+    version: str | None = None  # the source's own release or data date
+    retrieved: date | None = None
 
 
 @dataclass(frozen=True)
 class Skill:
     slot: int
-    name: str
+    name: str | None  # None means unknown
     description: str | None  # None means unknown
     passive: bool | None = None  # None means unknown
     enhancements: tuple[str | None, ...] | None = None  # by level; None means unknown
     effects: tuple[str, ...] | None = None  # IDs of buffs, debuffs and mechanics
+    cooldown: int | None = None  # turns, before enhancements; None means none or unknown
+    soulburn: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +91,7 @@ class Artifact:
     any_class: bool
     effect: str | None
     source: str
+    rarity: int | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +128,13 @@ class Hero:
     version_of: str | None = None  # the original hero, for an alternate version
     stats: tuple[tuple[str, float], ...] | None = None  # None means unknown
     imprints: tuple[str, ...] | None = None  # None means unknown
+    rarity: int | None = None  # stars; None means unknown
+    zodiac: str | None = None  # None means unknown
+    released: date | None = None  # None means unknown
+    icon: Portrait | None = None  # small square picture
+    changes: tuple[date, ...] | None = None  # known balance changes; None means unknown
+    provenance: tuple[tuple[str, str], ...] = ()  # field and the source it came from
+    notes: tuple[str, ...] = ()  # disagreements between sources, and limits
 
 
 @dataclass(frozen=True)
@@ -148,18 +163,25 @@ class HeroCatalog:
         """The credit lines of every source, for display."""
         return " ".join(source.attribution for source in self.sources)
 
+    def source(self, source_id: str) -> Source:
+        return next(source for source in self.sources if source.id == source_id)
+
 
     def coverage(self) -> dict[str, tuple[int, int]]:
         """For each kind of hero fact: heroes where it is known, and all heroes."""
         fields = {
             "element": "element", "class": "hero_class", "skills": "skills",
             "awakenings": "awakenings", "imprints": "imprints", "stats": "stats",
-            "portraits": "portrait",
+            "rarity": "rarity", "zodiac": "zodiac", "release dates": "released",
+            "icons": "icon", "portraits": "portrait",
         }
         return {
             label: (sum(getattr(h, field) is not None for h in self.heroes), len(self.heroes))
             for label, field in fields.items()
         }
+
+
+NO_DATA = HeroCatalog(NONE, "none", date.min, (), (), (), ())
 
 
 def _object(
@@ -251,6 +273,23 @@ def _stats(raw: object, who: str) -> tuple[tuple[str, float], ...] | None:
     return tuple(raw.items())
 
 
+def _date(value: object, what: str) -> date:
+    try:
+        if not _DATE.fullmatch(value):  # type: ignore[arg-type]
+            raise ValueError("not in the documented form")
+        return date.fromisoformat(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as error:
+        raise CatalogError(f"{what} must be a date such as 2026-01-31") from error
+
+
+def _maybe_date(value: object, what: str) -> date | None:
+    return None if value is None else _date(value, what)
+
+
+def _maybe_number(value: object, what: str) -> int | None:
+    return None if value is None else _number(value, what)
+
+
 def _identifier(value: object, what: str) -> str:
     if not isinstance(value, str) or not _ID.fullmatch(value):
         raise CatalogError(f"{what} is not a valid ID: {value!r}")
@@ -270,7 +309,8 @@ def _effect(raw: object) -> Effect:
 
 def _artifact(raw: object) -> Artifact:
     entry = _object(
-        raw, "An artifact", {"id", "name", "hero_class", "source"}, {"any_class", "effect"})
+        raw, "An artifact", {"id", "name", "hero_class", "source"},
+        {"any_class", "effect", "rarity"})
     any_class = entry.get("any_class", False)
     if type(any_class) is not bool or (any_class and entry["hero_class"] is not None):
         raise CatalogError("An artifact is for one class or for any class")
@@ -279,6 +319,7 @@ def _artifact(raw: object) -> Artifact:
         _maybe_name(entry["hero_class"], "Artifact class"), any_class,
         _maybe_text(entry.get("effect"), "Artifact effect"),
         _text(entry["source"], "Artifact source"),
+        _maybe_number(entry.get("rarity"), "Artifact rarity"),
     )
 
 
@@ -303,13 +344,16 @@ def _collection(
 
 
 def _source(raw: object) -> Source:
-    entry = _object(raw, "Source", {"id", "name", "attribution"}, {"url", "permission"})
+    entry = _object(raw, "Source", {"id", "name", "attribution"},
+                    {"url", "permission", "version", "retrieved"})
     return Source(
         id=_name(entry["id"], "Source id"),
         name=_name(entry["name"], "Source name"),
         attribution=_text(entry["attribution"], "Source attribution"),
         url=_maybe_name(entry.get("url"), "Source url"),
         permission=_maybe_text(entry.get("permission"), "Source permission"),
+        version=_maybe_name(entry.get("version"), "Source version"),
+        retrieved=_maybe_date(entry.get("retrieved"), "Source retrieval date"),
     )
 
 
@@ -320,18 +364,20 @@ def _skills(raw: object, who: str) -> tuple[Skill, ...] | None:
     for item in _list(raw, f"Skills of {who}"):
         entry = _object(
             item, f"A skill of {who}", {"slot", "name"},
-            {"description", "passive", "enhancements", "effects"},
+            {"description", "passive", "enhancements", "effects", "cooldown", "soulburn"},
         )
         passive = entry.get("passive")
         if passive is not None and type(passive) is not bool:
             raise CatalogError(f"'passive' of {who} must be true, false or null")
         skills.append(Skill(
             _number(entry["slot"], f"A skill slot of {who}"),
-            _name(entry["name"], f"A skill name of {who}"),
+            _maybe_name(entry["name"], f"A skill name of {who}"),
             _maybe_text(entry.get("description"), f"A skill description of {who}"),
             passive,
             _texts_with_gaps(entry.get("enhancements"), f"Skill enhancements of {who}"),
             _texts(entry.get("effects"), f"Skill effects of {who}"),
+            _maybe_number(entry.get("cooldown"), f"A cooldown of {who}"),
+            _maybe_text(entry.get("soulburn"), f"A soulburn effect of {who}"),
         ))
     _unique([skill.slot for skill in skills], f"skill slot of {who}")
     return tuple(sorted(skills, key=lambda skill: skill.slot))
@@ -369,9 +415,14 @@ def _portrait(raw: object, who: str) -> Portrait | None:
 def _hero(raw: object) -> Hero:
     entry = _object(
         raw, "A hero", {"id", "name", "element", "hero_class", "source"},
-        {"skills", "awakenings", "portrait", "version_of", "stats", "imprints"},
+        {"skills", "awakenings", "portrait", "version_of", "stats", "imprints", "rarity",
+         "zodiac", "released", "icon", "changes", "provenance", "notes"},
     )
     hero_id = _identifier(entry["id"], "Hero ID")
+    changes = entry.get("changes")
+    provenance = entry.get("provenance") or {}
+    if not isinstance(provenance, dict):
+        raise CatalogError(f"Provenance of {hero_id} must be an object")
     return Hero(
         id=hero_id,
         name=_name(entry["name"], f"Name of {hero_id}"),
@@ -384,6 +435,17 @@ def _hero(raw: object) -> Hero:
         version_of=_maybe_name(entry.get("version_of"), f"Original of {hero_id}"),
         stats=_stats(entry.get("stats"), hero_id),
         imprints=_texts(entry.get("imprints"), f"Imprints of {hero_id}"),
+        rarity=_maybe_number(entry.get("rarity"), f"Rarity of {hero_id}"),
+        zodiac=_maybe_name(entry.get("zodiac"), f"Zodiac of {hero_id}"),
+        released=_maybe_date(entry.get("released"), f"Release date of {hero_id}"),
+        icon=_portrait(entry.get("icon"), hero_id),
+        changes=None if changes is None else tuple(
+            _date(item, f"A change of {hero_id}")
+            for item in _list(changes, f"Changes of {hero_id}")),
+        provenance=tuple(
+            (_name(field, "A field name"), _name(source, f"Provenance of {hero_id}"))
+            for field, source in provenance.items()),
+        notes=_texts(entry.get("notes"), f"Notes of {hero_id}") or (),
     )
 
 
@@ -402,9 +464,9 @@ def _require_sample_labels(catalog: HeroCatalog) -> None:
         labels.append(entry.name)
     for hero in catalog.heroes:
         for skill in hero.skills or ():
-            labels += [skill.name, skill.description, *(skill.enhancements or ())]
+            labels += [skill.name, skill.description, skill.soulburn, *(skill.enhancements or ())]
         labels += [awakening.effect for awakening in hero.awakenings or ()]
-        labels += [*(hero.imprints or ()), *(name for name, _ in hero.stats or ())]
+        labels += [*(hero.imprints or ()), *(name for name, _ in hero.stats or ()), hero.zodiac]
     labels += [effect.description for effect in catalog.effects or ()]
     labels += [artifact.effect for artifact in catalog.artifacts or ()]
     for item in catalog.exclusive_equipment or ():
@@ -427,6 +489,8 @@ def _check_references(catalog: HeroCatalog) -> None:
             hero.version_of == hero.id or originals.get(hero.version_of, "") is not None
         ):
             raise CatalogError(f"{hero.id} must be a version of a listed original hero")
+        if not sources.issuperset(source for _, source in hero.provenance):
+            raise CatalogError(f"{hero.id} names a source that is not listed")
         for skill in hero.skills or ():
             if not effects.issuperset(skill.effects or ()):
                 raise CatalogError(f"A skill of {hero.id} has an effect that is not listed")
@@ -459,12 +523,7 @@ def parse_catalog(raw: object, approved: frozenset[str] = APPROVED_SOURCES) -> H
     kind = data["dataset_kind"]
     if kind not in (SAMPLE, VERIFIED):
         raise CatalogError("Unknown kind of hero data")
-    try:
-        if not _DATE.fullmatch(data["updated"]):
-            raise ValueError("not in the documented form")
-        updated = date.fromisoformat(data["updated"])
-    except (TypeError, ValueError) as error:
-        raise CatalogError("'updated' must be a date such as 2026-01-31") from error
+    updated = _date(data["updated"], "'updated'")
     entries = _list(data["heroes"], "'heroes'")
     if not entries or len(entries) > MAX_HEROES:
         raise CatalogError("The number of heroes is not plausible")
@@ -485,7 +544,8 @@ def parse_catalog(raw: object, approved: frozenset[str] = APPROVED_SOURCES) -> H
     source_ids = [source.id for source in catalog.sources]
     _unique(source_ids, "source")
     _unique([hero.id for hero in catalog.heroes], "hero ID")
-    _unique([h.portrait.file for h in catalog.heroes if h.portrait], "portrait file")
+    _unique([picture.file for hero in catalog.heroes
+             for picture in (hero.portrait, hero.icon) if picture], "portrait file")
     _check_references(catalog)
 
     if kind == SAMPLE:
@@ -506,7 +566,7 @@ def _no_repeated_keys(pairs: list) -> dict:
     return dict(pairs)
 
 
-def _parse_bytes(content: bytes, approved: frozenset[str]) -> HeroCatalog:
+def parse_content(content: bytes, approved: frozenset[str]) -> HeroCatalog:
     if len(content) > MAX_BYTES:
         raise CatalogError("Hero data is too large")
     try:
@@ -533,11 +593,7 @@ def load_catalog(path: Path, approved: frozenset[str] = APPROVED_SOURCES) -> Her
     content = _read(path)
     if content is None:
         raise CatalogError(f"Could not read hero data: {path.name}")
-    return _parse_bytes(content, approved)
-
-
-def load_sample_catalog() -> HeroCatalog:
-    return load_catalog(SAMPLE_FILE)
+    return parse_content(content, approved)
 
 
 def _write_safely(path: Path, content: bytes) -> None:
@@ -565,12 +621,12 @@ def install_hero_data(
     Raises CatalogError and leaves the release in use alone if the new one is bad
     or cannot be saved. Touches only the hero data folder, never the user's database.
     """
-    catalog = _parse_bytes(content, approved)
+    catalog = parse_content(content, approved)
     installed = directory / INSTALLED_FILE
     try:
         current = _read(installed)
         if current is not None:
-            _parse_bytes(current, approved)
+            parse_content(current, approved)
     except CatalogError:
         current = None  # damaged: it must not replace the last good release
     if current == content:
@@ -586,19 +642,26 @@ def install_hero_data(
 
 
 def load_hero_database(
-    directory: Path, approved: frozenset[str] = APPROVED_SOURCES
+    directory: Path,
+    approved: frozenset[str] = APPROVED_SOURCES,
+    *,
+    allow_sample: bool = False,
 ) -> tuple[HeroCatalog, str | None]:
-    """The installed hero data, else the last good release, else the bundled sample.
+    """The installed hero data, else the last good release, else no data at all.
 
     Returns the catalogue and, when installed data had to be refused, the reason.
+    Invented sample data is for tests: the app itself never shows it.
     """
     problem = None
     for name in (INSTALLED_FILE, PREVIOUS_FILE):
         try:
             content = _read(directory / name)
             if content is not None:
-                return _parse_bytes(content, approved), problem
+                catalog = parse_content(content, approved)
+                if catalog.dataset_kind == SAMPLE and not allow_sample:
+                    raise CatalogError("This is invented test data, not Epic Seven data")
+                return catalog, problem
         except CatalogError as error:
             log.warning("Hero data in %s was refused: %s", name.name, error)
             problem = problem or str(error)
-    return load_sample_catalog(), problem
+    return NO_DATA, problem

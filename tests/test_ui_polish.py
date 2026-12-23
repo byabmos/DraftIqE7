@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QMessageBox, QSty
 from draftiqe7.__main__ import main
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings
-from draftiqe7.models.hero import load_sample_catalog
+from hero_datasets import load_sample_catalog
 from draftiqe7.roster import Playstyle
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.playstyle_page import PLAYSTYLE_DESCRIPTIONS

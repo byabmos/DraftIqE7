@@ -11,6 +11,11 @@ data, rules, learning and advice.
   508 defences and 3,679 solution teams, with a "Dec 22 report".
 - Origin of its battles: not stated. No terms, API or licence was found on the two
   pages read; `robots.txt` disallows `/api/` and `/solutions/`. **Pending: ask first.**
+- [EpicSevenBot](https://github.com/JoaozinhoKz4/EpicSevenBot) holds a copy of its top 50
+  defences (2026-12-03) with battles, holds and suggested attackers. It shows the data
+  M14 would need: defence, battles, holds, attack team, artifact, set and speed.
+- Not usable: Ark GW Tracker (about 6,000 matches, stopped in October 2025, according
+  to EpicSevenBuilds' notes).
 - Also seen: [Fribbels GW Meta Tracker](https://fribbels.github.io/e7/gw-meta.html),
   which "will no longer receive future updates".
 
