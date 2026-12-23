@@ -3,7 +3,8 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestones **M1 and M2** of the [roadmap](ROADMAP.md). There is no draft tracker
+Milestones **M1 and M2** of the [roadmap](ROADMAP.md) are approved and M4 has
+started. There is no draft tracker
 or recommendation yet.
 
 In place:
@@ -15,6 +16,7 @@ In place:
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
+- a privacy filter for future problem reports (Report a Bug has no screen yet)
 - a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
@@ -46,12 +48,13 @@ When running from source, Python installed from the Microsoft Store may redirect
 this folder elsewhere, so the source and EXE versions could see different data.
 
 Logs stay on your PC. They may contain file paths that include your Windows user
-name; review them before sharing. Privacy filtering arrives with Report a Bug
-(M4).
+name; review them before sharing. A privacy filter exists, but nothing applies it
+to the logs until Report a Bug (M4) is finished.
 
 ## Packaging
-`build_windows.bat` runs the tests and builds with PyInstaller. It has **not yet
-been run on Windows** (milestone M3). A build made on Linux or macOS is not a
+`build_windows.bat` runs the tests and builds with PyInstaller. The owner reports
+that the EXE builds and launches on Windows; saving and offline use are not yet
+confirmed (milestone M3). A build made on Linux or macOS is not a
 Windows executable.
 
 ## Data integrity

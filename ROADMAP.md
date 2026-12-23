@@ -11,7 +11,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | M2 | Approved, including the draft screen design (Linux testing only) |
 | R1 | Not started: needs official or in-game evidence |
 | R2 | First pass done; no source approved |
-| M3 onwards | Not started. Nothing has been run on Windows |
+| M3 | EXE builds and launches (owner's report); saving and offline use not yet confirmed |
+| M4 | In progress: privacy filter built |
+| M5 onwards | Not started |
 
 ## Implemented and planned
 
@@ -19,6 +21,8 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 |---|---|
 | Profiles, roster, readiness, speed, playstyles, themes | Implemented, tested on Linux only |
 | Failed-save warnings, database backup before upgrade | Implemented, tested on Linux only |
+| Privacy filter for reports | Implemented (part of M4), tested on Linux only |
+| Report a Bug screen, crash capture, ZIP export | **Planned (M4). Not implemented** |
 | Hero data | Six bundled sample heroes only |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
 | Real hero data and portraits | **Planned (M5). Not implemented; no permitted source** |
