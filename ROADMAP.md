@@ -14,8 +14,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
 | M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
 | M4R Rebrand | Complete: repository renamed; 216 tests pass on Linux and Windows; EXE builds and launches, existing data carried over, all Windows checks passed (owner's checks) |
-| M5 Hero database | **Next. Not started** |
-| M6 onwards | Not started |
+| M5 Hero database | **In progress:** all code built and tested on Linux with sample data. **Not complete:** no approved source, so no real heroes, spot checks or portraits; no Windows test |
+| Learning foundation | Built and tested on simulated matches; not connected to the app |
+| M6 to M14 | Not started |
 
 ## Implemented and planned
 
@@ -27,9 +28,11 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented; tested on Linux and Windows |
 | DRAFTIQᴱ⁷ name, logo, icon, dark-only interface, copying data from the old folder | Implemented; tested on Linux and Windows |
 | Draft history in reports | **Planned (M8). Not implemented** |
+| Hero data format, validation, loader, last-good fallback, search, filters, hero details, portrait checks | Implemented (M5); tested on Linux only |
+| Learning from matches | Foundation only ([details](docs/learning.md)); no data, not used by the app |
 | Hero data | Six bundled sample heroes only |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |
-| Real hero data and portraits | **Planned (M5). Not implemented; no permitted source** |
+| Real hero data and portraits | **Format ready. No data: no permitted source** |
 | Statistics | **Planned (M12). Not implemented; no permitted source** |
 | Rules, draft, library, recommendations, bans | **Planned (M7-M11). Not implemented** |
 
@@ -76,7 +79,10 @@ Goal: the owner never types in heroes or updates statistics by hand.
   unavailable.
 - Updates never overwrite profiles or change anything during a draft.
 - Draft input is manual. The app never controls the game.
-- The app does not train itself. Knowledge improves through reviewed updates.
+- The app may learn from permitted match results and, with consent, the player's own
+  (owner's decision 2026-12-23, replacing "the app does not train itself"). It uses
+  transparent statistics, stays on the PC, never reacts to a single match, and every
+  version can be undone. Rules and strategy still improve only through reviewed updates.
 - Planned file changes are shown before each milestone; exact test results after.
 - Nothing is pushed or published without the owner's approval. Once the owner has
   approved the publishing job, its releases of permitted hero and statistics data
@@ -147,6 +153,7 @@ what to do. Nothing is taken from game files or a site without permission.
 | R1 Draft rules | Evidence for pick sequence, first/second pick, protected picks, pre-bans, final bans, rank differences | Official or in-game evidence, including screenshots | Each rule has source, date, trust label and the owner's check |
 | R2 Data sources | [Register](docs/data_sources.md) of access, reliability, licence, attribution, redistribution; draft requests | Site access, provider replies | Each source is approved, refused or pending, with evidence |
 | R3 Knowledge base | Reviewed counters, synergies, compositions, balance changes, new heroes, trends, with source, date, patch, explanation, confidence, limitations | R2, M5 format | Unsupported entries are rejected; outdated ones flagged |
+| R4 Guild War rules | Evidence for format, attacks, recovery, draws and buildings ([started](docs/guild_war.md)) | Official or in-game evidence | Same as R1 |
 
 ## Milestones
 
@@ -167,6 +174,8 @@ what to do. Nothing is taken from game files or a site without permission.
 | M12 Statistics and trends | Permitted connectors, rank, season, sample size, source, time, snapshot history | R2 permission, M6 | Old or missing figures labelled; trends only between comparable snapshots. Without permission, reported as not delivered |
 | M13 Release | Consistent layout, screen scaling, empty and error states, documentation, final EXE | M1-M12, missing data declared | Automated tests and owner's checklist pass on Windows 10 and 11 x64, including offline |
 
+| M14 Guild War Assistant | Separate from RTA: manual entry of both enemy defence teams, attack teams with alternatives and explanations, no hero reused between the two attacks, building and fortress priorities, round and hero availability tracking, history and results | M5, M10, M13, R4 | Verified rules only, including recovery and draws; owned and ready heroes only; both attacks never share a hero; popularity, hold rates and solutions appear only from licensed data; RTA and Guild War data never mix |
+
 M1 and M2 together complete the first milestone in `CLAUDE.md`.
 
 ## Added acceptance criteria
@@ -180,6 +189,11 @@ These add to the milestone table; nothing there is removed.
 | M6 | A test adds a new hero with its portrait to a test server and the app shows it without reinstalling or any manual step; profiles are byte-for-byte unchanged; each category, including portraits, shows its last update; **Check for Updates** works; a failed update keeps the previous data |
 | M8, M9, M10 | Portraits appear on every hero shown |
 | M6 | (updates, continued) Invalid data is rejected both before publishing and before installing; permitted hero and statistics releases need no approval; rules and strategy cannot be published without it; ownership, readiness, speed, playstyles and settings are unchanged after success, failure and rollback |
+| M5 | Artifacts, exclusive equipment, imprints, stats, skill enhancements, buffs, debuffs and mechanics are supported, and the app says which are unknown |
+| M8 | Any change to a draft, ban, roster or build updates the advice at once. The player can record results and feedback, switch the use of personal history off, and delete it |
+| M10 | Five explained suggestions with confidence and sample size, enemy threats, likely replies, alternatives and a full draft review. Roster weaknesses are named. Learned playstyle never overrides the chosen one |
+| M11 | Predicts likely opponent bans where evidence allows |
+| M12 | Statistics by rank and season, first and second pick, pairings, matchups, pre-ban and post-ban trends, draft sequences, player tendencies, artifacts and sets, each only where licensed |
 | M12 | New statistics arrive on schedule with no owner action; missed updates are shown as out of date |
 | M13 | No hero lacks a permitted portrait; the publishing job has run unattended for two weeks and reported a deliberately caused failure |
 
@@ -191,6 +205,9 @@ update, source and status.
 
 - Check at launch (in the background), every 6 hours while open, and on
   **Check for Updates**. After a failure retry at 15 minutes, then 1 hour.
+- No source is checked more often than it changes or than its terms allow. Sources
+  updated daily are checked at most daily; the 6-hour check then only looks at our
+  own signed channels. Statistics always show their date and are never called live.
 - With automatic updates off, nothing is checked or installed unless asked.
 - Installation waits until an active draft ends.
 - Data needing a newer app says so and keeps the old version. Older files cannot
@@ -229,9 +246,11 @@ data if required. Provider keys are held in Windows Credential Manager.
 | Blocker | Affects |
 |---|---|
 | No data source approved | M5, M12 |
-| Publisher's rules on fan tools, artwork and names unread | Portraits, public repository, release |
+| Publisher's rules read: unapproved programs may count as unauthorized, and unmodified artwork is not covered. Needs Smilegate's answer | Portraits, name, public repository, release |
 | No complete permitted source of hero portraits | Release (M13) only |
 | Draft rules unverified | M7, M8, M11 |
+| No permitted match data | Learning, M12 |
+| Guild War rules mostly unverified | M14 |
 | Public data repository not yet created | Live updates |
 | Windows testing needs the owner's PC | M13 |
 | Unsigned EXE may trigger Windows warnings | M13 |

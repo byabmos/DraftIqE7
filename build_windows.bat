@@ -1,5 +1,5 @@
 @echo off
-rem Builds the app on Windows 10/11 x64. Not yet validated on Windows (milestone M3).
+rem Builds the app on Windows 10/11 x64. ROADMAP.md says what has been checked there.
 setlocal
 cd /d "%~dp0"
 

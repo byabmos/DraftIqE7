@@ -5,8 +5,8 @@ DRAFTIQᴱ⁷ — a roster-aware Epic Seven Real-Time Arena draft assistant.
 
 ## Status
 Milestones M1 to M4R are complete, including the rebrand to DRAFTIQᴱ⁷, checked on Windows.
-The next milestone is **M5, the hero database** (not started). Its requirements and all
-later milestones are in [ROADMAP.md](ROADMAP.md).
+**M5, the hero database,** is in progress: built with sample data, waiting for an approved
+source. Its requirements and all later milestones are in [ROADMAP.md](ROADMAP.md).
 
 ## Identity
 - Product name: **DRAFTIQᴱ⁷**
@@ -27,6 +27,14 @@ later milestones are in [ROADMAP.md](ROADMAP.md).
 6. Receive recommendations based on owned heroes, readiness, team synergy, opponent threats, draft order, and protected-slot rules.
 7. Receive pre-ban and final-ban suggestions with explanations.
 8. Browse counters to any opponent hero, filtered to the player's roster and readiness.
+
+## Learning
+Learns from permitted match results and, with consent, the player's own. Local first,
+explained, honest about small or old samples, reversible, and never swayed by one match.
+See [docs/learning.md](docs/learning.md).
+
+## Guild War
+A separate assistant follows the release (M14). It shares the roster, not RTA's rules or data.
 
 ## Data layers
 - Hero catalogue: identity, element, class, skills, awakenings, release/version, portrait reference.

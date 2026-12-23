@@ -1,43 +1,159 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "dataset_kind": "sample",
+  "data_version": "sample-2",
+  "updated": "2026-12-23",
   "notice": "Invented placeholders for development. Not Epic Seven data.",
+  "elements": [
+    "Sample Element 1",
+    "Sample Element 2",
+    "Sample Element 3"
+  ],
+  "classes": [
+    "Sample Class 1",
+    "Sample Class 2",
+    "Sample Class 3"
+  ],
+  "sources": [
+    {
+      "id": "sample",
+      "name": "Invented sample data",
+      "attribution": "Invented for development; not Epic Seven data."
+    }
+  ],
+  "effects": [
+    {
+      "id": "sample:effect-1",
+      "name": "Sample Buff",
+      "kind": "buff",
+      "description": "Sample description.",
+      "source": "sample"
+    },
+    {
+      "id": "sample:effect-2",
+      "name": "Sample Debuff",
+      "kind": "debuff",
+      "description": null,
+      "source": "sample"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "sample:artifact-1",
+      "name": "Sample Artifact",
+      "hero_class": "Sample Class 1",
+      "effect": "Sample artifact effect",
+      "source": "sample"
+    }
+  ],
+  "exclusive_equipment": [
+    {
+      "id": "sample:equipment-1",
+      "name": "Sample Equipment",
+      "hero": "sample:1",
+      "options": [
+        "Sample option 1",
+        "Sample option 2"
+      ],
+      "source": "sample"
+    }
+  ],
   "heroes": [
     {
       "id": "sample:1",
       "name": "Sample Hero A",
       "element": "Sample Element 1",
-      "hero_class": "Sample Class 1"
+      "hero_class": "Sample Class 1",
+      "source": "sample",
+      "skills": [
+        {
+          "slot": 1,
+          "name": "Sample Skill 1",
+          "description": "Sample description. It describes nothing in the game.",
+          "passive": false,
+          "enhancements": [
+            "Sample enhancement 1",
+            "Sample enhancement 2"
+          ],
+          "effects": [
+            "sample:effect-1"
+          ]
+        },
+        {
+          "slot": 2,
+          "name": "Sample Skill 2",
+          "description": "Sample description. It describes nothing in the game.",
+          "passive": true,
+          "effects": [
+            "sample:effect-2"
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Sample Skill 3",
+          "description": "Sample description. It describes nothing in the game."
+        }
+      ],
+      "awakenings": [
+        {
+          "rank": 1,
+          "effect": "Sample awakening effect 1"
+        },
+        {
+          "rank": 2,
+          "effect": "Sample awakening effect 2"
+        }
+      ],
+      "stats": {
+        "Sample Stat 1": 100,
+        "Sample Stat 2": 50
+      },
+      "imprints": [
+        "Sample imprint 1"
+      ]
     },
     {
       "id": "sample:2",
       "name": "Sample Hero B",
       "element": "Sample Element 1",
-      "hero_class": "Sample Class 2"
+      "hero_class": "Sample Class 2",
+      "source": "sample",
+      "skills": [
+        {
+          "slot": 1,
+          "name": "Sample Skill 1",
+          "description": null
+        }
+      ],
+      "version_of": "sample:1"
     },
     {
       "id": "sample:3",
       "name": "Sample Hero C",
       "element": "Sample Element 2",
-      "hero_class": "Sample Class 1"
+      "hero_class": "Sample Class 1",
+      "source": "sample"
     },
     {
       "id": "sample:4",
       "name": "Sample Hero D",
       "element": "Sample Element 2",
-      "hero_class": "Sample Class 2"
+      "hero_class": "Sample Class 2",
+      "source": "sample"
     },
     {
       "id": "sample:5",
       "name": "Sample Hero E",
       "element": null,
-      "hero_class": "Sample Class 3"
+      "hero_class": "Sample Class 3",
+      "source": "sample"
     },
     {
       "id": "sample:6",
       "name": "Sample Hero F",
       "element": "Sample Element 3",
-      "hero_class": null
+      "hero_class": null,
+      "source": "sample"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Data source register (R2)
 
-Checked 2026-12-22. Only documentation, terms, about and robots pages were read;
+Checked 2026-12-22 and 2026-12-23. Only documentation, terms, about and robots pages were read;
 no data API was called and no dataset was downloaded. Pages were read through an
 automated page reader, so re-read the exact wording before relying on it.
 
@@ -17,10 +17,54 @@ forbid the use we would need.
 | [slendy.gg](https://www.slendy.gg/terms) | RTA statistics from public battle records, about daily | No public API documented (terms mention "its API") | "no automated scraping of the site or its API beyond normal use" | Pending |
 | [E7 RTA Bot](https://e7rtabot.com/terms) | Draft predictions, hero statistics | No public API | Bans scripts, bots, scrapers, bulk collection and republishing | Refused |
 | [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | `herodata.json`: hero stats | JSON download | No licence file found | Pending |
-| [E7Baron](https://e7baron.com/) | Heroes, guides, news | No public API; robots.txt disallows `/api/` | No terms page (404) | Pending |
+| [E7Baron](https://e7baron.com/credits) | Heroes, guides, news | No public API; robots.txt disallows `/api/` | No terms page found. Credits say the data comes from "Stove and the game itself" and began with CeciliaBot's | Pending |
 | [Epic7DB](https://epic7db.com/) | Heroes, tier lists, guides | No API found | No terms page (404) | Pending |
-| [Smilegate / STOVE](https://epic7.onstove.com/en) | Original game data and artwork | No documented public API found | Terms text did not render | Pending |
+| [Smilegate / STOVE](https://common.game.onstove.com/terms/preview?gameType=EPIC7&termsType=16&langCode=en) | Original game data and artwork | No documented public API found | Read; see "Publisher's rules" | Pending |
+| [E7 Sidekick Resources](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Skills, base stats, imprints, exclusive equipment, artifacts, buffs, balance history, a few images | JSON files | MIT licence, "Copyright (c) 2025 Travis Ma"; origin of the data not stated | Pending: last updated 2025-11-21 |
+| [Epic7Tools](https://epic7tools.dev/legal/terms/) | Heroes, equipment, artifacts | robots.txt disallows `/api/` | Bans copying "to another site, a wiki, an app or a bot, even with credit" | Refused |
+| [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper) | A tool, not data: extracts files from the game's `data.pack` | Runs on game files | No licence; Smilegate's terms ban reverse engineering | Refused |
+| [E7GW](https://e7gw.xyz/) | Guild War battles and solutions | robots.txt disallows `/api/` | No terms found | Pending ([details](guild_war.md)) |
 | [CeciliaBot / E7Tools](https://github.com/CeciliaBot/E7Tools) | Hero list, portraits and game images | Public GitHub files; a web API | No licence file; site code forbids using the API without permission | Pending |
+
+## Publisher's rules (read 2026-12-23)
+
+Read in a browser from STOVE's own pages. This is a reading, not legal advice.
+
+| Document | What it says | Effect |
+|---|---|---|
+| [Secondary Creation Guidelines](https://common.game.onstove.com/terms/preview?gameType=EPIC7&termsType=16&langCode=en), effective 2026-02-19 | Secondary creations "may be freely posted or distributed". "Using Original Content as-is, or making simple modifications" is not a secondary creation. Official trademarks and logos need prior permission | Unmodified or resized portraits are **not** covered. Whether an app is covered is not said |
+| [Operation Policy](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=3&langCode=en) 6.1.7, newest version listed 2026-11-05 | "All programs and applications that are not officially provided or approved by the company may be considered as unauthorized programs." | A **risk for any companion app**, this one included, although it never touches the game. Ask for approval before release |
+| [Terms of Service](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=1&langCode=en), newest version listed 2022-12-29 | Personal, non-commercial licence; no copying or derivative works "except as expressly permitted"; no unauthorized process that "mines" platform information | Collecting data from STOVE or game files needs permission |
+
+## Coverage of the sources (checked 2026-12-23)
+
+**Verified real heroes in DRAFTIQᴱ⁷: 0.** Counts below are what each site states.
+
+| Reference | Heroes | Date |
+|---|---|---|
+| Epic7Tools | 394, including 1 of the new Aether element | 2026-12-23 |
+| E7Baron | 394 | 2026-12-23 |
+| E7GW | 396 | 2026-12-23 |
+| CeciliaBot | 397 entries | 2026-12-18 |
+| gacha-data | 330, no Aether | 2026-10-21 |
+
+- The two exact matches suggest about 394, but the lists were not compared name by
+  name and the sites may share an origin. The differences are unexplained.
+- [Aether](https://www.invenglobal.com/articles/29404/epic-seven-reveals-december-update-featuring-new-element-aether-after-8-years)
+  is a new **element**, added in December 2026 with the hero Psyche, not a hero.
+- E7 Sidekick has the widest set of fields and the only open licence, but misses
+  over a year of heroes and changes. MIT covers its author's work; it cannot
+  license Smilegate's texts and images.
+- gacha-data (terms dated 2026-10-05): an application needs Pro, USD 3.99 a month.
+  Credit is required "wherever you display data". Caching and images are not
+  addressed. No exclusive equipment or skill enhancements were seen.
+
+| Need | Best candidate if permitted |
+|---|---|
+| Heroes, skills, awakenings, imprints, artifacts, buffs | gacha-data (current), E7 Sidekick (older) |
+| Exclusive equipment, balance history | E7 Sidekick |
+| Skill enhancements, mechanics | None confirmed |
+| Portraits | Smilegate's permission first, then any host |
 
 ## Notes per source
 
@@ -47,8 +91,7 @@ permission (support@e7rtabot.com).
 receiving permission on Discord. That is second-hand and does not cover us. The
 optimizer is in maintenance mode, though new units are still added.
 
-**Smilegate / STOVE.** Both operation-policy pages showed only headers, so the
-fan-content and asset rules are unread. `epic7.onstove.com/robots.txt` disallows
+**Smilegate / STOVE.** `epic7.onstove.com/robots.txt` disallows
 several automated crawlers, so we do not build a collector for that host without
 written permission. Contact: Help_epic7@smilegate.com.
 
@@ -132,8 +175,7 @@ replaceable, so it could be added later. No permission request is needed now.
 ## Next actions
 
 1. Send the requests below (you send them; I do not contact anyone).
-2. Open the STOVE operation policy in your browser and share the fan-content and
-   prohibited-conduct sections.
+2. Start with Smilegate: its answer decides portraits, app approval and records.
 3. Record every reply here with date, scope and conditions.
 
 ## Draft permission requests
@@ -169,12 +211,16 @@ replaceable, so it could be added later. No permission request is needed now.
 > Hello. I am building a free fan-made desktop draft assistant for Epic Seven
 > Real-Time Arena. It takes manual input only and does not interact with the game
 > client or account. Could you tell me:
-> 1. Are such companion tools permitted?
+> 1. Your operation policy (6.1.7) says programs not approved by the company may be
+>    considered unauthorized. Is this app permitted, or can you approve it? Do your
+>    Secondary Creation Guidelines cover it?
 > 2. May the app show hero names, skill descriptions and unit portraits for every
 >    hero? May it download them automatically, keep an offline copy, resize them
 >    and redistribute them in free update files? Do your newsroom's "used freely
 >    with proper credit" images include such use?
-> 3. May it use statistics from your public hero record pages? Is there an
->    approved API or data feed?
+> 3. May it use match records and statistics from your public record pages,
+>    including top players' drafts, and learn from them? Is there an approved API,
+>    data feed or licence?
+> 4. May the app's name end in "E⁷"?
 >
 > Thank you.

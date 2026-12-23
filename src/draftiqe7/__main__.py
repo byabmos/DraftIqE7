@@ -16,7 +16,7 @@ from draftiqe7.branding import ICON, PRODUCT, SLUG, TECHNICAL
 from draftiqe7.db.database import open_database
 from draftiqe7.diagnostics import FORCE_CRASH, CrashCapture, Report, force_crash
 from draftiqe7.logging_setup import setup_logging
-from draftiqe7.models.hero import load_sample_catalog
+from draftiqe7.models.hero import load_hero_database
 from draftiqe7.migration import migrate_legacy_data
 from draftiqe7.paths import data_dir, legacy_data_dir
 from draftiqe7.ui.main_window import MainWindow
@@ -98,9 +98,11 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
             log.info("Starting version %s", __version__)
             if copied:
                 log.info("Copied saved data from the previous app name")
-            catalog = load_sample_catalog()
+            catalog, data_problem = load_hero_database(directory)
             connection = open_database(directory / "user.db")
-            window = MainWindow(connection, catalog, directory, capture.previous_session_crashed)
+            window = MainWindow(
+                connection, catalog, directory, capture.previous_session_crashed, data_problem
+            )
         except Exception as error:  # a windowed app would otherwise vanish silently
             return _cannot_start(error, directory)
 

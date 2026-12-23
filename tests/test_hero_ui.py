@@ -1,0 +1,290 @@
+"""The roster screen with hero data: filters, portraits, credit and new heroes."""
+
+import socket
+import time
+from datetime import date
+
+import pytest
+from PySide6.QtCore import QBuffer, QByteArray, QCoreApplication, QEvent, QIODevice, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from draftiqe7.db.database import open_database
+from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.diagnostics import Report
+from draftiqe7.models.hero import load_hero_database, parse_catalog
+from draftiqe7.portraits import PortraitStore
+from draftiqe7.roster import Playstyle, Readiness
+from draftiqe7.ui.hero_dialog import HeroDialog
+from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.roster_page import NAME, _age
+from hero_datasets import add_image, dataset, hero, install
+
+
+def png(colour, kind="PNG"):
+    image = QImage(8, 8, QImage.Format.Format_RGB32)
+    image.fill(QColor(colour))
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert image.save(buffer, kind)
+    return bytes(data)
+
+
+@pytest.fixture
+def start(tmp_path):
+    """Open the app as it starts: load the hero data, then the user's database."""
+    opened = []
+
+    def _start():
+        catalog, problem = load_hero_database(tmp_path)
+        connection = open_database(tmp_path / "user.db")
+        window = MainWindow(connection, catalog, tmp_path, data_problem=problem)
+        opened.append((window, connection))
+        return window
+
+    yield _start
+    for window, connection in opened:
+        window.deleteLater()
+        connection.close()
+
+
+def visible(window):
+    page = window.roster_page
+    return [page.table.item(r, NAME).text() for r in range(page.table.rowCount())
+            if not page.table.isRowHidden(r)]
+
+
+def pick(box, value):
+    box.setCurrentIndex(box.findData(value))
+
+
+def test_element_and_class_filters_combine_with_search_and_owned(start):
+    window = start()
+    page = window.roster_page
+    pick(page.element_filter, "Sample Element 1")
+    assert visible(window) == ["Sample Hero A", "Sample Hero B"]
+    pick(page.class_filter, "Sample Class 2")
+    assert visible(window) == ["Sample Hero B"]
+    page.owned_only.setChecked(True)
+    assert visible(window) == []
+    page.owned_only.setChecked(False)
+    page.element_filter.setCurrentIndex(0)
+    page.class_filter.setCurrentIndex(0)
+    page.search.setText("hero f")
+    assert visible(window) == ["Sample Hero F"]
+
+
+def test_unknown_element_can_be_chosen(start):
+    window = start()
+    pick(window.roster_page.element_filter, None)
+    assert visible(window) == ["Sample Hero E"]
+
+
+def test_the_data_version_date_and_credit_are_shown(start):
+    text = start().roster_page.credit.text()
+    assert "sample-2" in text and "2026-12-23" in text and "not Epic Seven data" in text
+
+
+def test_each_portrait_is_matched_to_its_own_hero(tmp_path, start):
+    red = add_image(tmp_path, "r.png", png("red"))
+    blue = add_image(tmp_path, "b.png", png("blue"))
+    install(tmp_path, dataset(hero(1, portrait=red), hero(2, portrait=blue), hero(3)))
+    page = start().roster_page
+
+    def colour(row):
+        return page.table.item(row, NAME).icon().pixmap(8, 8).toImage().pixelColor(4, 4).name()
+
+    assert (colour(0), colour(1)) == ("#ff0000", "#0000ff")
+    assert page.missing_portraits == ["sample:3"]
+    assert page.table.item(2, NAME).toolTip().startswith("Sample Hero 3 (no portrait)")
+    assert "Without portrait: 1" in page.summary.text()
+
+
+@pytest.mark.parametrize("damage", ["delete", "alter", "not an image"])
+def test_a_bad_portrait_is_not_shown(tmp_path, damage):
+    content = b"not an image" if damage == "not an image" else png("red")
+    entry = add_image(tmp_path, "r.png", content)
+    path = tmp_path / "hero_data" / "portraits" / "r.png"
+    if damage == "delete":
+        path.unlink()
+    elif damage == "alter":
+        path.write_bytes(png("blue"))
+    loaded = parse_catalog(dataset(hero(portrait=entry))).heroes[0]
+    assert PortraitStore(path.parent).load(loaded) is None
+
+
+@pytest.mark.parametrize(("suffix", "kind"), [("png", "PNG"), ("jpg", "JPG"), ("webp", "WEBP")])
+def test_every_allowed_image_format_opens(tmp_path, suffix, kind):
+    entry = add_image(tmp_path, f"r.{suffix}", png("red", kind))
+    loaded = parse_catalog(dataset(hero(portrait=entry))).heroes[0]
+    assert PortraitStore(tmp_path / "hero_data" / "portraits").load(loaded) is not None
+
+
+def test_another_format_behind_an_allowed_name_is_not_opened(tmp_path):
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'
+    loaded = parse_catalog(dataset(hero(portrait=add_image(tmp_path, "r.png", svg)))).heroes[0]
+    assert PortraitStore(tmp_path / "hero_data" / "portraits").load(loaded) is None
+
+
+def test_new_heroes_arrive_unowned_and_choices_are_kept(tmp_path, start):
+    install(tmp_path, dataset(hero(1), hero(2)))
+    window = start()
+    page = window.roster_page
+    pick(page.readiness["sample:2"], Readiness.READY.value)
+    page.speed["sample:2"].setValue(180)
+    window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
+    window.close()
+
+    # A release without hero 2 and with a new hero 3.
+    install(tmp_path, dataset(hero(1), hero(3), data_version="test-2"))
+    window = start()
+    assert window.roster_page.readiness["sample:3"].currentData() is None
+    assert "Owned: 0" in window.roster_page.summary.text()
+    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    window.close()
+
+    # Hero 2 returns: the player's choices are still there.
+    install(tmp_path, dataset(hero(1), hero(2), hero(3), data_version="test-3"))
+    window = start()
+    assert window.roster_page.readiness["sample:2"].currentData() == Readiness.READY.value
+    assert window.roster_page.speed["sample:2"].value() == 180
+
+
+def test_refused_data_is_explained_and_nothing_is_lost(tmp_path, start):
+    window = start()
+    pick(window.roster_page.readiness["sample:1"], Readiness.BUILT.value)
+    window.close()
+    connection = open_database(tmp_path / "user.db")
+    before = ProfileRepository(connection).roster(1)
+    connection.close()
+
+    install(tmp_path, dataset(hero(1), hero(1)))
+    window = start()
+    assert "refused" in window.data_notice.text()
+    assert window.roster_page.readiness["sample:1"].currentData() == Readiness.BUILT.value
+    connection = open_database(tmp_path / "user.db")
+    assert ProfileRepository(connection).roster(1) == before
+    connection.close()
+
+
+def test_problem_reports_name_the_hero_data_version(tmp_path):
+    report = Report(tmp_path, parse_catalog(dataset()))
+    assert "sample test-1, format 2, 1 heroes" in report.files("")["report.txt"]
+
+
+def test_details_show_known_facts_and_admit_unknown_ones(start):
+    page = start().roster_page
+    text = page.details("sample:1").text.toPlainText()
+    for wanted in ("Sample Skill 1", "(passive)", "+1: Sample enhancement 1", "Sample Buff",
+                   "Sample awakening effect 1", "Sample Stat 1: 100", "Sample option 1"):
+        assert wanted in text
+    assert "Alternate version of Sample Hero A" in page.details("sample:2").text.toPlainText()
+    assert "Awakenings\nUnknown" in page.details("sample:3").text.toPlainText()
+
+
+def test_text_from_a_data_file_is_never_treated_as_markup(tmp_path, start):
+    install(tmp_path, dataset(hero(name="Sample <img src=x> <b>bold</b>")))
+    text = start().roster_page.details("sample:1").text.toPlainText()
+    assert "Sample <img src=x> <b>bold</b>" in text
+
+
+def test_the_age_of_the_data_is_stated():
+    updated = date(2026, 1, 1)
+    assert _age(updated, date(2026, 1, 1)) == "today"
+    assert _age(updated, date(2026, 1, 2)) == "1 day ago"
+    assert _age(updated, date(2026, 3, 2)) == "60 days ago"
+    assert _age(updated, date(2025, 1, 1)) == "dated in the future"
+
+
+def test_a_full_roster_opens_quickly_with_controls_only_where_needed(tmp_path, start):
+    install(tmp_path, dataset(*(hero(n) for n in range(1, 401))))
+    connection = open_database(tmp_path / "user.db")
+    repo = ProfileRepository(connection)
+    repo.set_readiness(repo.create("Me").id, "sample:390", Readiness.READY)
+    connection.close()
+
+    begin = time.perf_counter()
+    window = start()
+    window.show()
+    QApplication.processEvents()
+    assert time.perf_counter() - begin < 3  # about 0.2 s when measured; generous for slow PCs
+    page = window.roster_page
+    assert len(page.readiness) < 60
+
+    page.owned_only.setChecked(True)  # finds a hero whose controls did not exist yet
+    assert visible(window) == ["Sample Hero 390"]
+    assert dict.__contains__(page.readiness, "sample:390")
+    assert page.readiness["sample:390"].currentData() == Readiness.READY.value
+
+    page.owned_only.setChecked(False)
+    page.table.scrollToBottom()
+    QApplication.processEvents()
+    assert dict.__contains__(page.readiness, "sample:400")
+
+
+def test_starting_and_using_the_app_needs_no_network(tmp_path, start, monkeypatch):
+    def refused(*args, **kwargs):
+        raise AssertionError("The app tried to use the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refused)
+    monkeypatch.setattr(socket, "getaddrinfo", refused)
+    install(tmp_path, dataset(hero(1), hero(2)))
+    window = start()
+    pick(window.roster_page.readiness["sample:2"], Readiness.READY.value)
+    assert visible(window) == ["Sample Hero 1", "Sample Hero 2"]
+
+
+def test_sample_data_is_labelled_wherever_it_appears(tmp_path, start):
+    data = dataset(sources=[{"id": "sample", "name": "x", "attribution": "Official data."}])
+    install(tmp_path, data)
+    page = start().roster_page
+    assert page.credit.text().startswith("Invented sample data")
+    assert "not Epic Seven data" in page.details("sample:1").text.toPlainText()
+
+
+def test_details_open_once_by_mouse_or_keyboard(start, monkeypatch):
+    opened = []
+    monkeypatch.setattr(HeroDialog, "exec", lambda self: opened.append(self.windowTitle()))
+    window = start()
+    window.show()
+    table = window.roster_page.table
+    point = table.visualItemRect(table.item(1, NAME)).center()
+    QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert opened == []
+    QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert opened == ["Sample Hero B"]
+    table.setCurrentCell(2, NAME)
+    QTest.keyClick(table, Qt.Key.Key_Return)
+    assert opened == ["Sample Hero B", "Sample Hero C"]
+
+
+def test_closed_details_are_not_kept_in_memory(start, monkeypatch):
+    monkeypatch.setattr(HeroDialog, "exec", lambda self: 0)
+    page = start().roster_page
+    for _ in range(3):
+        page._show_details(0)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert page.findChildren(HeroDialog) == []
+
+
+def test_tab_moves_down_the_rows_even_when_built_out_of_order(tmp_path, start):
+    install(tmp_path, dataset(*(hero(n) for n in range(1, 201))))
+    window = start()
+    window.show()
+    page = window.roster_page
+    page.speed["sample:101"]  # created long before its neighbours
+    page.unavailable["sample:103"]
+    page.table.verticalScrollBar().setValue(100)
+    QApplication.processEvents()
+    wanted = [page_part[f"sample:{n}"] for n in (100, 101, 102, 103, 104)
+              for page_part in (page.readiness, page.unavailable, page.speed)]
+    known, order, widget = set(wanted), [], wanted[0]
+    for _ in range(5000):
+        if widget in known:
+            order.append(widget)
+        widget = widget.nextInFocusChain()
+        if widget is wanted[0]:
+            break
+    assert order == wanted

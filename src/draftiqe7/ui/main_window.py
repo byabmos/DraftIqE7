@@ -4,7 +4,7 @@ import logging
 import sqlite3
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPoint, QRect
+from PySide6.QtCore import QByteArray, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,6 +25,8 @@ from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileReposito
 from draftiqe7.diagnostics import Report
 from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
+from draftiqe7.portraits import PortraitStore
 from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
@@ -43,6 +45,7 @@ class MainWindow(QMainWindow):
         catalog: HeroCatalog,
         directory: Path | None = None,
         previous_session_crashed: bool = False,
+        data_problem: str | None = None,
     ):
         super().__init__()
         self._catalog = catalog
@@ -87,13 +90,22 @@ class MainWindow(QMainWindow):
             bar.addWidget(button)
         bar.addStretch()
 
-        self.data_notice = QLabel(
-            "Hero data is not ready. These are invented sample heroes for testing, "
-            "not Epic Seven data.",
-            objectName="notice",
-        )
+        notices = []
+        if not catalog.data_ready:
+            notices.append(
+                "Hero data is not ready. These are invented sample heroes for testing, "
+                "not Epic Seven data."
+            )
+        if data_problem:
+            notices.append(
+                f"The newest hero data was refused, so {catalog.data_version} is in use. "
+                f"Reason: {data_problem}."
+            )
+        self.data_notice = QLabel(objectName="notice")
+        self.data_notice.setTextFormat(Qt.TextFormat.PlainText)
+        self.data_notice.setText(" ".join(notices))
         self.data_notice.setWordWrap(True)
-        self.data_notice.setVisible(not catalog.data_ready)
+        self.data_notice.setVisible(bool(notices))
 
         self.crash_notice = QLabel(
             "The app did not close normally last time. You can use Report a Bug to "
@@ -103,7 +115,8 @@ class MainWindow(QMainWindow):
         self.crash_notice.setWordWrap(True)
         self.crash_notice.setVisible(previous_session_crashed)
 
-        self.roster_page = RosterPage(self._repo, catalog)
+        portraits = PortraitStore(directory / PORTRAIT_FOLDER if directory else None)
+        self.roster_page = RosterPage(self._repo, catalog, portraits)
         self.playstyle_page = PlaystylePage(self._repo)
         tabs = QTabWidget()
         tabs.addTab(self.roster_page, "Roster")

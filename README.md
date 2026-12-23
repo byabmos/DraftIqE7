@@ -4,14 +4,21 @@ A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
 Milestones **M1 to M4R** of the [roadmap](ROADMAP.md) are complete, including the
-first Windows build, Report a Bug and the rebrand from "Abmos RTA Coach". The next
-milestone is **M5, the hero database**; it has not started. There is no draft
-tracker or recommendation yet.
+first Windows build, Report a Bug and the rebrand from "Abmos RTA Coach".
+**M5, the hero database, is in progress:** its structure works with sample data,
+but no source of real heroes or portraits is approved, and the M5 changes have not
+been tested on Windows. There is no draft tracker or recommendation yet.
 
 In place:
 - a window with independent player profiles
 - roster screen: ownership, readiness, temporary unavailability, optional speed,
-  name search, and whether each hero can be recommended
+  name search, element and class filters, and whether each hero can be recommended
+- a validated [hero data format](docs/hero_data_format.md) with skills,
+  awakenings, sources and portraits, and the data's version, date and credit
+  shown on the roster screen
+- hero details: double-click a hero, or press Enter, to see everything known, with gaps marked unknown
+- a [learning foundation](docs/learning.md), tested on simulated matches only and
+  not connected to the app
 - playstyle screen with plain-language explanations
 - a dark-only interface in charcoal, gold and subtle purple
 - local database, saved settings and error logging

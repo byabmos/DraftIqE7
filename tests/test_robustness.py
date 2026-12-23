@@ -206,9 +206,17 @@ def test_every_profile_choice_stays_with_its_profile_after_restart(tmp_path):
     [{"name": "Real Looking Name"}, {"element": "Fire"}, {"hero_class": "Knight"}],
 )
 def test_sample_data_cannot_look_like_real_data(extra):
-    hero = {"id": "sample:1", "name": "Sample Hero A", **extra}
-    with pytest.raises(CatalogError):
-        parse_catalog({"schema_version": 1, "dataset_kind": "sample", "heroes": [hero]})
+    hero = {"id": "sample:1", "name": "Sample Hero A", "element": None,
+            "hero_class": None, "source": "sample", **extra}
+    data = {
+        "schema_version": 2, "dataset_kind": "sample", "data_version": "1",
+        "updated": "2026-01-01", "heroes": [hero],
+        "elements": [e for e in [hero["element"]] if e],
+        "classes": [c for c in [hero["hero_class"]] if c],
+        "sources": [{"id": "sample", "name": "s", "attribution": "a"}],
+    }
+    with pytest.raises(CatalogError, match="Sample"):
+        parse_catalog(data)
 
 
 def test_app_starts_with_networking_disabled(tmp_path, monkeypatch):

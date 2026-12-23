@@ -156,7 +156,8 @@ class Report:
             "profile_names": list(profile_names),
         }
         heroes = (
-            f"{catalog.dataset_kind}, format {HERO_FORMAT}, {len(catalog.heroes)} heroes"
+            f"{catalog.dataset_kind} {catalog.data_version}, format {HERO_FORMAT}, "
+            f"{len(catalog.heroes)} heroes"
             if catalog
             else "not loaded"
         )
