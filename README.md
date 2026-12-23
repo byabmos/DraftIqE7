@@ -15,7 +15,7 @@ In place:
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a
   backup of the database before any upgrade
-- a [draft screen design](docs/design/draft_screen.png), for approval only
+- a [draft screen design](docs/design/draft_screen.png), approved; nothing on it works yet
 - **sample heroes only** (`Sample Hero A` and so on). They are invented
   placeholders, not Epic Seven data. No data source is approved yet; see
   [data sources](docs/data_sources.md).

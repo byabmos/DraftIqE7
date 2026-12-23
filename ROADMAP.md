@@ -7,8 +7,8 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 
 | Step | State |
 |---|---|
-| M1 | Built and audited; awaiting approval |
-| M2 | Built and audited; draft screen design awaiting approval |
+| M1 | Approved (Linux testing only) |
+| M2 | Approved, including the draft screen design (Linux testing only) |
 | R1 | Not started: needs official or in-game evidence |
 | R2 | First pass done; no source approved |
 | M3 onwards | Not started. Nothing has been run on Windows |
