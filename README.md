@@ -3,10 +3,10 @@
 A Windows desktop Epic Seven RTA drafting assistant.
 
 ## Current status
-Milestones **M1 to M4** of the [roadmap](ROADMAP.md) are complete, including the
-first Windows build and Report a Bug. The rebrand from "Abmos RTA Coach" (M4R) is
-built but not yet checked on Windows. There is no draft tracker or recommendation
-yet.
+Milestones **M1 to M4R** of the [roadmap](ROADMAP.md) are complete, including the
+first Windows build, Report a Bug and the rebrand from "Abmos RTA Coach". The next
+milestone is **M5, the hero database**; it has not started. There is no draft
+tracker or recommendation yet.
 
 In place:
 - a window with independent player profiles
@@ -100,10 +100,10 @@ log files.
 
 ## Packaging
 `build_windows.bat` runs the tests and builds `dist\DraftIqE7\DraftIqE7.exe` with
-PyInstaller. **It has not been run on Windows since the rebrand.** Before it, the
-owner had run the tests and checked the built app: offline start, saved settings,
-normal shutdown, Windows sign-out, report export with privacy filtering,
-screenshot masking and both forced crashes. A build made on Linux or macOS is not
+PyInstaller. Since the rebrand, the owner has run it on Windows (216 tests passed)
+and checked the built app: offline start, existing data carried over, normal
+shutdown, Windows sign-out, report export with privacy filtering, screenshot
+masking and both forced crashes. A build made on Linux or macOS is not
 a Windows executable.
 
 ## Data integrity

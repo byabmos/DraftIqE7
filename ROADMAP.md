@@ -13,8 +13,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | R2 | First pass done; no source approved |
 | M3 | Complete: EXE builds, starts, saves settings and works offline (owner's Windows checks) |
 | M4 | Complete: forced crashes diagnosable from the ZIP, private details filtered, nothing sent (tests and owner's Windows checks) |
-| M4R Rebrand | Built and tested on Linux. **Not complete:** Windows checks and the GitHub repository rename are outstanding |
-| M5 onwards | Not started |
+| M4R Rebrand | Complete: repository renamed; 216 tests pass on Linux and Windows; EXE builds and launches, existing data carried over, all Windows checks passed (owner's checks) |
+| M5 Hero database | **Next. Not started** |
+| M6 onwards | Not started |
 
 ## Implemented and planned
 
@@ -24,7 +25,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | Failed-save warnings, database backup before upgrade | Implemented; automated tests pass on Linux and Windows |
 | Privacy filter for reports | Implemented; tests passed on Linux and Windows; cannot catch every private detail |
 | Report a Bug: crash capture, review screen, app screenshot, ZIP export, forced-crash test | Implemented; tested on Linux and Windows |
-| DRAFTIQᴱ⁷ name, logo, icon, dark-only interface, copying data from the old folder | Implemented; tested on Linux only |
+| DRAFTIQᴱ⁷ name, logo, icon, dark-only interface, copying data from the old folder | Implemented; tested on Linux and Windows |
 | Draft history in reports | **Planned (M8). Not implemented** |
 | Hero data | Six bundled sample heroes only |
 | Automatic and manual updates, Updates screen | **Planned (M6). Not implemented** |

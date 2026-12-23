@@ -3,6 +3,11 @@
 ## Product
 DRAFTIQᴱ⁷ — a roster-aware Epic Seven Real-Time Arena draft assistant.
 
+## Status
+Milestones M1 to M4R are complete, including the rebrand to DRAFTIQᴱ⁷, checked on Windows.
+The next milestone is **M5, the hero database** (not started). Its requirements and all
+later milestones are in [ROADMAP.md](ROADMAP.md).
+
 ## Identity
 - Product name: **DRAFTIQᴱ⁷**
 - Repository, executable and data folder: `DraftIqE7`
