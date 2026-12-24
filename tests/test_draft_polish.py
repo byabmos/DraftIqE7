@@ -289,3 +289,20 @@ def test_often_pre_banned_heroes_lead_the_opponents_pre_bans(advised, tmp_path):
     begin(page, drafted(MINE, bans=(37, 38), picks=()))
     assert page.where.text() == "Opponent's pre-ban"
     assert listed(page, 1) == [("sample:40", "Often pre-banned")]  # pre-banned most
+
+
+# With nothing reviewed, one button
+
+
+def test_one_button_uses_the_top_players_counted_matches(advised, tmp_path):
+    stats = matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)})
+    one = advised(entries=(), stats=stats)
+    page = one.show(1000, 620)
+    begin(page, drafted(THEIRS, picks=(2,)))
+    button = page.panel.top_button
+    assert button.isVisible() and button.accessibleName() == "Use top players' counted matches"
+    assert not page.advice.suggestions  # nothing is switched on by itself
+    button.click()
+    assert [s.hero for s in page.advice.suggestions] == ["sample:20"]
+    QApplication.processEvents()
+    assert not button.isVisible()

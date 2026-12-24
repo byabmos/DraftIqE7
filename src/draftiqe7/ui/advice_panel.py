@@ -50,6 +50,8 @@ CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium con
 LEAST_CARD = 138  # width below which a card says too little; then fewer are shown at once
 MOST = 5
 LOW_CARD = 60  # below this a card shows only the name and the points
+USE_TOP = "Use top players' counted matches"
+NOTHING_REVIEWED = "Nothing is reviewed yet, so nobody is suggested."
 
 
 class View(Enum):
@@ -268,6 +270,17 @@ class AdvicePanel(QFrame):
         self.message.setWordWrap(True)
         self.message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
         self.message.linkActivated.connect(self._follow)
+        # The one thing that brings suggestions while nothing is reviewed. It stays the
+        # player's choice: the figures are of other players than their league.
+        self.top_button = Button(USE_TOP, objectName="primary")
+        self.top_button.setAccessibleName(USE_TOP)
+        self.top_button.setMinimumWidth(34)
+        self.top_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.top_button.clicked.connect(lambda _=False: self.go.emit(Go.TOP_PLAYERS))
+        said = QHBoxLayout()
+        said.setSpacing(8)
+        said.addWidget(self.message, 1)
+        said.addWidget(self.top_button, 0, Qt.AlignmentFlag.AlignTop)
         self.cards = [AdviceCard(pictures, number) for number in range(1, MOST + 1)]
         self._cards = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self._cards.setSpacing(6)
@@ -328,7 +341,7 @@ class AdvicePanel(QFrame):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(6)
         self._layout.addLayout(self._head)
-        self._layout.addWidget(self.message)
+        self._layout.addLayout(said)
         self._layout.addLayout(self._body, 1)
         self._place()
 
@@ -397,6 +410,8 @@ class AdvicePanel(QFrame):
             self.title.setText(self.advice.title + (
                 f" · {count}/{every}" if 0 < count < every and not self.is_folded else ""))
         metrics = QFontMetricsF(self.font())
+        self.top_button.setText(USE_TOP if metrics.horizontalAdvance(USE_TOP) + 40 <= width * 0.6
+                                else "Use top players")
 
         def fits(buttons, room: float) -> bool:
             return sum(metrics.horizontalAdvance(self._words[b]) + 58 for b in buttons) <= room
@@ -512,6 +527,9 @@ class AdvicePanel(QFrame):
         self.message.setText(said)
         self.message.setVisible(bool(said) and not folded and not (
             self.is_open and self._card_height < LOW_CARD))
+        waiting = advice.nothing is not None and advice.nothing.go is Go.TOP_PLAYERS
+        self.top_button.setVisible(waiting and not self.message.isHidden())
+        self.top_button.setToolTip(advice.nothing.text if waiting else "")
         # In a low window the open text needs the height; it links to every suggestion itself.
         crowded = self.is_open and self._card_height < LOW_CARD
         self._cards_box.setVisible(bool(advice.suggestions) and not folded and not crowded)
@@ -533,6 +551,8 @@ class AdvicePanel(QFrame):
         """What to say above the cards, or where there are none."""
         advice = self.advice
         notes = [note for note in (advice.nothing, advice.caution, advice.rests) if note]
+        if advice.nothing is not None and advice.nothing.go is Go.TOP_PLAYERS:
+            return escape(NOTHING_REVIEWED)  # the button beside it says what can be done
         if notes and self._card_height < LOW_CARD:  # one line; the open text has all of it
             first, _, more = notes[0].text.partition(". ")
             return escape(first.rstrip(".")) + ". " + (
