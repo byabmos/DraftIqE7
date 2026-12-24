@@ -171,8 +171,18 @@ def test_a_whole_draft_with_keys_alone(screen):
     assert QApplication.focusWidget() is page.search
 
 
+@pytest.fixture(params=[1.0, 1.5], ids=["ordinary text", "large text"])
+def text_size(request):
+    app = QApplication.instance()
+    before, font = app.font(), app.font()
+    font.setPointSizeF(before.pointSizeF() * request.param)
+    app.setFont(font)
+    yield
+    app.setFont(before)
+
+
 @pytest.mark.parametrize("size", SIZES)
-def test_every_step_fits_the_window(screen, size):
+def test_every_step_fits_the_window(text_size, screen, size):
     """Nothing is wider than the window, nothing lies on another part, and the step, Undo,
     both teams and the search field are always there."""
     page = screen().show(*size)
@@ -193,6 +203,8 @@ def test_every_step_fits_the_window(screen, size):
             assert page.rect().contains(box), (titles(page), parts[place], box)
             assert not any(box.intersects(other) for other in boxes[:place]), titles(page)
         assert live.undo_button.isVisible()
+        for button in (live.style_button, live.details_button, live.undo_button):
+            assert page.rect().contains(button.mapTo(page, button.rect().bottomRight()))
         if live.stage is Stage.END:
             break
         if live.stage is Stage.FIRST:

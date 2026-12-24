@@ -42,7 +42,6 @@ GENERAL = "General choice"
 MINE, THEIRS = Side.MINE, Side.THEIRS
 DO = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster", Go.STATISTICS: "Open Statistics",
       Go.TOP_PLAYERS: "Use the top players' matches", Go.DATA: "Get hero data"}
-LOWEST = 520  # below this height only what is needed for the step itself is shown
 LEAST_BOARD = 330  # below this height the suggestions have no room for a list under them
 
 
@@ -400,14 +399,7 @@ class LiveView(QWidget):
                           due if target is not None and target.side is side else None)
         self.undo_button.setEnabled(page.undo_button.isEnabled() or page.first_pick_answered)
         self.new_button.setVisible(bool(draft.actions) and target is not None)
-        styles = [PLAYSTYLE_LABELS[style] for style in PLAYSTYLE_LABELS if style in page.playstyles]
-        self.style_button.setText("Choose a playstyle" if not styles else
-                                  f"Playstyle: {styles[0]}" + (
-                                      f" +{len(styles) - 1}" if len(styles) > 1 else ""))
-        self.style_button.setToolTip(
-            ("Chosen: " + ", ".join(styles) if styles else "None is chosen, so none counts")
-            + ". Tap to change it.")
-        self.style_button.setAccessibleName(self.style_button.text())
+        self._fit_bar()
         self._options(())
         self._shown = ()
         self.nothing.hide()
@@ -508,7 +500,8 @@ class LiveView(QWidget):
         if self._few and not typed and not self.board.options:
             self._options(())  # the other side's ban: nothing is suggested, all are shown
         for original, also in self._also.items():
-            also.setVisible(not original.isHidden() and self.stage is Stage.CHOOSE)
+            also.setVisible(not original.isHidden() and self.stage is Stage.CHOOSE and not (
+                self.lowest and original is page.skip_button))
         self._actions.setVisible(any(
             not also.isHidden() for also in self._also.values()
             if also.parentWidget() is self._actions))
@@ -536,17 +529,22 @@ class LiveView(QWidget):
         self._dress()
         self.fit()
 
+    @property
+    def lowest(self) -> bool:
+        """So low, for the size of its letters, that only what the step needs is shown."""
+        return self.height() < 350 + 10 * QFontMetricsF(self.font()).height()
+
     def _dress(self) -> None:
         """Sizes of letters and rows for this window."""
         wide, high = self.width(), self.height()
-        low, narrow, lowest = high < 760, wide < 700, high < LOWEST
+        low, narrow, lowest = high < 760, wide < 700, self.lowest
         large = min(wide, high) >= 1300
         step = 1.3 if large else 1.0
         base = self.font().pointSizeF()
         self._title_most = (22 if low or narrow else 32) * step
         for label, more in ((self.hint, 1 if low else 2 if narrow else 4), (self.note, 1 if low else 3),
                             (self.above_list, 1), (self.what_happened, 1),
-                            (self.nothing_text, 1 if low else 3)):
+                            (self.nothing_text, 0 if low else 3)):
             label.setFont(sized(self.font(), (base + more) * step - base))
         self.undo_button.setFont(sized(self.font(), (base + (2 if low else 6)) * step - base, True))
         side = round((22 if low else 30) * step)
@@ -582,8 +580,25 @@ class LiveView(QWidget):
         for original, also in self._also.items():
             also.setFont(sized(self.font(), (base + (1 if low else 2)) * step - base))
             also.setText({page.skip_button: "Skip the pre-bans"}.get(original, original.text()))
-        self.style_button.setMaximumWidth(max(120, wide - (260 if not narrow else 250)))
         self._fit_title()
+        self._fit_bar()
+
+    def _fit_bar(self) -> None:
+        """Words on the buttons at the top, as far as there is room. "Details" keeps its own."""
+        page = self._page
+        styles = [PLAYSTYLE_LABELS[style] for style in PLAYSTYLE_LABELS if style in page.playstyles]
+        metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
+        room = self.width() - 40 - 3 * 54 - metrics.horizontalAdvance("New draftDetails")
+        said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
+        for text in ((f"Playstyle: {said}",) if styles else ()) + (said, ""):
+            self.style_button.setText(text)
+            if metrics.horizontalAdvance(text) <= room:
+                break
+        self.new_button.setText("New draft" if room > 0 else "")
+        self.style_button.setAccessibleName(f"Playstyle: {said}" if styles else said)
+        self.style_button.setToolTip(
+            ("Chosen: " + ", ".join(styles) if styles else "None is chosen, so none counts")
+            + ". Tap to change it.")
 
     def _fit_title(self) -> None:
         """As large as the longest title may be, the same at every step."""
@@ -625,11 +640,14 @@ class LiveView(QWidget):
         self.board.setFixedHeight(max(0, height))
         if self.borrowing:
             page.finding.setVisible(finding)
+        self.hint.setVisible(not self.lowest)
         self.above_list.setVisible(finding and bool(self.above_list.text())
-                                   and self.height() >= LOWEST)
+                                   and not self.lowest)
         if self.stage is Stage.END:
-            self.lineup.setVisible(self.height() >= (820 if page._result() else 560))
-        self.foot.setVisible(choosing and self.height() >= LOWEST)
+            line = QFontMetricsF(self.font()).height()  # with large text the words need more
+            self.lineup.setVisible(self.height() >= (
+                580 + 14 * line if page._result() else 440 + 7 * line))
+        self.foot.setVisible(choosing and not self.lowest)
 
     def _room(self) -> int:
         """What is left between the search field and the foot."""
@@ -640,18 +658,21 @@ class LiveView(QWidget):
                 teams[0] if side_by_side else sum(teams) + 6,
                 self._band_height(width - margins.left() - margins.right()),
                 self._page.search.sizeHint().height()]
-        for part in (self._actions, self.foot, self._page.message):
+        for part in (self._actions, self._page.message):
             if not part.isHidden():
                 used.append(part.sizeHint().height())
+        used.append(max([0, *(part.sizeHint().height() for part in (
+            self.foot, *self._also.values()) if not part.isHidden()
+            and part.parentWidget() is self)]))
         return (self.height() - margins.top() - margins.bottom() - sum(used)
                 - self._layout.spacing() * (len(used) + 1))
 
     def _band_height(self, width: int) -> int:
         beside = width - 40 - max(self.undo_button.minimumWidth(),
                                   self.undo_button.sizeHint().width())
-        words = self.title.height() + self.hint.heightForWidth(beside) + 1
-        if not self.note.isHidden():
-            words += self.note.heightForWidth(beside) + 1
+        words = self.title.height() + sum(
+            label.heightForWidth(beside) + 1 for label in (self.hint, self.note)
+            if not label.isHidden())
         return max(words, self.undo_button.minimumHeight()) + 14
 
     # Reasons

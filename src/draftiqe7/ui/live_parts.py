@@ -432,7 +432,8 @@ class LiveCard(QAbstractButton):
         marks = " · ".join(option.marks)
         mark_font, mark_high = fitted(
             marks, lambda p: sized(base, p - base.pointSizeF(), True),
-            base.pointSizeF() + (2 if self.large else 0) * scale, LEAST_POINTS, box.width(),
+            min(base.pointSizeF() + 2, (14 if self.large else 11) * max(0.75, scale)),
+            LEAST_POINTS, box.width(),
             box.height() * 0.3, 2) if marks else (base, 0)
         room = box.height() - sum(piece[3] for piece in pieces) - mark_high
         name_width = box.width() - (free if left and not pieces else 0)
@@ -443,7 +444,8 @@ class LiveCard(QAbstractButton):
         if option.words:
             font, high = fitted(
                 option.words, lambda p: sized(base, p - base.pointSizeF()),
-                (17 if self.large else 12) * max(0.6, scale), LEAST_POINTS, box.width(),
+                max((17 if self.large else 12) * scale, base.pointSizeF()), LEAST_POINTS,
+                box.width(),
                 room - name_high - 2, 4)
             pieces.append((option.words, font, "accent_hover" if self.large else "text", high,
                            box.width()))
