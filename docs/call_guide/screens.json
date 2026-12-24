@@ -1,0 +1,440 @@
+{
+ "zip": {
+  "file": "screens/zip.jpg",
+  "label": "Picture to add: the zip file, unpacked",
+  "note": "",
+  "markers": []
+ },
+ "warning": {
+  "file": "screens/warning.jpg",
+  "label": "Picture to add: the Windows warning",
+  "note": "",
+  "markers": []
+ },
+ "installer": {
+  "file": "screens/installer.jpg",
+  "label": "Picture to add: the installer window",
+  "note": "",
+  "markers": []
+ },
+ "first_start": {
+  "file": "screens/first_start.jpg",
+  "label": "First start",
+  "note": "",
+  "markers": [
+   [
+    84.5,
+    2.4
+   ],
+   [
+    49.7,
+    96.1
+   ]
+  ]
+ },
+ "heroes_file": {
+  "file": "screens/heroes_file.jpg",
+  "label": "Bring in your heroes",
+  "note": "",
+  "markers": [
+   [
+    9.0,
+    60.8
+   ],
+   [
+    34.2,
+    60.8
+   ],
+   [
+    9.3,
+    51.9
+   ]
+  ]
+ },
+ "heroes_tap": {
+  "file": "screens/heroes_tap.jpg",
+  "label": "Without Fribbels",
+  "note": "",
+  "markers": [
+   [
+    9.0,
+    87.0
+   ],
+   [
+    9.0,
+    68.7
+   ]
+  ]
+ },
+ "take_heroes": {
+  "file": "screens/take_heroes.jpg",
+  "label": "Picture to add: the question “Take these heroes?”",
+  "note": "",
+  "markers": []
+ },
+ "check_heroes": {
+  "file": "screens/check_heroes.jpg",
+  "label": "Your heroes",
+  "note": "",
+  "markers": [
+   [
+    4.3,
+    24.2
+   ],
+   [
+    41.8,
+    28.7
+   ],
+   [
+    40.7,
+    80.7
+   ],
+   [
+    40.7,
+    92.2
+   ],
+   [
+    49.1,
+    7.7
+   ]
+  ]
+ },
+ "style": {
+  "file": "screens/style.jpg",
+  "label": "Playstyle and league",
+  "note": "",
+  "markers": [
+   [
+    5.5,
+    24.7
+   ],
+   [
+    5.5,
+    71.6
+   ],
+   [
+    62.9,
+    95.0
+   ]
+  ]
+ },
+ "home": {
+  "file": "screens/home.jpg",
+  "label": "Home",
+  "note": "",
+  "markers": [
+   [
+    24.3,
+    45.9
+   ],
+   [
+    89.5,
+    2.1
+   ],
+   [
+    27.5,
+    51.0
+   ]
+  ]
+ },
+ "who_first": {
+  "file": "screens/who_first.jpg",
+  "label": "Picture to add: the question “Who picks first?”",
+  "note": "",
+  "markers": []
+ },
+ "preban_mine": {
+  "file": "screens/preban_mine.jpg",
+  "label": "Pre-bans",
+  "note": "Drawing of a pick turn. Now the big words say YOUR PRE-BANS.",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    4.1,
+    93.9
+   ],
+   [
+    82.5,
+    2.3
+   ]
+  ]
+ },
+ "preban_theirs": {
+  "file": "screens/preban_theirs.jpg",
+  "label": "Their pre-bans",
+  "note": "Drawing of a pick turn. Now the big words say THEIR PRE-BANS.",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    85.6,
+    16.8
+   ],
+   [
+    4.1,
+    93.9
+   ]
+  ]
+ },
+ "my_pick": {
+  "file": "screens/my_pick.jpg",
+  "label": "Your pick",
+  "note": "",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    4.1,
+    31.1
+   ],
+   [
+    4.1,
+    67.9
+   ],
+   [
+    4.1,
+    93.9
+   ]
+  ]
+ },
+ "why": {
+  "file": "screens/why.jpg",
+  "label": "Why, and mistakes",
+  "note": "",
+  "markers": [
+   [
+    88.9,
+    33.1
+   ],
+   [
+    82.5,
+    2.3
+   ],
+   [
+    4.1,
+    93.9
+   ],
+   [
+    25.7,
+    97.7
+   ]
+  ]
+ },
+ "their_pick": {
+  "file": "screens/their_pick.jpg",
+  "label": "The opponent picks",
+  "note": "Drawing of a pick turn. Now the big words say OPPONENT PICKS.",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    15.9,
+    24.8
+   ],
+   [
+    4.1,
+    93.9
+   ]
+  ]
+ },
+ "third": {
+  "file": "screens/third.jpg",
+  "label": "The third pick",
+  "note": "",
+  "markers": [
+   [
+    42.4,
+    15.5
+   ],
+   [
+    42.4,
+    24.8
+   ],
+   [
+    7.7,
+    60.2
+   ]
+  ]
+ },
+ "later_picks": {
+  "file": "screens/later_picks.jpg",
+  "label": "The other picks",
+  "note": "",
+  "markers": [
+   [
+    39.7,
+    2.3
+   ],
+   [
+    15.9,
+    15.9
+   ],
+   [
+    85.6,
+    16.7
+   ]
+  ]
+ },
+ "ban_mine": {
+  "file": "screens/ban_mine.jpg",
+  "label": "Your ban",
+  "note": "Drawing of a pick turn. Now the big words say BAN THIS.",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    4.1,
+    31.1
+   ],
+   [
+    82.5,
+    2.3
+   ]
+  ]
+ },
+ "ban_theirs": {
+  "file": "screens/ban_theirs.jpg",
+  "label": "Their ban",
+  "note": "Drawing of a pick turn. Now the big words say WHOM DID THEY BAN?",
+  "markers": [
+   [
+    1.9,
+    7.4
+   ],
+   [
+    15.9,
+    15.9
+   ],
+   [
+    82.5,
+    2.3
+   ]
+  ]
+ },
+ "place": {
+  "file": "screens/place.jpg",
+  "label": "Before the fight",
+  "note": "",
+  "markers": [
+   [
+    36.2,
+    12.8
+   ],
+   [
+    4.3,
+    57.1
+   ],
+   [
+    25.7,
+    95.3
+   ],
+   [
+    3.6,
+    2.3
+   ]
+  ]
+ },
+ "result": {
+  "file": "screens/result.jpg",
+  "label": "After the fight",
+  "note": "",
+  "markers": [
+   [
+    4.4,
+    40.2
+   ],
+   [
+    4.4,
+    52.4
+   ],
+   [
+    4.4,
+    95.1
+   ],
+   [
+    76.7,
+    95.1
+   ]
+  ]
+ },
+ "meta": {
+  "file": "screens/meta.jpg",
+  "label": "The Meta page",
+  "note": "",
+  "markers": [
+   [
+    42.4,
+    2.1
+   ],
+   [
+    83.2,
+    7.6
+   ],
+   [
+    4.3,
+    15.5
+   ],
+   [
+    4.3,
+    57.8
+   ],
+   [
+    4.3,
+    96.5
+   ]
+  ]
+ },
+ "report": {
+  "file": "screens/report.jpg",
+  "label": "Settings",
+  "note": "",
+  "markers": [
+   [
+    84.3,
+    60.2
+   ],
+   [
+    78.3,
+    52.8
+   ],
+   [
+    77.1,
+    30.3
+   ],
+   [
+    7.2,
+    70.0
+   ]
+  ]
+ },
+ "help": {
+  "file": "screens/help.jpg",
+  "label": "Help",
+  "note": "",
+  "markers": [
+   [
+    82.0,
+    41.7
+   ],
+   [
+    8.1,
+    64.8
+   ],
+   [
+    4.4,
+    93.7
+   ]
+  ]
+ }
+}

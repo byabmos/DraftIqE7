@@ -1,0 +1,5 @@
+const {chromium}=require('playwright');const only=process.argv.slice(2);const OUT='SCRATCH/shots/redesign/';
+(async()=>{const b=await chromium.launch();for(const f of require('fs').readdirSync('.').filter(f=>/^p\d.*\.js$/.test(f)&&(!only.length||only.some(o=>f.includes(o)))))
+ for(const g of require('./'+f)){const p=await b.newPage({viewport:{width:g.w,height:g.h},deviceScaleFactor:2});await p.goto('file://'+process.cwd()+'/'+g.name+'.html');await p.waitForTimeout(250);
+ const over=await p.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>!e.closest('svg')&&!e.closest('.bleed')&&e.tagName!='STYLE'&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().bottom>innerHeight+1||e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!='inline'&&!e.closest('.card')&&!e.closest('.hex'))).map(e=>(e.className||e.tagName)+':'+e.textContent.slice(0,30)).slice(0,6));
+ await p.screenshot({path:OUT+g.name+'.png'});console.log(g.name,over.join(' | '));await p.close()}await b.close()})()

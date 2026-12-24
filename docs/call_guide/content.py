@@ -1,0 +1,495 @@
+# The words of the guide. S = SAY, D = DO lines (their numbers match the markers in screens.json),
+# C = CHECK (what everyone must see, then "if not" lines), G = what happens in the game.
+
+PARTS = [
+("p1","Welcome","what the app is, and is not"),
+("p2","Unpack and install","the zip, the Windows warning"),
+("p3","First start","the five steps"),
+("p4","Bring in heroes","with or without Fribbels"),
+("p5","Check who is ready","the gear decides"),
+("p6","Playstyle and league","how do you like to win"),
+("p7","A practice draft","pre-bans to the last ban"),
+("p8","After the match","won or lost"),
+("p9","The Meta page","what others play"),
+("p10","Problem or idea","how to tell me"),
+("p11","Goodbye","what to watch for"),
+]
+
+# A page: dict(part, title, say, screen, do, extra, check, ifnot, game, note)
+PAGES = []
+def page(part, title, **kw): PAGES.append(dict(part=part, title=title, **kw))
+
+page("p1","Welcome",
+ say=["Hi everyone. Thank you for helping me test this.",
+      "The app is called DRAFTIQ. It is a draft coach for Epic Seven Real-Time Arena.",
+      "You tell it what happens in the draft. It suggests picks and bans from the heroes you really have, and says why.",
+      "It does not play the game. It does not touch the game. It does not look at your screen. It does not press anything.",
+      "You type or tap everything in yourself.",
+      "It is private, for our household. Please do not pass it on. Do not pass on its data either.",
+      "This is a test version. If something is odd, that is useful. Please tell me."],
+ check=["Everyone can hear you.","Everyone is at their Windows PC.","Everyone has the zip file you sent."],
+ ifnot=["No zip file yet? Send it now, and wait.","Only a phone or a Mac? The app is for Windows. They can watch and listen today."])
+
+page("p2","Unpack the zip",
+ say=["First we unpack the file I sent you. A zip is a box with files in it. We take the files out."],
+ screen="zip",
+ do=["Find the zip file I sent. It is often in the Downloads folder.",
+     "Click it with the right mouse button. Choose Extract All, then Extract.",
+     "A new folder opens. In it are the installer and a readme file."],
+ check=["Everyone sees a file whose name starts with DraftIqE7-Setup."],
+ ifnot=["They only see the zip: they have not extracted it yet. Right-click it again."])
+
+page("p2","The Windows warning",
+ say=["Now start the installer. Windows may warn you that it does not know who made it.",
+      "That is because our app is not signed. Signing is a paid stamp that says who made a program. We do not have it.",
+      "Only go on because this file came from me. Do not do this for files from strangers."],
+ screen="warning",
+ do=["Double-click the file that starts with DraftIqE7-Setup.",
+     "If a warning appears: click More info.",
+     "Then click Run anyway."],
+ check=["The warning is gone and the installer window is open. (No warning at all is fine too.)"],
+ ifnot=["They see no Run anyway button: ask them to click More info first.",
+        "Something else blocks the file: stop for that person. Write down the exact words on their screen. Carry on with the others."])
+
+page("p2","Install",
+ say=["Just follow the steps. You do not need an administrator password.",
+      "You do not need to install anything else. No Python, no Java, nothing."],
+ screen="installer",
+ do=["Click through the steps.",
+     "A desktop icon is offered. It is off. Tick it if you want one.",
+     "When it is done, start the app from the Start menu: DRAFTIQ."],
+ check=["Everyone has the app open."],
+ ifnot=["“Still open”: close the app window, then choose Retry.",
+        "“Not enough free space”: free the space it names, then start again.",
+        "“Needs Windows 11, or Windows 10 version 1809”: run Windows Update.",
+        "Anything else: note the words. Ask them to send you a picture."])
+
+page("p3","The first start",
+ say=["The app now walks you through five steps: your heroes, check them, your style, a practice draft, done.",
+      "In the background it downloads the hero names and pictures, about 140 megabytes, once. You can go on while it does that."],
+ screen="first_start",
+ do=["Top right: Skip for now. Please do NOT click it today.",
+     "At the bottom: the download bar. Just leave it running."],
+ check=["Everyone sees the large words: Which heroes do you have?",
+        "Everyone sees the download bar moving, or finished."],
+ ifnot=["They see an installation code: they send it to you, and you send back a key.",
+        "The download fails: check their internet and free space (about 400 MB). Press the button again. It goes on where it stopped.",
+        "The app says it is already open: look for its window. If there is none, restart the PC."])
+
+page("p4","Heroes with Fribbels",
+ say=["Who uses the Fribbels gear optimizer? If you do, the app can read your save file. Your heroes, gear and speeds come over in one go.",
+      "The app only reads the file you pick. It does not look for it by itself.",
+      "If you do not use Fribbels, wait a moment. You are next."],
+ screen="heroes_file",
+ do=["Large gold button, middle left: Choose the file.",
+     "Beside it: Show me how, if they are lost.",
+     "In the file window pick autosave.json. It is usually in Documents, FribbelsOptimizerSaves."],
+ extra="Before they pick it: in Fribbels, heroes and gear should be up to date. Fribbels saves by itself.",
+ check=["The app asks: Take these heroes?"],
+ ifnot=["The file is refused: the app says why. Ask them to read it to you.",
+        "They cannot find the file: use the way without Fribbels for now."])
+
+page("p4","Take these heroes",
+ say=["Look at the list. Nothing is saved yet.",
+      "The file does not prove that you own a hero. So untick any hero you do not have.",
+      "If the list looks right, say yes."],
+ screen="take_heroes",
+ do=["Read the question: Take these heroes?",
+     "To change something first: Change details. There you can untick heroes.",
+     "Then click: Yes, take them."],
+ check=["Everyone has taken their heroes."],
+ ifnot=["Took the wrong file: there is Undo this import. It takes the last import back.",
+        "A hero is missing: add it by hand on the Heroes page later (Add a hero)."])
+
+page("p4","Heroes without Fribbels",
+ say=["If you do not use Fribbels, you tap your heroes yourself. The app starts with the heroes used in RTA now. It takes about five minutes.",
+      "Only mark a hero Ready if it really has its gear."],
+ screen="heroes_tap",
+ do=["Lower box, at the bottom: Show me the heroes.",
+     "That box is called: I tap my heroes myself. Tap the heroes they own."],
+ extra="While they tap, keep talking: heroes can be changed at any time later.",
+ check=["Everyone has at least five heroes marked Ready. A team needs five."],
+ ifnot=["Fewer than five Ready: the practice works better with five. Help them add more.",
+        "They do not find a hero: use Find and type part of the name."])
+
+page("p5","Check who is ready",
+ say=["The app only suggests heroes that are Ready. So this list matters most.",
+      "If you imported, the app set it from your gear. No gear means: never suggested.",
+      "You can always change it. You know your heroes better than the app does."],
+ screen="check_heroes",
+ do=["Upper left: the groups Ready, Usable, Gearing, No gear. Click Ready.",
+     "Click a hero you doubt.",
+     "Its details open below. Click the right word: Ready, Usable, Gearing or No gear.",
+     "Under the gear: “I can't use it right now” sets a hero aside.",
+     "Top right: Add a hero, if one is missing."],
+ check=["Everyone has looked at the Ready group and agrees with it."],
+ ifnot=["A geared hero says No gear: Fribbels leaves out gear below +6 by default. Change it by hand.",
+        "Readiness was set by hand: the app never changes that by itself."])
+
+page("p5","What the four words mean",
+ say=["Ready means fully geared. Only these are suggested.",
+      "Usable means it works but could be better. It is only suggested if you turn that on.",
+      "Gearing means you are still working on it. No gear means nothing is on it yet."],
+ table=[["In the Fribbels file","The app sets"],
+        ["6 pieces, at least four +15, none below +12","Ready"],
+        ["6 pieces, none below +9, but not the row above","Usable"],
+        ["6 pieces with one below +9, or 1 to 5 pieces","Gearing"],
+        ["No pieces","No gear"]],
+ extra="To have Usable heroes suggested too: Heroes page, group Usable, “Suggest these too”.",
+ check=["Everyone knows that only Ready heroes are suggested."],
+ ifnot=["Someone asks why a hero never shows up: look at its group first."])
+
+page("p6","Playstyle and league",
+ say=["How do you like to win? Tap one or more. It changes the order of suggestions. It never hides a hero.",
+      "You can change it at any time, also in the middle of a draft.",
+      "Then tap your league. If you do not know it, tap I don't know."],
+ screen="style",
+ do=["The six large boxes: tap one or more. Balanced is a bit of everything.",
+     "Below: Which league are you in? Tap theirs.",
+     "Bottom right, gold button: Next: a practice draft."],
+ extra="Balanced, Turn two (survive the first hit, then win), Fast (move first), Control (stop them from acting), Hit back (counterattack), Whatever fits.",
+ check=["Everyone sees a tick on a style and on a league."],
+ ifnot=["They cannot decide: tap Balanced. Change it later."])
+
+# ---- draft
+page("p7","How a ranked draft goes",
+ say=["Now we practise. This is how a ranked World Arena draft goes.",
+      "First, each side pre-bans two heroes. Nobody can use those.",
+      "Then you pick in turns: one, then two, two, two, two, and one. Five heroes each.",
+      "Then each side bans one of the other side's heroes. The third pick can not be banned.",
+      "In the practice the app plays the opponent. In a real match you tap what the opponent does."],
+ table=[["Turn","If you pick first","If they pick first"],
+        ["1","You pick 1","They pick 1"],["2","They pick 2","You pick 2"],["3","You pick 2","They pick 2"],
+        ["4","They pick 2","You pick 2"],["5","You pick 2","They pick 2"],["6","They pick 1","You pick 1"]],
+ check=["Everyone is ready for the practice draft."],
+ ifnot=["Someone closed the app: open it again. The first steps go on where they were left.",
+        "No practice offered: they press Start draft and tap both sides themselves."])
+
+page("p7","Start: who picks first",
+ game="The game decides at random who picks first. The player cannot choose it.",
+ gshot="who picks first",
+ say=["The app asks who picks first. In a real match, look at the game, then tap."],
+ screen="who_first",
+ do=["The big words say: WHO PICKS FIRST?",
+     "Tap I pick first, or Opponent picks first."],
+ check=["Everyone sees large words that say what to do now."],
+ ifnot=["They are not in the draft: top of the app, gold button Start draft."])
+
+page("p7","Your two pre-bans",
+ game="Both players ban two heroes before any pick. A pre-banned hero is gone for both sides.",
+ gshot="pre-ban screen",
+ say=["Now you pre-ban two heroes. The app suggests whom. Tap the hero you ban."],
+ screen="preban_mine",
+ do=["Top left, the big words: YOUR PRE-BANS. Read them.",
+     "Tap a suggested hero, or type a name in the search field at the bottom and press Enter. Do it twice.",
+     "Wrong tap? Top right: Undo."],
+ check=["Everyone sees the words THEIR PRE-BANS."],
+ ifnot=["Still YOUR PRE-BANS: they have only done one.",
+        "No suggestions: see the questions for this part."])
+
+page("p7","Their two pre-bans",
+ game="The other side pre-bans two heroes too. Both may choose the same hero. Then the game shows that hero twice among the four.",
+ gshot="the four pre-banned heroes",
+ say=["Now the app wants to know what the opponent pre-banned. Tap those two heroes."],
+ screen="preban_theirs",
+ do=["Top left, the big words: THEIR PRE-BANS.",
+     "Right side, small pictures: Pre-banned. Here they appear.",
+     "Bottom, search field: type a name and press Enter if you do not see the hero."],
+ check=["Everyone sees four heroes marked as pre-banned, two on each row."],
+ ifnot=["One is wrong: Undo, then tap the right one."])
+
+page("p7","Your pick",
+ game="When it is your turn, you choose one or two heroes. The same hero can not be on both teams. The game gives you limited time.",
+ gshot="your turn to pick",
+ say=["It is your turn. The large card is the app's best choice. Under it are four more, if the first one is taken or you do not want it.",
+      "One tap picks the hero and the app goes on by itself."],
+ screen="my_pick",
+ do=["Top left: YOUR PICK, or YOU PICK 2. Gold is your side.",
+     "The large card: Best choice, with one short reason. Tap it to pick.",
+     "The four small cards, numbered 2 to 5. Tap one instead if you like.",
+     "Bottom: the search field, for any other hero you own."],
+ check=["Everyone sees their hero appear in the row marked You."],
+ ifnot=["Nothing happened: they tapped the question mark. Close it and tap the card."])
+
+page("p7","Why this hero? And mistakes",
+ say=["Want to know why? Tap the question mark on a card. It does not pick the hero.",
+      "Tapped the wrong hero? Press Undo. As often as you like."],
+ screen="why",
+ do=["On a card, top right: the question mark. It shows the reasons.",
+     "Top right of the window: Undo.",
+     "Bottom: type a few letters of a name and press Enter.",
+     "Bottom left: your style, and Change."],
+ check=["Everyone has opened and closed one question mark."],
+ ifnot=["A card says General choice: the app has no proof for this match-up. It goes by results, team needs and style.",
+        "A card says Close call: the choices are near each other."])
+
+page("p7","The opponent picks",
+ game="Now the other side chooses. You can see their picks in the game.",
+ gshot="the opponent's turn",
+ say=["Now it is the opponent's turn. Tap what they take. The app shows the heroes met most often first."],
+ screen="their_pick",
+ do=["Top left: OPPONENT PICKS. Violet is their side.",
+     "The row marked Opponent fills up.",
+     "Search field at the bottom: type the name if you do not see the hero."],
+ check=["Everyone sees the opponent's heroes in the Opponent row."],
+ ifnot=["Unsure of a hero: use the search. A new hero that is not in the list can be typed in by name."])
+
+page("p7","The protected third pick",
+ game="Each side's third pick is protected. At the ban it is shown with a shield and the words Ban Protection, and it can not be banned.",
+ gshot="Ban Protection on the third hero",
+ say=["Look at the little shield at place three. Your third hero can not be banned. So put your most important hero there.",
+      "It works the same for the opponent. Their third hero stays too. So answer it with your later picks."],
+ screen="third",
+ do=["The shield under your place 3.",
+     "The shield under their place 3.",
+     "On a card: Goes third: cannot be banned. Take that hero for place 3."],
+ extra="Your third pick is often part of a turn with two heroes. The app tells you which of the two goes third.",
+ check=["Everyone knows which of their heroes is in place three."],
+ ifnot=["They put the wrong hero third: Undo, then pick again in the right order."])
+
+page("p7","The other picks",
+ say=["Keep going until both sides have five. You tap, the app goes on."],
+ screen="later_picks",
+ do=["Top: the line of small bars shows how far the draft is.",
+     "Your row: five places.",
+     "Right: the four pre-banned heroes."],
+ extra="If the words say YOU PICK 2 MORE or OPPONENT PICKS 1 MORE, that turn is not finished yet.",
+ check=["Everyone has five heroes in each row."],
+ ifnot=["Somebody is behind: wait for them.",
+        "The order got mixed up: Undo back to the mistake."])
+
+page("p7","Your ban",
+ game="After all picks, you ban one of the opponent's heroes. You can not ban their third.",
+ gshot="choose one of the opponent's heroes",
+ say=["Now you ban one of their heroes. The app names one. Ban it in the game, then tap it here."],
+ screen="ban_mine",
+ do=["Top left: BAN THIS.",
+     "The large card: the hero to ban, with one reason. Tap it.",
+     "Undo, top right, if the tap was wrong."],
+ check=["Everyone sees the words WHOM DID THEY BAN?"],
+ ifnot=["They want another hero: tap that one instead. The advice is only advice."])
+
+page("p7","Their ban",
+ game="The other side bans one of your heroes at the same stage of the game. Four of your five fight.",
+ gshot="the result of the bans",
+ say=["The app asks whom they banned. Tap your hero who is gone."],
+ screen="ban_theirs",
+ do=["Top left: WHOM DID THEY BAN?",
+     "Your row: tap the banned hero.",
+     "Undo, top right, if needed."],
+ check=["Everyone sees the page: Place them like this."],
+ ifnot=["They cannot tap a hero: the third one can not be banned. Choose another."])
+
+page("p7","Place your four",
+ game="Your four heroes stand in four places: front, top, bottom and back.",
+ gshot="the placing screen",
+ say=["Before the fight the app shows where your four heroes could stand, and a few lines on how to play it.",
+      "Skill means a skill of the hero says so. Habit means it is only what players usually do.",
+      "Words like probably and usually mean it is a guess."],
+ screen="place",
+ do=["The four places: Front, Top, Bottom, Back.",
+     "Below, How to play it: Danger, Go for first, Your start, Careful.",
+     "Bottom: How did it end? Won or Lost. Wait, we do that next.",
+     "Top left: Home leaves this page."],
+ check=["Everyone sees four heroes in four places."],
+ ifnot=["Fewer lines than on your picture: that is fine. The app leaves out what it can not say."])
+
+page("p8","Won or lost",
+ say=["After the fight, tap Won or Lost. In practice, just tap one.",
+      "Then the app asks one question: how did it go? You can tap an answer, write a few words, or leave it empty.",
+      "Your note stays on your own PC."],
+ screen="result",
+ do=["The answers: Good draft, I misplayed. Bad draft. Wrong ban. Unlucky. Tap what fits.",
+     "The writing field. For example: I sent my hero into that one, and it died.",
+     "Bottom: Next draft.",
+     "Bottom right: See every step, to look at the whole draft."],
+ check=["Everyone is finished with the practice draft."],
+ ifnot=["They closed the app first: on Home, the app can ask how the last draft ended.",
+        "Practice drafts are not counted and not saved."])
+
+page("p9","The Meta page",
+ say=["Meta means what other players play. Choose a hero to see who answers it.",
+      "Remember: popular does not mean strong. The numbers say how often, and how often won."],
+ screen="meta",
+ do=["At the top: Meta.",
+     "Top right: the league. Choose theirs.",
+     "Picked most, Banned most, On the rise.",
+     "Answers to that hero. Your own heroes come first.",
+     "The small line at the bottom: where the numbers come from and how old they are."],
+ check=["Everyone has clicked one hero and seen who answers it."],
+ ifnot=["No numbers yet: the download may still be running.",
+        "Banned most, for a league, means banned after the pick. Nobody publishes the pre-bans of a league."])
+
+page("p10","Problem or idea",
+ say=["If something is wrong, or you have an idea, tell me.",
+      "In Settings there is Tell us. You read the report before you pass it on. Nothing is sent by itself.",
+      "A report is a zip file. Send that file to me. A message with a few words is also fine."],
+ screen="report",
+ do=["Settings at the top, then: Something wrong, or an idea? Tell us. Write what happened, read each tab, then Save report.",
+     "Show me around: the first tour once more.",
+     "Save a backup: keeps their heroes and drafts safe.",
+     "Advanced: not needed today."],
+ check=["Everyone has found Tell us. (No need to send anything now.)"],
+ ifnot=["The app crashed: at the next start it tells you, and the report can be made then.",
+        "Private details are filtered, but not all can be recognised. Tell them to read the report first."])
+
+page("p11","What to watch for",
+ say=["When you play real matches, please watch for these things, and tell me.",
+      "Was the app fast enough to tap while the game clock ran?",
+      "Was a suggestion strange? Was the list ever empty?",
+      "Was any word hard to understand?",
+      "Is a hero marked Ready that has no gear, or the other way round?",
+      "Did a number or a skill text look old or wrong?"],
+ extra="The game gives limited time. In one recorded match it was about 30 seconds for one hero and 60 for two.",
+ check=["Everyone knows: something odd means Tell us, in Settings."],
+ ifnot=["They forget later: a short message to you is enough."])
+
+page("p11","Help, and goodbye",
+ say=["Every page has Help at the top. It shows a short moving picture.",
+      "That is all. Thank you. Have fun."],
+ screen="help",
+ do=["Help opens over the page. Close is at its top right.",
+     "Short steps in words, under the moving picture.",
+     "At the bottom: Try it in a practice draft, and All help."],
+ check=["Everyone has found Help at the top."],
+ ifnot=["They want to remove the app: Windows Settings, Apps, DRAFTIQ, Uninstall. It asks about their saved data. No keeps it."])
+
+Q = {}
+Q["p1"]=[
+("Is it safe?","I made it for us. It reads no game files and no game screen. It only reads a file if you pick it yourself. It is not signed, so Windows may warn."),
+("Can I get banned?","The app never touches the game. It reads nothing from the game and presses nothing. But the publisher of the game says that programs it has not approved may be considered unauthorized. Nobody here can speak for them. Using it is your own decision."),
+("Does it log into my game account?","No. There is no login and no account. It does not know your password."),
+("Will I win more?","That is not proven. It helps you remember your options. You still play the fight."),
+("How good is it really?","It is a test version. It has been used in very few real drafts. That is why I need you."),
+("Does it cost money?","No. It is private and not for sale."),
+("Can I give it to a friend?","No. It is only for our household."),
+("Is there a phone or Mac version?","No. It is a Windows app."),
+]
+Q["p2"]=[
+("Why does Windows warn me?","The program is not signed, so Windows does not know who made it. Choose More info, then Run anyway, but only for the file from me."),
+("Do I need an administrator password?","No."),
+("Do I need Python, Java or the game on this PC?","No. Everything the app needs is inside."),
+("Which Windows do I need?","Windows 11, or Windows 10 version 1809 or newer. 64-bit."),
+("How much space?","About 500 MB for the program and 400 MB for the hero data and your own data."),
+("The installer says it is already installed.","An older version: choose Update. The same version: choose Repair, or Cancel."),
+("My installer fails.","Read me the words on the screen. If it is none of the usual ones, we look at it together after the call, and you send me a picture."),
+]
+Q["p3"]=[
+("What is it downloading?","Hero names, skills, pictures and match numbers. Each PC collects its own copy. About 140 MB, once."),
+("Does it work offline?","Yes, a whole draft works without internet, once the data is there. The first start needs the internet."),
+("Where is my data?","On your own PC. The program is in one folder, your data in another: under AppData, Local, DraftIqE7."),
+("Does it send anything about me?","No. Nothing you enter is sent. It only uses the internet to fetch data and pictures. Those sites see your internet address, like any website."),
+("Why is there no picture for a hero?","The picture could not be read. The app tries again later."),
+("Can two people use one PC?","Yes. Each player gets their own heroes: Settings, the first line."),
+]
+Q["p4"]=[
+("What if I have no Fribbels?","That is fine. Tap your heroes yourself. You do not need to install anything else."),
+("Does the app read my game account?","No. It only reads the Fribbels save file, and only when you pick it."),
+("Why is my hero missing?","Fribbels only holds heroes you entered there. Add it by hand. A brand new hero may need a new data check."),
+("Why is there a hero I do not own?","The file does not prove ownership. Untick it under Change details."),
+("I use an older or other Fribbels.","One current file has been tested. Other versions are read by the same rules, but nobody has tried them. Check the result."),
+("Can I undo an import?","Yes. Undo this import takes the last one back."),
+("Why is a speed different from the game?","The file counts full awakening and, by default, reforged level 85 gear. It can differ. You can change it."),
+]
+Q["p5"]=[
+("Why does it say No gear?","The file showed no gear on that hero. Fribbels leaves out gear below +6 by default. Change it by hand if you know better."),
+("Will an update undo my changes?","No. What you set by hand stays."),
+("Does it know my stats?","It takes speed and gear from the file. It can not know awakening or skill enhancements. They are not in the file."),
+("What is Gear these next?","Heroes you own that are often picked and would widen your choice. It is a hint, not a must."),
+("Can I switch a hero off for a while?","Yes: I can't use it right now, in the hero's details."),
+]
+Q["p6"]=[
+("Which style should I pick?","The one that sounds like you. If unsure: Balanced."),
+("Does the style remove heroes?","No. It changes the order only. A clearly worse hero is not lifted up by style."),
+("What if my league is not right?","Change it at any time, for example on the Meta page."),
+("Are the styles official?","No. They are our own names for ways of playing."),
+]
+Q["p7"]=[
+("Why are there no suggestions?","The app needs Ready heroes of yours, and match numbers or checked entries. Without them it says so. It does not guess."),
+("Why this hero?","Tap the question mark. It shows the reasons, and what speaks against it."),
+("Why is my favourite hero not suggested?","Check that it is Ready, and not pre-banned, banned or already picked. It can also just fit less well here."),
+("Are the other side's speeds known?","No. A line about who moves first is a guess, and says so."),
+("Does it know the draft rules?","Ranked World Arena only. Other modes are different."),
+("Does it know season bans or artifacts?","No. Heroes banned for a season are not known to the app. Artifacts and gear sets are not part of the advice. Warfare Rules and Support Heroes are not either."),
+("I am a strong player. What are the reasons based on?","Counted matches of top players, and checked counters. The line at the bottom says whose matches and until when. Picks are popularity, not proof."),
+("The newest hero is not in the list.","Type the whole name and enter it as typed. Then check for updates later."),
+("A skill and its changed version?","The app treats a hero and its Specialty Change version as two heroes."),
+("Can it enter the picks by itself?","No. It never reads the game. You tap."),
+]
+Q["p8"]=[
+("Who sees my notes?","Only you. They stay on your PC."),
+("Does it learn from my results?","Not yet. They are kept, so that this can come later."),
+("Can I correct an old draft?","Yes. Open it from your last drafts and use See every step."),
+("Can I keep my drafts if I change PC?","Yes. Save a backup, then restore it on the new PC. The file is not encrypted."),
+]
+Q["p9"]=[
+("How old are the numbers?","The page says the date. The app checks when it starts and every six hours. Each source is asked once a day at most."),
+("Where do the numbers come from?","From Smilegate's public statistics page and from a fan collection of top players' matches. The page names the source."),
+("Is a popular hero a strong hero?","Not always. Popular and strong are shown apart."),
+("What if the game is patched?","The app fetches new data by itself. Some texts may stay old for a while. If one looks wrong, tell me."),
+("Can new data change in the middle of my draft?","No. New data never comes into a running draft."),
+]
+Q["p10"]=[
+("Is anything sent automatically?","No. You save the report as a file and pass it to me yourself."),
+("Is my name in the report?","Private details are filtered. Not everything can be recognised, so read it first."),
+("How do I update the app?","I give you the new version. Close the app and run the new installer over the old one. Your heroes and drafts stay."),
+("Will my data be lost on an update?","No. Updates keep your heroes, drafts and settings."),
+("How do I save a backup?","Settings, Save a backup. Keep it off this PC, for example on a USB stick."),
+]
+Q["p11"]=[
+("How do I remove it?","Windows Settings, Apps, DRAFTIQ, Uninstall. It asks if your saved data should go too. No keeps it."),
+("Does it work on my screen?","It is made to fit tall, wide and small windows. Tell me if anything is cut off or too small."),
+("Can I make the text bigger?","Yes: Settings, Text size."),
+("Can I stop the movement?","Yes: Settings, Movement, Off."),
+("Can it sit beside the game?","The window can be made narrow, to sit beside the game."),
+("Where can I read more?","Help, at the top of every page."),
+]
+
+BEFORE_HAVE=["This PDF open on this machine. The call on your other machine.",
+ "The app installed on your own PC, the same version as the zip. Try one practice draft.",
+ "The zip file (installer, readme, guide), sent to your friends.",
+ "Your update folder and access keys, only if you have set them up.",
+ "Your friends are people of the household. Nobody else."]
+BEFORE_SEND="Hi! For our call, please save the zip I sent and have your Windows PC ready. You need Windows 10 or 11 (64-bit), internet, and about 1 GB of free space. If you use the Fribbels optimizer, open it once so it is up to date. Do not pass the zip on."
+BEFORE_NEED=["Windows 10 (version 1809 or newer) or Windows 11, 64-bit.",
+ "Internet at the first start.",
+ "About 500 MB free for the program and 400 MB for the data.",
+ "If they use Fribbels: the save file autosave.json, usually in Documents, FribbelsOptimizerSaves.",
+ "No Fribbels: nothing extra. They tap their heroes in the app, about five minutes."]
+
+CHEAT=[("p1","Coach, not player. Touches nothing. Household only. Test version."),
+("p2","Right-click zip, Extract All. Setup file. More info, Run anyway. No admin. Start menu."),
+("p3","Five steps. Do not skip. Download runs. Key code? send to me."),
+("p4","Fribbels: Choose the file, autosave.json, Take these heroes? Without: Show me the heroes, tap."),
+("p5","Only Ready is suggested. Gear decides. Change by hand. At least 5 Ready."),
+("p6","Tap style(s), tap league, Next: a practice draft."),
+("p7","Who first. Pre-bans: mine 2, theirs 2. Picks 1-2-2-2-2-1. Third pick safe. Tap card. ? why. Undo. BAN THIS. Their ban. Place four."),
+("p8","Won or Lost. How did it go? Note stays private. Next draft."),
+("p9","Meta: league, hero, answers. Popular is not strong."),
+("p10","Settings, Tell us. Nothing sent by itself. Send me the file."),
+("p11","Watch: speed, strange picks, empty list, hard words, wrong Ready, old numbers. Help at top.")]
+
+CHECKS=[
+("The download and install",[ "The zip holds installer, readme, guide. Extract All works this way.",
+ "Warning words: More info, Run anyway. Installer steps and Start menu name.",
+ "Windows 10 has not been tried yet.",
+ "Access key: does the app ask for one? Then add that step.",
+ "Update folder: is it used, or do they run the new installer?"]),
+("First start and heroes",[ "The five tour steps and their words. Is Skip for now there?",
+ "Download size (140 MB) and space (400 MB).",
+ "Fribbels: Choose the file, “Take these heroes?”, Yes, take them, Change details, Undo.",
+ "Tap way: words and steps; Ready for five heroes.",
+ "Words Ready, Usable, Gearing, No gear, Suggest these too, gear table."]),
+("Draft",[ "Is the practice draft built? Does the app play the opponent?",
+ "When is “Who picks first?” asked? Words of every large heading.",
+ "Are pre-bans suggested at once? Which heroes show on their turn?",
+ "Goes third: what a tap fills first. Ban cards and shield.",
+ "Placing page and the four lines: built at all? Question mark and Undo."]),
+("After and other pages",[ "The four quick answers. Practice drafts not saved.",
+ "Meta: tabs, league, answers. Banned most after the pick.",
+ "Tell us: does it make a ZIP, or send by itself? Ideas too?",
+ "Help pages, Text size, Movement, window beside the game.",
+ "Sources named in the Q and A still in use."]),
+("Pictures",[ "Replace every drawing and empty frame with real screenshots.",
+ "Add the game pictures (framed places in Part 7)."]),
+]

@@ -1,0 +1,10 @@
+const {chromium}=require('playwright'); const path=require('path');
+(async()=>{const b=await chromium.launch(); const p=await b.newPage({viewport:{width:794,height:1123}});
+await p.goto('file://'+path.resolve('guide.html'),{waitUntil:'load'}); await p.emulateMedia({media:'print'});
+await p.$$eval('.page',ps=>ps.forEach(s=>{const fig=s.querySelector('.cols figure');if(!fig||!fig.querySelector('img'))return;
+ const gap=()=>{const f=s.querySelector('footer').getBoundingClientRect().top;let m=0;s.querySelectorAll(':scope > *:not(footer)').forEach(e=>m=Math.max(m,e.getBoundingClientRect().bottom));return f-m};
+ let w=fig.getBoundingClientRect().width*25.4/96;while(w<108){fig.style.width=(w+2)+'mm';if(gap()<12){fig.style.width=w+'mm';break}w+=2}}));
+const bad=await p.$$eval('.page',ps=>ps.map((s,i)=>{const f=s.querySelector('footer').getBoundingClientRect().top;let m=0;
+ s.querySelectorAll(':scope > *:not(footer)').forEach(e=>m=Math.max(m,e.getBoundingClientRect().bottom));return [i+1,s.id,Math.round(f-m)]}));
+console.log(JSON.stringify(bad));
+await p.pdf({path:'DRAFTIQ_call_guide.pdf',printBackground:true,preferCSSPageSize:true}); await b.close();})();
