@@ -718,7 +718,8 @@ class AdvicePanel(QFrame):
 
     def _note(self, note: Note) -> str:
         words = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster",
-                 Go.STATISTICS: "Open Statistics", Go.TOP_PLAYERS: "Use them now"}
+                 Go.STATISTICS: "Open Statistics", Go.TOP_PLAYERS: "Use them now",
+                 Go.DATA: "Get hero data"}
         link = (f" <a style='color: {COLOURS['accent']}' href='go:{note.go.value}'>"
                 f"{words[note.go]}</a>" if note.go else "")
         return escape(note.text) + link

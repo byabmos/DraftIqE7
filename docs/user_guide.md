@@ -188,7 +188,7 @@ go back to the version before, or switch automatic updates off. Draft rules, cou
 synergies come with the app and change only after the owner's review.
 
 **Data pack.** To bring hero data to another PC of your household, see
-[hero import](hero_import.md). On that PC press **Import hero data**.
+[hero import](hero_import.md). On that PC press **Import a data pack**.
 
 ## 7. Backup and restore
 

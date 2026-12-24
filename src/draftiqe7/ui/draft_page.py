@@ -1398,8 +1398,11 @@ class DraftPage(QWidget):
             self.empty.say(f"No hero fits “{typed}”", "Check the spelling, or press Esc to clear it.")
         elif filtered:
             self.empty.say("No hero fits these filters", "Type a name, or show all heroes again.")
+        elif not self._heroes:
+            self.empty.say("No hero data yet",
+                           "Press Collect hero data above, or Import a data pack.")
         else:
-            self.empty.say("No heroes to choose from", "Open Settings to collect them.")
+            self.empty.say("No heroes to choose from", "Every hero has been entered.")
         self.grid.setVisible(choosing and some)
         self.empty.setVisible(choosing and not some)
         listed = [choice.fit for choice in (*self.model.items, *refused)]

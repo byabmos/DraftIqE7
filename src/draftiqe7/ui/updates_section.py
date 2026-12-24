@@ -259,7 +259,7 @@ class UpdatesSection(QWidget):
         self.cancel_button.clicked.connect(updates.cancel)
         self.back_button = Button(icon("undo"), "")
         self.back_button.clicked.connect(updates.go_back)
-        self.pack_button = Button("Import hero data…")
+        self.pack_button = Button("Import a data pack…")
         self.pack_button.setToolTip("A data pack from another PC in your household")
         self.pack_button.clicked.connect(self.ask_pack)
         actions = Flow()
@@ -404,10 +404,10 @@ class UpdatesSection(QWidget):
         self._updates.check()
 
     def ask_pack(self) -> None:
-        if not self._trial_may_restart("Import hero data"):
+        if not self._trial_may_restart("Import a data pack"):
             return
         name, _ = QFileDialog.getOpenFileName(
-            self, "Import hero data", "", "Hero data pack (*.zip)")
+            self, "Import a data pack", "", "Hero data pack (*.zip)")
         if name:
             self._updates.import_pack(Path(name))
 

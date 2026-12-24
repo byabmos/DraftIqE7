@@ -172,6 +172,7 @@ class Go(StrEnum):
     ROSTER = "roster"
     STATISTICS = "statistics"
     TOP_PLAYERS = "top"  # use the top players' statistics for the advice
+    DATA = "data"  # to where hero data is collected
 
 
 @dataclass(frozen=True)

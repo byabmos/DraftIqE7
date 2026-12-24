@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from draftiqe7 import nicknames
 from draftiqe7.backup import checking
+from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import parse_catalog
@@ -453,3 +454,23 @@ def test_the_league_chosen_on_the_draft_is_the_profiles(start):
     assert page.draft.league is None and page.league.currentData() is None
     window.profiles.setCurrentIndex(window.profiles.findData(first))
     assert page.draft.league == "champion"
+
+
+# Without hero data the draft page leads to collecting it
+
+
+def test_without_hero_data_the_draft_page_says_how_to_get_it(start):
+    window = start(parse_catalog(dataset(hero(1)), approved=frozenset()))
+    window.use_catalog(replace(window.catalog, heroes=()))
+    page = window.draft_page
+    assert "No hero data yet" in page.empty.accessibleName()
+    assert "Collect hero data" in page.empty.accessibleName()
+    assert page.advice.nothing.go is Go.DATA and "Roster" not in page.advice.nothing.text
+    assert "Get hero data" in page.panel.message.text()
+    page.panel.message.linkActivated.emit("go:data")
+    assert window.tabs.currentWidget() is window.settings_page
+
+
+def test_importing_a_data_pack_has_one_name(start):
+    window = start()
+    assert window.pack_button.text() == window.updates_section.pack_button.text()

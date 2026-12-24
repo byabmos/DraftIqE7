@@ -185,6 +185,8 @@ class Coach:
 
     def _nothing(self, table: Table, seen: Observations, target: Target) -> Note:
         """Why there is no suggestion, starting with what the player can change."""
+        if not self._known:
+            return Note("No hero data is installed yet, so nobody can be suggested.", Go.DATA)
         if not table.pool and target.kind is not Kind.FINAL_BAN:
             return Note("None of your heroes is marked Ready, so nobody can be suggested. Set your "
                         "heroes in Roster.", Go.ROSTER)

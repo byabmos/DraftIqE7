@@ -338,6 +338,10 @@ class MainWindow(QMainWindow):
 
     def _go(self, where: Go) -> None:
         """From a remark in the advice to the place where something can be done about it."""
+        if where is Go.DATA:
+            if self.updates is not None:
+                self.show_updates()
+            return
         self.tabs.setCurrentWidget({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
                                     Go.STATISTICS: self.stats_page}[where])
         if where is Go.REVIEW:
