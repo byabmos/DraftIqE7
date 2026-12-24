@@ -15,7 +15,6 @@ from datetime import date
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from draftiqe7.draft.rules import Trust
 from draftiqe7.models.hero import Skill
@@ -30,6 +29,9 @@ MAX_CHANGES = 1000  # of one entry; its history is never shortened
 _HERO = re.compile(r"[a-z0-9]{1,30}:[a-z0-9_.-]{1,100}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+# A plain web address: no user name, no port, nothing that could break out of a link.
+_ADDRESS = re.compile(r"https://((?:[a-z0-9-]+\.)+[a-z0-9-]{2,})(?:[/?#][^\s\"'<>\\]*)?",
+                      re.IGNORECASE)
 # Where the publisher speaks for itself. Only such a source makes an entry official.
 _PUBLISHER = ("onstove.com", "smilegate.com")
 _POPULARITY = re.compile(
@@ -212,12 +214,7 @@ def _heroes(value: object, what: str) -> tuple[str, ...]:
 def _source(raw: object) -> Source:
     item = _fields(raw, "a source", ("name", "url", "seen", "says"), ("published",))
     url = _line(item["url"], "a source address")
-    try:
-        parts = urlsplit(url)
-        usable = parts.scheme == "https" and parts.hostname and not parts.username
-    except ValueError:
-        usable = False
-    if not usable or re.search(r"[\s\"'<>\\]", url):
+    if not _ADDRESS.fullmatch(url):
         raise KnowledgeError("a source address must be a plain https:// link")
     published = item.get("published")
     return Source(
@@ -227,7 +224,7 @@ def _source(raw: object) -> Source:
 
 
 def _by_publisher(source: Source) -> bool:
-    host = urlsplit(source.url).hostname or ""
+    host = _ADDRESS.fullmatch(source.url)[1].lower()
     return any(host == name or host.endswith(f".{name}") for name in _PUBLISHER)
 
 

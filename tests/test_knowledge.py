@@ -140,6 +140,8 @@ def test_a_whole_entry_is_read():
     ({"sources": [source(url="http://example.invalid"), source(2)]}, "https:// link"),
     ({"sources": [source(url="https://a b"), source(2)]}, "https:// link"),
     ({"sources": [source(url="javascript:alert(1)"), source(2)]}, "https:// link"),
+    ({"sources": [source(url="https://onstove.com@example.invalid/"), source(2)]}, "https:// link"),
+    ({"sources": [source(url="https://example.invalid/'onclick=1"), source(2)]}, "https:// link"),
     ({"pick_rate": 0.4}, "unknown fields: pick_rate"),
 ])
 def test_unsupported_entries_are_refused_with_the_reason(changes, reason):
