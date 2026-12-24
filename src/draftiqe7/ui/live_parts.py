@@ -155,7 +155,8 @@ class Face(QAbstractButton):
             painter.drawLine(cut.bottomLeft(), cut.topRight())
         if self.protected and self.kind is Kind.PICK:
             size = max(13.0, min(20.0, side * 0.28))
-            spot = QRectF((face.right() if self._hero is not None else box.right()) - size - 2, box.top() + 2,
+            right = face.right() if self._hero is not None else box.right()
+            spot = QRectF(right - size - 2, box.top() + 2,
                           size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour("window", 210))

@@ -569,6 +569,7 @@ class DraftPage(QWidget):
             self._live_on = on
             self.panel.close_text()
             if on:
+                self._reset_filters()  # nothing there would show that one is set
                 self.live.borrow()
             else:
                 self.live.give_back()

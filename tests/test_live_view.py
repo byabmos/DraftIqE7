@@ -433,9 +433,11 @@ def test_details_and_back_keep_everything(screen):
     page.search.clear()
     settle(page)
     assert page.panel.cards[0].isVisible()
+    page.element_filter.setCurrentIndex(1)  # it would hide heroes unseen in Live mode
     tap(page, page.live_button)
     assert page.live.isVisible() and page.live.isAncestorOf(page.search)
     assert page.live.isAncestorOf(page.note) and cards(page)
+    assert page.element_filter.currentIndex() == 0
 
 
 def test_a_new_draft_begins_live_and_an_old_one_opens_in_details(screen, monkeypatch):

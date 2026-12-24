@@ -35,7 +35,7 @@ from draftiqe7.ui.controls import Button, FadeLabel
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.live_parts import INK, STEP_MS, THIRD, Band, Board, Option, TeamRow
 from draftiqe7.ui.playstyle_page import PLAYSTYLE_LABELS
-from draftiqe7.ui.theme import COLOURS, PAGE, title_font
+from draftiqe7.ui.theme import COLOURS, PAGE, pick, title_font
 
 CLOSE = "Close call"
 GENERAL = "General choice"
@@ -542,7 +542,8 @@ class LiveView(QWidget):
         step = 1.3 if large else 1.0
         base = self.font().pointSizeF()
         self._title_most = (22 if low or narrow else 32) * step
-        for label, more in ((self.hint, 1 if low else 2 if narrow else 4), (self.note, 1 if low else 3),
+        for label, more in ((self.hint, 1 if low else 2 if narrow else 4),
+                            (self.note, 1 if low else 3),
                             (self.above_list, 1), (self.what_happened, 1),
                             (self.nothing_text, 0 if low else 3)):
             label.setFont(sized(self.font(), (base + more) * step - base))
@@ -568,6 +569,7 @@ class LiveView(QWidget):
         self._teams.setDirection(QBoxLayout.Direction.LeftToRight if beside
                                  else QBoxLayout.Direction.TopToBottom)
         self._teams.setSpacing(24 if beside else 6)
+        self._layout.setSpacing(4 if lowest else pick(8, 5))
         row = 40 if lowest else 52 if low else 64 if narrow else 82
         for team in self.teams.values():
             team.setFixedHeight(round((row if not beside or not low else 60) * step))
