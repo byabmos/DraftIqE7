@@ -54,6 +54,7 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 - Add or update tests for every draft-rule or recommendation change.
 - Run tests and report exact results. Do not claim tests passed unless they were run.
 - Keep the README current.
+- Keep `ROADMAP.md` true (owner, 2026-12-24): whoever merges a part or hands over a version updates its table "Now" and the status rows in the same step. A test checks that the current version stands there; the independent check before each hand-over reads the rest.
 - Do not make a Windows EXE claim from a non-Windows build environment. Use a Windows build script and validate the executable on Windows 10/11 x64.
 
 ## Current milestone
