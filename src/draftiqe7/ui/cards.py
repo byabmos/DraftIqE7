@@ -221,7 +221,9 @@ class HeroCard(QAbstractButton):
     def _paint_ban(self, painter: QPainter, box: QRectF) -> None:
         side = pick(30, 26)
         edge, gap = 5, 7
-        if box.width() - side - 17 < 0.85 * name_room(self.font()):  # a narrow card
+        longest = max(self.name.split(), key=len, default="")
+        word = QFontMetricsF(sized(self.font(), -0.5, True)).horizontalAdvance(longest)
+        if word > box.width() - side - 17:  # a long word would be cut: a smaller face
             side, edge, gap = pick(24, 22), 3, 4
         face = QRectF(box.left() + edge, box.center().y() - side / 2, side, side)
         words = QRectF(face.right() + gap, box.top(), box.right() - face.right() - gap - edge,
@@ -236,7 +238,6 @@ class HeroCard(QAbstractButton):
         else:
             icons.draw(painter, "ban", face.adjusted(5, 5, -5, -5), colour("border_strong"))
         font = sized(self.font(), -0.5, bool(self.name))
-        longest = max(self.name.split(), key=len, default="")
         if QFontMetricsF(font).horizontalAdvance(longest) > words.width():
             font = sized(self.font(), -1.5, True)  # a little smaller, not cut
         metrics = QFontMetricsF(font)
