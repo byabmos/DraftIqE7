@@ -97,6 +97,10 @@ class AppUpdatePanel(QFrame):
         service.changed.connect(self.refresh)
         self.refresh()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh()  # a restored backup may have named another folder
+
     def refresh(self) -> None:
         service = self._service
         folder, usable = service.folder, service.unusable is None

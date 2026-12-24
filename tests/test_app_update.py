@@ -35,14 +35,17 @@ from draftiqe7.app_update.service import SETTING, AppUpdate
 from draftiqe7.backup import BackupFileError, read_backup, restoring, safety_folder
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings
-from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import NO_DATA
+from draftiqe7.roster import Readiness
 from draftiqe7.ui.main_window import MainWindow
+from coach_world import CATALOG
 from test_access_keys import Owner
+from test_draft_ui import type_heroes
 
 DAY = date(2026, 12, 30)
 PROGRAM = b"MZ sample installer " * 5000
 OLD, NEW = "0.9.1", "0.9.2"
+HUGE = 64 * 1024 * 1024  # against what is stated; Windows really needs the space
 
 
 def notice(version=NEW, program=PROGRAM, changes="Sample change."):
@@ -198,14 +201,14 @@ def test_a_file_that_never_ends_is_not_even_opened(shared, owner):
 def test_a_huge_notice_is_read_only_to_the_limit(shared, owner):
     folder = shared()
     with (folder / NOTICE).open("wb") as file:
-        file.truncate(3 * 1024**3)
+        file.truncate(HUGE)
     assert "too large" in see(folder, owner).words
 
 
 def test_a_huge_installer_is_not_read_at_all(shared, owner, monkeypatch):
     folder = shared()
     with (folder / installer_name(NEW)).open("wb") as file:
-        file.truncate(3 * 1024**3)
+        file.truncate(HUGE)
     monkeypatch.setattr(files, "_check", lambda *_: pytest.fail("it was read"))
     assert see(folder, owner).notice is None
 
@@ -264,7 +267,7 @@ def test_the_copy_itself_is_checked_and_not_only_what_was_read(shared, tmp_path,
 def test_a_growing_file_is_cut_off_at_the_stated_size(shared, tmp_path):
     folder, heard = shared(), []
     with (folder / installer_name(NEW)).open("wb") as file:
-        file.truncate(3 * 1024**3)
+        file.truncate(HUGE)
     with pytest.raises(UpdateProblem):
         take(folder, tmp_path / "own", say=heard.append)
     assert not heard
@@ -546,9 +549,8 @@ def window(tmp_path, owner, monkeypatch):
     file = tmp_path / "public_keys.json"
     file.write_text(json.dumps({"format": 1, "keys": [owner.public]}))
     monkeypatch.setattr(public_keys, "FILE", file)
-    monkeypatch.setattr("draftiqe7.app_update.service.__version__", OLD)
     connection = open_database(tmp_path / "user.db")
-    window = MainWindow(connection, NO_DATA, tmp_path)
+    window = MainWindow(connection, CATALOG, tmp_path)
     window.app_update.version = OLD
     window.show()
     yield window
@@ -578,8 +580,13 @@ def test_the_folder_is_named_in_the_settings_and_the_strip_offers(window, shared
     panel.look_button.click()
     settle(window.app_update)
     assert strip.isVisible()
-    window.draft_page.choose_first(Side.PLAYER) if hasattr(
-        window.draft_page, "choose_first") else None
+    # The folder may hold a name, so a picture for a report shows a grey bar there.
+    window.settings_page.scroll.ensureWidgetVisible(panel.named)
+    corner = panel.named.mapTo(window, panel.named.rect().center())
+    ratio = window.screenshot().devicePixelRatio()
+    colour = window.screenshot().toImage().pixelColor(
+        round(corner.x() * ratio), round(corner.y() * ratio))
+    assert colour.name() == "#808080"
     panel.forget_button.click()
     assert strip.isHidden() and window.settings.get(SETTING) == ""
 
@@ -592,6 +599,21 @@ def test_update_now_closes_the_window(window, shared):
     assert "Copying" in strip.notice.text() and strip.later_button.text() == "Cancel"
     settle(window.app_update)
     assert not window.isVisible() and window.app_update.ready is not None
+
+
+def test_the_strip_leaves_a_draft_alone(window, shared):
+    _, strip = parts(window)
+    window.app_update.use_folder(shared())
+    settle(window.app_update)
+    window._repo.set_readiness(window.current_profile_id(), "sample:1", Readiness.READY)
+    window.tabs.setCurrentWidget(window.draft_page)
+    type_heroes(window.draft_page, 1)
+    assert window.draft_page.draft.actions
+    window.app_update._look_around()
+    assert strip.isHidden()
+    window.draft_page.undo_button.click()
+    window.app_update._look_around()
+    assert strip.isVisible()
 
 
 def test_cancel_stops_the_copy(window, shared):

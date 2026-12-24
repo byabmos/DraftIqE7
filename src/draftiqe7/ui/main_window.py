@@ -273,7 +273,8 @@ class MainWindow(QMainWindow):
                 in_draft=lambda: bool(self.draft_page.draft.actions),
                 prepare=lambda: self.care.prepare())
             self.app_update.leave.connect(self.close)
-            self.updates_section.add(AppUpdatePanel(self.app_update))
+            self.app_panel = AppUpdatePanel(self.app_update)
+            self.updates_section.add(self.app_panel)
 
     def add_page(self, name: str, build: Callable[[], QWidget],
                  renew: Callable[[QWidget], object] | None = None,
@@ -516,7 +517,9 @@ class MainWindow(QMainWindow):
         """A picture of this window only, with the player's own words painted over."""
         picture = self.grab()
         painter = QPainter(picture)
-        for private in (self.profiles, self.draft_page.note, *self.library_page.private()):
+        folder = [self.app_panel.named] if self.app_update is not None else []
+        for private in (self.profiles, self.draft_page.note, *self.library_page.private(),
+                        *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
                 painter.fillRect(QRect(corner, private.size()), QColor("#808080"))

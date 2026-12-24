@@ -107,6 +107,15 @@ never replaces a newer one. The owner makes such a file with **Sign a file…**.
 key in the app every signed file is refused. The app opens signed knowledge (channel `knowledge`) under Settings, Signed files; rules are not opened
 this way.
 
+## Signed notices of new versions
+**App and backup**, **Prepare an update…** puts an installer and a signed notice into the update
+folder ([installation](installation.md#the-app-updates-itself-t24)). The notice has a channel of its
+own, `app-update`, which **Sign a file…** refuses, so nothing else can pass for it. It is checked
+with the same public key as the access keys: there is no way to have one without the other. After
+the pair was replaced, a PC accepts notices of the new pair only from the first version that holds
+the new public key. **Whoever has the private key and can write to the update folder can install a
+program on every PC that looks there**, so after a copied private key also install by hand once.
+
 ## What it does not do
 - It cannot stop a skilled person from altering the program or the files on their own PC. For
   example, copying the folder `access` of the user data, or the key file in it, to another PC

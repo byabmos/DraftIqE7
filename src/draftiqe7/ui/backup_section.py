@@ -130,7 +130,7 @@ class BackupSection(QWidget):
         self.choose_button = Button("Choose a backup file…")
         self.choose_button.clicked.connect(self.ask_file)
         self.safety_button = Button("Safety copies…")
-        self.safety_button.setToolTip("What was here before each restore")
+        self.safety_button.setToolTip("What was here before each restore and each update of the app")
         self.safety_button.clicked.connect(self.ask_safety_copy)
         self.said = Notice()
         self.said.hide()
@@ -242,8 +242,8 @@ class BackupSection(QWidget):
     def ask_safety_copy(self) -> None:
         folder = safety_folder(self._directory)
         if not folder.is_dir():
-            self.said.say("There is no safety copy yet. One is made before each restore.",
-                          "info")
+            self.said.say("There is no safety copy yet. One is made before each restore, and "
+                          "before the app updates itself.", "info")
             return
         self._ask_in(str(folder))
 
