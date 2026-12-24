@@ -90,6 +90,7 @@ def library(tmp_path, monkeypatch):
                            settings.get, settings.set)
         page.show_profile(profile)
         page.used = profiles, settings, profile
+        art.setParent(page)
         window = QWidget()
         layout = QVBoxLayout(window)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -372,6 +373,15 @@ def test_a_mistake_is_taken_back_but_not_older_decisions(library):
     assert len(page.book.reviews.decisions) == before == 1
 
 
+def test_the_note_comes_into_view_in_a_low_window(library):
+    page = library(SIZES[Form.SMALL])
+    page.open_view("review")
+    settle()
+    QTest.keyClick(page.review.evidence, Qt.Key.Key_N)
+    settle()
+    assert page.review.note.visibleRegion().boundingRect() == page.review.note.rect()
+
+
 def test_a_held_key_decides_only_once(library):
     page = library()
     page.open_view("review")
@@ -456,7 +466,8 @@ def wide_text():
     words = "Also recommend Built heroes"
     wanted = 2 * QFontMetricsF(font).horizontalAdvance(words)
     for _ in range(4):
-        font.setPointSizeF(font.pointSizeF() * wanted / QFontMetricsF(font).horizontalAdvance(words))
+        wide = QFontMetricsF(font).horizontalAdvance(words)
+        font.setPointSizeF(font.pointSizeF() * wanted / wide)
     app.setFont(font)
     yield
     app.setFont(before)

@@ -85,7 +85,7 @@ READABLE = 1700  # wide enough for text; more would make the lines too long
 TRUST = {  # what a label says, and its icon and colour
     Trust.VERIFIED: ("Verified in the game", "done", "accent"),
     Trust.OFFICIAL: ("Official source", "shield", "text"),
-    Trust.COMMUNITY: ("Community sources agree", "paths", "text"),
+    Trust.COMMUNITY: ("Community sources", "paths", "text"),
     Trust.UNCERTAIN: ("Uncertain", "question", "muted"),
 }
 CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium confidence",
@@ -719,6 +719,7 @@ class ReviewView(QWidget):
         outside = QVBoxLayout(self.panel)
         outside.setContentsMargins(1, 1, 1, 1)
         outside.addWidget(area)
+        self._area = area
         inside = QVBoxLayout(body)
         inside.setContentsMargins(14, 12, 14, 12)
         inside.setSpacing(8)
@@ -750,7 +751,7 @@ class ReviewView(QWidget):
                             ("R", lambda: self.decide(Verdict.REJECTED)),
                             ("L", lambda: self.decide(Verdict.LATER)),
                             ("Z", self.undo), ("Ctrl+Z", self.undo), ("G", self.seen.toggle),
-                            ("N", self.note.setFocus)):
+                            ("N", self._write_note)):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             shortcut.setAutoRepeat(False)  # a key held down must not decide about the next one
@@ -855,6 +856,10 @@ class ReviewView(QWidget):
         if self._made and self._attempt(self.book.reviews.undo):
             self.set_book(self.book.renewed(), stay=self._made.pop())
             self.changed.emit(self.book)
+
+    def _write_note(self) -> None:
+        self.note.setFocus()
+        self._area.ensureWidgetVisible(self.note)  # in a low window it is below the edge
 
     def keep_note(self) -> bool:
         """Save the note if it has changed. Called whenever it is left."""

@@ -170,7 +170,8 @@ class KnowledgeBook:
                 reviewed_on = decision.day
                 trust = Trust.VERIFIED if decision.seen_in_game else trust
         return Item(
-            entry, status, trust, reviewed_on, self._to_check(entry, decision if approved else None),
+            entry, status, trust, reviewed_on,
+            self._to_check(entry, decision if approved else None),
             tuple(hero for hero in entry.named if hero not in self._names),
             decision is not None and not counts and status is Status.PROPOSED,
             self.reviews.notes.get(entry.id, ""))
