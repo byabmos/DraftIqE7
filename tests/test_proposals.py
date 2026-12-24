@@ -15,11 +15,12 @@ _spec.loader.exec_module(checker)
 
 BELL = "Rings a sample bell so that every sample enemy forgets its sample shield for two turns."
 SHIELD = "Raises a sample shield over the whole sample team."
+HUSH = "The sample hero hears no sample sound at all until its next sample turn has ended."
 DATA = {"heroes": [
     {"id": "sample:1", "name": "Sample Ringer", "skills": [{"slot": 1, "description": BELL}]},
     {"id": "sample:2", "name": "Sample Guard", "skills": [{"slot": 2, "description": SHIELD}]},
     {"id": "sample:3", "name": "Sample Mute", "skills": [{"slot": 1, "description": None}]},
-]}
+], "effects": [{"id": "sample:e1", "name": "Sample Hush", "description": HUSH}]}
 
 
 def source(name, **changes):
@@ -33,14 +34,15 @@ def entry():
         "id": "counter-ringer-guard", "kind": "counter", "heroes": ["sample:1"],
         "against": ["sample:2"], "claim": "Sample Ringer takes away what Sample Guard gives.",
         "why": "The bell (skill 1) removes the shield (skill 2).",
-        "limits": ["Only if the bell comes after the shield."], "roles": {},
+        "limits": ["Only if the bell comes after the shield."], "roles": {"sample:1": ["debuffer"]},
         "confidence": "medium", "trust": "community", "status": "proposed", "reviewed_on": None,
         "season": "Sample Season", "checked_on": "2026-01-31",
         "sources": [source("Current skill text of Sample Ringer"),
                     source("Current skill text of Sample Guard"), source("Sample guide")],
         "rests_on": [
             {"hero": "sample:1", "skill": 1, "fingerprint": checker.fingerprint(BELL)},
-            {"hero": "sample:2", "skill": 2, "fingerprint": checker.fingerprint(SHIELD)}],
+            {"hero": "sample:2", "skill": 2, "fingerprint": checker.fingerprint(SHIELD)},
+            {"effect": "Sample Hush", "fingerprint": checker.fingerprint(HUSH)}],
         "history": [{"day": "2026-01-31", "change": "added", "note": "First proposal."}],
     }
 
@@ -58,6 +60,10 @@ def skill_only(entry):
     entry["sources"].pop()
 
 
+def results_only(entry):
+    entry["sources"][2]["name"] = "e7meta matchup and partner table"
+
+
 def popular(entry):
     entry["why"] = "It is popular. Its win rate is high."
 
@@ -69,15 +75,27 @@ def popular(entry):
     (lambda e: e.update(rests_on=[]), "no skill it rests on"),
     (lambda e: e["sources"].pop(0), "does not cite the skill text of Sample Ringer"),
     (lambda e: e.update(sources=[]), "does not cite"),
-    (skill_only, "without outside support"),
+    (skill_only, "without a guide"),
+    (skill_only, "confidence must be low"),
+    (results_only, "without a guide"),
+    (results_only, "confidence must be low"),
+    (lambda e: e["rests_on"][2].update(effect="Sample Noise"), "unknown effect"),
+    (lambda e: e["rests_on"][2].update(fingerprint="0" * 64), "wrong fingerprint: effect"),
+    (lambda e: e["rests_on"][2].update(hero="sample:1"), "neither a skill nor an effect"),
+    (lambda e: e.update(rests_on=e["rests_on"][2:]), "no skill it rests on"),
+    (lambda e: e.update(roles={"sample:1": "debuffer"}), "seven agreed"),
+    (lambda e: e.update(roles={"sample:1": ["healer"]}), "seven agreed"),
+    (lambda e: e.update(roles={"sample:1": []}), "seven agreed"),
+    (lambda e: e.update(roles={"sample:3": ["tank"]}), "does not name"),
     (lambda e: e.update(trust="official"), "without a page of the publisher"),
     (lambda e: e.update(trust="uncertain", confidence="high"), "highly confident"),
     (popular, "only reason"),
     (lambda e: e.update(limits=[]), "no limit"),
     (lambda e: e.update(claim="x" * 301), "over 300"),
     (lambda e: e.update(why=" "), "empty text"),
-    (lambda e: e["sources"][2].update(says=f"They write: {BELL}"), "words of a skill text"),
-    (lambda e: e.update(why=BELL.upper().replace(" ", ", ")), "words of a skill text"),
+    (lambda e: e["sources"][2].update(says=f"They write: {BELL}"), "words of a game text"),
+    (lambda e: e.update(why=BELL.upper().replace(" ", ", ")), "words of a game text"),
+    (lambda e: e.update(claim=HUSH), "words of a game text"),
     (lambda e: e.update(status="reviewed", reviewed_on="2026-01-31"), "owner's review"),
     (lambda e: e.update(kind="synergy", id="synergy-x"), "2 to 5 heroes"),
     (lambda e: e.update(against=[]), "must name opponents"),
