@@ -48,6 +48,13 @@ PAUSE = 3  # seconds between two requests to the official server
 
 MOST_UNKNOWN = 0.1  # more unknown heroes than this means the format has changed
 MOST_LOST = 0.5  # a season's list that shrinks by more than this is a fault, not news
+# Ten heroes are picked in a match, two are banned and four of the others win. Each source
+# is held against this, since a silent change of units would otherwise look like figures.
+PICKS, PLAYED, WINS = 10, 8, 4
+MOST_OFF = 0.05  # how far the totals of a source that counts may be off
+MOST_DISAGREE = 0.02  # mean difference between pairs and the heroes' own win rates; now 0.0003
+# Lists of the leagues add up to 3.4 to 5.5 picks; what they count as one is not stated.
+LEAGUE_PICKS, LEAGUE_BANS, LEAGUE_WINS = (2, 10), (0.08, 0.4), (0.1, 0.9)
 # What a source of another shape, or with something missing, leads to.
 _BROKEN = (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError)
 
@@ -91,6 +98,38 @@ def _refuse_strangers(found: Iterable[str], known: frozenset[str]) -> None:
             f"such as {', '.join(sorted(strangers)[:3])}")
 
 
+def _check_totals(raw: dict) -> None:
+    """In the source's own entries, so that monsters count too."""
+    for name, key, per_match in (("picks", "pick", PICKS), ("teams", "played", PLAYED),
+                                 ("wins", "win", WINS)):
+        found = sum(hero[key] for hero in raw["heroes"].values()) / raw["battles"]
+        if abs(found / per_match - 1) > MOST_OFF:
+            raise CatalogError(f"The {name} of e7meta add up to {found:.1f} per match instead "
+                               f"of {per_match}; it may count differently now")
+
+
+def _check_pairs(s: StatsSnapshot) -> None:
+    """The gap of a pair is its win rate minus what the heroes' own let expect."""
+    own = {hero: r.won / r.played for hero, r in s.heroes.items() if r.played}
+    for table, sign in ((s.partners, 1), (s.enemies, -1)):
+        off = [abs(m.win - m.gap - own[a] - sign * (own[b] - 0.5))
+               for a, row in table.items() for b, m in row.items() if a in own and b in own]
+        if off and sum(off) / len(off) > MOST_DISAGREE:
+            raise CatalogError("The pairings of e7meta do not agree with the heroes' own win "
+                               "rates; it may count differently now")
+
+
+def _check_league(heroes: dict[str, HeroRates], league: str) -> None:
+    picks = sum(r.pick for r in heroes.values())
+    for name, found, (low, high) in (
+            ("picks", picks, LEAGUE_PICKS),
+            ("bans", sum(r.pick * r.ban for r in heroes.values()) / picks, LEAGUE_BANS),
+            ("wins", sum(r.pick * r.win for r in heroes.values()) / picks, LEAGUE_WINS)):
+        if not low <= found <= high:
+            raise CatalogError(f"The {name} of {league.title()} add up to {found:.0%}, which "
+                               "cannot be; Smilegate may count differently now")
+
+
 def _table(raw: dict, side: str) -> dict[str, dict[str, Meeting]]:
     result: dict[str, dict[str, Meeting]] = {}
     for code, sides in raw.items():
@@ -111,9 +150,10 @@ def _worn(entry: dict, choices: str, codes: Callable[[dict], list[str]]) -> Worn
 
 
 def e7meta_stats(fetch: Fetcher, hero_ids: frozenset[str]) -> StatsSnapshot:
-    """Counts of the matches of top players, from three files published together."""
+    """Counts of the matches of leading players, from three files published together."""
     raw, table, builds = map(fetch.json, (E7META_URL, E7META_TABLE, E7META_BUILDS))
     try:
+        _check_totals(raw)
         states = {(part["code"], part["updated"]) for part in (raw, table, builds)}
         if len(states) != 1 or table["battles"] != raw["battles"]:
             raise CatalogError("The files of e7meta are from different days; try again later")
@@ -130,7 +170,7 @@ def e7meta_stats(fetch: Fetcher, hero_ids: frozenset[str]) -> StatsSnapshot:
                 if (hero := _hero(code))}
         snapshot = StatsSnapshot(
             source="e7meta", season=raw["season"], season_code=raw["code"],
-            players=f"{raw['players']:,} top players of all servers and their opponents",
+            players=f"{raw['players']:,} players: leaderboard leaders and their frequent opponents",
             since=date.fromisoformat(raw["since"]), until=date.fromisoformat(raw["until"]),
             battles=raw["battles"], heroes=heroes,
             partners=_table(table["heroes"], "with"), enemies=_table(table["heroes"], "versus"),
@@ -141,6 +181,7 @@ def e7meta_stats(fetch: Fetcher, hero_ids: frozenset[str]) -> StatsSnapshot:
             names=builds["setNames"] | builds["artifactNames"],
         )
         check(snapshot)
+        _check_pairs(snapshot)
     except CatalogError:
         raise
     except _BROKEN as error:
@@ -189,6 +230,8 @@ def league_stats(fetch: Fetcher, season: tuple[str, str, date], league: str,
             named[hero] = Named(*(
                 tuple(h for other in entry[side] if (h := _hero(other)))
                 for side in ("with_heroes", "hard_heroes")))
+        if heroes:
+            _check_league(heroes, league)
         snapshot = check(StatsSnapshot(
             source="smilegate", season=name, season_code=code, group=league,
             players=f"Players in {league.title()} league", since=since,

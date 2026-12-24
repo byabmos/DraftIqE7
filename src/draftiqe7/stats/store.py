@@ -10,6 +10,7 @@ import logging
 import os
 import re
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -31,10 +32,15 @@ FOLDER = "statistics"
 SCHEMA_VERSION = 1
 MAX_BYTES = 10 * 1024 * 1024
 KEEP_DAILY = 14  # days before the newest snapshot; of older weeks only the last day stays
+ASIDE = ".damaged"  # the ending of a file that was refused; the next update removes it
 FULL = 2  # snapshots that keep pairings and equipment; older ones are only for trends
 _NAME = re.compile(rf"({'|'.join(GROUPS)})-([a-z0-9_]{{1,60}})-(\d{{4}}-\d\d-\d\d)\.json")
 
 log = logging.getLogger(LOGGER_NAME)
+
+
+class _Newer(CatalogError):
+    """Not damaged: a later version of the app can read it."""
 
 
 def to_bytes(snapshot: StatsSnapshot) -> bytes:
@@ -65,9 +71,9 @@ def from_bytes(content: bytes) -> StatsSnapshot:
     try:
         raw = json.loads(content.decode("utf-8"))
         version = raw["schema_version"]
-        if type(version) is not int or version > SCHEMA_VERSION:
-            raise CatalogError("These statistics need a newer version of the app")
-        if version != SCHEMA_VERSION:
+        if type(version) is int and version > SCHEMA_VERSION:
+            raise _Newer("These statistics need a newer version of the app")
+        if type(version) is not int or version != SCHEMA_VERSION:
             raise CatalogError("These statistics have an unknown format")
         entry = HeroRates if raw["battles"] is None else HeroRecord
         return check(StatsSnapshot(
@@ -80,7 +86,8 @@ def from_bytes(content: bytes) -> StatsSnapshot:
             named={h: Named(*map(tuple, v)) for h, v in raw["named"].items()}))
     except CatalogError:
         raise
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
+    except (ArithmeticError, AttributeError, LookupError, RecursionError, TypeError,
+            ValueError) as error:
         raise CatalogError(f"The statistics file is damaged ({type(error).__name__})") from error
 
 
@@ -126,6 +133,9 @@ class StatsStore:
             if path.name not in self.problems:
                 log.warning("Statistics %s refused: %s", path.name, reason)
             self.problems[path.name] = reason
+            if isinstance(error, CatalogError) and not isinstance(error, _Newer):
+                with suppress(OSError):
+                    os.replace(path, path.with_suffix(ASIDE))
             return None
         return snapshot
 
@@ -170,6 +180,8 @@ class StatsStore:
 
     def _tidy(self, group: str, season_code: str) -> None:
         """Keep the history small: a season stays far below 10 MB."""
+        for refused in self._folder.glob(f"{group}-{season_code}-*{ASIDE}"):
+            refused.unlink(missing_ok=True)
         days = self.days()[(group, season_code)]
         limit = days[-1] - timedelta(days=KEEP_DAILY)
         last_of_week = {day.isocalendar()[:2]: day for day in days}

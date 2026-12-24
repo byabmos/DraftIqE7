@@ -42,7 +42,8 @@ def book_of(store, *snapshots, today=TODAY):
     HeroRecord(10, 10, 11, 0, 0, 0), HeroRecord(10, 5, 1, 1, 0, 0),
     HeroRecord(10, 10, 1, 0, 0, 11), HeroRecord(10, 10, -1, 0, 0, 0),
     HeroRecord(1001, 1001, 1, 0, 0, 0), HeroRecord(0, 0, 0, 0, 1001, 0),
-    HeroRecord(1.0, 1, 1, 0, 0, 0), HeroRates(0.1, 0.5, 0.1),
+    HeroRecord(1.0, 1, 1, 0, 0, 0), HeroRecord(10**400, 10**400, 1, 0, 0, 0),
+    HeroRates(0.1, 0.5, 0.1),
 ])
 def test_impossible_counts_are_refused(record):
     with pytest.raises(CatalogError):
@@ -61,6 +62,7 @@ def test_impossible_rates_are_refused(record):
 @pytest.mark.parametrize("change", [
     {"players": ""}, {"source": ""}, {"season": "a\nb"}, {"since": date(2026, 6, 1)},
     {"battles": 0}, {"heroes": {}}, {"heroes": {"../x": HeroRecord(1, 1, 1, 0, 0, 0)}},
+    {"battles": 10**9 + 1}, {"battles": 10**400},
     {"group": "everyone"}, {"season_code": "../../x"}, {"partners": {sid(1): {sid(1): None}}},
     {"partners": {sid(1): {sid(2): Meeting(5000, 0.5, 0)}}},
     {"enemies": {sid(1): {sid(2): Meeting(50, 1.5, 0)}}},
@@ -100,6 +102,24 @@ def test_a_damaged_file_is_passed_over_and_named(store):
 def test_nonsense_is_refused_and_never_crashes(content):
     with pytest.raises(CatalogError):
         from_bytes(content)
+
+
+def test_numbers_beyond_calculation_are_set_aside_once_and_for_all(store):
+    store.save([counted(days_before(1), battles=900), counted()])
+    path = store._folder / f"top-s2-{TODAY}.json"
+    raw = json.loads(path.read_bytes())
+    raw["battles"] = raw["heroes"][sid(1)][0] = raw["heroes"][sid(1)][1] = 10**400
+    raw["heroes"][sid(1)][3] = 0
+    path.write_text(json.dumps(raw))
+    book = StatsBook(store, lambda: TODAY)
+    assert book.hero(sid(1), Scope()).origin.battles == 900
+    assert path.name in book.problems and not path.exists()
+    again = StatsBook(StatsStore(store._folder.parent), lambda: TODAY)  # the next start
+    assert again.hero(sid(1), Scope()) and not again.problems
+    store.save([counted()])  # the next update
+    book.reload()
+    assert book.origin(Scope()).battles == 1000 and not book.problems
+    assert not list(store._folder.glob("*.damaged"))
 
 
 def test_a_file_from_a_newer_app_is_left_alone(store):
@@ -225,9 +245,43 @@ def test_rankings(store):
     assert [s.hero for s in book.ranking(Measure.PICK, Scope())][:2] == [sid(1), sid(2)]
     assert book.top_prebans(Scope(), 1)[0].figure.value == 0.16
     assert sid(8) not in [s.hero for s in book.ranking(Measure.WIN, Scope())]
-    # Always won, but hardly ever picked: not at the top of a league's list.
-    assert [s.hero for s in book.ranking(Measure.WIN, Scope("gold"))] == [sid(1), sid(2)]
     assert book.hero(sid(9), Scope("gold")).rare
+
+
+def test_unknown_samples_never_make_a_ranking_or_evidence(store):
+    book = book_of(store, counted(), rates())
+    assert book.ranking(Measure.PICK, Scope("gold"))
+    for measure in (Measure.WIN, Measure.BAN):
+        assert book.ranking(measure, Scope("gold")) is None
+        assert book.changes(measure, Scope("gold")) is None
+    assert book.hero(sid(1), Scope("gold")).win and not book.hero(sid(1), Scope("gold")).evidence
+    assert book.hero(sid(1), Scope()).evidence
+    assert not book.hero(sid(8), Scope()).evidence  # known, but too few
+
+
+def test_the_average_of_a_group(store):
+    book = book_of(store, counted(), rates())
+    average = book.average(Scope("gold"))
+    played = (0.3 * 0.9, 0.2 * 0.6, 0.0002)
+    assert average.value == pytest.approx(
+        (played[0] * 0.52 + played[1] * 0.48 + played[2]) / sum(played))
+    assert average.sample is None and average.interval is None
+    records = counted().heroes.values()
+    assert book.average(Scope()).sample == sum(r.played for r in records)
+    assert book.average(Scope()).value == sum(r.won for r in records) / sum(
+        r.played for r in records)
+    assert book.average(Scope("legend")) is None
+
+
+def test_whether_chance_explains_a_change(store):
+    book = book_of(store, counted(days_before(9), battles=850), counted(factor=1.17),
+                   rates(until=days_before(9)), rates())
+    by_hero = {c.hero: c for c in book.changes(Measure.PICK, Scope())}
+    assert by_hero[sid(7)].before.sample == 850 and by_hero[sid(7)].clear is False
+    assert {c.clear for c in book.changes(Measure.PICK, Scope("gold"))} == {None}
+    big = book_of(store, counted(days_before(9), battles=20000, season_code="s3"),
+                  counted(battles=21000, season_code="s3", factor=1.2))
+    assert big.changes(Measure.PICK, Scope(TOP, "s3"))[0].clear
 
 
 def test_the_heroes_behind_most_picks(store):

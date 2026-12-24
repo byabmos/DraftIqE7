@@ -7,13 +7,13 @@ this PC and stays on it; nothing of it is in the repository or the program.
 
 | | e7meta | Smilegate, [Hero Analysis](https://epic7.onstove.com/en/gg/herorecord) |
 |---|---|---|
-| Whose matches | About 1,100 top players of all servers, and their opponents | One league at a time, all nine |
+| Whose matches | About 1,100 players: the leaders of the leaderboards and the opponents they meet most often. The app calls this group "top players" | One league at a time, all nine |
 | Number of matches | Counted | **Not published**, so no range is shown and no confidence claimed |
 | Picks, bans after a pick, win rate | Yes | Yes, as shares |
-| Pre-bans, first pick of the match | Yes | No |
+| Pre-bans, first pick of the match | Yes | Not collected |
 | Pairings and matchups | Yes, from 30 matches on | Three heroes named on each side, without any figure |
 | Sets and artifacts | The five most common per hero | Not collected |
-| How heroes do for the side that picks second | No | No |
+| How heroes do for the side that picks second | Not collected | Not collected |
 | Files read | `stats.json`, `table.json`, `builds.json` | The list of seasons, and one list per league |
 
 - One update makes 13 requests, together about 1.5 MB: 3 to e7meta and 10 to Smilegate, with
@@ -36,8 +36,12 @@ this PC and stays on it; nothing of it is in the repository or the program.
 - **Range**: Wilson's 95% interval. It covers chance alone, not who plays the hero.
 - Below 100 matches there is no win or ban rate, only the words "too few". Pairings start at 30,
   the source's own limit, always with their sample and range.
-- Without a number of matches, heroes picked in under 1% lead no list of win or ban rates: in
-  Bronze many heroes "win" 100%, surely from a handful of matches.
+- Leagues have **no list by win or ban rate**: without a number of matches, a hero with a handful
+  of lucky ones would come first. A hero's own rates are shown, with that warning.
+  `HeroStats.evidence` is true only for a known and sufficient number; advice requires it.
+- **Average win rate** (`StatsBook.average`): each hero counts as often as it played, for leagues
+  by pick share less bans. It is 50% for the counted matches, but 27% in Bronze and 67% in Legend
+  (2026-12-24), so win rates are drawn around the group's own average, never around 50%.
 - The gap of a pairing is e7meta's: how far the win rate lies from what both heroes' own rates let
   expect. `clear` says whether chance alone can explain it.
 - A pick rate is popularity. No figure here is called strength, counter or synergy.
@@ -53,9 +57,13 @@ A league without figures has none: neither top players nor a neighbouring league
 
 `statistics/<group>-<season>-<day>.json` in the user data folder; the user's database is not
 involved. A file is checked before writing and on every reading, written beside and moved into
-place. A damaged file is passed over for the one before it, and the screen names it.
+place. A damaged file is set aside as `.damaged` and passed over for the one before it. The screen names
+it until the next update, which removes it.
 An update is refused whole if its numbers contradict each other, more than 10% of its heroes are
-unknown, it is dated in the future, or it suddenly has half the heroes or fewer matches.
+unknown, it is dated in the future, or it suddenly has half the heroes or fewer matches. It is
+also refused if the source seems to **count differently**: e7meta's picks, teams and wins must
+add up to 10, 8 and 4 per match (5% off at most) and its pairings must agree with the heroes' own
+win rates; a league's picks must add up to 200 to 1,000%, its bans to 8 to 40% of them.
 History: every day for two weeks, then one day a week. Only the two newest keep pairings and
 equipment.
 
@@ -88,6 +96,14 @@ chosen. A whole draft's lookups take a few milliseconds; the first one reads the
 **Updating**, in `ingest/rta.py`, the only part that uses the internet: `StatsUpdate(store, hero_ids, pause=...).check(fetch, today)` asks the sources and
 writes nothing; `install(outcome)` stores what is new; `book.reload()`, on the screen's thread,
 brings it into use. `fetch` must be made with `download=rta.download`.
+
+## Not delivered
+
+| Wanted for M12 | Why not |
+|---|---|
+| Draft sequences | Neither source publishes whole drafts in the files read. e7meta says that it keeps them privately. The official page shows single players' matches, which are not collected |
+| Player tendencies | They need the matches of named players. Collecting other people's histories is left out on privacy grounds; the player's own belong to M12A |
+| Pre-bans, pick order, sets per league | Pre-bans are not in the lists read. Pick order and sets would need one request per hero and league, thousands a day |
 
 ## Screen and charts
 

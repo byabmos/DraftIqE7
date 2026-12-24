@@ -109,11 +109,35 @@ def test_rates_without_matches_say_so_everywhere(open_page):
     assert "number of matches not published" in page.list.chart.detail(0)
     page.show_hero(sid(1))
     said = page.hero_figures.accessibleName()
-    assert "matches not published" in said and "Pre-banned: Not published" in said
+    assert "matches not published" in said and "Pre-banned: Not collected" in said
+    assert "Win rates here average 50.8%" in page.hero_note.text()
+    assert page.preban_trend.isHidden()
+    assert page.good_with.chart.rows[0].value is None
+    page.good_with.chart.grab()
     assert page.enemies.isHidden() and page.partners.isHidden() and page.sets.isHidden()
     assert "without any figure" in page.good_with.chart.detail(0)
     page.show_hero(sid(9))
     assert "Hardly ever picked" in page.hero_note.text()
+
+
+def test_a_league_has_no_list_by_win_rate_and_says_why(open_page):
+    page = open_page(rates("gold"), rank=RankChoice(chosen="gold"))
+    assert page.limits.isVisible() and "average 50.8%" in page.limits.text.text()
+    assert page.limits.x() < 20 and page.limits.isVisibleTo(page)  # no empty column before it
+    assert page.lists[Measure.WIN].isHidden() and page.lists[Measure.BAN].isHidden()
+    assert "Average win rate: 50.8%" in page.figures.accessibleName()
+    choose(page.measure, "win")
+    assert not page.list.chart.rows and "no number of matches" in page.list.empty.text()
+
+
+def test_win_rates_are_drawn_around_the_average_and_say_so(open_page):
+    page = open_page(counted())
+    average = page._book.average(page.scope).value
+    for panel in (page.lists[Measure.WIN], page.enemies, page.partners):
+        page.show_hero(sid(1))
+        assert panel.chart._middle == average != 0.5
+        assert (panel.chart._low + panel.chart._high) / 2 == pytest.approx(average)
+        assert f"marks {average:.1%}, the average here" in panel.hint.text()
 
 
 def test_too_few_matches_show_no_percentage(open_page):
@@ -139,10 +163,10 @@ def test_first_and_second_pick(open_page):
     choose(page.side, "first")
     assert listed(page) == [sid(1), sid(2), sid(3)] and not page.measure.isEnabled()
     choose(page.side, "second")
-    assert "not published" in page.empty.title and page.body.isHidden()
+    assert "not collected" in page.empty.title and page.body.isHidden()
     choose(page.side, "first")
     choose(page.league, "gold")
-    assert "First picks of Gold: not published" in page.empty.title
+    assert "First picks of Gold: not collected" in page.empty.title
 
 
 def test_orders_and_search(open_page):
@@ -197,8 +221,11 @@ def test_an_update_appears_at_once_and_keeps_the_choice(open_page, store):
         "Sample Hero 2")
     line = page.win_trend.chart
     assert line.isVisible() and len(line.points) == 2 and line.points[0].gap_after
+    for panel in (page.preban_trend, page.ban_trend):
+        assert panel.chart.isVisible() and len(panel.chart.points) == 2
     page.show_hero(None)
-    assert page.changed.chart.rows
+    assert "of 900 until 11 May 2026" in page.changed.chart.rows[0].detail
+    assert "chance alone" in page.changed.chart.rows[0].detail.lower()
 
 
 def test_new_hero_data_and_unknown_heroes(open_page):
@@ -290,7 +317,9 @@ def test_the_page_never_keeps_the_window_wide_or_high(open_page, wide_text):
         page.resize(*size)
         QApplication.processEvents()
         assert page.minimumSizeHint().width() <= 900
-    page.resize(1000, 560)  # it has now given up what needed the height
+    for _ in range(4):  # as while the edge of a window is dragged: each step gives up more
+        page.resize(1000, 560)
+        QApplication.processEvents()
     assert page.size() == QSize(1000, 560)
 
 

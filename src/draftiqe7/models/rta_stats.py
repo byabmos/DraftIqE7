@@ -21,6 +21,7 @@ GROUPS = (TOP, *LEAGUES)
 _HERO = re.compile(r"[a-z0-9]{1,30}:[a-z0-9_.-]{1,100}")
 _CODE = re.compile(r"[a-z0-9_]{1,60}")
 MAX_HEROES = 5000  # a sanity limit, as for hero data
+MAX_COUNT = 10**9  # no season has as many matches; larger numbers cannot be calculated with
 _MAX_TEXT = 200
 
 
@@ -89,7 +90,7 @@ class StatsSnapshot:
 
 
 def _whole(*numbers: object) -> bool:
-    return all(type(number) is int and number >= 0 for number in numbers)
+    return all(type(number) is int and 0 <= number <= MAX_COUNT for number in numbers)
 
 
 def _share(*numbers: object) -> bool:

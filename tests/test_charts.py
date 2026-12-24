@@ -150,6 +150,9 @@ def test_key_figures_fit_any_width_and_are_named():
         heights.append(tiles.height())
         tiles.grab()
     assert heights == sorted(heights) and heights[0] < heights[-1]
+    tiles.keep_to_one_row(True)
+    assert tiles.height() < heights[-1] / 2
+    tiles.grab()
     assert "Win rate: 50.0%, of 100" in tiles.accessibleName()
     tiles.close()
 
