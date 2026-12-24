@@ -74,7 +74,7 @@ def fetch(web, tmp_path):
         return json.dumps(answer).encode()
 
     result = Fetcher(tmp_path / "cache", download=download, sleep=lambda seconds: None)
-    result.asked = asked
+    result.asked, result.answer = asked, download
     return result
 
 

@@ -70,8 +70,8 @@ ANY_PICK, FIRST_PICK, SECOND_PICK = "any", "first", "second"
 SHORT_LIST = 5
 LOW = 830  # below this height the filters fold away, so that the figures keep their room
 MOST_PAIRS = 12  # a panel shows this many partners and opponents
-_UNRANKED = ("Not ranked: {} gives no number of matches, so a hero with a handful of lucky ones "
-             "could come first. The rates of a single hero are in its details.")
+_UNRANKED = ("Not ranked: Smilegate gives no number of matches, so a hero with a handful of lucky "
+             "ones could come first. The rates of a single hero are in its details.")
 _POINTS = "usualPoints"  # the text size of a part before it was enlarged
 
 
@@ -687,6 +687,7 @@ class StatsPage(QWidget):
             self._fill_figures(origin)
             self._fill_list()
             self._fill_overview(origin)
+            self.overview.arrange(again=True)
             self._fill_hero()
         self._arrange(again=True)
 
@@ -810,7 +811,7 @@ class StatsPage(QWidget):
         if found is None:
             chart.set_rows([])
             self.list.say("", empty="Not collected for this league." if measure in (
-                Measure.PREBAN, Measure.FIRST) else _UNRANKED.format(origin.source_name))
+                Measure.PREBAN, Measure.FIRST) else _UNRANKED)
             return
         if words.strip():
             wanted = {hero.id for hero in self._index.search(words)}
@@ -824,7 +825,7 @@ class StatsPage(QWidget):
         average = self._book.average(self.scope)
         self.limits.setVisible(origin.battles is None)
         self.limits.text.setText(
-            f"{origin.source_name} gives no number of matches, so nobody can tell how sure a win "
+            "Smilegate gives no number of matches, so nobody can tell how sure a win "
             "or ban rate is, and heroes are not ranked by them. Choose a hero to see its rates."
             + (f" Win rates here average {percent(average.value)}." if average else "")
             + " Pre-bans and first picks are not collected for leagues.")

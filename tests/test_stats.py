@@ -42,7 +42,8 @@ def book_of(store, *snapshots, today=TODAY):
     HeroRecord(10, 10, 11, 0, 0, 0), HeroRecord(10, 5, 1, 1, 0, 0),
     HeroRecord(10, 10, 1, 0, 0, 11), HeroRecord(10, 10, -1, 0, 0, 0),
     HeroRecord(1001, 1001, 1, 0, 0, 0), HeroRecord(0, 0, 0, 0, 1001, 0),
-    HeroRecord(1.0, 1, 1, 0, 0, 0), HeroRecord(10**400, 10**400, 1, 0, 0, 0), HeroRates(0.1, 0.5, 0.1),
+    HeroRecord(1.0, 1, 1, 0, 0, 0), HeroRecord(10**400, 10**400, 1, 0, 0, 0),
+    HeroRates(0.1, 0.5, 0.1),
 ])
 def test_impossible_counts_are_refused(record):
     with pytest.raises(CatalogError):
@@ -61,7 +62,8 @@ def test_impossible_rates_are_refused(record):
 @pytest.mark.parametrize("change", [
     {"players": ""}, {"source": ""}, {"season": "a\nb"}, {"since": date(2026, 6, 1)},
     {"battles": 0}, {"heroes": {}}, {"heroes": {"../x": HeroRecord(1, 1, 1, 0, 0, 0)}},
-    {"battles": 10**9 + 1}, {"battles": 10**400}, {"group": "everyone"}, {"season_code": "../../x"}, {"partners": {sid(1): {sid(1): None}}},
+    {"battles": 10**9 + 1}, {"battles": 10**400},
+    {"group": "everyone"}, {"season_code": "../../x"}, {"partners": {sid(1): {sid(1): None}}},
     {"partners": {sid(1): {sid(2): Meeting(5000, 0.5, 0)}}},
     {"enemies": {sid(1): {sid(2): Meeting(50, 1.5, 0)}}},
 ])

@@ -15,7 +15,8 @@ is M12, after the rules (M7) and draft screen (M8).
   other people's histories is left out on privacy grounds; reading **your own** is a
   candidate for M8 or M12.
 - The service behind the page is undocumented and may change. Smilegate's terms limit
-  automated collection, so the plan is one small daily request, never bulk collection.
+  automated collection, so the app makes 13 requests a day at most, about 1.5 MB together (3 files of
+  e7meta, 10 lists of Smilegate, 3 seconds apart), never bulk collection.
 - Draft order seen in e7meta: two pre-bans each, picks 1-2-2-2-2-1, then one ban. This
   agrees with the official rules in the [register](draft_rules.md). It does not mention pick
   protection.

@@ -123,6 +123,7 @@ def test_rates_without_matches_say_so_everywhere(open_page):
 def test_a_league_has_no_list_by_win_rate_and_says_why(open_page):
     page = open_page(rates("gold"), rank=RankChoice(chosen="gold"))
     assert page.limits.isVisible() and "average 50.8%" in page.limits.text.text()
+    assert page.limits.x() < 20 and page.limits.isVisibleTo(page)  # no empty column before it
     assert page.lists[Measure.WIN].isHidden() and page.lists[Measure.BAN].isHidden()
     assert "Average win rate: 50.8%" in page.figures.accessibleName()
     choose(page.measure, "win")
@@ -316,7 +317,9 @@ def test_the_page_never_keeps_the_window_wide_or_high(open_page, wide_text):
         page.resize(*size)
         QApplication.processEvents()
         assert page.minimumSizeHint().width() <= 900
-    page.resize(1000, 560)  # it has now given up what needed the height
+    for _ in range(4):  # as while the edge of a window is dragged: each step gives up more
+        page.resize(1000, 560)
+        QApplication.processEvents()
     assert page.size() == QSize(1000, 560)
 
 
