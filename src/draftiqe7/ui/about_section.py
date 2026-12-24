@@ -20,14 +20,17 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
-    ("0.1.0", "in development, as of 2026-12-24", (
+    ("0.9.0", "to try, 2026-12-24", (
+        "Suggestions judge what a pick adds to the whole team, and who hurts yours.",
+        "Skill texts follow the publisher's balance notices.",
+        "Nicknames, initials and suggestions by keyboard in a live draft.",
         "Profiles with a roster, gear readiness, speed and playstyles.",
         "Hero data and pictures collected and kept current by the app itself.",
         "Live draft entry with the confirmed rules, results, notes and history.",
         "A library of counters and synergies that count only once you approve them.",
         "Current RTA statistics with their date and whose matches they cover.",
         "Explained pick and ban advice from your own ready heroes.",
-        "Import of a Fribbels Optimizer file (not yet tried with a real one).",
+        "Import of a Fribbels Optimizer file (tried with one real file).",
         "Backup and restore, first steps, your own pictures and this page.",
     )),
 )

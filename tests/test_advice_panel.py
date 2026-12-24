@@ -554,8 +554,9 @@ def test_the_link_switches_the_top_players_statistics_on(screen, tmp_path):
     one = screen(entries=(), stats=matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)}))
     page = one.show()
     begin(page, drafted(THEIRS, picks=(2,)))
-    assert "Use them now" in page.panel.message.text()
-    page.panel.message.linkActivated.emit("go:top")
+    assert page.panel.top_button.isVisible()
+    assert "top players" in page.panel.top_button.text().lower()
+    QTest.mouseClick(page.panel.top_button, Qt.MouseButton.LeftButton)
     assert [s.hero for s in page.advice.suggestions] == [sid(20)]
     assert page.panel.group.currentText() == "Top players"
 

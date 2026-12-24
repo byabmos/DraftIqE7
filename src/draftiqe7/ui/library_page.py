@@ -562,7 +562,7 @@ class LibraryPage(QWidget):
         self.grid.setVisible(bool(found))
         self.no_hero.setVisible(not found)
         if not self._heroes:
-            self.no_hero.say("No heroes yet", "Use Import hero data to add them.")
+            self.no_hero.say("No heroes yet", "Use Import a data pack or Collect hero data to add them.")
         else:
             self.no_hero.say(f"No hero fits “{typed}”" if typed else "No hero fits the filters",
                              "Check the spelling and the filters above.")

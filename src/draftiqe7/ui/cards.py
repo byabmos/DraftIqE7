@@ -17,6 +17,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
     QListView,
     QSizePolicy,
     QStyle,
@@ -31,7 +34,7 @@ from draftiqe7.ui.art import ArtLoader, cutout, element_colour, fade, greyed
 from draftiqe7.ui.controls import colour, rounded
 from draftiqe7.ui.motion import NORMAL, QUICK, SLOW, Blend, Layers, mix
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.theme import LEAST_POINTS, RADIUS, pick, title_font
+from draftiqe7.ui.theme import COLOURS, LEAST_POINTS, RADIUS, pick, title_font
 
 SIDE_COLOUR = {Side.MINE: "accent", Side.THEIRS: "secondary"}
 
@@ -323,6 +326,55 @@ class HeroCard(QAbstractButton):
                 words.setLeft(words.left() + width)
 
 
+class StageLine(QWidget):
+    """The stages of a draft by name, around the marks of the picks. The one that is due is
+    gold, bold and underlined; where the names do not all fit, only that one is shown."""
+
+    NAMES = ("Pre-bans", "Picks", "Final bans", "Result")
+
+    def __init__(self, track: QWidget) -> None:
+        super().__init__()
+        self.setFixedHeight(track.height())
+        self._track, self.now = track, -1
+        self.words = [QLabel(name, objectName="stage") for name in self.NAMES]
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(10)
+        line.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        line.addStretch()
+        for word in self.words[:2]:
+            line.addWidget(word)
+        line.addWidget(track, 4)
+        for word in self.words[2:]:
+            line.addWidget(word)
+        line.addStretch()
+        track.setMaximumWidth(340)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self._track.minimumWidth(), self.height())
+
+    def show_stage(self, now: int) -> None:
+        self.now = now
+        for place, word in enumerate(self.words):
+            due = place == now
+            font = sized(self.font(), -1, due)
+            font.setUnderline(due)
+            word.setFont(font)
+            word.setStyleSheet(f"color: {COLOURS['accent' if due else 'muted']};")
+        self.setAccessibleName(f"Stage of the draft: {self.NAMES[now]}")
+        self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        needed = sum(word.sizeHint().width() + 10 for word in self.words)
+        every = needed + self._track.minimumWidth() <= self.width()
+        for place, word in enumerate(self.words):
+            word.setVisible(every or place == self.now)
+
+
 class TurnTrack(QWidget):
     """The order of picks as small marks: gold for the player, purple for the opponent.
 
@@ -486,6 +538,7 @@ class HeroTile(QStyledItemDelegate):
     """A hero in the grid. The model gives the hero and a remark through HERO and REMARK."""
 
     HERO, REMARK = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
+    NOTE = Qt.ItemDataRole.UserRole + 2  # said below the name, without dimming the hero
 
     def __init__(self, pictures: HeroPictures, art: ArtLoader, grid: HeroGrid) -> None:
         super().__init__(grid)
@@ -521,7 +574,8 @@ class HeroTile(QStyledItemDelegate):
         if self._grid.large:
             self._paint_large(painter, box, shape, hero, remark, dim, option.font)
         else:
-            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font)
+            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font,
+                              index.data(self.NOTE))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if chosen:
             for step in (1, 2, 3):
@@ -533,7 +587,7 @@ class HeroTile(QStyledItemDelegate):
         painter.restore()
 
     def _paint_small(self, painter: QPainter, box: QRectF, hero: Hero, remark: str, dim: float,
-                     lift: float, base: QFont) -> None:
+                     lift: float, base: QFont, note: str = "") -> None:
         side = self.face
         face = QRectF(box.center().x() - side / 2, box.top() + pick(6, 3), side, side)
         painter.save()
@@ -550,9 +604,9 @@ class HeroTile(QStyledItemDelegate):
         words.setTop(write(painter, words, hero.name, sized(base, -0.5, True),
                            colour("muted" if remark else "text"), 2,
                            Qt.AlignmentFlag.AlignHCenter))
-        if remark:
-            write(painter, words, remark, sized(base, -1), colour("muted"), 1,
-                  Qt.AlignmentFlag.AlignHCenter)
+        if remark or note:
+            write(painter, words, remark or note, sized(base, -1),
+                  colour("muted" if remark else "opponent"), 1, Qt.AlignmentFlag.AlignHCenter)
 
     def _paint_large(self, painter: QPainter, box: QRectF, shape, hero: Hero, remark: str,
                      dim: float, base: QFont) -> None:

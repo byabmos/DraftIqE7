@@ -363,7 +363,7 @@ def test_hero_missing_from_newer_data_is_still_shown(start):
     window.close()
     fewer = parse_catalog(dataset(hero(1)), approved=frozenset())
     page = start(fewer).draft_page
-    assert page.slots[Kind.PRE_BAN, MINE, 0].name == "Unknown hero (sample:30)"
+    assert page.slots[Kind.PRE_BAN, MINE, 0].name == "Sample Hero 30"  # kept with the draft
 
 
 def test_without_hero_data_the_screen_opens(start):

@@ -80,10 +80,10 @@ def first_steps(profiles: ProfileRepository, drafts: DraftRepository, settings: 
              if styles else
              "On Playstyle, tick how you like to win. You may tick several, or none."),
         Step(LEAGUE, "League", league is not None,
-             "Set. The Draft screen has its own League box for the number of pre-bans."
+             "Set. The League box on Draft shows the same choice."
              if league is not None else
-             "On Statistics, set Your league now, so that figures of your league are used. On "
-             "Draft, the League box sets the number of pre-bans."),
+             "Choose your league in the League box on Draft, or under Statistics as Your league, "
+             "so that figures of your league are used. It is one setting."),
         Step(DRAFT, "First draft", bool(stored),
              "You have entered a draft. Suggestions appear beside the hero list."
              if stored else

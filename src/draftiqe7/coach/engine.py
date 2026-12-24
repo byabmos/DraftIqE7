@@ -6,7 +6,7 @@ from dataclasses import replace
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import Library, Observations
-from draftiqe7.coach.model import Advice, Gap, Go, Note, Situation, Suggestion
+from draftiqe7.coach.model import EVIDENCE, Advice, Gap, Go, Note, Situation, Suggestion
 from draftiqe7.coach.picks import PickJudge
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
@@ -98,9 +98,14 @@ class Coach:
             self._proposals(table, target), self._notes(table, seen, target))
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
-        """Why a hero does or does not suit now, and what keeps it from being suggested."""
+        """Why a hero does or does not suit the player's pick or ban, and what keeps it from
+        being suggested."""
         table = Table(situation, self._known)
-        judge = PickJudge(table, self.library, self._observations(situation.group), self.roles)
+        seen = self._observations(situation.group)
+        target = situation.target or next_target(situation.draft)
+        if target is not None and target.kind is not Kind.PICK:
+            return self._about_ban(table, seen, target.kind, hero)
+        judge = PickJudge(table, self.library, seen, self.roles)
         judged = judge.completed(judge.judge(hero))
         entry = situation.roster.get(hero)
         if entry is None:
@@ -111,7 +116,21 @@ class Coach:
             return judged, "You have not marked it ready."
         if not table.free(MINE, hero):
             return judged, "It can no longer be picked."
-        return judged, "" if judged.supported else "Nothing on record speaks for it here."
+        best = self._picks(table, seen, not table.my_turn()) if judged.supported else ()
+        return judged, _passed_over(judged, best)
+
+    def _about_ban(self, table: Table, seen: Observations, kind: Kind, hero: str
+                   ) -> tuple[Suggestion, str]:
+        bans = BanJudge(table, self.library, seen)
+        final = kind is Kind.FINAL_BAN
+        judged = bans.final_ban(hero, MINE) if final else bans.pre_ban(hero)
+        if not table.draft.legal(kind, MINE, [hero]):
+            return judged, "It cannot be banned now."
+        best = ()
+        if judged.supported or final:
+            found = bans.final_bans(MINE) if final else bans.pre_bans(sorted(self._known))
+            best = self._best(found, seen, compare=final)
+        return judged, _passed_over(judged, best)
 
     # Suggestions
 
@@ -166,6 +185,8 @@ class Coach:
 
     def _nothing(self, table: Table, seen: Observations, target: Target) -> Note:
         """Why there is no suggestion, starting with what the player can change."""
+        if not self._known:
+            return Note("No hero data is installed yet, so nobody can be suggested.", Go.DATA)
         if not table.pool and target.kind is not Kind.FINAL_BAN:
             return Note("None of your heroes is marked Ready, so nobody can be suggested. Set your "
                         "heroes in Roster.", Go.ROSTER)
@@ -278,6 +299,18 @@ def _statistics_note(seen: Observations) -> Note:
     else:
         text += f" {origin.battles:,} matches."
     return Note(text, Go.STATISTICS if age.age is Age.OVERDUE else None)
+
+
+def _passed_over(judged: Suggestion, best: tuple[Suggestion, ...]) -> str:
+    """What to say about a hero who was judged: nothing if it is among those suggested."""
+    if any(suggestion.hero == judged.hero for suggestion in best):
+        return ""
+    if judged.supported and best:
+        return (f"Others come first: it adds up to {judged.total}, the last one suggested to "
+                f"{best[-1].total}.")
+    if any(reason.points > 0 and reason.basis in EVIDENCE for reason in judged.reasons):
+        return "What speaks against it weighs at least as much as what speaks for it."
+    return "Nothing on record speaks for it here."
 
 
 def _others_like(chosen: Suggestion, ranked: list[Suggestion]) -> tuple[str, ...]:

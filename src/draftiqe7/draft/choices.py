@@ -29,6 +29,7 @@ class Choice:
     hero: Hero
     remark: str = ""  # why it comes later in the list, or is left out of it
     fit: int = 0  # how well the typed name fits: 0 is best
+    note: str = ""  # something worth knowing that holds nothing against the hero
 
 
 def next_target(draft: Draft) -> Target | None:
@@ -72,14 +73,15 @@ def _without_data(draft: Draft, target: Target, index: HeroIndex) -> list[Hero]:
             for hero_id in draft.picks(target.side.other) if hero_id not in index.ids]
 
 
-def left_out(draft: Draft, target: Target | None, index: HeroIndex, text: str) -> list[Choice]:
+def left_out(draft: Draft, target: Target | None, index: HeroIndex, text: str,
+             nicknames: Mapping[str, str] | None = None) -> list[Choice]:
     """Heroes whose name fits but who cannot go here at all, each with the reason."""
     if target is None:
         return []
     turn = draft.turn()
     banning = target.kind is Kind.FINAL_BAN and (turn is None or turn.kind is Kind.FINAL_BAN)
     found = []
-    for fit, hero in index.best_first(text, _without_data(draft, target, index)):
+    for fit, hero in index.best_first(text, _without_data(draft, target, index), nicknames):
         reasons = [p.message for p in _problems(draft, target, hero.id)
                    if p.severity is Severity.BLOCKED]
         if reasons and banning and hero.id in draft.pre_banned():
@@ -111,12 +113,13 @@ def choices(
     text: str,
     roster: Mapping[str, RosterEntry],
     include_built: bool = False,
+    nicknames: Mapping[str, str] | None = None,
 ) -> list[Choice]:
     """Heroes for this place, best fit first. Those that make no sense are left out."""
     if target is None:
         return []
     found = []
-    for fit, hero in index.best_first(text, _without_data(draft, target, index)):
+    for fit, hero in index.best_first(text, _without_data(draft, target, index), nicknames):
         remark = ""
         problems = _problems(draft, target, hero.id)
         if any(problem.severity is Severity.BLOCKED for problem in problems):

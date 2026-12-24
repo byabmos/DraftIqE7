@@ -137,7 +137,8 @@ class PickJudge:
             worst = min(lost, key=lambda pair: (beyond_chance(pair), pair.other))
             limits.append(replace(self.seen.reason(
                 worst, f"The opponent can still pick {self.name(worst.other)}. Against that "
-                "hero it"), points=0, effect=0.0))
+                "hero it"), points=0, effect=0.0,
+                brief=f"{self.name(worst.other)} still open: {worst.win.value:.0%} won"))
         return replace(judged, risks=tuple(limits) or (Reason(
             Basis.FACT, "No weakness is on record. That does not mean there is none.",
             brief="None is on record"),))
@@ -331,7 +332,8 @@ class PickJudge:
             f"heroes it was counted against, it did clearly better against {better} and clearly "
             f"worse against {worse}.", size if share > 0 else -size,
             sample=min(pair.win.sample for pair in pairs), day=pairs[0].win.date,
-            source=seen.players, effect=sum(effects) / len(pairs))
+            source=seen.players, effect=sum(effects) / len(pairs),
+            brief=f"Better against {better} of the {len(pairs)} most met")
 
     # Everything else: it only decides between heroes with evidence
 

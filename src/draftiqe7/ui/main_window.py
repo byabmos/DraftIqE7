@@ -51,6 +51,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import reveal
+from draftiqe7.ui.nickname_dialog import NicknameSection
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.profile_stats import ProfileStatsPage
@@ -259,6 +260,8 @@ class MainWindow(QMainWindow):
             self.settings_page.add_section("Display", display)
             self.updates_section = UpdatesSection(self.updates)
             self.settings_page.add_section("Updates", self.updates_section)
+            self.settings_page.add_section(
+                "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()))
             self.care = Care(self)
 
     def add_page(self, name: str, build: Callable[[], QWidget],
@@ -300,6 +303,7 @@ class MainWindow(QMainWindow):
             book=self.book, stats=self.stats_book, settings=self.settings)
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
+        page.league_chosen.connect(self._show_league)
         self.draft_page = page
         return page
 
@@ -310,6 +314,12 @@ class MainWindow(QMainWindow):
         page.rank_changed.connect(lambda _: self.draft_page.advice_changed())
         self.stats_page = page
         return page
+
+    def _show_league(self) -> None:
+        """Chosen on the draft screen: Statistics shows the same."""
+        if self.stats_book is not None and self._shown_profile is not None:
+            self.stats_page.show_profile(
+                self._shown_profile, self.stats_page.load(self._shown_profile))
 
     def _open_book(self) -> None:
         """The counters and synergies, checked against the hero data in use. A file the
@@ -343,6 +353,10 @@ class MainWindow(QMainWindow):
 
     def _go(self, where: Go) -> None:
         """From a remark in the advice to the place where something can be done about it."""
+        if where is Go.DATA:
+            if self.updates is not None:
+                self.show_updates()
+            return
         self.tabs.setCurrentWidget({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
                                     Go.STATISTICS: self.stats_page}[where])
         if where is Go.REVIEW:

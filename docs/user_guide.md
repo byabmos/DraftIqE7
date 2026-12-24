@@ -88,7 +88,12 @@ Esc closes it. Facts that are missing are marked unknown.
 ### Draft
 
 Choose who picks first. Then type part of a hero's name and press Enter. The app knows whose turn
-it is.
+it is. Initials work too (`bbk` for Blood Blade Karin), and `ml` asks for the Light and Dark
+versions (`ml ken`). Give a hero a name of your own with the button that appears when nothing is
+found, or under Settings, Nicknames.
+
+On the opponent's turn the list begins with the heroes met often in your league, marked "Often
+picked" or "Often pre-banned". That says how often they are met, not how strong they are.
 
 | To | Do |
 |---|---|
@@ -98,11 +103,16 @@ it is.
 | Enter a hero who is not in the list | Type the whole name, then **Enter as typed**, or Ctrl+Enter |
 | Leave out pre-bans | **Go to the picks** |
 | Explain a suggestion | Ctrl+1 to Ctrl+5 |
+| Enter a suggestion | Alt+1 to Alt+5 |
+| Ask why (not) the marked hero | Ctrl+0, or right-click it |
 | Close the words, or leave a change | Esc |
 
 A step against a confirmed rule is refused, with the reason. Every step is saved at once.
 
-The **League** box on this screen sets how many pre-bans there are.
+The **League** box on this screen and **Your league** under Statistics are one setting.
+
+While nothing is reviewed in the Library, no hero is suggested. One button then uses the counted
+matches of the top players instead, if you want that.
 
 The advice panel shows five suggestions with reasons and weaknesses, what the opponent threatens,
 and what your team lacks. Heroes that are not Ready are never suggested. **Helpful** and **Not
@@ -186,7 +196,7 @@ go back to the version before, or switch automatic updates off. Draft rules, cou
 synergies come with the app and change only after the owner's review.
 
 **Data pack.** To bring hero data to another PC of your household, see
-[hero import](hero_import.md). On that PC press **Import hero data**.
+[hero import](hero_import.md). On that PC press **Import a data pack**.
 
 ## 7. Backup and restore
 

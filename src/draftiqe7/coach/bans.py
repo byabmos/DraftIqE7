@@ -148,7 +148,7 @@ class BanJudge:
         return Reason(
             Basis.MET, f"{often} met: {'picked or pre-banned' if found.preban else 'picked'} in "
             f"{share(replace(found.pick, value=min(1.0, wanted)))}matches of "
-            f"{self.seen.players.lower()}.", points if counted else 0,
+            f"{self.seen.players.lower()}.", points if counted else 0, brief=f"{often} met",
             sample=found.pick.sample, day=found.pick.date, source=self.seen.players)
 
     def _answers(self, hero: str, pool: set[str], met: list[PairStats]) -> Reason | None:

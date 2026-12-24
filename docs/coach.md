@@ -201,6 +201,8 @@ From 2,900 by 1,500 on, text and cards take a step up. The panel can be folded a
 | Key | Does |
 |---|---|
 | Ctrl+1 to Ctrl+5 | Explain a suggestion; the same again closes it |
+| Alt+1 to Alt+5 | Enter that suggestion |
+| Ctrl+0, or a right click | Why (not) the hero marked in the list |
 | Arrow keys, Enter | With a suggestion explained: the next one, and enter the one explained |
 | Esc | Close the words |
 | Any letter | Back to the hero list |
