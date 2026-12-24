@@ -29,7 +29,7 @@ from draftiqe7.ui.controls import colour, rounded
 from draftiqe7.ui.theme import pick, title_font
 
 MARK, MARK_NOW = "secondary", "opponent"  # the same purple, lighter where one points
-NARROW = 850  # a window narrower than 861
+NARROW = 861  # windows narrower than this
 FACE = 30
 
 
@@ -541,7 +541,7 @@ class KeyFigures(QWidget):
         """Columns, rows and height of a row."""
         small, big = map(QFontMetricsF, self._fonts())
         least = max(120.0, small.horizontalAdvance("Banned after a pick") + 24)
-        if self.width() < NARROW:  # there, fewer beside each other rather than cut words
+        if self.window().width() < NARROW:  # there, fewer beside each other than cut words
             least = max(least, *(24 + max(big.horizontalAdvance(value),
                                           small.horizontalAdvance(note))
                                  for _, value, note in self.items or (("", "", ""),)))

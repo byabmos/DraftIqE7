@@ -236,6 +236,9 @@ class HeroCard(QAbstractButton):
         else:
             icons.draw(painter, "ban", face.adjusted(5, 5, -5, -5), colour("border_strong"))
         font = sized(self.font(), -0.5, bool(self.name))
+        longest = max(self.name.split(), key=len, default="")
+        if QFontMetricsF(font).horizontalAdvance(longest) > words.width():
+            font = sized(self.font(), -1.5, True)  # a little smaller, not cut
         metrics = QFontMetricsF(font)
         text = self.name or "Not entered"
         count = len(lines_of(text, metrics, words.width(), 2))

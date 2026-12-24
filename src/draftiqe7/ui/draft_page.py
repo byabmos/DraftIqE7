@@ -603,7 +603,7 @@ class DraftPage(QWidget):
             team = max(self._panels[Side.MINE].minimumWidth(),
                        min(TEAM_WIDTH[1], round(self.width() * 0.23)))
         words = (team - 28) // 2 - 45  # beside the face, in half of the column
-        stacked = self._narrow or words < 0.7 * name_room(self.font())
+        stacked = self._narrow or words < 0.6 * name_room(self.font())
         for row in self._pre_ban_rows.values():
             row.setDirection(QBoxLayout.Direction.TopToBottom if stacked
                              else QBoxLayout.Direction.LeftToRight)
