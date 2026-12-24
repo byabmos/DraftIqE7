@@ -149,7 +149,7 @@ class _File:
                 raise _Unreadable("with a substat value that is not a plausible number")
             self.new_fields(entry, _STAT_FIELDS, "stats")
             found.append(Substat(self._known(entry.get("type"), STATS, "stat"), value,
-                                 _whole(entry.get("rolls"), MAX_ROLLS),
+                                 self._number(entry, "rolls", MAX_ROLLS, "numbers of rolls"),
                                  entry.get("modified") is True))
         kinds = [substat.stat for substat in found if substat.stat]
         if len(set(kinds)) != len(kinds):
@@ -198,6 +198,13 @@ class _File:
             self._known(main.get("type"), STATS, "stat"), value or None, substats,
             locked if type(locked) is bool else None)
 
+    def _number(self, raw: dict, field: str, most: int, what: str) -> int | None:
+        """A whole number that may be missing, but must make sense if it is there."""
+        value = _whole(raw.get(field), most)
+        if value is None and raw.get(field) is not None:
+            self.remarks.add(Kind.LEFT_OUT, f"{what} that are not from 0 to {most}")
+        return value
+
     # Heroes
 
     def _amount(self, raw: dict, field: str, what: str) -> str | None:
@@ -243,9 +250,12 @@ class _File:
                 and int(level) <= MAX_ARTIFACT_LEVEL):
             self.remarks.add(Kind.LEFT_OUT, "artifact levels that are not from 0 to 30")
             level = None
-        stars = _whole(raw.get("stars"), 6)
+        # The program writes 0 for what it does not know, such as the speed of a hero who
+        # does not wear six pieces.
+        stars = self._number(raw, "stars", 6, "numbers of stars")
+        speed = self._number(raw, "spd", MAX_SPEED, "speeds")
         return AccountHero(
-            place, name, stars or None, _whole(raw.get("spd"), MAX_SPEED) or None,
+            place, name, stars or None, speed or None,
             artifact, None if level is None else int(level),
             self._amount(raw, "imprintNumber", "imprints"),
             self._amount(raw, "eeNumber", "exclusive equipment values"),

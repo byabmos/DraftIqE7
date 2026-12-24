@@ -1,7 +1,14 @@
 """Opening and upgrading the user database."""
 
+import filecmp
+import logging
+import os
 import sqlite3
+import tempfile
+from contextlib import closing
 from pathlib import Path
+
+log = logging.getLogger("draftiqe7")
 
 _FOLDER = Path(__file__).resolve().parent
 # Entry N upgrades a database from version N to N + 1. Never edit a released one.
@@ -45,16 +52,42 @@ def _statements(script: str):
 
 
 def _back_up(path: Path | str, version: int) -> None:
-    """Keep the data as it was before an upgrade, beside the database."""
+    """Keep the data as it was before an upgrade, beside the database.
+
+    A backup that is already there is never replaced, whatever it is. The upgrade is safe
+    without a new one, so a copy that cannot be made is noted and does not stop the start.
+    """
     if str(path) == ":memory:":
         return
-    source = sqlite3.connect(path)
-    target = sqlite3.connect(f"{path}.v{version}.bak")
+    path = Path(path)
+    copy = None
     try:
-        source.backup(target)
+        handle, name = tempfile.mkstemp(".part", f"{path.name}.v{version}.", path.parent)
+        os.close(handle)
+        copy = Path(name)
+        with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(copy)) as target:
+            source.backup(target)
+            if (target.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+                    or target.execute("PRAGMA user_version").fetchone() != (version,)):
+                raise sqlite3.DatabaseError("The copy is not like the original")
+        number = 1
+        while True:
+            name = f"{path.name}.v{version}{'' if number == 1 else f'.{number}'}.bak"
+            kept = path.with_name(name)
+            if not os.path.lexists(kept):
+                os.rename(copy, kept)
+                return
+            if kept.is_file() and filecmp.cmp(copy, kept, shallow=False):
+                return  # an upgrade that failed before left this very copy
+            number += 1
+    except (sqlite3.Error, OSError):
+        log.warning("No copy could be made before the upgrade", exc_info=True)
     finally:
-        target.close()
-        source.close()
+        if copy is not None:
+            try:
+                copy.unlink(missing_ok=True)
+            except OSError:
+                log.warning("An unfinished copy could not be removed")
 
 
 def _migrate(connection: sqlite3.Connection, path: Path | str) -> None:

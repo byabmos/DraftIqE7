@@ -5,7 +5,7 @@ happens to the roster; without them it stays exactly as it is.
 """
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -32,13 +32,20 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.account.model import Account, Choices, ImportRefused, Kind, Speeds
-from draftiqe7.account.preview import HeroLine, Preview, after, gear_words, make_preview
+from draftiqe7.account.preview import Preview, after, gear_words, make_preview
 from draftiqe7.account.reading import READERS, Reader, how_tested, read_account
-from draftiqe7.db.builds import ImportRepository, ImportResult, ImportSummary, UndoPlan
+from draftiqe7.db.builds import (
+    ImportRepository,
+    ImportResult,
+    ImportSummary,
+    StoredImport,
+    UndoPlan,
+)
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.roster import Readiness, RosterEntry
 from draftiqe7.ui.controls import Button, FadeLabel, Notice, WrapRow
+from draftiqe7.ui.gear_view import GearView
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.roster_page import READINESS_LABELS
@@ -51,9 +58,11 @@ HEADERS = ["Hero", "Now", "After the import", "Worn in the file", "Speed in the 
 HERO, NOW, AFTER, GEAR, SPEED = range(len(HEADERS))
 SPEED_LABELS = {
     Speeds.LEAVE: "Take no speeds",
-    Speeds.FILL_GAPS: "Fill in where I have none",
+    Speeds.FILL_GAPS: "Fill in my gaps",
     Speeds.REPLACE: "Replace mine too",
 }
+SPEEDS_FOR_ALL = "This counts for every hero in the file that you own, ticked or not."
+NOT_PROVED = "The file does not prove that you own a hero. Tick only those you do."
 SPEED_WARNING = (
     "The optimizer works these speeds out itself, by default as if level 85 gear were already "
     "reforged. They can differ from what the game shows.")
@@ -165,7 +174,9 @@ class ImportPage(QWidget):
         self.views = QStackedWidget()
         self._start, self._check, self._result = (
             self._start_view(), self._check_view(), self._result_view())
-        for view in (self._start, self._check, self._result):
+        self.gear = GearView()
+        self.gear.closed.connect(lambda: self._show(self._start, self.choose_button))
+        for view in (self._start, self._check, self._result, self.gear):
             self.views.addWidget(view)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*PAGE)
@@ -201,7 +212,15 @@ class ImportPage(QWidget):
         self.undo_button = Button(icon("undo"), "Undo this import…")
         self.undo_button.clicked.connect(self.ask_undo)
         inside.addWidget(self.last)
-        inside.addWidget(self.undo_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.gear_button = Button(icon("search"), "Show the gear")
+        self.gear_button.setToolTip("Look at the gear of one imported hero")
+        self.gear_button.clicked.connect(self.show_gear)
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        actions.addWidget(self.gear_button)
+        actions.addWidget(self.undo_button)
+        actions.addStretch()
+        inside.addLayout(actions)
         return self._centred([title, self.tested, about, place, never, self.problem, row,
                               self.last_panel])
 
@@ -302,18 +321,19 @@ class ImportPage(QWidget):
         self.speeds = QComboBox()
         for speeds, label in SPEED_LABELS.items():
             self.speeds.addItem(label, speeds)
-        self.speeds.setToolTip(f"<p style='width: 320px'>{SPEED_WARNING}</p>")
-        self.speeds.setAccessibleDescription(SPEED_WARNING)
+        self.speeds.setToolTip(f"<p style='width: 320px'>{SPEEDS_FOR_ALL} {SPEED_WARNING}</p>")
+        self.speeds.setAccessibleDescription(f"{SPEEDS_FOR_ALL} {SPEED_WARNING}")
         groups = []
         for box, words, name in (
                 (self.readiness, "Ticked heroes are", "Readiness of the ticked heroes"),
-                (self.speeds, "Speeds", "What to do with the speeds in the file")):
+                (self.speeds, "Speeds, for all heroes in the file",
+                 "Speeds, for all heroes in the file")):
             box.setAccessibleName(name)
             box.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             box.setMinimumContentsLength(12)
             box.currentIndexChanged.connect(self._update)
-            box.setMaximumWidth(300)
+            box.setMaximumWidth(260)
             pair = QWidget()
             inside = QHBoxLayout(pair)
             inside.setContentsMargins(0, 0, 0, 0)
@@ -345,24 +365,20 @@ class ImportPage(QWidget):
             header.setSectionResizeMode(column, mode)
         self.table.itemChanged.connect(self._ticked)
 
-        self.tick_new_button = Button("Tick all new")
-        self.tick_new_button.setToolTip("Tick every hero you do not own in this profile yet")
-        self.tick_new_button.clicked.connect(lambda: self._tick(lambda line: line.is_new))
-        self.untick_button = Button("Untick all")
-        self.untick_button.clicked.connect(lambda: self._tick(lambda _: False))
+        self.tick_button = Button()
+        self.tick_button.clicked.connect(self._tick_all)
         ticks = QHBoxLayout()
-        ticks.setSpacing(8)
-        ticks.addWidget(self.tick_new_button)
-        ticks.addWidget(self.untick_button)
-        ticks.addWidget(_text("A tick on a hero you own replaces your readiness.", "muted"), 1)
+        ticks.setSpacing(10)
+        ticks.addWidget(self.tick_button)
+        ticks.addWidget(_text(NOT_PROVED), 1)
 
         part = QWidget()
         layout = QVBoxLayout(part)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         layout.addWidget(choices)
-        layout.addWidget(self.table, 1)
         layout.addLayout(ticks)
+        layout.addWidget(self.table, 1)
         return part
 
     # The shape of the window
@@ -376,7 +392,7 @@ class ImportPage(QWidget):
         self._side_order.setDirection(across if portrait or wide else down)
         # With large text the columns keep room for whole words; the list scrolls sideways.
         width = self.fontMetrics().horizontalAdvance
-        self.side.setMinimumWidth(min(360, width("Heroes with an artifact: Not tested") + 70))
+        self.side.setMinimumWidth(min(300, width("Heroes with an artifact: 2026-12-24") + 70))
         self.table.horizontalHeader().setMinimumSectionSize(max(96, width("In progress, speed")))
         self._order.setStretch(0, 5 if portrait else 4 if wide else 2)
         self._order.setStretch(1, 9 if portrait else 5)
@@ -505,10 +521,11 @@ class ImportPage(QWidget):
             ticks = self._ticks()
             was_new = {line.hero_id: line.is_new for line in self._preview.lines}
         self._preview = make_preview(self._found.account, self._catalog, rosters[0])
-        # A tick is kept while it means the same. A hero entered by hand meanwhile loses it.
+        # Nothing is ticked for the player. A tick is kept while it still means the same: a hero
+        # entered by hand meanwhile loses it.
         self._fill_table({
-            line.hero_id: ticks[line.hero_id] if was_new.get(line.hero_id) is line.is_new
-            else line.is_new for line in self._preview.lines})
+            line.hero_id: was_new.get(line.hero_id) is line.is_new and ticks[line.hero_id]
+            for line in self._preview.lines})
         self._fill_facts()
         self._fill_notes()
         return True
@@ -539,11 +556,18 @@ class ImportPage(QWidget):
         return {line.hero_id: self.table.item(row, HERO).checkState() == Qt.CheckState.Checked
                 for row, line in enumerate(self._preview.lines)}
 
-    def _tick(self, wanted: Callable[[HeroLine], bool]) -> None:
+    def _all_new_ticked(self) -> bool:
+        """Also true if nothing is new: then all that is left to do is to untick."""
+        ticks = self._ticks()
+        return all(ticks[line.hero_id] for line in self._preview.new)
+
+    def _tick_all(self) -> None:
+        """Tick every new hero, or none. Heroes already owned are ticked one by one only."""
+        wanted = not self._all_new_ticked()
         self.table.blockSignals(True)
         for row, line in enumerate(self._preview.lines):
             self.table.item(row, HERO).setCheckState(
-                Qt.CheckState.Checked if wanted(line) else Qt.CheckState.Unchecked)
+                Qt.CheckState.Checked if wanted and line.is_new else Qt.CheckState.Unchecked)
         self.table.blockSignals(False)
         self._update()
 
@@ -583,6 +607,9 @@ class ImportPage(QWidget):
                          f"{line.name}, {state}. Now: {_entry_words(line.entry)}. "
                          f"After the import: {words}")
         self.table.blockSignals(False)
+        done = self._all_new_ticked()
+        self.tick_button.setText("Untick all" if done else "Tick all new heroes")
+        self.tick_button.setEnabled(not done or any(self._ticks().values()))
         account = self._preview.account
         usable = bool(self._preview.lines) or not account.heroes
         parts = [f"adds {_some(added, 'hero', 'heroes')}"]
@@ -592,7 +619,9 @@ class ImportPage(QWidget):
             parts.append(f"sets the speed of {_some(speeds, 'hero', 'heroes')} you own")
         parts.append(f"stores {_some(len(account.gear), 'piece', 'pieces')} of gear")
         self.sentence.setText(
-            f"Import {', '.join(parts[:-1])} and {parts[-1]}. You can undo it." if usable else
+            f"Import {', '.join(parts[:-1])} and {parts[-1]}. "
+            + ("No new hero is ticked." if self._preview.new and not choices.add
+               else "You can undo it.") if usable else
             "None of these heroes is in the hero data, so there is nothing to import.")
         self.import_button.setEnabled(usable)
 
@@ -601,12 +630,11 @@ class ImportPage(QWidget):
         worn = sum(piece.worn_by is not None for piece in account.gear)
         tested = self._found.reader.tested_versions
         facts = [
-            ("Format", "Fully tested" if tested else "Not tested yet"),
             ("Saved", self._saved_words()),
             ("Heroes", len(account.heroes)),
             ("New for this profile", len(preview.new)),
             ("Already yours", len(preview.owned)),
-            ("Not recognised", len(account.heroes) - len(preview.hero_ids())),
+            ("Unknown heroes", len(account.heroes) - len(preview.hero_ids())),
             ("Pieces of gear", len(account.gear)),
             ("Worn", worn), ("Not worn", len(account.gear) - worn),
             ("Locked in the optimizer", sum(piece.locked is True for piece in account.gear)),
@@ -614,7 +642,10 @@ class ImportPage(QWidget):
             ("Saved builds", sum(len(hero.saved_builds) for hero in account.heroes)),
         ]
         _empty(self._facts)
-        for row, (name, value) in enumerate(facts):
+        self._facts.addWidget(_text(
+            f"Tested with version {', '.join(tested)}; this file does not name its version."
+            if tested else "Not tested yet with a real, current file."), 0, 0, 1, 2)
+        for row, (name, value) in enumerate(facts, 1):
             number = QLabel(str(value))
             number.setTextFormat(Qt.TextFormat.PlainText)
             self._facts.addWidget(_text(name, "muted"), row, 0)
@@ -655,9 +686,10 @@ class ImportPage(QWidget):
             words = ("is dated in the future" if age < 0 else f"was saved {age} days ago")
             result.insert(0, ("Is this file still right?", [
                 f"It {words}. If your account has changed since, load it in the optimizer again."]))
-        result.append(("Speeds", [SPEED_WARNING]))
-        result.append(("Owned?", ["The file lists heroes entered in the optimizer. Untick any you "
-                                  "do not own."]))
+        result.append(("Ticks", [
+            "The file lists the heroes entered in the optimizer, which need not be yours.",
+            "A tick on a hero you already own replaces your readiness."]))
+        result.append(("Speeds", [f"{SPEEDS_FOR_ALL} {SPEED_WARNING}"]))
         return result
 
     def _fill_notes(self) -> None:
@@ -704,6 +736,12 @@ class ImportPage(QWidget):
         self._show(self._result, self.done_button)
         self.kept.emit("Import stored")
         self.changed.emit()
+
+    def show_gear(self) -> None:
+        found: list[StoredImport | None] = []
+        if save(self, lambda: found.append(self._imports.latest(self._profile_id))) and found[0]:
+            self.gear.fill(found[0].account)
+            self._show(self.gear, self.gear.heroes)
 
     def ask_undo(self) -> None:
         plans: list[UndoPlan | None] = []

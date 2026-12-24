@@ -275,3 +275,48 @@ database.open_database({str(path)!r})
         after = without_feedback(contents(again))
         assert {name: after[name] for name in before} == before
         assert again.execute("PRAGMA user_version").fetchone() == (4,)
+
+
+@pytest.mark.parametrize("kind", ["garbage", "folder", "good copy"])
+def test_a_backup_that_is_already_there_is_kept_and_stops_nothing(tmp_path, kind):
+    path, first = tmp_path / "user.db", tmp_path / "user.db.v3.bak"
+    before, _ = make_format_3(path)
+    if kind == "folder":
+        first.mkdir()
+    elif kind == "garbage":
+        first.write_bytes(b"not a database")
+    else:
+        with closing(sqlite3.connect(first)) as other:
+            other.execute("CREATE TABLE precious (id INTEGER)")
+    old = None if kind == "folder" else first.read_bytes()
+    open_database(path).close()
+    assert first.is_dir() if old is None else first.read_bytes() == old
+    with closing(sqlite3.connect(tmp_path / "user.db.v3.2.bak")) as copy:
+        assert contents(copy) == before
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_repeated_failures_leave_one_backup(tmp_path, monkeypatch):
+    path, broken = tmp_path / "user.db", tmp_path / "broken.sql"
+    make_format_3(path)
+    broken.write_text("THIS IS NOT SQL;")
+    monkeypatch.setattr(database, "MIGRATIONS", (*database.MIGRATIONS[:3], broken))
+    for _ in range(3):
+        with pytest.raises(sqlite3.Error):
+            open_database(path)
+    assert [found.name for found in tmp_path.glob("user.db.*")] == ["user.db.v3.bak"]
+
+
+@pytest.mark.parametrize("step", ["mkstemp", "rename"])
+def test_a_backup_that_cannot_be_made_does_not_stop_the_start(tmp_path, monkeypatch, step):
+    path = tmp_path / "user.db"
+    before, _ = make_format_3(path)
+
+    def refused(*_args):
+        raise PermissionError("planned")
+
+    monkeypatch.setattr(database.tempfile if step == "mkstemp" else database.os, step, refused)
+    with closing(open_database(path)) as new:
+        after = contents(new)
+        assert {name: after[name] for name in before} == before
+    assert not list(tmp_path.glob("user.db.*"))
