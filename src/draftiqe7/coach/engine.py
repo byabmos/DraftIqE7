@@ -13,13 +13,15 @@ from draftiqe7.coach.roles import RoleReader
 from draftiqe7.coach.shape import SEEN, Roles, missing, weaknesses
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.choices import Target, next_target
-from draftiqe7.draft.state import Kind, Side
+from draftiqe7.draft.state import Action, Kind, Side
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.models.rta_stats import TOP
 from draftiqe7.roster import RosterEntry, is_eligible
 from draftiqe7.stats.book import Age, StatsBook
 
 SUGGESTIONS = 5
+THIN = 2  # a final ban with a smaller lead is called thin
 NOT_CONSIDERED = ("Not considered: Warfare Rules, Support Heroes and heroes banned for the season. "
                   "The app does not know them.")
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -66,14 +68,15 @@ class Coach:
             title = "Correcting an earlier step"
         else:
             mine = target.side is MINE
+            blocked = target.kind is Kind.PICK and mine and not table.my_turn()
             if target.kind is Kind.PRE_BAN:
                 title = "Whom to pre-ban" if mine else "What they may pre-ban"
                 likely = bans.likely_pre_bans()
                 if mine:
                     suggestions = self._best(bans.pre_bans(sorted(self._known)), seen)
             elif target.kind is Kind.PICK:
-                ahead = not mine and table.places[MINE] > 0
-                title = ("Whom to pick" if mine else "Ahead: your next pick" if ahead
+                ahead = (blocked or not mine) and table.places[MINE] > 0
+                title = ("Ahead: your next pick" if ahead else "Whom to pick" if mine
                          else "Their last pick")
                 if mine or ahead:
                     suggestions = self._picks(table, seen, ahead)
@@ -81,12 +84,14 @@ class Coach:
             else:
                 title = "Whom to ban" if mine else "Whom they may ban"
                 if mine:
-                    suggestions = self._best(bans.final_bans(MINE), seen)
+                    # A ban has to be made, so all who may be banned are compared.
+                    suggestions = self._best(bans.final_bans(MINE), seen, compare=True)
                 likely = bans.likely_final_bans()
             if not suggestions and (mine or ahead):
                 nothing = self._nothing(table, seen, target)
         return Advice(
-            target, title, ahead, suggestions, nothing, likely, enemies.threats(),
+            target, title, ahead, suggestions, nothing,
+            self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, self.roles, self.library, seen, seen.popular(SEEN), self._names),
             review(enemies, bans) if target is None else (),
@@ -119,23 +124,60 @@ class Coach:
         return tuple(map(judge.completed, best))
 
     def _best(self, judged: Iterable[Suggestion], seen: Observations,
-              roster: Mapping[str, RosterEntry] | None = None) -> tuple[Suggestion, ...]:
-        """The best with evidence. Readiness and popularity only decide between equals."""
+              roster: Mapping[str, RosterEntry] | None = None, compare: bool = False
+              ) -> tuple[Suggestion, ...]:
+        """The best with evidence. Readiness only decides between equals, and only when that
+        is equal too, how often a hero is picked.
+
+        To compare means to rank all of them, as long as anything at all is known.
+        """
         def place(s: Suggestion) -> tuple:
             built_only = roster is not None and not is_eligible(roster[s.hero])
             return (tuple(-part for part in s.order), built_only, -seen.popularity(s.hero),
                     self._names.get(s.hero, ""), s.hero)
 
-        found = sorted((s for s in judged if s.supported), key=place)
+        judged = list(judged)
+        some = compare and any(s.contributions for s in judged)
+        found = sorted((s for s in judged if some or s.supported), key=place)
         return tuple(replace(s, alternatives=_others_like(s, found)) for s in found[:SUGGESTIONS])
+
+    @staticmethod
+    def _caution(table: Table, target: Target | None, suggestions: tuple[Suggestion, ...]
+                 ) -> Note | None:
+        if target is None or target.place is not None:
+            return None
+        if target.kind is Kind.PICK and target.side is MINE and not table.my_turn() and (
+                table.places[MINE]):
+            return Note("It is not your turn. These are for your next pick, if still free.")
+        if target.kind is not Kind.FINAL_BAN or not suggestions:
+            return None
+        first = suggestions[0]
+        lead = first.total - suggestions[1].total if suggestions[1:] else THIN
+        if not first.contributions:
+            return Note("Nothing is on record about the first of these bans. It comes first only "
+                        "because your team is known to stand well against the others.")
+        if not first.supported:
+            return Note("Nothing speaks clearly for any of these bans. The first is only the least "
+                        "bad of them on record.")
+        if lead < THIN:
+            return Note(f"The evidence is thin: the first is only {lead} "
+                        f"{'point' if lead == 1 else 'points'} ahead of the next.")
+        return None
 
     def _nothing(self, table: Table, seen: Observations, target: Target) -> Note:
         """Why there is no suggestion, starting with what the player can change."""
         if not table.pool and target.kind is not Kind.FINAL_BAN:
             return Note("None of your heroes is marked Ready, so nobody can be suggested. Set your "
                         "heroes in Roster.", Go.ROSTER)
+        if target.kind is not Kind.PICK and (closed := self._closed(table, target)):
+            return Note(closed)
         if target.kind is Kind.PICK and not any(table.free(MINE, hero) for hero in table.pool):
             return Note("None of your ready heroes is still free.", Go.ROSTER)
+        if not self.library.size and not seen.pairings and self._top_players_wait(seen):
+            return Note("No counter or synergy is reviewed yet, so there is no evidence for a "
+                        "suggestion. The top players' counted matches are on this PC but not used, "
+                        "because they are not your league. You can switch them on under Basis.",
+                        Go.TOP_PLAYERS)
         if not self.library.size and not seen.pairings:
             return Note("No counter or synergy is reviewed yet, and no counted pairings are in "
                         "use. Without evidence nothing is suggested, and nothing is made up. "
@@ -143,6 +185,18 @@ class Coach:
         return Note("Nothing that was reviewed or clearly observed speaks for a hero here. No "
                     "suggestion is better than a guess.",
                     None if self.library.size else Go.REVIEW)
+
+    def _closed(self, table: Table, target: Target) -> str:
+        """Why no ban at all can be made here now, for example a place clicked too early."""
+        heroes = (table.picks[THEIRS] if target.kind is Kind.FINAL_BAN else sorted(self._known))
+        if table.draft.legal(target.kind, MINE, heroes):
+            return ""
+        problems = table.draft.check(Action(target.kind, MINE, heroes[0] if heroes else "any"))
+        return problems[0].message if problems else ""
+
+    def _top_players_wait(self, seen: Observations) -> bool:
+        """Whether usable statistics of the top players are here and not in use."""
+        return seen.group != TOP and self._observations(TOP).pairings
 
     # What goes with them
 
@@ -195,6 +249,15 @@ class Coach:
         return (turn is not None and target == next_target(table.draft)
                 and turn.kind is Kind.PICK and turn.side is MINE and turn.left == 2
                 and place not in protected and place + 1 in protected)
+
+
+def _rests(enemies: Enemies) -> Note | None:
+    found = enemies.rests_on()
+    if found is None:
+        return None
+    hero, needing, every = found
+    return Note(f"Your line-up rests on {enemies.name(hero)}: {needing} of its {every} answers and "
+                "combinations on record need this hero, whom the opponent may ban at the end.")
 
 
 def _statistics_note(seen: Observations) -> Note:

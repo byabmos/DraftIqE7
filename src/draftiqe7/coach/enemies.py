@@ -1,9 +1,10 @@
 """The opponent's team: what it threatens, and what may come next."""
 
-from draftiqe7.coach.evidence import Library, Observations, capped, listed, reviewed, weight
+from draftiqe7.coach.evidence import STEPS, Library, Observations, capped, listed, reviewed, weight
 from draftiqe7.coach.model import Answer, Likely, Reason, Threat
 from draftiqe7.coach.shape import Roles
 from draftiqe7.coach.table import Table
+from draftiqe7.draft.state import Kind as DraftKind
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.book import Item
 from draftiqe7.knowledge.entries import Kind
@@ -39,8 +40,9 @@ class Enemies:
             elif entry.kind is not Kind.COUNTER and set(others) <= set(self.theirs):
                 against.append(reviewed(
                     item, f"Works with {listed(map(name, others))} of its team.", 1, others))
-        clear = [self.seen.reason(pair, f"Against your {name(mine)} it", 1)
-                 for mine in self.mine if (pair := self.seen.matchup(hero, mine)) and pair.gap > 0]
+        clear = [self.seen.reason(pair, f"Against your {name(mine)} it")
+                 for mine in self.mine if (pair := self.seen.matchup(hero, mine))
+                 and self.seen.effect(pair) > 0]
         against += capped(clear)
         answers, away = self._answers(hero)
         watch = tuple(f"{finding.role.value.capitalize()}: {finding.why}"
@@ -60,6 +62,38 @@ class Enemies:
             else:
                 away += 1
         return tuple(sorted(found, key=lambda answer: not answer.picked)), away
+
+    def rests_on(self) -> tuple[str, int, int] | None:
+        """The one hero most of the team's answers and combinations need, if there is one
+        whom the opponent can still ban: the hero, how many need it, and how many there are."""
+        draft, mine = self.table.draft, set(self.mine)
+        if draft.chosen(DraftKind.FINAL_BAN, THEIRS):
+            return None
+        needed: list[set[str]] = []  # for each thing the team can do, who could do it
+        for enemy in self.theirs:
+            able = {one for item in self.library.against.get(enemy, ())
+                    if weight(item) > 1 and mine.issuperset(item.entry.heroes)
+                    for one in item.entry.heroes}
+            able |= {one for one in self.mine if (pair := self.seen.matchup(one, enemy))
+                     and self.seen.effect(pair) >= STEPS[1][0]}
+            if able:
+                needed.append(able)
+        combinations = {item.id: item for one in self.mine
+                        for item in self.library.does.get(one, ())
+                        if item.entry.kind is not Kind.COUNTER
+                        and mine.issuperset(item.entry.heroes)}
+        safe = draft.protected(MINE)
+        found = []
+        for hero in self.mine:
+            alone = sum(able == {hero} for able in needed) + sum(
+                hero in item.entry.heroes for item in combinations.values())
+            if hero not in safe and alone >= 2:
+                found.append((alone, hero))
+        every = len(needed) + len(combinations)
+        if not found or 3 * max(found)[0] < 2 * every:
+            return None
+        most, hero = max(found)
+        return hero, most, every
 
     def replies(self, most: int = 5) -> tuple[Likely, ...]:
         """Heroes with a reason to be the opponent's next pick, and still free for them.
@@ -100,13 +134,13 @@ class Enemies:
         for mine in self.mine:
             for pair in self.seen.matchups(mine):
                 turned = self.seen.matchup(pair.other, mine) if pair.gap < 0 else None
-                if turned and turned.gap > 0:
+                if turned and self.seen.effect(turned) > 0:
                     found.setdefault(pair.other, []).append(self.seen.reason(
-                        turned, f"Against your {self.name(mine)} it", 1))
+                        turned, f"Against your {self.name(mine)} it"))
         for ally in self.theirs:
             for pair in self.seen.partners(ally):
                 turned = self.seen.pair(pair.other, ally)
-                if turned and turned.gap > 0:
+                if turned and self.seen.effect(turned) > 0:
                     found.setdefault(pair.other, []).append(self.seen.reason(
-                        turned, f"With {self.name(ally)} the team", 1))
+                        turned, f"With {self.name(ally)} the team"))
         return found
