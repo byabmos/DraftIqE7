@@ -4,14 +4,24 @@ A fact is a value for one field of one hero, in the shape the hero file uses.
 Adapters never see each other; merge.py decides between them.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from draftiqe7.ingest.awakening import TABLE, VALUES
 from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing
+from draftiqe7.ingest.notices import (
+    Notice,
+    NoticeError,
+    Row,
+    Section,
+    mirror_notice,
+    steam_notice,
+)
+from draftiqe7.ingest.sources import E7BARON, STEAMNEWS
 
 _GITHUB = "https://raw.githubusercontent.com"
 _OFFICIAL = "https://static-pubcomm.onstove.com/gameRecord/epic7"
@@ -47,6 +57,8 @@ class SourceData:
     texts: list[str] = field(default_factory=list)  # current skill texts, no hero named
     witnesses: dict[str, dict[int, str]] = field(default_factory=dict)  # skill texts by hero
     unmatched: list[str] = field(default_factory=list)  # names no official hero has
+    notices: list[Notice] = field(default_factory=list)  # balance changes, read from it
+    unread: list[str] = field(default_factory=list)  # notices that could not be used
 
 
 def key(name: str) -> str:
@@ -204,13 +216,9 @@ def e7meta(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
     balance = fetch.json(f"{base}/feed.json").get("balance") or {}
     for change in balance.get("changes", []):
         hero = data.heroes.get(ALIASES.get(change.get("code"), change.get("code")))
-        if hero is None:
-            continue
-        hero["changes"] = [balance["date"]]
-        if balance["date"] > raw["fetchedAt"]:  # the texts above are older than this patch
-            hero["note"] = f"Changed on {balance['date']}, after these texts were collected. " + \
-                " ".join(f"{clean(part['skill'])} is now: {_edited(part['after'])}"
-                         for part in change.get("details", []) if clean(part.get("after") or ""))
+        if hero is not None:
+            hero["changes"] = [balance["date"]]
+    _feed_notice(data, balance)
     for code, item in raw["exclusive"].items():
         stat = item.get("stat")
         data.equipment[ALIASES.get(code, code)] = {
@@ -232,6 +240,90 @@ def _edited(text: str) -> str:
     """The publisher marks corrections to its own notes; the mark is not game text."""
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
     return clean(text.replace("(Edited)", "")) or ""
+
+
+def _feed_notice(data: SourceData, balance: dict) -> None:
+    """e7meta's copy of the publisher's latest notice, read like any other notice.
+
+    It is applied by comparing texts, not by the day e7meta last added a hero, which
+    says nothing about how old the other texts are.
+    """
+    if not balance.get("changes"):
+        return
+    try:
+        sections = []
+        for change in balance["changes"]:
+            rows = []
+            for part in change.get("details") or ():
+                tags = part.get("tags") or {}
+                extras = tuple(zip(tags.get("before") or (), tags.get("after") or ()))
+                skill = clean(part["skill"]) or ""
+                rows.append(Row(skill, skill, _edited(part.get("before") or ""),
+                                _edited(part.get("after") or ""), extras))
+            if rows:
+                sections.append(Section(clean(change["name"]) or "", tuple(rows)))
+        if sections:
+            day = date.fromisoformat(balance["date"])
+            data.notices.append(Notice(day, "e7meta", tuple(sections)))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        data.unread.append("The latest notice as e7meta holds it has another form")
+
+
+ONCE_A_DAY = timedelta(hours=20)  # Steam is not asked again sooner than this
+PAUSE = 5  # seconds between two pages of the mirror
+# The publisher's notices from before Steam's news, on the mirror: page and day of the patch.
+# Each PC reads each page once. A later patch comes from Steam.
+MIRRORED = (
+    ("11303260", date(2025, 11, 20)), ("11721109", date(2026, 1, 8)),
+    ("12378124", date(2026, 3, 12)), ("13253669", date(2026, 5, 7)),
+    ("13984282", date(2026, 7, 16)), ("14524321", date(2026, 9, 17)),
+)
+
+
+def steamnews(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
+    """The publisher's own posts, from Steam's public news service."""
+    data = SourceData(dict(STEAMNEWS))
+    url = data.source["url"]
+    age = fetch.age(url)
+    recent = age is not None and abs(age) < ONCE_A_DAY  # a copy just written too
+    try:
+        answer = json.loads(fetch.get(url, reuse=recent).decode("utf-8-sig"))
+        posts = [post for post in answer["appnews"]["newsitems"]
+                 if post["feedname"] == "steam_community_announcements"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise FetchError("Steam's news has another form") from error
+    for post in posts:
+        try:
+            posted = datetime.fromtimestamp(post["date"], UTC).date()
+            notice = steam_notice(post["title"], posted, post["contents"])
+        except (NoticeError, KeyError, TypeError, ValueError, OverflowError) as error:
+            data.unread.append(f"{post.get('title')}: {error}")
+            continue
+        if notice:
+            data.notices.append(notice)
+    return data
+
+
+def e7baron(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
+    """The older notices, from a mirror of them. A server that refuses is left alone."""
+    data = SourceData(dict(E7BARON))
+    for page, day in MIRRORED:
+        url = f"{data.source['url']}{page}"
+        fetch.pause(url, PAUSE)
+        try:
+            data.notices.append(mirror_notice(
+                fetch.get(url, reuse=True).decode("utf-8"), day))
+        except (NoticeError, UnicodeError) as error:
+            fetch.drop(url)  # not what was wanted, so it is not kept as if it were
+            data.unread.append(f"The notice of {day}: {error}")
+        except Missing:
+            data.unread.append(f"The notice of {day} is not there")
+        except FetchError:
+            if not data.notices:
+                raise
+            data.unread.append(f"The notice of {day} and later could not be fetched")
+            break
+    return data
 
 
 def epicsevenbuilds(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
@@ -428,4 +520,5 @@ Adapter = Callable[[Fetcher, Names, Names], SourceData]
 # In order of trust: for each field the first source that has it is used.
 ADAPTERS: tuple[Adapter, ...] = (
     fribbels, e7meta, epicsevenbuilds, excoff, sidekick, ceciliabot, meowtoko,
+    steamnews, e7baron,
 )

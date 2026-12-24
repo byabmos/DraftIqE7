@@ -29,6 +29,8 @@ ADDRESSES: dict[str, tuple[str, ...]] = {
     "sidekick": (f"{_CONTENT}/tsukiyakii4uu/e7-e7-sidekick-resources/",),
     "ceciliabot": (f"{_CONTENT}/CeciliaBot/CeciliaBot.github.io/",),
     "meowtoko": (f"{_CONTENT}/Motokochi/Meowtoko-E7-Tool/",),
+    "steamnews": ("https://api.steampowered.com/ISteamNews/GetNewsForApp/",),
+    "e7baron": ("https://e7baron.com/news/",),
 }
 
 
@@ -188,6 +190,7 @@ class Fetcher:
         whole = here is not None and _digest(here) == mark.digests[0]
         answer = self._with_retries(url, mark.tag if whole else None)
         if answer.content is None:
+            path.touch()  # it was asked for just now, which `age` tells by this
             return here
         self._cache.mkdir(parents=True, exist_ok=True)
         held = path.with_name(path.name + ".new")
@@ -196,6 +199,37 @@ class Fetcher:
         if not self._hold:
             self._accept(url)
         return answer.content
+
+    def age(self, url: str) -> timedelta | None:
+        """How long ago the copy here was fetched or confirmed. None without a copy."""
+        try:
+            stamp = self._path(url).stat().st_mtime
+        except OSError:
+            return None
+        return self._now() - datetime.fromtimestamp(stamp).astimezone()
+
+    def pause(self, url: str, seconds: float) -> None:
+        """Wait before asking a server again. Nothing to wait for if the copy is here."""
+        if not self._offline and not self._path(url).exists():
+            self._sleep(seconds)
+            self._stop()
+
+    def drop(self, url: str) -> None:
+        """This answer was not what was asked for: keep neither it nor an earlier copy."""
+        if held := self._held.pop(url, None):
+            held[0].unlink(missing_ok=True)
+        self._path(url).unlink(missing_ok=True)
+
+    def keep(self, name: str, content: bytes) -> None:
+        """A file of our own beside the downloads, such as what was read from them."""
+        self._cache.mkdir(parents=True, exist_ok=True)
+        _replace(self._cache / name, content)
+
+    def kept(self, name: str) -> bytes | None:
+        try:
+            return (self._cache / name).read_bytes()
+        except OSError:
+            return None
 
     def changed(self, url: str, content: bytes) -> bytes | None:
         """The file, now also in the cache, if the source has a newer one than this copy.

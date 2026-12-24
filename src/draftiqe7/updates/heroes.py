@@ -15,6 +15,7 @@ from draftiqe7.data_pack import remove_unused_pictures, unpack
 from draftiqe7.ingest import images
 from draftiqe7.ingest.collect import collect, plain, refuse_losses
 from draftiqe7.ingest.fetch import Fetcher, FetchError
+from draftiqe7.ingest.patches import texts_current_to
 from draftiqe7.models.hero import (
     APPROVED_SOURCES,
     INSTALLED_FILE,
@@ -75,10 +76,14 @@ class HeroChannel:
         if not self.catalog.heroes:
             return None
         coverage, total = self.catalog.coverage(), len(self.catalog.heroes)
+        day = texts_current_to(self.catalog)
+        texts = (f"skill texts follow balance notices to {day}" if day
+                 else "skill texts may be several balance changes old")
         return Release(
             self.catalog.data_version, self.catalog.updated,
             ", ".join(source.name for source in self.catalog.sources),
-            f"{total} heroes, {coverage['portraits'][0]} portraits, {coverage['icons'][0]} icons")
+            f"{total} heroes, {coverage['portraits'][0]} portraits, {coverage['icons'][0]} "
+            f"icons; {texts}")
 
     def needs_consent(self) -> bool:
         return not self.catalog.heroes

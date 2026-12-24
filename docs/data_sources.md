@@ -28,12 +28,14 @@ This is a careful reading, not legal advice.
 |---|---|---|---|---|
 | [Smilegate's official site](https://epic7.onstove.com/en/gg) | Who is playable, class, element, rarity, pictures; statistics later | [Terms](https://common.game.onstove.com/terms/index?gameType=EPIC7&termsType=1&langCode=en): personal, non-commercial use; no copying of the games; no "unauthorized process" that collects the platform's information | **Yes: automated collecting must not be unauthorized.** The site's robots.txt allows automated reading of its public pages. Only public files those pages load are read, slowly, without login, kept private. No player records are collected. This is a judgement, not a written permission; if Smilegate objects, it stops | List 2026-12-12 |
 | [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | No licence | None found | 2026-12-11 |
-| [e7meta](https://github.com/Joordy18/e7meta), texts from [Epic7DB](https://epic7db.com/) | Skills, enhancements, effects, artifacts, equipment; RTA statistics later | No licence. Epic7DB claims copyright; its robots.txt allows all | None found | Skills 2026-11-11, statistics daily |
+| [e7meta](https://github.com/Joordy18/e7meta), texts from [Epic7DB](https://epic7db.com/) | Skills, enhancements, effects, artifacts, equipment; latest balance notice; RTA statistics | No licence. Epic7DB claims copyright; its robots.txt allows all | None found | Each hero's texts are read once and can be several patches old (see Balance notices); statistics daily |
 | [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, current skill texts; awakening table (code) | MIT **for its code only**. Its [list of third-party material](https://github.com/Takasss/EpicSevenBuilds/blob/main/TERCEIROS.md) leaves game data and texts to their owners | None found | 2026-12-18 |
 | [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes | MIT for the software; game content stays Smilegate's | None found | 2026-10-27 |
 | [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, effects | MIT, (c) 2025 Travis Ma, for its files | None; the credit is shown | 2025-11-20 |
 | [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, release dates | No licence; **its API may not be used without permission** | API never used, only the public files | 2026-12-18 |
 | [Meowtoko E7 Tool](https://github.com/Motokochi/Meowtoko-E7-Tool) | Skill texts of the 5 newest heroes | Declares itself "UNLICENSED": it grants no rights | No ban on private reading found. Used last, and only until another source has these heroes | 2026-12-19 |
+| [Steam's public news service](https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=5019180&count=100&maxlength=0) | The publisher's own update notices: what a balance patch changed, since October 2026 | Posts are Smilegate's. Use of the service falls under [Valve's Web API terms](https://steamcommunity.com/dev/apiterms), not read for this entry | None found. One request a day at most, no key, no login; kept private | Within a day of a notice |
+| [E7Baron](https://e7baron.com/credits), news pages only | The six older notices, 2025-11-20 to 2026-09-17, mirrored from the publisher | Names no terms and no restriction on this use, which is no permission. robots.txt allows `/news`, closes `/api/` | None found. Six pages, each once per PC, 5 seconds apart; `/api/` never. Stops if they object | Fixed list; later patches come from Steam |
 
 | Not used | Specific restriction or reason |
 |---|---|
@@ -42,7 +44,24 @@ This is a careful reading, not legal advice.
 | [slendy.gg](https://www.slendy.gg/terms) | "no automated scraping of the site or its API beyond normal use" |
 | [Epic Seven Asset Ripper](https://github.com/CeciliaBot/EpicSevenAssetRipper), [e7codex](https://github.com/Aikiooo/e7codex) tools | They unpack or decrypt game files; Smilegate's terms forbid reverse engineering |
 | [gacha-data](https://gacha-data.com/terms) | An application needs the paid plan. Fewer heroes than we have |
-| [Epic7RTAStats](https://www.epic7rtastats.com/tos), [E7Baron](https://e7baron.com/credits), [E7GW](https://e7gw.xyz/) | Nothing forbidden was found, but no data access is offered; E7Baron and E7GW close `/api/` to robots |
+| [Epic7RTAStats](https://www.epic7rtastats.com/tos), [E7GW](https://e7gw.xyz/) | Nothing forbidden was found, but no data access is offered; E7GW closes `/api/` to robots |
+
+## Balance notices (decided and checked 2026-12-24)
+The skill text sources read a hero once. On 2026-12-24, 53 heroes held at least one text from
+before a balance change, although every file was freshly fetched. The publisher's notices say
+for each change what a text was and what it became, so each PC applies them to the joined data
+(`ingest/patches.py`).
+
+- A text gets the new wording only where it still says what the patch took away and nothing of
+  what it added. Where it says neither clearly it is kept and marked "please check in the game".
+- The notices' texts are read on each PC and kept in its import cache, so that nothing goes
+  back when a source drops an old post. They are never in the repository or the program.
+- A notice in an unknown form is not used at all, and the update says so.
+- Smilegate's own notice pages on STOVE refused automated reading, so they are not used.
+
+Limits: notices before 2025-11-20 are not read; new exclusive equipment and imprint changes are
+not applied; skill tree bonuses are only marked; the texts are those for a fully enhanced skill.
+The mirror was compared with no second copy of the older notices.
 
 ## Publisher's rules (read 2026-12-23)
 
@@ -86,7 +105,7 @@ differ once, by an apostrophe. Aether is an element, added in December 2026 with
 settled by the publisher: Death Dealer Ray changed from Cancer to Scorpio on
 2026-11-19.
 
-**Skill texts.** Epic7DB's texts proved partly out of date, so all 1,182 were compared
+**Skill texts.** (Before the balance notices above.) Epic7DB's texts proved partly out of date, so all 1,182 were compared
 with a newer collection that has no hero names, by the same rules for every hero:
 
 | Result | Skills |

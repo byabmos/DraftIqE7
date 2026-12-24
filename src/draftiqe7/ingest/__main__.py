@@ -80,6 +80,12 @@ def main(arguments: list[str] | None = None) -> int:
           f"{len(texts.updated)} brought up to date, {len(texts.unsettled)} unsettled, "
           f"{len(texts.single)} with one source only")
     print(f"  disagreements between sources: {len(report.disagreements)}")
+    notices = report.patches
+    print(f"  balance notices up to {notices.applied_through or 'none'}: "
+          f"{len(notices.updated)} texts brought up to date, {len(notices.check)} to check "
+          "in the game")
+    for line in report.unread_notices:
+        print(f"  NOT READ: {line}")
     print(f"Full report: {path}")
     if options.pack:
         count = make_pack(directory, options.pack)

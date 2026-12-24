@@ -192,7 +192,8 @@ def test_the_first_collection_waits_for_the_player(start, server):
     assert server.asked == [] and app.heroes.needs_consent()
     app.check()
     assert len(app.names()) == 5 and app.used
-    assert app.heroes.release().content == "5 heroes, 3 portraits, 3 icons"
+    assert app.heroes.release().content == (
+        "5 heroes, 3 portraits, 3 icons; skill texts follow balance notices to 2026-09-17")
     assert app.last().result == journal.INSTALLED and app.last().by == "hand"
 
 
