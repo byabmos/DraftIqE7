@@ -91,7 +91,9 @@ def test_the_whole_way_from_a_file_to_undo(app, save_file, monkeypatch):
     run.open(save_file)
     assert page.views.currentWidget() is page._check
     assert run.roster() == {} and not run.changes  # looking stores nothing
-    assert "adds 2 heroes" in page.sentence.text() and "14 pieces" in page.sentence.text()
+    assert "adds 0 heroes" in page.sentence.text() and "14 pieces" in page.sentence.text()
+    page.tick_button.click()
+    assert "adds 2 heroes" in page.sentence.text()
     page.import_button.click()
     assert page.views.currentWidget() is page._result
     assert run.roster() == {name: RosterEntry(name, Readiness.IN_PROGRESS)
@@ -126,7 +128,6 @@ def test_what_is_ticked_is_shown_first_and_then_done(app, save_file):
     run.profiles.set_speed(run.one, "sample:1", 240)
     run.open(save_file)
     run.tick("Sample Hero 1")
-    run.tick("Sample Hero 2", False)
     run.page.readiness.setCurrentIndex(run.page.readiness.findData(Readiness.BUILT))
     run.page.speeds.setCurrentIndex(run.page.speeds.findData(Speeds.REPLACE))
     assert run.after("Sample Hero 1") == "Built (improvable), speed 231"
@@ -144,7 +145,7 @@ def test_the_whole_list_works_by_keyboard(app, save_file):
     run.open(save_file)
     table = run.page.table
     assert run.page.focusWidget() is table
-    for column in (0, 3):
+    for column in (0, 3, 1):
         table.setCurrentCell(1, column)
         before = table.item(1, HERO).checkState()
         QTest.keyClick(table, Qt.Key.Key_Space)
@@ -152,20 +153,99 @@ def test_the_whole_list_works_by_keyboard(app, save_file):
     spoken = table.item(1, HERO).data(Qt.ItemDataRole.AccessibleTextRole)
     assert "Sample Hero 2, ticked" in spoken and "In progress" in spoken
     QTest.keyClick(table, Qt.Key.Key_Tab)
-    assert run.page.focusWidget() is run.page.tick_new_button
+    assert run.page.focusWidget() is run.page.cancel_button
     for control in (table, run.page.readiness, run.page.speeds, run.page.side):
         assert control.accessibleName()
 
 
-def test_tick_buttons(app, save_file):
+def test_no_hero_is_ticked_for_the_player_and_the_reason_is_beside_the_button(app, save_file):
     run = app()
     run.profiles.set_readiness(run.one, "sample:1", Readiness.READY)
     run.open(save_file)
-    run.page.untick_button.click()
-    assert run.after("Sample Hero 2") == "Not added"
-    run.page.tick_new_button.click()
-    choices = run.page.choices()
-    assert choices.add == {"sample:2"} and choices.replace_readiness == frozenset()
+    page = run.page
+    assert page.choices().add == page.choices().replace_readiness == frozenset()
+    assert run.after("Sample Hero 2") == "Not added" and "No new hero" in page.sentence.text()
+    reason = next(label for label in page._check.findChildren(QLabel)
+                  if "does not prove that you own" in label.text())
+    beside, button = (QRect(w.mapTo(page, QPoint(0, 0)), w.size())
+                      for w in (reason, page.tick_button))
+    assert reason.isVisible() and page.rect().contains(beside)
+    assert 0 <= beside.left() - button.right() <= 20
+    assert beside.top() <= button.center().y() <= beside.bottom()
+
+
+def test_tick_all_ticks_new_heroes_only_and_then_unticks_all(app, save_file):
+    run = app()
+    run.profiles.set_readiness(run.one, "sample:1", Readiness.READY)
+    run.open(save_file)
+    button = run.page.tick_button
+    assert button.text() == "Tick all new heroes"
+    button.click()
+    assert run.page.choices().add == {"sample:2"}
+    assert run.page.choices().replace_readiness == frozenset()
+    run.tick("Sample Hero 1")
+    assert button.text() == "Untick all"
+    button.click()
+    assert run.page.choices().add == run.page.choices().replace_readiness == frozenset()
+
+
+def test_speeds_say_that_ticks_do_not_matter(app, save_file):
+    run = app()
+    run.profiles.set_readiness(run.one, "sample:1", Readiness.READY)
+    run.open(save_file)
+    speeds = run.page.speeds
+    label = next(label for label in run.page._check.findChildren(QLabel)
+                 if label.text() == "Speeds, for all heroes in the file")
+    assert label.isVisible() and label.width() >= label.sizeHint().width()
+    assert speeds.accessibleName() == label.text()
+    speeds.setCurrentIndex(speeds.findData(Speeds.REPLACE))
+    assert run.after("Sample Hero 1") == "Ready, speed 231"  # though it is not ticked
+    assert "ticked or not" in speeds.accessibleDescription()
+
+
+def test_a_tested_format_claims_no_more_than_was_tested(app, save_file, monkeypatch):
+    def state(run):
+        run.open(save_file)
+        return " ".join(label.text() for label in run.page.side.findChildren(QLabel))
+
+    assert "Not tested yet with a real, current file." in state(app())
+    monkeypatch.setattr(fribbels, "TESTED_VERSIONS", ("0.0.1",))
+    words = state(app())
+    assert "Tested with version 0.0.1; this file does not name its version." in words
+    assert "Fully" not in words
+
+
+def test_imported_gear_can_be_compared_piece_by_piece(app, tmp_path):
+    data = files.account()
+    data["items"][0] |= {"set": "SampleNewSet", "level": 0, "enhance": 12}
+    data["heroes"].append(files.hero("h4", "Sample Hero 1", artifactName="Sample <b>Cup</b>"))
+    run = app()
+    run.open(files.write(tmp_path, data))
+    run.page.store()
+    run.page.done_button.click()
+    before = run.db.total_changes
+    run.page.gear_button.click()
+    view = run.page.gear
+    assert run.page.views.currentWidget() is view and view.isVisible()
+    names = [view.heroes.itemText(index) for index in range(view.heroes.count())]
+    assert names == ["Sample Hero 1", "Sample Hero 1 (copy 2)", "sample héro 2", "Sample Stranger"]
+    assert "Artifact: Sample Ring, level 30. Imprint value: 7.2" in view.about.text()
+
+    def cells(row):
+        return [view.table.item(row, column).text() for column in range(4)]
+
+    assert cells(0) == ["Weapon +12\nEpic, level unknown", "Unknown", "Attack 100",
+                        "Attack 8%\nHealth 7%\nEffectiveness 6%\nCritical damage 5%"]
+    assert cells(2)[2:] == ["Defense 100",
+                            "Speed 8\nHealth 7%\nEffectiveness 6%\nCritical damage 5%"]
+    view.heroes.setCurrentIndex(1)
+    assert "Sample <b>Cup</b>, level unknown" in view.about.text()
+    assert view.about.textFormat() == Qt.TextFormat.PlainText
+    assert cells(0) == ["Weapon: none", "", "", ""]
+    assert not view.table.item(0, 0).flags() & Qt.ItemFlag.ItemIsEditable
+    assert run.db.total_changes == before
+    view.back_button.click()
+    assert run.page.views.currentWidget() is run.page._start
 
 
 def test_a_refused_file_says_why_and_changes_nothing(app, tmp_path):
@@ -239,12 +319,12 @@ def test_the_same_profile_again_keeps_what_is_being_checked(app, save_file):
 def test_edits_on_the_roster_page_reach_the_open_preview(app, save_file):
     run = app()
     run.open(save_file)
-    run.tick("Sample Hero 2", False)
+    run.page.tick_button.click()
     run.page.hide()
     run.profiles.set_readiness(run.one, "sample:1", Readiness.READY)
     run.page.show()
     choices = run.page.choices()
-    assert choices.add == choices.replace_readiness == frozenset()
+    assert choices.add == {"sample:2"} and choices.replace_readiness == frozenset()
     assert run.after("Sample Hero 1") == "No change"
 
 
@@ -262,6 +342,7 @@ def test_cancel_forgets_the_file(app, save_file):
 def test_undo_asks_about_later_edits(app, save_file, answer, left):
     run = app()
     run.open(save_file)
+    run.page.tick_button.click()
     run.page.store()
     run.profiles.set_readiness(run.one, "sample:1", Readiness.READY)
     asked = []
@@ -330,8 +411,8 @@ def test_every_control_is_in_view_in_every_shape(app, save_file, text_size, size
     page.resize(*size)
     QApplication.processEvents()
     assert (page.width(), page.height()) == size
-    controls = [page.readiness, page.speeds, page.side, page.table, page.tick_new_button,
-                page.untick_button, page.sentence, page.cancel_button, page.import_button]
+    controls = [page.readiness, page.speeds, page.side, page.table, page.tick_button,
+                page.sentence, page.cancel_button, page.import_button]
     places = [QRect(control.mapTo(page, QPoint(0, 0)), control.size()) for control in controls]
     for control, place in zip(controls, places, strict=True):
         assert page.rect().contains(place), control
@@ -352,3 +433,20 @@ def test_the_page_does_not_widen_the_window(app, save_file, text_size):
     page.resize(988, 500)
     QApplication.processEvents()
     assert page.minimumSizeHint().width() <= 980 and page.minimumSizeHint().height() <= 420
+
+
+@pytest.mark.parametrize("size", [(988, 500), (3420, 1340), (1060, 1800)])
+def test_the_gear_view_fits_every_shape(app, save_file, text_size, size):
+    run = app()
+    run.open(save_file)
+    run.page.store()
+    run.page.show_gear()
+    run.page.resize(*size)
+    QApplication.processEvents()
+    view, table = run.page.gear, run.page.gear.table
+    assert (run.page.width(), run.page.height()) == size
+    for control in (view.heroes, view.back_button, view.about, table):
+        assert run.page.rect().contains(
+            QRect(control.mapTo(run.page, QPoint(0, 0)), control.size()))
+    assert table.horizontalScrollBar().maximum() == 0  # all columns are in view
+    assert table.rowHeight(0) >= 4 * table.fontMetrics().height()  # and all four substats

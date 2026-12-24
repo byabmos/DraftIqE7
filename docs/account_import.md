@@ -14,15 +14,17 @@ file is read.
 2. In the app, open **Import**, press **Choose file…** and pick `autosave.json`. It is usually
    in `Documents\FribbelsOptimizerSaves`; the app never looks for it itself.
 3. Check what was found. Nothing has been stored yet.
-4. Untick heroes you do not own, choose their readiness, and press **Import**.
-5. **Undo this import…** takes the last import back in one step.
+4. Tick the heroes you own, choose their readiness, and press **Import**. Nothing is ticked for
+   you, because the file does not prove ownership. **Tick all new heroes** ticks all at once.
+5. **Show the gear** lists what an imported hero wears, to compare with the optimizer.
+6. **Undo this import…** takes the last import back in one step.
 
 | Choice | Preset | Effect |
 |---|---|---|
-| Tick on a new hero | On | Adds the hero with the chosen readiness |
+| Tick on a new hero | Off | Adds the hero with the chosen readiness |
 | Tick on a hero you own | Off | Replaces your readiness with the chosen one |
 | Ticked heroes are | In progress | No file says how ready a hero is, so you decide |
-| Speeds | Take no speeds | May instead fill in gaps, or replace yours too |
+| Speeds, for all heroes in the file | Take no speeds | May instead fill in gaps, or replace yours too. Ticks do not matter here |
 
 "Unavailable" is never changed. Every import belongs to the profile it was made in. If you
 edited an imported hero afterwards, undoing asks whether those edits stay.
@@ -52,9 +54,12 @@ Three consequences:
 
 ## What is checked
 - Refused whole, with the reason: no text, cut off, damaged, empty, another program's file,
-  the importer's `gear.txt`, over 48 MB, over 3,000 heroes, 20,000 pieces or 20,000 saved
+  the importer's `gear.txt`, over 32 MB, over 3,000 heroes, 20,000 pieces or 20,000 saved
   builds, or more than five and a fifth of the entries not understood.
-- Left out and counted: single entries that make no sense.
+- Depth (32 levels) and number of entries (400,000 lists and objects, 2 million values) are
+  counted before anything is built from the file, because tiny entries need many times their
+  size in memory.
+- Left out and counted: single entries, speeds and star numbers that make no sense.
 - Listed: unknown sets, stats and fields, names no hero or artifact has, names two heroes share,
   heroes listed twice, gear the file contradicts itself about, a file older than two weeks.
 - Names are compared without case, accents and punctuation, as the hero importer does. On
@@ -75,6 +80,7 @@ Only when a real, current file of the owner's account has passed all of these:
    covers it or the guide states it as a limit.
 2. The numbers of heroes and pieces equal what the optimizer shows.
 3. Five heroes compared by hand agree: worn pieces, sets, main stats, substats, artifact.
+   Use **Show the gear** for this.
 4. Import and undo in the app leave the roster as it was.
 
 Then the version shown in the optimizer goes into `TESTED_VERSIONS` in
@@ -90,13 +96,14 @@ itself never enters the repository.
 | `account/fribbels.py` | The one reader |
 | `account/preview.py` | What an import would do, and `after`, the one rule for a hero |
 | `db/builds.py` | Storing, reading and undoing imports |
-| `ui/import_page.py` | The page |
+| `ui/import_page.py`, `ui/gear_view.py` | The page, and the gear of one imported hero |
 
 Another format needs its own reader in `READERS`, a real file, a passed test and the owner's
 agreement. Two formats are never assumed to be alike.
 
-**Database format 4** adds six tables and changes none. The upgrade copies the old file to
-`user.db.v3.bak` first and is one transaction. Imported gear and builds are stored as read and
+**Database format 4** adds six tables and changes none. The upgrade first copies the old file
+to `user.db.v3.bak`, or to `user.db.v3.2.bak` and so on if that name is taken: a backup is never
+replaced. The upgrade is one transaction, so it goes on if no copy can be made. Imported gear and builds are stored as read and
 never edited; builds that the player or the app tries out must get tables of their own. The last
 two imports of a profile are kept, so that undoing one brings the one before it back. Every
 roster row an import changed is stored with its values before and after.
