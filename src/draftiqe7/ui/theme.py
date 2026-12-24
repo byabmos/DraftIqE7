@@ -1,10 +1,29 @@
-"""The dark theme: the palette and stylesheet for the whole application."""
+"""The dark theme: the palette and stylesheet for the whole application, and its density.
 
+Two densities share one look. Comfortable is the app as designed. Compact puts less room
+between and inside things; it never makes text smaller. A part with a size of its own asks
+`pick(comfortable, compact)`, and again in a method `fit_density` when the choice changes.
+Gaps and margins of layouts need no code: they are tightened here, in one place. A part that
+is made later calls `retidy` on itself once it is complete.
+
+Nothing here is called by Qt while a stylesheet is being set (no event filter on the
+application, no override of the style's polish): PySide crashed now and then with either.
+"""
+
+from enum import StrEnum
 from string import Template
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle
+from PySide6.QtWidgets import (
+    QApplication,
+    QFormLayout,
+    QGridLayout,
+    QLayout,
+    QProxyStyle,
+    QStyle,
+    QWidget,
+)
 
 # The one look: near-black and charcoal, gold first, purple second. Every screen takes
 # its colours, sizes and type from here; see docs/design/visual_system.md.
@@ -24,6 +43,56 @@ COLOURS = {
 RADIUS = 10  # of panels and cards; buttons and fields use 7
 GAP = 12  # between panels; 8 inside them
 PAGE = (12, 8, 12, 0)  # margins of every page; room for the light around the panels
+LEAST_POINTS = 8.0  # no text the app draws itself is smaller than this, in either density
+# A widget with this property keeps the margins it was given; it minds density itself.
+OWN_DENSITY = "ownDensity"
+# On very large screens a plain setFont does not reach what the app's stylesheet has touched.
+LARGE_TEXT = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
+QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
+QLabel#dialogTitle { font-size: 20pt; } QLabel#mineTitle, QLabel#theirsTitle { font-size: 16pt; }
+FadeLabel { font-size: 18pt; }"""
+
+
+class Density(StrEnum):
+    COMFORTABLE = "comfortable"
+    COMPACT = "compact"
+
+
+_density = Density.COMFORTABLE
+
+
+def density() -> Density:
+    return _density
+
+
+def pick(comfortable: int, compact: int) -> int:
+    """The size that belongs to the density in use."""
+    return compact if _density is Density.COMPACT else comfortable
+
+
+def tighten(value: int) -> int:
+    """A gap or margin in the Compact density.
+
+    Hairlines stay, so that lines and rings are not clipped. So does anything wide: it is
+    room kept for something drawn there, or centring on a wide screen, not air.
+    """
+    return value if value <= 4 or value > 24 else max(4, round(value * 0.6))
+
+
+def is_large(width: int, height: int) -> bool:
+    """A very large display, where text and cards take a step up instead of only more."""
+    return min(width, height) >= 1300 and max(width, height) >= 2300
+
+
+# The room inside standard controls, comfortable and compact. Text sizes are the same in both.
+_ROOM = {
+    "button": ("7px 14px", "4px 10px"), "tool": ("6px", "4px"),
+    "field": ("7px 10px", "4px 8px"), "search": ("8px 10px", "5px 8px"),
+    "tab": ("9px 20px", "5px 14px"), "page_tab": ("12px 20px", "8px 16px"),
+    "tight_tab": ("12px 9px", "8px 8px"), "hero_tab": ("8px 12px", "5px 10px"),
+    "cell": ("0 10px", "0 6px"), "header": ("9px 10px", "5px 8px"),
+    "choice": ("28px", "24px"), "hero_text": ("6px", "3px"),
+}
 
 # Titles use a serif that every Windows 10 and 11 has; everything else is Segoe UI.
 TITLE_FONT = ["Palatino Linotype", "Book Antiqua", "Georgia", "serif"]
@@ -55,45 +124,45 @@ QLabel#caption { color: $muted; font-size: 8pt; font-weight: 600; letter-spacing
    covers the buttons of message boxes. */
 QPushButton {
     background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 $raised, stop: 1 $surface);
-    color: $text; border: 1px solid $border; border-radius: 7px; padding: 7px 14px;
+    color: $text; border: 1px solid $border; border-radius: 7px; padding: $button;
 }
 QPushButton:hover { background: $hover; border-color: $secondary; }
 QPushButton:pressed { background: $window; }
 QPushButton:focus, QPushButton:default { border-color: $secondary; }
 QPushButton#primary { font-weight: 600; }
-QPushButton#tool { padding: 6px; }
+QPushButton#tool { padding: $tool; }
 
 QLineEdit, QPlainTextEdit {
     background: $window; color: $text; border: 1px solid $border;
-    border-radius: 7px; padding: 7px 10px; selection-background-color: $secondary_deep;
+    border-radius: 7px; padding: $field; selection-background-color: $secondary_deep;
     selection-color: $text;
 }
 QLineEdit:hover, QPlainTextEdit:hover { border-color: $border_strong; }
 QLineEdit:focus, QPlainTextEdit:focus { border-color: $secondary; }
-QLineEdit#search { font-size: 12pt; padding: 8px 10px; }
+QLineEdit#search { font-size: 12pt; padding: $search; }
 
 QTabWidget::pane { background: $surface; border: 1px solid $border; border-radius: 10px; top: -1px; }
 QTabWidget#pages::pane { background: transparent; border: none; }
 QTabBar::tab {
-    background: transparent; color: $muted; padding: 9px 20px; margin-right: 2px;
+    background: transparent; color: $muted; padding: $tab; margin-right: 2px;
     border: none; border-bottom: 2px solid transparent; font-weight: 600;
 }
 QTabBar::tab:hover { color: $text; }
 QTabBar::tab:selected { color: $accent; }
 QTabBar::tab:selected:focus { color: $accent_hover; }
-QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: 12px 20px; }
-QTabWidget#pages > QTabBar[tight="true"]::tab { padding: 12px 9px; margin-right: 0; }
+QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: $page_tab; }
+QTabWidget#pages > QTabBar[tight="true"]::tab { padding: $tight_tab; margin-right: 0; }
 
 QTableWidget {
     background: $surface; alternate-background-color: $alternate; color: $text;
     border: 1px solid $border; border-radius: 10px;
 }
-QTableWidget::item { padding: 0 10px; border-bottom: 1px solid #24222a; }
+QTableWidget::item { padding: $cell; border-bottom: 1px solid #24222a; }
 QTableWidget::item:hover { background: #211f28; }
 QTableWidget::item:selected { background: $notice; color: $text; }
 QHeaderView::section {
     background: $raised; color: $muted; border: none; border-bottom: 1px solid $border_strong;
-    padding: 9px 10px; font-weight: 600;
+    padding: $header; font-weight: 600;
 }
 QTableCornerButton::section { background: $raised; border: none; }
 
@@ -114,8 +183,8 @@ QLabel#dialogTitle { font-size: 16pt; color: $accent; }
 
 QLabel#heroName { color: $accent; font-family: $title; font-size: 16pt; font-weight: 700; }
 QPushButton#closePanel { padding: 0; }
-QTabWidget#heroTabs QTabBar::tab { padding: 8px 12px; }
-QTextBrowser#heroText { background: $surface; border: none; border-radius: 10px; padding: 6px; }
+QTabWidget#heroTabs QTabBar::tab { padding: $hero_tab; }
+QTextBrowser#heroText { background: $surface; border: none; border-radius: 10px; padding: $hero_text; }
 
 QListView#heroGrid { background: transparent; border: none; padding: 0; }
 QFrame#card QCheckBox { font-size: 11pt; font-weight: 600; }
@@ -135,7 +204,7 @@ QComboBox QAbstractItemView {
     background: $raised; color: $text; border: 1px solid $border_strong; outline: none;
     padding: 4px; selection-background-color: $secondary_deep; selection-color: $text;
 }
-QComboBox QAbstractItemView::item { min-height: 28px; padding: 0 8px; border-radius: 5px; }
+QComboBox QAbstractItemView::item { min-height: $choice; padding: 0 8px; border-radius: 5px; }
 QComboBox QAbstractItemView::item:hover { background: $hover; }
 QComboBox QAbstractItemView::item:selected { background: $secondary_deep; color: $accent_hover; }
 QMessageBox QLabel { font-size: 10pt; }
@@ -160,7 +229,7 @@ class _ThemeStyle(QProxyStyle):
     def sizeFromContents(self, kind, option, size, widget=None):
         result = super().sizeFromContents(kind, option, size, widget)
         if kind == QStyle.ContentsType.CT_ComboBox:
-            result.setHeight(max(result.height(), 30))  # as high as the buttons beside it
+            result.setHeight(max(result.height(), pick(30, 26)))  # as high as the buttons
         return result
 
     def standardIcon(self, kind, option=None, widget=None):
@@ -236,13 +305,99 @@ class _ThemeStyle(QProxyStyle):
         painter.restore()
 
 
+def stylesheet() -> str:
+    """The style of standard controls, in the density in use."""
+    at = 1 if _density is Density.COMPACT else 0
+    room = {name: sizes[at] for name, sizes in _ROOM.items()}
+    return STYLESHEET.substitute(COLOURS, title=_TITLE, **room)
+
+
+# Where the values as designed are kept while a layout is tightened.
+_FULL, _SET = "fullRoom", "tightRoom"
+
+
+def _values(layout: QLayout) -> list[int]:
+    margins = layout.contentsMargins()
+    values = [margins.left(), margins.top(), margins.right(), margins.bottom()]
+    if isinstance(layout, QGridLayout | QFormLayout):
+        return values + [layout.horizontalSpacing(), layout.verticalSpacing()]
+    return values + [layout.spacing()]
+
+
+def _set_values(layout: QLayout, values: list[int]) -> None:
+    layout.setContentsMargins(*values[:4])
+    spacing = values[4:]
+    if isinstance(layout, QGridLayout | QFormLayout):
+        if spacing[0] >= 0:
+            layout.setHorizontalSpacing(spacing[0])
+        if spacing[1] >= 0:
+            layout.setVerticalSpacing(spacing[1])
+    elif spacing[0] >= 0:
+        layout.setSpacing(spacing[0])
+
+
+def _tidy(layout: QLayout, tight: bool) -> None:
+    """Tighten this layout and those inside it, or give them their designed room back.
+
+    Safe to repeat. A value that is no longer the one set here was set anew by its screen,
+    for example for another window shape, and becomes the designed one.
+    """
+    now = _values(layout)
+    full = layout.property(_FULL)
+    if full is None:
+        full = now
+    else:  # value by value: a screen may set its gap anew and leave its margins
+        full = [new if new != done else old
+                for old, done, new in zip(full, layout.property(_SET), now, strict=True)]
+    wanted = [tighten(value) for value in full] if tight else full
+    if wanted != now:
+        _set_values(layout, wanted)
+    if tight:
+        layout.setProperty(_FULL, full)
+        layout.setProperty(_SET, _values(layout))
+    else:
+        layout.setProperty(_FULL, None)
+        layout.setProperty(_SET, None)
+    for place in range(layout.count()):
+        inner = layout.itemAt(place).layout()
+        if inner is not None:
+            _tidy(inner, tight)
+
+
+def _tidy_widget(widget: QWidget, tight: bool) -> None:
+    layout = widget.layout()
+    if layout is not None and not widget.property(OWN_DENSITY):
+        _tidy(layout, tight)
+
+
+def retidy(root: QWidget) -> None:
+    """For a part made or rearranged after the density was chosen."""
+    if _density is Density.COMPACT:
+        for widget in (root, *root.findChildren(QWidget)):
+            _tidy_widget(widget, True)
+
+
+def set_density(app: QApplication, chosen: Density) -> None:
+    """Change the density of the whole app at once, without a restart."""
+    global _density
+    if Density(chosen) is _density:
+        return
+    _density = Density(chosen)
+    app.setStyleSheet(stylesheet())  # every widget is told that its style changed
+    for widget in app.allWidgets():
+        _tidy_widget(widget, _density is Density.COMPACT)
+        fit = getattr(widget, "fit_density", None)
+        if fit is not None:  # sizes of its own
+            fit()
+
+
 def apply_theme(app: QApplication) -> None:
     """Make the whole application dark, whatever Windows itself is set to.
 
     Only once: doing it again would restyle everything that is open, which is slow.
     """
     c = COLOURS
-    sheet = STYLESHEET.substitute(c, title=_TITLE)
+    sheet = stylesheet()
     if app.styleSheet() == sheet and app.palette().color(QPalette.ColorRole.Window) == QColor(
             c["window"]):
         return

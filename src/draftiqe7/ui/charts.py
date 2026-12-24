@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QSizePolicy, QVBoxLay
 
 from draftiqe7.ui.cards import sized, write
 from draftiqe7.ui.controls import colour, rounded
-from draftiqe7.ui.theme import title_font
+from draftiqe7.ui.theme import pick, title_font
 
 MARK, MARK_NOW = "secondary", "opponent"  # the same purple, lighter where one points
 FACE = 30
@@ -227,7 +227,7 @@ class Ranking(_Chart):
 
     def row_height(self) -> int:
         big, small = QFontMetricsF(self.font()), QFontMetricsF(sized(self.font(), -1))
-        return max(FACE + 12, ceil(big.height() + small.height() + 12))
+        return max(FACE + pick(12, 6), ceil(big.height() + small.height() + pick(12, 6)))
 
     def sizeHint(self) -> QSize:
         return QSize(320, max(1, len(self.rows)) * self.row_height())

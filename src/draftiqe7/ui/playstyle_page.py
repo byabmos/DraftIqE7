@@ -1,9 +1,15 @@
-"""Multi-select playstyle profile with beginner-friendly explanations."""
+"""Multi-select playstyle profile with beginner-friendly explanations.
 
+The cards stand one to a row in small and upright windows, two in ordinary ones and three in
+wide ones, where they stay together in the middle.
+"""
+
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QScrollArea,
     QVBoxLayout,
@@ -13,8 +19,9 @@ from PySide6.QtWidgets import (
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.roster import Playstyle
 from draftiqe7.ui.controls import Card, FadeLabel
+from draftiqe7.ui.library_parts import Form, form_of
 from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import GAP, PAGE
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, OWN_DENSITY, PAGE, is_large, pick
 
 PLAYSTYLE_LABELS = {
     Playstyle.STANDARD: "Standard",
@@ -57,6 +64,10 @@ PLAYSTYLE_DESCRIPTIONS = {
 }
 
 
+COLUMNS = {Form.SMALL: 1, Form.PORTRAIT: 1, Form.STANDARD: 2, Form.WIDE: 3, Form.VERY_WIDE: 3}
+# The widest the page gets before it is centred.
+WIDEST = {Form.WIDE: 1650, Form.VERY_WIDE: 1800, Form.PORTRAIT: 1100}
+
 EMBLEMS = {
     Playstyle.STANDARD: "balance", Playstyle.TANK_TURN_TWO: "shield",
     Playstyle.AGGRESSIVE_TEMPO: "bolt", Playstyle.CONTROL: "lock",
@@ -71,20 +82,19 @@ class PlaystylePage(QWidget):
         self._profile_id: int | None = None
 
         body = QWidget(objectName="scrollBody")
-        cards = QGridLayout(body)
-        cards.setContentsMargins(0, 0, 0, 0)
-        cards.setSpacing(GAP)
+        self._grid = QGridLayout(body)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setSpacing(GAP)
         self.boxes: dict[Playstyle, QCheckBox] = {}
         self.descriptions: dict[Playstyle, QLabel] = {}
-        for place, (style, label) in enumerate(PLAYSTYLE_LABELS.items()):
-            cards.addWidget(self._card(style, label), place // 2, place % 2)
-        cards.setRowStretch(len(PLAYSTYLE_LABELS), 1)
-        cards.setColumnStretch(0, 1)
-        cards.setColumnStretch(1, 1)
+        self.cards = [self._card(style, label) for style, label in PLAYSTYLE_LABELS.items()]
+        self.columns = 0
 
-        scroll = QScrollArea()
+        self._scroll = scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(body)
+        scroll.viewport().installEventFilter(self)
 
         note = QLabel(
             "Choose any number. Hover over a style to learn about it. Your "
@@ -95,18 +105,81 @@ class PlaystylePage(QWidget):
         )
         note.setWordWrap(True)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(*PAGE)
+        self.content = QWidget()
+        layout = QVBoxLayout(self.content)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP)
         title = FadeLabel(15)
         title.setText("How do you like to win?")
         layout.addWidget(title)
         layout.addWidget(note)
         layout.addWidget(scroll)
+        outer = QHBoxLayout(self)  # keeps the page together in the middle of a wide window
+        outer.setContentsMargins(*PAGE)
+        outer.addStretch(1)
+        outer.addWidget(self.content, 1000)
+        outer.addStretch(1)
+        self._arrange(Form.STANDARD)
+
+    def _arrange(self, form: Form) -> None:
+        self.form = form
+        columns = COLUMNS[form]
+        large = bool(self.styleSheet())
+        widest = WIDEST.get(form)
+        self.content.setMaximumWidth(
+            round(widest * (1.3 if large else 1)) if widest else 16_777_215)
+        for card in self.cards:
+            card.layout().setContentsMargins(74, pick(24, 20), 16, pick(12, 6))
+            card.layout().setSpacing(pick(8, 4))
+        if columns == self.columns:
+            self._fit_cards()
+            return
+        for card in self.cards:
+            self._grid.removeWidget(card)
+        for place, card in enumerate(self.cards):
+            self._grid.addWidget(card, place // columns, place % columns)
+        for column in range(3):
+            self._grid.setColumnStretch(column, 1 if column < columns else 0)
+        rows = (len(self.cards) + columns - 1) // columns
+        for row in range(len(self.cards) + 1):
+            self._grid.setRowStretch(row, 1 if row == rows else 0)  # what is left, below
+        self.columns = columns
+        self._fit_cards()
+
+    def _fit_cards(self) -> None:
+        """Where the rows stand in view, the cards share its height, up to a sensible one.
+
+        Where they do not, the list is scrolled and each card is as high as its words need.
+        """
+        scale = 1.4 if self.styleSheet() else 1
+        least, most = pick(98, 80), round(pick(300, 250) * scale)
+        rows = (len(self.cards) + max(1, self.columns) - 1) // max(1, self.columns)
+        share = (self._scroll.viewport().height() - (rows - 1) * self._grid.spacing()) // rows
+        for card in self.cards:
+            card.setMinimumHeight(max(round(least * scale), min(most, share)))
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self._fit_cards()
+        return super().eventFilter(watched, event)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        large = is_large(self.width(), self.height())
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE_TEXT if large else "")
+        self._arrange(form_of(self.width(), self.height()))
+
+    def fit_density(self) -> None:
+        self._arrange(self.form)
+
+    def minimumSizeHint(self) -> QSize:
+        """What one card to a row needs; more columns must not keep the window wide."""
+        return super().minimumSizeHint().boundedTo(QSize(500, 420))
 
     def _card(self, style: Playstyle, label: str) -> QFrame:
         card = Card(EMBLEMS[style])
-        card.setMinimumHeight(98)
+        card.setProperty(OWN_DENSITY, True)  # its margins keep clear of the emblem
         # Rich text makes Qt wrap the tooltip instead of showing one long line.
         card.setToolTip(f"<p style='width: 320px'>{PLAYSTYLE_DESCRIPTIONS[style]}</p>")
         box = QCheckBox(label)

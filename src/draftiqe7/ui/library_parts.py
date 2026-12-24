@@ -30,7 +30,7 @@ from draftiqe7.ui.cards import SIDE_COLOUR, sized, write
 from draftiqe7.ui.controls import Button, colour, rounded
 from draftiqe7.ui.motion import Blend, mix
 from draftiqe7.ui.pictures import HeroPictures, empty_frame
-from draftiqe7.ui.theme import COLOURS, RADIUS
+from draftiqe7.ui.theme import COLOURS, RADIUS, retidy
 
 MOST = 16_777_215  # no limit, in Qt's words
 READABLE = 1700  # wide enough for text; more would make the lines too long
@@ -406,6 +406,7 @@ class EntryCard(QFrame):
         column.addWidget(row_of(*tags, self.button, self.again))
         self.setAccessibleName(f"{item.entry.claim} {'. '.join(tag.text for tag in tags)}")
         self.evidence: QLabel | None = None  # made when it is asked for
+        retidy(self)
 
     def _open(self, shown: bool) -> None:
         if self.evidence is None:

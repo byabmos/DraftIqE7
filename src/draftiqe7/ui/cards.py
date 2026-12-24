@@ -31,14 +31,14 @@ from draftiqe7.ui.art import ArtLoader, cutout, element_colour, fade, greyed
 from draftiqe7.ui.controls import colour, rounded
 from draftiqe7.ui.motion import NORMAL, QUICK, SLOW, Blend, Layers, mix
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.theme import RADIUS, title_font
+from draftiqe7.ui.theme import LEAST_POINTS, RADIUS, pick, title_font
 
 SIDE_COLOUR = {Side.MINE: "accent", Side.THEIRS: "secondary"}
 
 
 def sized(font: QFont, change: float, bold: bool = False) -> QFont:
     result = QFont(font)
-    result.setPointSizeF(max(7.0, font.pointSizeF() + change))
+    result.setPointSizeF(max(LEAST_POINTS, font.pointSizeF() + change))
     result.setBold(bold)
     return result
 
@@ -100,16 +100,20 @@ class HeroCard(QAbstractButton):
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding if number else QSizePolicy.Policy.Fixed)
         if number:
-            self.setMinimumHeight(50)
             self.setMaximumHeight(140)
+        self.fit_density()
+
+    def fit_density(self) -> None:
+        if self._number:
+            self.setMinimumHeight(pick(50, 44))
         else:
-            self.setFixedHeight(40)
+            self.setFixedHeight(pick(40, 34))
 
     def sizeHint(self) -> QSize:
-        return QSize(120, 66 if self._number else 40)
+        return QSize(120, pick(66, 54) if self._number else pick(40, 34))
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(80, 50 if self._number else 40)
+        return QSize(80, pick(50, 44) if self._number else pick(40, 34))
 
     def enterEvent(self, event) -> None:
         super().enterEvent(event)
@@ -202,7 +206,8 @@ class HeroCard(QAbstractButton):
             painter.drawPath(rounded(box.adjusted(3, 3, -3, -3), RADIUS - 4))
 
     def _paint_ban(self, painter: QPainter, box: QRectF) -> None:
-        face = QRectF(box.left() + 5, box.center().y() - 15, 30, 30)
+        side = pick(30, 26)
+        face = QRectF(box.left() + 5, box.center().y() - side / 2, side, side)
         words = QRectF(face.right() + 7, box.top(), box.right() - face.right() - 12, box.height())
         if self.name:
             painter.setOpacity(self._enter.value)
@@ -422,8 +427,15 @@ class HeroGrid(QListView):
         self.setMouseTracking(True)
         self.entered.connect(lambda index: self.hover.move(index.row()))
         self.viewportEntered.connect(lambda: self.hover.move(-1))
-        self.setMinimumHeight(self.itemDelegate().cell(self.font()).height() + 8)
+        self._fit_height()
         art.ready.connect(self._art_ready)
+
+    def _fit_height(self) -> None:
+        self.setMinimumHeight(self.itemDelegate().cell(self.font()).height() + 8)
+
+    def fit_density(self) -> None:
+        self._fit_height()
+        self.fit()
 
     def setModel(self, model) -> None:
         super().setModel(model)
@@ -474,17 +486,23 @@ class HeroTile(QStyledItemDelegate):
     """A hero in the grid. The model gives the hero and a remark through HERO and REMARK."""
 
     HERO, REMARK = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
-    FACE = 72  # the pictures are 112 pixels, so this stays sharp up to 150% scaling
 
     def __init__(self, pictures: HeroPictures, art: ArtLoader, grid: HeroGrid) -> None:
         super().__init__(grid)
         self._pictures, self._art, self._grid = pictures, art, grid
         self._cache: dict = {}
 
+    @property
+    def face(self) -> int:
+        """The pictures are 112 pixels, so this stays sharp up to 150% scaling."""
+        return pick(72, 60)
+
     def cell(self, font: QFont) -> QSize:
         small = QFontMetricsF(sized(font, -1)).height()
-        return QSize(112, round(self.FACE + 2 * QFontMetricsF(sized(font, -0.5)).height()
-                                + small + 24))
+        # wider with large text, so that a long name of one word is not cut off
+        longest = QFontMetricsF(sized(font, -0.5, True)).horizontalAdvance("ae-NINGNING")
+        return QSize(max(pick(112, 96), round(longest) + 20), round(
+            self.face + 2 * QFontMetricsF(sized(font, -0.5)).height() + small + pick(24, 18)))
 
     def paint(self, painter: QPainter, option, index) -> None:
         hero, remark = index.data(self.HERO), index.data(self.REMARK)
@@ -516,7 +534,8 @@ class HeroTile(QStyledItemDelegate):
 
     def _paint_small(self, painter: QPainter, box: QRectF, hero: Hero, remark: str, dim: float,
                      lift: float, base: QFont) -> None:
-        face = QRectF(box.center().x() - self.FACE / 2, box.top() + 6, self.FACE, self.FACE)
+        side = self.face
+        face = QRectF(box.center().x() - side / 2, box.top() + pick(6, 3), side, side)
         painter.save()
         painter.translate(0, -lift)
         painter.setOpacity(dim)
@@ -785,7 +804,16 @@ class TeamFaces(QStyledItemDelegate):
     """A team in a table row as faces. The cell's text still names the heroes."""
 
     TEAM = Qt.ItemDataRole.UserRole + 10  # a list of (hero, banned)
-    FACE, STEP = 38, 42
+
+    enlarge = 1.0  # more on very large screens
+
+    @property
+    def face(self) -> int:
+        return round(pick(38, 30) * self.enlarge)
+
+    @property
+    def step(self) -> int:
+        return self.face + 4
 
     def __init__(self, pictures: HeroPictures, parent=None) -> None:
         super().__init__(parent)
@@ -801,9 +829,10 @@ class TeamFaces(QStyledItemDelegate):
                                | QPainter.RenderHint.SmoothPixmapTransform)
         if option.state & QStyle.StateFlag.State_Selected:
             painter.fillRect(option.rect, colour("notice"))
-        x, y = option.rect.left() + 8, option.rect.center().y() - self.FACE / 2
+        side = self.face
+        x, y = option.rect.left() + 8, option.rect.center().y() - side / 2
         for hero, banned in team:
-            face = QRectF(x, y, self.FACE, self.FACE)
+            face = QRectF(x, y, side, side)
             painter.setOpacity(0.3 if banned else 1)
             if hero is not None:
                 self._pictures.icon(hero).paint(painter, face.toRect())
@@ -811,10 +840,10 @@ class TeamFaces(QStyledItemDelegate):
             if banned or hero is None:
                 icons.draw(painter, "ban", face.adjusted(6, 6, -6, -6),
                            colour("danger" if banned else "border_strong"), 2)
-            x += self.STEP
+            x += self.step
         painter.setPen(QPen(colour("border"), 1))  # the line the other cells have
         painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
         painter.restore()
 
     def sizeHint(self, option, index) -> QSize:
-        return QSize(16 + 5 * self.STEP, self.FACE + 14)
+        return QSize(16 + 5 * self.step, self.face + pick(14, 8))

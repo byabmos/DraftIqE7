@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPoint, QRect, Qt
+from PySide6.QtCore import QByteArray, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -45,11 +45,12 @@ from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
+from draftiqe7.ui.display_section import DisplaySection, apply_display, load_display
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
-from draftiqe7.ui.motion import apply_system_effects, reveal
+from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.profile_stats import ProfileStatsPage
@@ -58,7 +59,7 @@ from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.settings_page import SettingsPage
-from draftiqe7.ui.theme import apply_theme
+from draftiqe7.ui.theme import apply_theme, retidy
 from draftiqe7.ui.updates_section import UpdatesSection
 from draftiqe7.updates.channel import Channel, Included, Release
 from draftiqe7.updates.fingerprint import fingerprint
@@ -105,7 +106,7 @@ class MainWindow(QMainWindow):
         self._shown_profile: int | None = None
 
         apply_theme(QApplication.instance())
-        apply_system_effects(QApplication.instance())
+        apply_display(QApplication.instance(), load_display(self.settings))
 
         self.profiles = QComboBox()
         self.profiles.setMinimumWidth(150)
@@ -218,6 +219,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
+        # Screens rearrange themselves for a new shape; a compact density is applied after.
+        self._tidy = QTimer(self, singleShot=True, interval=0)
+        self._tidy.timeout.connect(lambda: retidy(self))
+        tabs.currentChanged.connect(lambda _: self._tidy.start())
         if self.updates is not None:
             self.updates.said.connect(self.toast.say)
             self.updates.changed.connect(self._show_attention)
@@ -248,6 +253,10 @@ class MainWindow(QMainWindow):
         self.add_page("Import", self._import_page)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
+            display = DisplaySection(self.settings, self._repo,
+                                     busy=lambda: bool(self.draft_page.draft.actions))
+            display.restored.connect(self._filters_cleared)
+            self.settings_page.add_section("Display", display)
             self.updates_section = UpdatesSection(self.updates)
             self.settings_page.add_section("Updates", self.updates_section)
             self.care = Care(self)
@@ -271,8 +280,14 @@ class MainWindow(QMainWindow):
         self.tabs.insertTab(place, widget, name)
         return widget
 
+    def _filters_cleared(self) -> None:
+        """The screens that remember filters read them anew."""
+        for page in (self.roster_page, self.library_page, getattr(self, "stats_page", None)):
+            if page is not None and self._shown_profile is not None:
+                page.show_profile(self._shown_profile, page.load(self._shown_profile))
+
     def _roster_page(self) -> RosterPage:
-        page = RosterPage(self._repo, self.catalog, self.portraits)
+        page = RosterPage(self._repo, self.catalog, self.portraits, settings=self.settings)
         self.pictures = page.pictures
         page.changed.connect(lambda: self.draft_page.roster_changed())
         page.changed.connect(lambda: self.library_page.roster_changed())
@@ -404,6 +419,7 @@ class MainWindow(QMainWindow):
         old_art.finish()
         old_art.deleteLater()
         self._say_data(None)
+        retidy(self)  # the screens made anew, in a compact density
 
     def _rebuild(self, page: _Page) -> None:
         old, place = page.widget, self.tabs.indexOf(page.widget)
@@ -588,6 +604,8 @@ class MainWindow(QMainWindow):
         for button, text in self._labelled.items():  # words where there is room for them
             button.setText(text if self.width() >= 1240 else "")
         self._fit_header()
+        if hasattr(self, "_tidy"):
+            self._tidy.start()
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
