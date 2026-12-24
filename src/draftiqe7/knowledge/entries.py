@@ -17,7 +17,7 @@ from functools import cached_property
 from pathlib import Path
 
 from draftiqe7.draft.rules import Trust
-from draftiqe7.models.hero import Skill
+from draftiqe7.models.hero import Effect, Skill
 
 ENTRIES_FILE = Path(__file__).resolve().parent / "entries.json"
 SCHEMA_VERSION = 1
@@ -38,6 +38,16 @@ _POPULARITY = re.compile(
     r"\b(popular\w*|meta|(?:pick|win|ban|usage|play|pre-?ban)[ -]?rates?|tier[ -]?lists?|"
     r"(?:often|commonly|frequently|most|widely|usually)[ -](?:picked|used|played|banned|seen)|"
     r"(?:picked|used|played|banned|seen) (?:very )?(?:often|frequently|everywhere))\b",
+    re.IGNORECASE)
+# How battles went, which is no more a reason. Percentages in the wording of a skill are.
+_NUMBER = r"\d+(?:[.,]\d+)?\s?(?:%|percent\b|(?:out )?of \d+)"
+_RESULT = (r"\b(?:win|wins|won|winning|victor(?:y|ies)|success|"
+           r"of (?:\w+ ){0,3}(?:battles|matches|games|fights|drafts|duels))\b")
+_STATISTIC = re.compile(
+    rf"{_NUMBER}.*{_RESULT}|{_RESULT}.*{_NUMBER}|{_NUMBER}\s+(?:against|versus|vs)\b|"
+    r"\b(?:win|success)[ -]?rates?\b|\bwr\b|"
+    r"\b(?:wins?|won|beats?) (?:\w+ )?(?:most|more|nearly all|almost all|the majority|often)\b|"
+    r"\b(?:usually|mostly|often) (?:wins?|won|beats?)\b",
     re.IGNORECASE)
 
 
@@ -65,6 +75,18 @@ class Confidence(StrEnum):
     LOW = "low"
 
 
+class Role(StrEnum):
+    """What a hero does in an entry. A fixed list, because suggestions reckon with it."""
+
+    OPENER = "opener"
+    DAMAGE = "damage dealer"
+    BRUISER = "bruiser"
+    TANK = "tank"
+    SUPPORT = "support"
+    DEBUFFER = "debuffer"
+    CONTROL = "crowd control"
+
+
 class Status(StrEnum):
     PROPOSED = "proposed"  # waits for the owner
     REVIEWED = "reviewed"  # approved by the owner
@@ -88,11 +110,25 @@ class Source:
 
 @dataclass(frozen=True)
 class Basis:
-    """A skill the claim depends on, and which text of it was read."""
+    """A skill or an effect the claim depends on, and which text of it was read.
 
-    hero: str
-    skill: int
+    Skill texts only name effects such as buffs. What these do can change on its own.
+    """
+
+    hero: str | None  # these two for a skill
+    skill: int | None
     fingerprint: str
+    effect: str | None = None  # or its name, for an effect
+
+    @property
+    def key(self) -> tuple:
+        """What was read, whatever it said."""
+        return (self.effect,) if self.effect else (self.hero, self.skill)
+
+    def to_dict(self) -> dict:
+        about = {"effect": self.effect} if self.effect else {
+            "hero": self.hero, "skill": self.skill}
+        return about | {"fingerprint": self.fingerprint}
 
 
 @dataclass(frozen=True)
@@ -111,7 +147,7 @@ class Entry:
     claim: str
     why: str
     limits: tuple[str, ...]
-    roles: tuple[tuple[str, str], ...]
+    roles: tuple[tuple[str, tuple[Role, ...]], ...]  # hero ID and its roles
     confidence: Confidence
     trust: Trust
     status: Status
@@ -139,16 +175,16 @@ class Entry:
             "season": self.season, "checked_on": self.checked_on.isoformat(),
             "sources": [[s.name, s.url, s.seen.isoformat(), s.says,
                          s.published and s.published.isoformat()] for s in self.sources],
-            "rests_on": [[b.hero, b.skill, b.fingerprint] for b in self.rests_on],
+            "rests_on": [[*b.key, b.fingerprint] for b in self.rests_on],
         }
         return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
-def fingerprint(skill: Skill) -> str | None:
-    """Changes whenever the skill's text does. None while the text is unknown."""
-    if skill.description is None:
+def fingerprint(what: Skill | Effect | None) -> str | None:
+    """Changes whenever the text does. None while the text is unknown."""
+    if what is None or what.description is None:
         return None
-    return hashlib.sha256(skill.description.encode("utf-8")).hexdigest()
+    return hashlib.sha256(what.description.encode("utf-8")).hexdigest()
 
 
 def _fields(value: object, what: str, required: Iterable[str],
@@ -228,14 +264,29 @@ def _by_publisher(source: Source) -> bool:
     return any(host == name or host.endswith(f".{name}") for name in _PUBLISHER)
 
 
+def _sha256(value: object) -> str:
+    if not isinstance(value, str) or not _SHA256.fullmatch(value):
+        raise KnowledgeError("a fingerprint is not a SHA-256")
+    return value
+
+
+def _roles(value: object) -> tuple[Role, ...]:
+    roles = {_choice(Role, item, "a role") for item in _items(value, "the roles of a hero")}
+    if not roles or len(roles) != len(value):  # type: ignore[arg-type]
+        raise KnowledgeError("the roles of a hero must be a list of different roles")
+    return tuple(role for role in Role if role in roles)  # in whatever order they were written
+
+
 def _basis(raw: object) -> Basis:
+    if isinstance(raw, dict) and "effect" in raw:
+        item = _fields(raw, "an effect it rests on", ("effect", "fingerprint"))
+        return Basis(None, None, _sha256(item["fingerprint"]),
+                     _line(item["effect"], "the name of an effect"))
     item = _fields(raw, "a skill it rests on", ("hero", "skill", "fingerprint"))
     if type(item["skill"]) is not int or not 1 <= item["skill"] <= 9:
         raise KnowledgeError("a skill it rests on must be a number from 1 to 9")
-    if not isinstance(item["fingerprint"], str) or not _SHA256.fullmatch(item["fingerprint"]):
-        raise KnowledgeError("a fingerprint is not a SHA-256")
     return Basis(_heroes([item["hero"]], "a skill it rests on")[0], item["skill"],
-                 item["fingerprint"])
+                 _sha256(item["fingerprint"]))
 
 
 def _change(raw: object) -> Change:
@@ -246,9 +297,10 @@ def _change(raw: object) -> Change:
 
 
 def only_popularity(why: str) -> bool:
-    """Whether every sentence of a reason is about how often something is picked or wins."""
+    """Whether every sentence of a reason only counts how often something is picked or wins."""
     sentences = [part for part in re.split(r"[.!?;\n]+(?:\s|$)", why) if part.strip()]
-    return bool(sentences) and all(_POPULARITY.search(part) for part in sentences)
+    return bool(sentences) and all(
+        _POPULARITY.search(part) or _STATISTIC.search(part) for part in sentences)
 
 
 _REQUIRED = ("id", "kind", "heroes", "claim", "why", "limits", "confidence", "trust", "status",
@@ -289,8 +341,8 @@ def parse_entry(raw: object) -> Entry:
     claim = read(_line, item["claim"], "the claim")
     why = read(_text, item["why"], "the reason (why)")
     if why and only_popularity(why):
-        problems.append("popularity is its only reason; say in a sentence of its own what works "
-                        "and through which skill or effect")
+        problems.append("popularity or a win rate is its only reason; say in a sentence "
+                        "of its own what works and through which skill or effect")
     limits = several("limits", lambda text: _text(text, "a limit"),
                      "it names no limit, such as what it needs or when it fails")
     sources = several("sources", _source, "it names no source")
@@ -301,7 +353,7 @@ def parse_entry(raw: object) -> Entry:
     if not isinstance(roles, dict) or not roles.keys() <= {*(heroes or ()), *(against or ())}:
         problems.append("roles must belong to heroes of the entry")
         roles = {}
-    roles = tuple((hero, read(_line, role, "a role")) for hero, role in roles.items())
+    roles = tuple((hero, read(_roles, several_roles)) for hero, several_roles in roles.items())
     confidence = read(_choice, Confidence, item["confidence"], "the confidence")
     trust = read(_choice, Trust, item["trust"], "the trust level")
     status = read(_choice, Status, item["status"], "the status")
@@ -313,10 +365,10 @@ def parse_entry(raw: object) -> Entry:
     if problems:
         raise KnowledgeError(*problems)
 
-    if {basis.hero for basis in rests_on} - {*heroes, *against}:
+    if {basis.hero for basis in rests_on if not basis.effect} - {*heroes, *against}:
         problems.append("it rests on a hero it does not name")
-    if len({(basis.hero, basis.skill) for basis in rests_on}) != len(rests_on):
-        problems.append("it rests on the same skill twice")
+    if len({basis.key for basis in rests_on}) != len(rests_on):
+        problems.append("it rests on the same skill or effect twice")
     if status is Status.REVIEWED and reviewed_on is None:
         problems.append("it is called reviewed without the day of the owner's review")
     if status is Status.PROPOSED and reviewed_on is not None:
@@ -365,6 +417,10 @@ def parse_entries(raw: object) -> tuple[Entry, ...]:
     return tuple(entries)
 
 
+class UnreadableError(KnowledgeError):
+    """The file is there but could not be opened. It may be sound, and readable in a moment."""
+
+
 def _no_repeated_keys(pairs: list) -> dict:
     result = dict(pairs)
     if len(result) != len(pairs):
@@ -382,7 +438,9 @@ def read_json(path: Path, what: str) -> object:
         return json.loads(content.decode("utf-8"), object_pairs_hook=_no_repeated_keys)
     except KnowledgeError:
         raise
-    except (OSError, ValueError, RecursionError) as error:
+    except OSError as error:
+        raise UnreadableError(f"{what} could not be opened") from error
+    except (ValueError, RecursionError) as error:
         raise KnowledgeError(f"{what} could not be read") from error
 
 

@@ -1,6 +1,7 @@
 """For whoever maintains the knowledge file, not for the player:
 
     python -m draftiqe7.knowledge check FILE [--heroes heroes.json]
+    python -m draftiqe7.knowledge follows NEW OLD [DECISIONS]
     python -m draftiqe7.knowledge add FILE PROPOSALS     (writes FILE)
     python -m draftiqe7.knowledge merge FILE DECISIONS   (writes FILE)
 """
@@ -10,7 +11,12 @@ import sys
 from pathlib import Path
 
 from draftiqe7.knowledge.book import KnowledgeBook
-from draftiqe7.knowledge.editing import copied_texts, merged, with_proposals
+from draftiqe7.knowledge.editing import (
+    check_follows,
+    copied_texts,
+    merged,
+    with_proposals,
+)
 from draftiqe7.knowledge.entries import KnowledgeError, Status, parse_entries, read_json
 from draftiqe7.knowledge.reviews import parse_reviews, write_json
 from draftiqe7.models.hero import CatalogError, load_catalog
@@ -37,6 +43,10 @@ def main(arguments: list[str] | None = None) -> int:
     checking = commands.add_parser("check")
     checking.add_argument("file", type=Path)
     checking.add_argument("--heroes", type=Path)
+    following = commands.add_parser("follows")
+    following.add_argument("file", type=Path)
+    following.add_argument("before", type=Path)
+    following.add_argument("decisions", type=Path, nargs="?")
     adding = commands.add_parser("add")
     adding.add_argument("file", type=Path)
     adding.add_argument("proposals", type=Path)
@@ -48,6 +58,12 @@ def main(arguments: list[str] | None = None) -> int:
         raw = read_json(chosen.file, "The knowledge file")
         if chosen.command == "check":
             return check(raw, chosen.heroes)
+        if chosen.command == "follows":
+            made = parse_reviews(read_json(chosen.decisions, "The file of decisions"))[0] if (
+                chosen.decisions) else []
+            check_follows(read_json(chosen.before, "The file before"), raw, made)
+            print("The new file keeps every entry, its history and the owner's reviews.")
+            return 0
         if chosen.command == "add":
             result, taken = with_proposals(raw, read_json(chosen.proposals, "The proposals"))
             write_json(chosen.file, result)

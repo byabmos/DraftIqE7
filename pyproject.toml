@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 where = ["src"]
 
 [tool.setuptools.package-data]
-draftiqe7 = ["db/*.sql", "assets/*", "draft/*.json"]
+draftiqe7 = ["db/*.sql", "assets/*", "draft/*.json", "knowledge/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

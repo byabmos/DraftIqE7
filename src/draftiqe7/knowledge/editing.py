@@ -109,7 +109,9 @@ def merged(raw: dict, decisions: Iterable[Decision]) -> tuple[dict, list[str]]:
             left.append(f"{entry_id}: it has changed since the decision")
             continue
         item = _find(result, entry_id)
-        if item["status"] == Status.WITHDRAWN:
+        gone = item["status"] == Status.WITHDRAWN
+        if gone and not (decision.withdrawn and decision.verdict is Verdict.APPROVED
+                         and decision.day.isoformat() >= item["history"][-1]["day"]):
             left.append(f"{entry_id}: it is already withdrawn")
         elif (item["reviewed_on"] or "") > decision.day.isoformat():
             left.append(f"{entry_id}: the owner has reviewed it again since")
@@ -121,25 +123,37 @@ def merged(raw: dict, decisions: Iterable[Decision]) -> tuple[dict, list[str]]:
             item.update(status=Status.REVIEWED.value, reviewed_on=decision.day.isoformat())
             if decision.seen_in_game:
                 item["trust"] = Trust.VERIFIED.value
-            now = {(text.hero, text.skill): text.fingerprint for text in decision.texts}
+            if gone:
+                _log(item, decision.day, What.CORRECTED, "Approved again by the owner.")
+            now = {text.key: text.fingerprint for text in decision.texts}
             changed = False
             for basis in item["rests_on"]:
-                text = now.get((basis["hero"], basis["skill"]), basis["fingerprint"])
+                key = (basis["effect"],) if "effect" in basis else (basis["hero"], basis["skill"])
+                text = now.get(key, basis["fingerprint"])
                 changed |= text != basis["fingerprint"]
                 basis["fingerprint"] = text
             if changed:
                 item["checked_on"] = max(item["checked_on"], decision.day.isoformat())
                 _log(item, decision.day, What.CORRECTED,
-                     "Checked again by the owner after a skill text had changed.")
+                     "Checked again by the owner after a text of the game had changed.")
     parse_entries(result)
     return result, left
 
 
-def check_follows(before: dict, after: dict) -> None:
-    """Refuse a new file that loses an entry or its history, or that reviews itself."""
+def check_follows(before: dict, after: dict, decisions: Iterable[Decision] = ()) -> None:
+    """Refuse a new file that loses an entry or its history, or that reviews itself.
+
+    A new review is accepted only if merging the owner's decisions gives exactly that entry.
+    """
     new = {entry.id: entry for entry in parse_entries(after)}
-    problems = []
-    for old in parse_entries(before):
+    earlier = {entry.id: entry for entry in parse_entries(before)}
+    by_owner = {entry.id: entry for entry in parse_entries(merged(before, decisions)[0])}
+    problems = [
+        f"{entry.id}: only the owner's decision can make it reviewed" for entry in new.values()
+        if entry.status is Status.REVIEWED and entry != by_owner.get(entry.id)
+        and not (entry.id in earlier and earlier[entry.id].status is Status.REVIEWED
+                 and earlier[entry.id].reviewed_on == entry.reviewed_on)]
+    for old in earlier.values():
         entry = new.get(old.id)
         if entry is None:
             problems.append(f"{old.id}: it was removed; withdraw it instead")
@@ -155,12 +169,15 @@ def check_follows(before: dict, after: dict) -> None:
 
 
 def copied_texts(raw: dict, catalog: HeroCatalog, words: int = 9) -> list[str]:
-    """Entries that repeat a skill text word for word. Those texts are not ours to pass on."""
+    """Entries that repeat a text of the game word for word. Those texts are not ours to pass on."""
     known: dict[tuple[str, ...], str] = {}
-    for hero in catalog.heroes:
-        for skill in hero.skills or ():
-            for run in _runs(skill.description or "", words):
-                known.setdefault(run, f"skill {skill.slot} of {hero.name}")
+    texts = [(f"skill {skill.slot} of {hero.name}", skill.description)
+             for hero in catalog.heroes for skill in hero.skills or ()]
+    texts += [(f"the effect {effect.name}", effect.description)
+              for effect in catalog.effects or ()]
+    for name, text in texts:
+        for run in _runs(text or "", words):
+            known.setdefault(run, name)
     found = []
     for entry in parse_entries(raw):
         own = [entry.claim, entry.why, *entry.limits, *(s.says for s in entry.sources),

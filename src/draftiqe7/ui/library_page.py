@@ -8,44 +8,22 @@ for a proven counter.
 import logging
 import sqlite3
 from collections.abc import Callable, Iterable
-from datetime import date
 from enum import StrEnum
-from html import escape
-from itertools import groupby
-from pathlib import Path
 
-from PySide6.QtCore import (
-    QAbstractListModel,
-    QEvent,
-    QModelIndex,
-    QPoint,
-    QRect,
-    QRectF,
-    QSize,
-    Qt,
-    QTimer,
-    QUrl,
-    Signal,
-)
-from PySide6.QtGui import QDesktopServices, QFontMetricsF, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtCore import QAbstractListModel, QEvent, QModelIndex, QSize, QTimer, QUrl, Qt, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton,
     QBoxLayout,
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QFileDialog,
     QFrame,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
-    QLayout,
     QLineEdit,
-    QPlainTextEdit,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
-    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -54,70 +32,51 @@ from draftiqe7.catalog import ANY, HeroIndex
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.draft.rules import Trust
 from draftiqe7.draft.state import Side
-from draftiqe7.knowledge.book import Item, KnowledgeBook, Line
-from draftiqe7.knowledge.entries import Confidence, KnowledgeError, Kind, Status, What, fingerprint
+from draftiqe7.knowledge.book import Item, KnowledgeBook
+from draftiqe7.knowledge.entries import Kind, Status
 from draftiqe7.knowledge.filters import Filters, Ready, split
-from draftiqe7.knowledge.reviews import Verdict
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.roster import RosterEntry, is_eligible
-from draftiqe7.ui import icons
-from draftiqe7.ui.art import ArtLoader, element_colour
-from draftiqe7.ui.cards import SIDE_COLOUR, HeroGrid, HeroTile, Spotlight, sized, write
-from draftiqe7.ui.controls import Button, Empty, FadeLabel, NavBar, NoticeArea, colour, rounded
+from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.cards import HeroGrid, HeroTile, Spotlight
+from draftiqe7.ui.controls import Button, Empty, NavBar, NoticeArea
 from draftiqe7.ui.icons import icon
-from draftiqe7.ui.motion import Blend, mix, reveal
-from draftiqe7.ui.pictures import HeroPictures, empty_frame
+from draftiqe7.ui.library_parts import (
+    MOST,
+    EntryCard,
+    Form,
+    HeroChip,
+    browser,
+    centred,
+    counted,
+    form_of,
+    headline,
+    history,
+    open_link,
+    paragraph,
+    quiet,
+    row_of,
+    wrapped,
+)
+from draftiqe7.ui.library_review import ReviewView
+from draftiqe7.ui.motion import reveal
+from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.roster_page import NOT_OWNED, READINESS_LABELS
 from draftiqe7.ui.saving import save_quietly
-from draftiqe7.ui.theme import COLOURS, GAP, PAGE, RADIUS
+from draftiqe7.ui.theme import GAP, PAGE
 
 log = logging.getLogger("draftiqe7")
 
 FILTERS = "library_filters_{}"  # the setting that holds the filters of one profile
 MOST_LINES = 300  # of the history on the screen at once
-MOST = 16_777_215  # no limit, in Qt's words
 # On very large screens. A plain setFont does not reach what the app's stylesheet has touched.
 LARGE = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
 QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
 FadeLabel { font-size: 18pt; }"""
-READABLE = 1700  # wide enough for text; more would make the lines too long
-
-TRUST = {  # what a label says, and its icon and colour
-    Trust.VERIFIED: ("Verified in the game", "done", "accent"),
-    Trust.OFFICIAL: ("Official source", "shield", "text"),
-    Trust.COMMUNITY: ("Community sources", "paths", "text"),
-    Trust.UNCERTAIN: ("Uncertain", "question", "muted"),
-}
-CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium confidence",
-              Confidence.LOW: "Low confidence"}
 READY = {Ready.ANY: "Any readiness", Ready.DRAFT: "Can be drafted now",
          **{Ready(level.value): label for level, label in READINESS_LABELS.items()}}
 LEAST = {None: "Any trust", Trust.VERIFIED: "Verified only", Trust.OFFICIAL: "Official or better",
          Trust.COMMUNITY: "Community or better"}
-
-
-class Form(StrEnum):
-    """The arrangement, found from the shape of the page."""
-
-    SMALL = "small"  # one step at a time, the hero beside the entries
-    PORTRAIT = "portrait"  # one step at a time, the hero above the entries
-    STANDARD = "standard"  # the list beside the hero and the entries
-    WIDE = "wide"  # list, hero and entries as three columns
-    VERY_WIDE = "very wide"  # and all kinds of entries side by side instead of on tabs
-
-    @property
-    def in_steps(self) -> bool:
-        return self in (Form.SMALL, Form.PORTRAIT)
-
-
-def form_of(width: int, height: int) -> Form:
-    if height > width:
-        return Form.PORTRAIT
-    if width >= 2500:
-        return Form.VERY_WIDE
-    if width >= 1500:
-        return Form.WIDE
-    return Form.STANDARD if width >= 1100 else Form.SMALL
 
 
 class Section(StrEnum):
@@ -134,381 +93,6 @@ _PLACES = {Section.COUNTERS: (0, 0, 2, 1), Section.SYNERGIES: (0, 1, 1, 1),
            Section.HISTORY: (1, 2, 1, 1)}
 
 
-# Words
-
-def _quiet(text: str) -> str:
-    return f"<span style='color:{COLOURS['muted']}'>{text}</span>"
-
-
-def _heading(text: str) -> str:
-    return f"<h4 style='color:{COLOURS['accent']}; margin:12px 0 3px 0'>{text}</h4>"
-
-
-def _paragraph(text: str) -> str:
-    return f"<p style='margin:3px 0'>{text}</p>"
-
-
-def _plain(text: str) -> str:
-    """Text from the file, never treated as markup, with its lines kept."""
-    return escape(text).replace("\n", "<br>")
-
-
-def _link(address: str, text: str) -> str:
-    return (f"<a href='{escape(address)}' style='color:{COLOURS['accent_hover']}'>"
-            f"{_plain(text)}</a>")
-
-
-def _many(number: int, one: str, more: str = "") -> str:
-    return f"{number} {one if number == 1 else more or f'{one}s'}"
-
-
-def evidence(item: Item, book: KnowledgeBook, warned: bool = False) -> str:
-    """Everything a claim stands on, as simple HTML. `warned`: the page has said what to check."""
-    entry = item.entry
-    parts = []
-    if item.to_check and not warned:
-        parts.append(_heading("Check again") + "".join(
-            _paragraph(_plain(reason)) for reason in item.to_check))
-    parts += [_heading("Why it works"), _paragraph(_plain(entry.why)),
-              _heading("What it needs, and when it fails"),
-              *(_paragraph(f"&bull; {_plain(limit)}") for limit in entry.limits),
-              _heading("Skills it rests on")]
-    for basis in entry.rests_on:
-        skill = book.skill(basis.hero, basis.skill)
-        name = f" ({escape(skill.name)})" if skill and skill.name else ""
-        parts.append(_paragraph(
-            f"&bull; Skill {basis.skill} of {escape(book.name(basis.hero))}{name}"))
-    parts.append(_heading("Sources"))
-    for source in entry.sources:
-        published = f"published {source.published}" if source.published else "no date given"
-        parts.append(_paragraph(
-            f"{_link(source.url, source.name)}<br>{_plain(source.says)}<br>"
-            + _quiet(f"Read on {source.seen}, {published}")))
-    parts += [_heading("How sure it is"), _paragraph(_plain(
-        f"{TRUST[item.trust][0]}. {CONFIDENCE[item.confidence]}. "
-        + (f"Reviewed on {item.reviewed_on}. " if item.reviewed_on else "Not reviewed. ")
-        + f"Compared with the game's texts on {entry.checked_on}, {entry.season}."))]
-    if item.note:
-        parts += [_heading("Your note"), _paragraph(_plain(item.note))]
-    parts.append(_heading("History of this entry"))
-    parts += [_paragraph(f"{_quiet(str(change.day))} {change.what.value.capitalize()}: "
-                         f"{_plain(change.note)}") for change in entry.history]
-    return "".join(parts)
-
-
-def skill_texts(item: Item, book: KnowledgeBook) -> str:
-    """The skills the entry rests on, as the installed hero data has them now."""
-    parts = []
-    for basis in item.entry.rests_on:
-        skill = book.skill(basis.hero, basis.skill)
-        name = f": {escape(skill.name)}" if skill and skill.name else ""
-        parts.append(_heading(f"{escape(book.name(basis.hero))}, skill {basis.skill}{name}"))
-        now = fingerprint(skill) if skill else None
-        if now is None:
-            parts.append(_paragraph("<b>The installed hero data has no text for this skill.</b> "
-                                    "Compare it in the game before you approve."))
-            continue
-        same = now == basis.fingerprint
-        parts.append(_paragraph(_quiet("The text the entry was checked with.") if same else
-                                "<b>Not the text the entry was checked with.</b>"))
-        parts.append(_paragraph(_plain(skill.description)))
-    return "".join(parts)
-
-
-def history(lines: Iterable[Line], book: KnowledgeBook) -> str:
-    """Changes under their day, each leading to its entry."""
-    parts = []
-    for day, of_day in groupby(lines, key=lambda line: line.day):
-        parts.append(_heading(str(day)))
-        for line in of_day:
-            item = line.item
-            state = {Status.PROPOSED: "waits for review", Status.WITHDRAWN: "withdrawn"}.get(
-                item.status, "check again" if item.check_again else "in use")
-            parts.append(_paragraph(
-                f"<b>{escape(line.what)}</b>: {_link(f'entry:{item.id}', item.entry.claim)} "
-                f"{_quiet(f'({item.entry.kind.value}, {state})')}"
-                + (f"<br>{_plain(line.note)}" if line.note else "")))
-    return "".join(parts)
-
-
-def worth_telling(line: Line) -> bool:
-    """New proposals wait in the review. They are no news about what the library says."""
-    return line.item.status is not Status.PROPOSED or line.what != What.ADDED.value.capitalize()
-
-
-# Parts
-
-class _Flow(QLayout):
-    """Things in a row that go on in the next one, so that they never ask for much width."""
-
-    def __init__(self, gap: int = 8) -> None:
-        super().__init__()
-        self._items: list = []
-        self._gap = gap
-        self.setContentsMargins(0, 0, 0, 0)
-
-    def addItem(self, item) -> None:
-        self._items.append(item)
-
-    def count(self) -> int:
-        return len(self._items)
-
-    def itemAt(self, index: int):
-        return self._items[index] if 0 <= index < len(self._items) else None
-
-    def takeAt(self, index: int):
-        return self._items.pop(index) if 0 <= index < len(self._items) else None
-
-    def expandingDirections(self):
-        return Qt.Orientation(0)
-
-    def hasHeightForWidth(self) -> bool:
-        return True
-
-    def heightForWidth(self, width: int) -> int:
-        return self._place(QRect(0, 0, width, 0), move=False)
-
-    def setGeometry(self, rect: QRect) -> None:
-        super().setGeometry(rect)
-        self._place(rect, move=True)
-
-    def sizeHint(self) -> QSize:
-        shown = [item.sizeHint() for item in self._items if not item.isEmpty()]
-        return QSize(sum(size.width() + self._gap for size in shown),
-                     max((size.height() for size in shown), default=0))
-
-    def minimumSize(self) -> QSize:
-        result = QSize()
-        for item in self._items:
-            if not item.isEmpty():
-                result = result.expandedTo(item.minimumSize())
-        return result
-
-    def _place(self, rect: QRect, move: bool) -> int:
-        x, y, row = rect.x(), rect.y(), []
-        high = 0
-
-        def end_row() -> None:
-            for item, left, size in row if move else ():  # on one line, in the middle of it
-                item.setGeometry(QRect(QPoint(left, y + (high - size.height()) // 2), size))
-
-        for item in self._items:
-            if item.isEmpty():
-                continue
-            size = item.sizeHint().boundedTo(QSize(max(1, rect.width()), 10_000))
-            if row and x + size.width() > rect.x() + rect.width():
-                end_row()
-                x, y, row, high = rect.x(), y + high + self._gap, [], 0
-            row.append((item, x, size))
-            x, high = x + size.width() + self._gap, max(high, size.height())
-        end_row()
-        return y + high - rect.y()
-
-
-def _row(*widgets: QWidget, gap: int = 8) -> QWidget:
-    holder = QWidget()
-    flow = _Flow(gap)
-    holder.setLayout(flow)
-    for widget in widgets:
-        flow.addWidget(widget)
-    policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
-    policy.setHeightForWidth(True)
-    holder.setSizePolicy(policy)
-    return holder
-
-
-def _words(text: str = "", name: str = "") -> QLabel:
-    """A label that wraps and never asks for a width, however long its words are."""
-    label = QLabel(text, objectName=name)
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setWordWrap(True)
-    policy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
-    policy.setHeightForWidth(True)
-    label.setSizePolicy(policy)
-    return label
-
-
-class Tag(QWidget):
-    """A short label with its own icon, for trust and for warnings."""
-
-    def __init__(self, text: str, emblem: str, tone: str) -> None:
-        super().__init__()
-        self.text, self._emblem, self._tone = text, emblem, tone
-        self.setAccessibleName(text)
-        self.setToolTip(text)
-
-    def sizeHint(self) -> QSize:
-        metrics = QFontMetricsF(sized(self.font(), -0.5))
-        return QSize(round(metrics.horizontalAdvance(self.text)) + 38, round(metrics.height()) + 8)
-
-    def minimumSizeHint(self) -> QSize:
-        return QSize(60, self.sizeHint().height())
-
-    def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        shape = rounded(box, box.height() / 2)
-        painter.fillPath(shape, mix(colour("surface"), colour(self._tone), 0.09))
-        painter.setPen(QPen(mix(colour("border"), colour(self._tone), 0.45), 1))
-        painter.drawPath(shape)
-        icons.draw(painter, self._emblem, QRectF(8, box.center().y() - 7, 14, 14),
-                   colour(self._tone), 2)
-        font = sized(self.font(), -0.5)
-        write(painter, box.adjusted(27, (box.height() - QFontMetricsF(font).height()) / 2, -7, 0),
-              self.text, font, colour(self._tone))
-
-
-class HeroChip(QAbstractButton):
-    """A hero inside an entry: face, name and what the player's roster says. Opens the hero."""
-
-    FACE = 42
-
-    def __init__(self, hero_id: str, name: str, hero: Hero | None, state: str, usable: bool,
-                 side: Side, pictures: HeroPictures) -> None:
-        super().__init__()
-        self.hero_id, self.name, self.state, self.usable = hero_id, name, state, usable
-        self._hero, self._side, self._pictures = hero, side, pictures
-        self._hover = Blend(self)
-        self.setAccessibleName(". ".join(filter(None, (name, state))))
-        self.setAccessibleDescription("Look up this hero" if hero else "")
-        self.setToolTip(self.accessibleName())
-        self.setEnabled(hero is not None)
-        if hero:
-            self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def _fonts(self):
-        return sized(self.font(), 0, True), sized(self.font(), -1)
-
-    def sizeHint(self) -> QSize:
-        name, small = map(QFontMetricsF, self._fonts())
-        words = max(name.horizontalAdvance(self.name),
-                    small.horizontalAdvance(self.state) + 20 * self.usable)
-        lines = name.height() + (small.height() if self.state else 0)
-        return QSize(round(min(300, max(80, words + 4))) + self.FACE + 24,
-                     round(max(self.FACE, lines)) + 10)
-
-    def minimumSizeHint(self) -> QSize:
-        return QSize(self.FACE + 70, self.sizeHint().height())
-
-    def enterEvent(self, event) -> None:
-        super().enterEvent(event)
-        self._hover.to(1)
-
-    def leaveEvent(self, event) -> None:
-        super().leaveEvent(event)
-        self._hover.to(0)
-
-    def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHints(QPainter.RenderHint.Antialiasing
-                               | QPainter.RenderHint.SmoothPixmapTransform)
-        tone = SIDE_COLOUR[self._side]
-        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        shape = rounded(box, RADIUS - 3)
-        painter.fillPath(shape, mix(colour("window"), colour("hover"), self._hover.value))
-        painter.save()
-        painter.setClipPath(shape)
-        painter.fillRect(QRectF(box.left(), box.top(), 3, box.height()), colour(tone))
-        painter.restore()
-        focus = self.hasFocus()
-        painter.setPen(QPen(colour("secondary") if focus else mix(
-            colour("border"), colour(tone), 0.25 + 0.5 * self._hover.value), 1.8 if focus else 1))
-        painter.drawPath(shape)
-        face = QRect(8, round(box.center().y() - self.FACE / 2), self.FACE, self.FACE)
-        if self._hero is None:
-            painter.drawPixmap(face, empty_frame())
-        else:
-            self._pictures.icon(self._hero).paint(painter, face)
-            if self._hero.element:
-                painter.setPen(QPen(colour("window"), 2))
-                painter.setBrush(element_colour(self._hero.element))
-                painter.drawEllipse(QRectF(face.right() - 9, face.bottom() - 9, 10, 10))
-        name, small = self._fonts()
-        high = QFontMetricsF(name).height() + (QFontMetricsF(small).height() if self.state else 0)
-        words = QRectF(face.right() + 9, box.center().y() - high / 2,
-                       box.right() - face.right() - 15, high)
-        words.setTop(write(painter, words, self.name, name, colour("text")))
-        if self.usable:
-            icons.draw(painter, "done", QRectF(words.left(), words.top() + 1, 14, 14),
-                       colour("accent"), 2)
-            words.setLeft(words.left() + 19)
-        write(painter, words, self.state, small, colour("accent" if self.usable else "muted"))
-
-
-class EntryCard(QFrame):
-    """One reviewed entry: the heroes, the claim, its limits and labels, then the evidence."""
-
-    def __init__(self, item: Item, book: KnowledgeBook, groups: list[tuple[str, list[HeroChip]]],
-                 also: str = "") -> None:
-        super().__init__(objectName="panel")
-        self.item = item
-        self._book = book
-        self.chips = [chip for _, chips in groups for chip in chips]
-        column = QVBoxLayout(self)
-        column.setContentsMargins(12, 10, 12, 10)
-        column.setSpacing(7)
-        for caption, chips in groups:
-            if caption:
-                column.addWidget(QLabel(caption, objectName="caption"))
-            column.addWidget(_row(*chips))
-        self.claim = _words(item.entry.claim)
-        column.addWidget(self.claim)
-        if also:
-            column.addWidget(_words(also, "muted"))
-        column.addWidget(_words("Mind: " + " ".join(item.entry.limits), "muted"))
-        words, emblem, tone = TRUST[item.trust]
-        tags = [Tag(words, emblem, tone), Tag(CONFIDENCE[item.confidence], "balance", "muted"),
-                Tag(f"Reviewed {item.reviewed_on}", "history", "muted")]
-        if item.check_again:
-            tags.insert(0, Tag("Check again: the game has changed", "report", "accent_hover"))
-        self.tags = tags
-        self.button = Button("Evidence", checkable=True)
-        self.button.setAccessibleName(f"Evidence for: {item.entry.claim}")
-        self.button.toggled.connect(self._open)
-        column.addWidget(_row(*tags, self.button))
-        self.setAccessibleName(f"{item.entry.claim} {'. '.join(tag.text for tag in tags)}")
-        self.evidence: QLabel | None = None  # made when it is asked for
-
-    def _open(self, shown: bool) -> None:
-        if self.evidence is None:
-            self.evidence = _words()
-            self.evidence.setTextFormat(Qt.TextFormat.RichText)
-            self.evidence.setTextInteractionFlags(
-                Qt.TextInteractionFlag.TextBrowserInteraction
-                | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
-            self.evidence.linkActivated.connect(lambda address: open_link(QUrl(address)))
-            self.evidence.setText(evidence(self.item, self._book))
-            self.layout().addWidget(self.evidence)
-        self.evidence.setVisible(shown)
-
-
-def open_link(address: QUrl) -> None:
-    """A source opens in the player's browser, only when clicked. Nothing else is opened."""
-    if address.scheme() == "https":
-        QDesktopServices.openUrl(address)
-
-
-def _browser(name: str) -> QTextBrowser:
-    page = QTextBrowser(objectName="heroText")
-    page.setOpenLinks(False)
-    page.setAccessibleName(name)
-    page.setMinimumSize(60, 90)
-    return page
-
-
-def _centred(content: QWidget) -> QWidget:
-    """Text to be read, not stretched over a very wide window."""
-    content.setMaximumWidth(READABLE)
-    holder = QWidget()
-    row = QHBoxLayout(holder)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.addStretch(1)
-    row.addWidget(content, 1000)
-    row.addStretch(1)
-    return holder
-
-
 class _Column(QWidget):
     """One kind of entry about the hero, as cards that scroll."""
 
@@ -519,7 +103,7 @@ class _Column(QWidget):
         self.heading = QLabel(section.value.upper(), objectName="caption")
         self.empty = Empty("search")
         self.empty.setMinimumHeight(170)
-        self.hidden = _words("", "muted")
+        self.hidden = wrapped("", "muted")
         self.cards: list[EntryCard] = []
         body = QWidget(objectName="scrollBody")
         self._stack = QVBoxLayout(body)
@@ -548,7 +132,7 @@ class _Column(QWidget):
         previous = self.area
         for place, card in enumerate(cards):
             self._stack.insertWidget(place, card)
-            for control in (*card.chips, card.button):
+            for control in (*card.chips, card.button, card.again):
                 QWidget.setTabOrder(previous, control)
                 previous = control
             for chip in card.chips:
@@ -556,7 +140,7 @@ class _Column(QWidget):
         self.empty.say(*nothing)
         self.empty.setVisible(not cards)
         self.hidden.setText(
-            f"{_many(hidden, 'more entry', 'more entries')} hidden by your filters.")
+            f"{counted(hidden, 'more entry', 'more entries')} hidden by your filters.")
         self.hidden.setVisible(bool(cards and hidden))
         self.area.verticalScrollBar().setValue(0)
 
@@ -570,9 +154,9 @@ class _HeroHead(QFrame):
         self.art = Spotlight(pictures, art)
         self.art.setMaximumWidth(MOST)
         self.face = QLabel()
-        self.name = _words("", "heroName")
-        self.facts = _words("", "muted")
-        self.known = _words()
+        self.name = wrapped("", "heroName")
+        self.facts = wrapped("", "muted")
+        self.known = wrapped()
         self.back = Button(icon("undo"), "Back", toolTip="Back (Esc)")
         self.back.setAccessibleName("Back")
         self.review = Button("Review now")
@@ -583,7 +167,7 @@ class _HeroHead(QFrame):
         words.setSpacing(4)
         for widget in (self.name, self.facts, self.known):
             words.addWidget(widget)
-        words.addWidget(_row(self.review, self.back))
+        words.addWidget(row_of(self.review, self.back))
         words.addStretch()
         self._layout.addWidget(self.art)
         self._layout.addWidget(self.face, 0, Qt.AlignmentFlag.AlignTop)
@@ -644,270 +228,6 @@ class _HeroModel(QAbstractListModel):
         return None
 
 
-class ReviewView(QWidget):
-    """The owner's review: one entry at a time, everything it stands on in view."""
-
-    changed = Signal(object)  # the KnowledgeBook after a decision or a note
-    said = Signal(str)  # worth a short confirmation
-
-    GUIDE = ("Does the claim follow from the skill texts and the sources? Approve it and the "
-             "library shows it. Reject it and it is kept as withdrawn. When unsure, take Later. "
-             "Every decision is saved at once, you can stop at any time, and Z takes back the "
-             "last one.")
-
-    def __init__(self, chip: Callable[[str, Side, str], HeroChip]) -> None:
-        super().__init__()
-        self._chip = chip
-        self.book = KnowledgeBook()
-        self.item: Item | None = None
-        self._about: str | None = None  # a hero whose entries come first
-        self._low = False  # no room for the guide once the owner knows how it works
-        self._made: list[str] = []  # decided since the view was opened; these can be taken back
-
-        self.progress = FadeLabel(14)
-        self.progress.setMinimumHeight(28)
-        self.guide = _words(self.GUIDE, "muted")
-        self.export_button = Button("Export decisions", toolTip=(
-            "Save your decisions and notes as a file, so that they can become part of the "
-            "library in the next version"))
-        self.export_button.clicked.connect(self._ask_export)
-
-        self.panel = QFrame(objectName="panel")
-        self._heroes = QVBoxLayout()
-        self._heroes.setSpacing(6)
-        self._holder: QWidget | None = None
-        self.claim = _words()
-        self.claim.setFont(sized(self.font(), 2, True))
-        self._tags = QHBoxLayout()
-        self._tag_row: QWidget | None = None
-        self.notice = NoticeArea()
-        self.evidence = _browser("Evidence")
-        self.texts = _browser("Skill texts now")
-        for page in (self.evidence, self.texts):
-            page.anchorClicked.connect(open_link)
-        self._pages = QBoxLayout(QBoxLayout.Direction.LeftToRight)
-        self._pages.setSpacing(GAP)
-        for title, page in (("WHAT IT STANDS ON", self.evidence),
-                            ("THE SKILLS TODAY", self.texts)):
-            side = QVBoxLayout()
-            side.setSpacing(4)
-            side.addWidget(QLabel(title, objectName="caption"))
-            side.addWidget(page, 1)
-            self._pages.addLayout(side, 1)
-        self.note = QPlainTextEdit(
-            placeholderText="Your note (N), for example why you reject it. Esc: done")
-        self.note.setAccessibleName("Your note about this entry")
-        self.note.setTabChangesFocus(True)
-        self.note.setFixedHeight(QFontMetricsF(self.font()).lineSpacing() * 2 + 24)
-        self.note.installEventFilter(self)
-        self.seen = QCheckBox("Seen working in the game (G)")
-        self.seen.setToolTip("Only then is an entry called verified")
-
-        self.approve = Button(icon("done", "on_accent"), "Approve (A)", objectName="primary")
-        self.reject = Button(icon("ban"), "Reject (R)")
-        self.later = Button(icon("history"), "Later (L)")
-        self.undo_button = Button(icon("undo"), "Take back (Z)")
-        self.approve.clicked.connect(lambda: self.decide(Verdict.APPROVED))
-        self.reject.clicked.connect(lambda: self.decide(Verdict.REJECTED))
-        self.later.clicked.connect(lambda: self.decide(Verdict.LATER))
-        self.undo_button.clicked.connect(self.undo)
-        body = QWidget(objectName="scrollBody")
-        area = QScrollArea(widgetResizable=True)  # for low windows; the buttons stay in view
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        area.setWidget(body)
-        area.setMinimumSize(80, 150)
-        outside = QVBoxLayout(self.panel)
-        outside.setContentsMargins(1, 1, 1, 1)
-        outside.addWidget(area)
-        self._area = area
-        inside = QVBoxLayout(body)
-        inside.setContentsMargins(14, 12, 14, 12)
-        inside.setSpacing(8)
-        inside.addLayout(self._heroes)
-        inside.addWidget(self.claim)
-        inside.addLayout(self._tags)
-        inside.addWidget(self.notice)
-        inside.addLayout(self._pages, 1)
-        inside.addWidget(self.note)
-        self.actions = _row(self.approve, self.reject, self.later, self.seen)
-        self.empty = Empty("done")
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        top = QHBoxLayout()
-        top.addWidget(self.progress, 1)
-        top.addWidget(self.export_button)
-        layout.addLayout(top)
-        layout.addWidget(self.guide)
-        layout.addWidget(self.panel, 1)
-        layout.addWidget(self.empty, 1)
-        bottom = QHBoxLayout()
-        bottom.addWidget(self.actions, 1)
-        bottom.addWidget(self.undo_button, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(bottom)
-
-        for key, action in (("A", lambda: self.decide(Verdict.APPROVED)),
-                            ("R", lambda: self.decide(Verdict.REJECTED)),
-                            ("L", lambda: self.decide(Verdict.LATER)),
-                            ("Z", self.undo), ("Ctrl+Z", self.undo), ("G", self.seen.toggle),
-                            ("N", self._write_note)):
-            shortcut = QShortcut(QKeySequence(key), self)
-            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcut.setAutoRepeat(False)  # a key held down must not decide about the next one
-            shortcut.activated.connect(action)
-
-    def start(self, book: KnowledgeBook, about: str | None = None) -> None:
-        self._about, self._made = about, []
-        self.set_book(book)
-
-    def set_book(self, book: KnowledgeBook, stay: str | None = None) -> None:
-        """Show the entry to stay with, or the next one that waits."""
-        self.book = book
-        queue = sorted(book.to_review(), key=lambda item: self._about not in item.entry.named)
-        self.item = (book.get(stay) if stay else None) or next(iter(queue), None)
-        self._show(len(queue))
-
-    def _show(self, left: int) -> None:
-        item, book = self.item, self.book
-        late = sum(book.put_off(waiting) for waiting in book.to_review())
-        self.progress.setText(
-            f"{left} to review" + (f", {late} of them put off" if late else "")
-            + (f" · {len(self._made)} done now" if self._made else ""))
-        self.undo_button.setEnabled(bool(self._made))
-        self.export_button.setEnabled(bool(book.reviews.decisions or book.reviews.notes))
-        for widget in (self.panel, self.actions):
-            widget.setVisible(item is not None)
-        self.guide.setVisible(item is not None and not (self._low and book.reviews.decisions))
-        self.empty.setVisible(item is None)
-        if item is None:
-            self.empty.say("Nothing waits for your review" if book.items
-                           else "There are no entries yet",
-                           "Export your decisions to make them part of the next version."
-                           if book.reviews.decisions else
-                           "New proposals and changed entries will appear here.")
-            return
-        entry = item.entry
-        roles = dict(entry.roles)
-        rows = [("WHO DOES IT" if entry.kind is Kind.COUNTER else entry.kind.value.upper(),
-                 [self._chip(hero, Side.MINE, roles.get(hero, "")) for hero in entry.heroes])]
-        if entry.against:
-            rows.append(("AGAINST", [self._chip(hero, Side.THEIRS, roles.get(hero, ""))
-                                     for hero in entry.against]))
-        groups = []
-        for caption, chips in rows:
-            groups += [QLabel(caption, objectName="caption"), *chips]
-        self._holder = self._swap(self._heroes, self._holder, _row(*groups))
-        self.claim.setText(entry.claim)
-        words, emblem, tone = TRUST[item.trust]
-        state = ("Approved, but the game has changed", "report", "accent_hover") if (
-            item.usable) else ("Proposal, not reviewed", "question", "accent_hover")
-        self._tag_row = self._swap(self._tags, self._tag_row, _row(
-            Tag(*state), Tag(words, emblem, tone),
-            Tag(CONFIDENCE[item.confidence], "balance", "muted"),
-            Tag(entry.season, "history", "muted")))
-        told = list(item.to_check)
-        if item.changed:
-            told.insert(0, "You have decided about an earlier version. This one is different: "
-                           "see its history below.")
-        if item.unknown:
-            told.append("Not in the installed hero data: " + ", ".join(item.unknown) + ".")
-        if told:
-            self.notice.say("\n".join(told), "warning")
-        else:
-            self.notice.hide()
-        self.evidence.setHtml(evidence(item, book, warned=True))
-        self.texts.setHtml(skill_texts(item, book))
-        self.note.setPlainText(item.note)
-        self.seen.setChecked(item.trust is Trust.VERIFIED)
-
-    @staticmethod
-    def _swap(layout: QLayout, old: QWidget | None, new: QWidget) -> QWidget:
-        if old is not None:
-            layout.removeWidget(old)
-            old.hide()
-            old.deleteLater()
-        layout.addWidget(new)
-        return new
-
-    def _attempt(self, action: Callable[[], object]) -> bool:
-        """What could not be saved is said, and the entry stays where it is."""
-        try:
-            action()
-            return True
-        except KnowledgeError as error:
-            log.warning("A review was not saved: %s", error)
-            self.notice.say(f"{error}. Nothing was changed.", "error")
-            return False
-
-    def decide(self, verdict: Verdict) -> None:
-        item = self.item
-        if item is None or not self.keep_note():
-            return
-        after: list[KnowledgeBook] = []
-        if self._attempt(lambda: after.append(self.book.decide(
-                item, verdict, date.today(), seen_in_game=self.seen.isChecked()))):
-            self._made.append(item.id)
-            self.set_book(after[0])
-            self.evidence.setFocus()  # the arrow keys scroll, and the letters decide
-            self.changed.emit(self.book)
-
-    def undo(self) -> None:
-        if self._made and self._attempt(self.book.reviews.undo):
-            self.set_book(self.book.renewed(), stay=self._made.pop())
-            self.changed.emit(self.book)
-
-    def _write_note(self) -> None:
-        self.note.setFocus()
-        self._area.ensureWidgetVisible(self.note)  # in a low window it is below the edge
-
-    def keep_note(self) -> bool:
-        """Save the note if it has changed. Called whenever it is left."""
-        if self.item is None or self.note.toPlainText().strip() == self.item.note:
-            return True
-        if not self._attempt(
-                lambda: self.book.reviews.set_note(self.item.id, self.note.toPlainText())):
-            return False
-        self.book = self.book.renewed()
-        self.item = self.book.get(self.item.id)
-        self.export_button.setEnabled(True)
-        self.changed.emit(self.book)
-        return True
-
-    def eventFilter(self, watched, event) -> bool:
-        if watched is self.note:
-            if event.type() == QEvent.Type.FocusOut:
-                self.keep_note()
-            elif event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
-                self.evidence.setFocus()
-                return True
-            elif event.type() == QEvent.Type.ShortcutOverride and (
-                    event.key() == Qt.Key.Key_Escape):
-                event.accept()  # Esc leaves the note, not the review
-                return True
-        return super().eventFilter(watched, event)
-
-    def _ask_export(self) -> None:
-        name, _ = QFileDialog.getSaveFileName(
-            self, "Export decisions", "draftiqe7-review.json", "Review decisions (*.json)")
-        if name:
-            self.export(Path(name))
-
-    def export(self, path: Path) -> None:
-        many: list[int] = []
-        if self._attempt(lambda: many.append(self.book.reviews.export(path))):
-            self.said.emit(f"{_many(many[0], 'decision')} exported")
-
-    def arrange(self, form: Form) -> None:
-        stacked = form is Form.PORTRAIT
-        self.progress.setToolTip(self.GUIDE)
-        self._low = form is Form.SMALL
-        self.guide.setVisible(
-            self.item is not None and not (self._low and bool(self.book.reviews.decisions)))
-        self._pages.setDirection(QBoxLayout.Direction.TopToBottom if stacked
-                                 else QBoxLayout.Direction.LeftToRight)
-
-
 class LibraryPage(QWidget):
     kept = Signal(str)  # something worth a short confirmation
     book_changed = Signal(object)  # the KnowledgeBook after the owner's decision
@@ -950,18 +270,18 @@ class LibraryPage(QWidget):
         self.review = ReviewView(self._chip)
         self.review.changed.connect(self._take_book)
         self.review.said.connect(self.kept)
-        self.changes = _browser("What changed in the library")
+        self.changes = browser("What changed in the library")
         self.changes.anchorClicked.connect(self._follow_link)
         self._views = {"heroes": self._build_heroes(), "changes": self.changes,
                        "review": self.review}
         for name, view in self._views.items():
-            self.views.addWidget(view if name == "heroes" else _centred(view))
-        self.credit = _words("", "muted")
+            self.views.addWidget(view if name == "heroes" else centred(view))
+        self.credit = wrapped("", "muted")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*PAGE)
         layout.setSpacing(GAP)
-        layout.addWidget(_row(*self.view_buttons.values()))
+        layout.addWidget(row_of(*self.view_buttons.values()))
         layout.addWidget(self.notice)
         layout.addWidget(self.views, 1)
         layout.addWidget(self.credit)
@@ -1016,7 +336,7 @@ class LibraryPage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
         column.addWidget(self.search)
-        column.addWidget(_row(self._boxes["element"], self._boxes["hero_class"]))
+        column.addWidget(row_of(self._boxes["element"], self._boxes["hero_class"]))
         column.addWidget(self.grid, 1)
         column.addWidget(self.no_hero, 1)
         return self._build_entries()
@@ -1038,7 +358,7 @@ class LibraryPage(QWidget):
         self._sections.setSpacing(GAP)
         for section in Section:
             if section is Section.HISTORY:
-                self.history = _browser("History of this hero")
+                self.history = browser("History of this hero")
                 self.history.anchorClicked.connect(self._follow_link)
                 self.history_heading = QLabel("HISTORY", objectName="caption")
                 widget = QWidget()
@@ -1057,7 +377,7 @@ class LibraryPage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
         column.addWidget(self.tabs)
-        column.addWidget(_row(self.owned, self._boxes["ready"], self._boxes["trust"],
+        column.addWidget(row_of(self.owned, self._boxes["ready"], self._boxes["trust"],
                               self.clear_button))
         column.addLayout(self._sections, 1)
         self.nobody = Empty("search")
@@ -1118,7 +438,7 @@ class LibraryPage(QWidget):
         used = sum(item.usable for item in self.book.items)
         flagged = sum(item.usable and item.check_again for item in self.book.items)
         self.credit.setText(
-            f"{_many(used, 'reviewed entry', 'reviewed entries')}"
+            f"{counted(used, 'reviewed entry', 'reviewed entries')}"
             + (f", {flagged} to check again" if flagged else "")
             + ". Texts of our own, each with links to its sources. Unreviewed proposals are "
               "shown in Review only.")
@@ -1127,11 +447,11 @@ class LibraryPage(QWidget):
         self._show_hero()
 
     def _show_changes(self) -> None:
-        lines = [line for line in self.book.changes() if worth_telling(line)]
+        lines = self.book.changes()
         text = history(lines[:MOST_LINES], self.book)
         if len(lines) > MOST_LINES:
-            text += _paragraph(_quiet(f"{len(lines) - MOST_LINES} older changes are not shown."))
-        self.changes.setHtml(text or _paragraph(
+            text += paragraph(quiet(f"{len(lines) - MOST_LINES} older changes are not shown."))
+        self.changes.setHtml(text or paragraph(
             "Nothing has been added, corrected or withdrawn yet. New proposals wait in Review."))
 
     # Profile and roster
@@ -1165,7 +485,7 @@ class LibraryPage(QWidget):
         usable = is_eligible(entry, include_built=self._include_built)
         return ("Unavailable" if entry.unavailable else READINESS_LABELS[entry.readiness]), usable
 
-    def _chip(self, hero_id: str, side: Side, role: str = "") -> HeroChip:
+    def _chip(self, hero_id: str, side: Side, roles: Iterable[str] = ()) -> HeroChip:
         hero = self._heroes.get(hero_id)
         state, usable = self._state(hero_id)
         if hero is None:
@@ -1173,7 +493,8 @@ class LibraryPage(QWidget):
         elif side is Side.THEIRS:  # the player's roster says nothing about the opponent's
             state, usable = "", False
         return HeroChip(hero_id, self.book.name(hero_id), hero,
-                        " · ".join(filter(None, (role, state))), usable, side, self._pictures)
+                        " · ".join(filter(None, (", ".join(roles), state))), usable, side,
+                        self._pictures)
 
     # Filters
 
@@ -1343,7 +664,7 @@ class LibraryPage(QWidget):
         state, usable = self._state(hero.id)
         lines = [f"Your roster: {state}{' (can be drafted now)' if usable else ''}"]
         if waiting:
-            lines.append(f"{_many(waiting, 'proposal')} not reviewed yet")
+            lines.append(f"{counted(waiting, 'proposal')} not reviewed yet")
         if hero.changes:
             lines.append(f"Last known balance change: {hero.changes[-1]}")
         self.head.show_hero(hero, "\n".join(lines))
@@ -1379,13 +700,13 @@ class LibraryPage(QWidget):
         hero_id = self.hero_id
         if section is Section.HISTORY:
             lines = [line for line in self.book.changes()
-                     if hero_id in line.item.entry.named and worth_telling(line)]
+                     if hero_id in line.item.entry.named]
             days = self._heroes[hero_id].changes
             self.history.setHtml(
                 (history(lines[:MOST_LINES], self.book)
-                 or _paragraph("No entry about this hero has been added, corrected or withdrawn."))
-                + _heading("Known balance changes of the hero")
-                + _paragraph("Unknown" if days is None else
+                 or paragraph("No entry about this hero has been added, corrected or withdrawn."))
+                + headline("Known balance changes of the hero")
+                + paragraph("Unknown" if days is None else
                              ", ".join(str(day) for day in reversed(days)) or "None listed"))
             return
         items = self._found(section)
@@ -1397,7 +718,7 @@ class LibraryPage(QWidget):
 
     def _nothing(self, section: Section, hidden: int) -> tuple[str, str]:
         if hidden:
-            return (f"{_many(hidden, 'entry', 'entries')} hidden by your filters",
+            return (f"{counted(hidden, 'entry', 'entries')} hidden by your filters",
                     "Change the filters above, or clear them.")
         name = self.book.name(self.hero_id)
         waiting = len(self.book.waiting(self.hero_id))
@@ -1405,7 +726,7 @@ class LibraryPage(QWidget):
                 Section.TEAMS: "No reviewed composition",
                 Section.STRONG: "No reviewed entry"}[section]
         return what, (
-            f"{_many(waiting, 'proposal')} about {name} can be reviewed. Until then nothing "
+            f"{counted(waiting, 'proposal')} about {name} can be reviewed. Until then nothing "
             "is claimed here." if waiting else
             f"There is no evidence here about {name} yet, so nothing is claimed.")
 
@@ -1413,7 +734,7 @@ class LibraryPage(QWidget):
         entry, roles, hero_id = item.entry, dict(item.entry.roles), self.hero_id
 
         def chips(heroes: Iterable[str], side: Side) -> list[HeroChip]:
-            return [self._chip(hero, side, roles.get(hero, "")) for hero in heroes]
+            return [self._chip(hero, side, roles.get(hero, ())) for hero in heroes]
         partners = item.partners(hero_id)
         also = ""
         if section is Section.STRONG:
@@ -1425,7 +746,7 @@ class LibraryPage(QWidget):
             groups = [("TOGETHER" if together else "", chips(partners, Side.MINE))]
             others = [self.book.name(hero) for hero in entry.against if hero != hero_id]
             also = f"Also against {', '.join(others)}." if others else ""
-        return EntryCard(item, self.book, groups, also)
+        return EntryCard(item, self.book, groups, self.review_again, also)
 
     # Views
 
@@ -1445,15 +766,19 @@ class LibraryPage(QWidget):
         self.open_view("review")
         self.review.start(self.book, hero_id)
 
+    def review_again(self, entry_id: str) -> None:
+        """One entry in the review, also if the owner has decided about it before."""
+        if self.book.get(entry_id) is not None:
+            self.open_view("review")
+            self.review.look_again(self.book, entry_id)
+
     def open_entry(self, entry_id: str) -> None:
         """Show an entry where it belongs: with its hero, or in the review while it waits."""
         item = self.book.get(entry_id)
         if item is None:
             return
         if item.status is Status.PROPOSED:
-            self.open_view("review")
-            self.review.start(self.book)
-            self.review.set_book(self.book, stay=entry_id)
+            self.review_again(entry_id)
             return
         hero_id = next((hero for hero in (*item.entry.against, *item.entry.heroes)
                         if hero in self._heroes), None)
@@ -1469,6 +794,8 @@ class LibraryPage(QWidget):
     def _follow_link(self, address: QUrl) -> None:
         if address.scheme() == "entry":
             self.open_entry(address.path())
+        elif address.scheme() == "review":
+            self.review_again(address.path())
         else:
             open_link(address)
 
