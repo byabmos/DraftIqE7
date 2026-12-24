@@ -1,0 +1,4 @@
+# Only for the key maker, in its own environment. The app's are in ..\requirements.txt.
+PySide6>=6.8,<7
+cryptography>=44,<52
+pyinstaller>=6.10,<7
