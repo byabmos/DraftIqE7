@@ -137,6 +137,16 @@ It must not optimise heroes one by one and give the same item to several. It mus
 **It never changes anything in the game.** The aim is the best use of the real
 account, not impossible builds.
 
+**Gear and draft belong together** (owner, 2026-12-24). The gear, artifacts and exclusive equipment say how
+strong each hero really is on this account and how it plays. They are therefore used in three steps, each
+useful by itself:
+
+| Step | What it gives | Release |
+|---|---|---|
+| 1. Strength from gear | For each imported hero: does the build do its job? Speed, sets, artifact and exclusive equipment against what the role needs and against the sets and artifacts top players use, with sample and date. The draft may then prefer the hero who is really built for the task | v1.1, needs one real Fribbels file first |
+| 2. The optimiser | The best use of all pieces for the heroes, the team and the playstyle the player wants, as a list of swaps | v1.3 |
+| 3. Advice that knows the build | Turn order and combinations judged with the real speeds of the player's own team. The opponent's gear stays unknown, and is said to be | v1.3 and M17 |
+
 **Feasibility.** Each item may be used once and each hero has six slots. Trying every
 combination is impossible with hundreds of items. A workable way is to find good
 candidate builds per hero, then choose a set of builds that shares no item, by

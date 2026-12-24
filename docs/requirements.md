@@ -346,6 +346,8 @@ used the app ([task](execution/assignments/planner.md), [releases](release_plan.
 | Q5 | Favourite heroes | **v1.1** |
 | Q6 | What a suggestion would lead to in the next turn | **v1.1** |
 | Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.1**, with the planner; the linked account data (M12A) makes it better |
+| Q8 | Strength of each hero from its real gear, artifact and exclusive equipment, used in the advice (owner, 12-24) | **v1.1** as the first step of M16 |
+| Q9 | A pick is judged by what it adds to the whole team, not hero against hero (owner, 12-24) | **0.9**, part of M10 |
 
 ## 5. What needs the owner
 
