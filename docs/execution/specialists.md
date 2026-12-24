@@ -8,6 +8,10 @@ the work is on the [dashboard](ROADMAP_EXECUTION_LOG.md); each task is in [assig
 assigns, reviews, integrates and reports. Specialists are temporary helpers of that session; they
 end with it, so only what is committed lasts. They report to the Director, never to the owner.
 
+Since 2026-12-24 there is no outside reviewer: the owner no longer uses ChatGPT, so reports carry no
+section for it. The Director turns the owner's raw thoughts into tasks, and a specialist who did not
+build a part reviews it. Reports are short, in plain words, and written for the owner alone.
+
 | Level | Example | What happens |
 |---|---|---|
 | 1 Routine | Failing test, screen fault, regression | Fixed and tested; the owner is not asked |
