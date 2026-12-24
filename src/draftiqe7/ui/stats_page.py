@@ -8,9 +8,10 @@ popularity, not strength.
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from enum import Enum
+from functools import partial
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QFontMetricsF, QLinearGradient, QPainter, QPen
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QGridLayout,
@@ -243,6 +244,13 @@ def _scrolling(content: QWidget) -> QScrollArea:
     return area
 
 
+def _bring_into_view(area: QScrollArea, chart: QWidget, place: QRect) -> None:
+    """Follow the keyboard along a chart that is higher than the window."""
+    spot = QRect(chart.mapTo(area.widget(), place.topLeft()), place.size())
+    area.ensureVisible(spot.center().x(), spot.top(), 0, 8)
+    area.ensureVisible(spot.center().x(), spot.bottom(), 0, 8)
+
+
 class _Choices(QScrollArea):
     """The filters. As high as they need where there is room, else scrolled."""
 
@@ -469,6 +477,13 @@ class StatsPage(QWidget):
             column.addWidget(part)
         column.addStretch()
         self.overview_area, self.hero_area = _scrolling(self.overview), _scrolling(self.hero_box)
+        for area, panels in ((self.overview_area, (*self.lists.values(), self.changed)),
+                             (self.hero_area, self._details)):
+            for panel in panels:
+                panel.chart.look.connect(partial(_bring_into_view, area, panel.chart))
+        escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        escape.activated.connect(lambda: self.show_hero(None))
         self.list_box = QWidget()
         side = QVBoxLayout(self.list_box)
         side.setContentsMargins(0, 0, 0, 0)
@@ -857,7 +872,8 @@ class StatsPage(QWidget):
 
     def _pair_row(self, pair: PairStats, how: str) -> Row:
         name = self._name(pair.other)
-        gap = f"{pair.gap * 100:+.1f} points against what both heroes' win rates let expect"
+        gap = (f"{abs(pair.gap) * 100:.1f} points {'below' if pair.gap < 0 else 'above'} what "
+               "both heroes' own win rates let expect")
         return Row(pair.other, name, pair.win.value, percent(pair.win.value),
                    f"{pair.win.sample:,} matches",
                    f"{how} {name}: won {figure_text(pair.win)}. {gap}"
@@ -954,8 +970,9 @@ class StatsPage(QWidget):
         folds = self._shape in (Shape.SMALL, Shape.PORTRAIT) or self.height() < LOW
         self.fold.setVisible(folds)
         self.choices.setVisible(not folds or self.fold.isChecked())
-        # Where it is tight, the figures at a glance make room for the open filters.
-        tight = self.height() < LOW and self.fold.isChecked()
+        # Where it is tight, the figures at a glance make room for open filters or large text.
+        tight = (self.height() < LOW and self.fold.isChecked()
+                 or self.height() < 28 * self.fontMetrics().lineSpacing())
         self.figures.setVisible(self.empty_box.isHidden() and not tight)
 
     def _place(self) -> None:
