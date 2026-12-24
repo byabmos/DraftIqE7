@@ -36,6 +36,13 @@ SELF_CHECK = "--self-check"  # followed, if wanted, by a file for the outcome
 PICTURE_FORMATS = {"png", "jpeg", "webp", "ico"}  # hero pictures and our own icon
 
 
+def _announce_running() -> None:
+    """Lets the installer and uninstaller see that the app is open. Windows frees it at exit."""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.CreateMutexW(None, False, "DraftIqE7.Running")
+
+
 def _cannot_start(error: Exception, directory: Path | None = None) -> int:
     log.critical("Could not start", exc_info=error)
     message = f"The app could not start. Your saved data has not been deleted.\n\n{error}"
@@ -83,6 +90,7 @@ def main(run_event_loop: bool = True) -> int:
             QMessageBox.information(None, TITLE, f"{PRODUCT} is already open.")
             return 1
         return _cannot_start(OSError(f"Cannot write to {directory}"))
+    _announce_running()
     try:
         try:
             legacy = legacy_data_dir()

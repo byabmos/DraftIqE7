@@ -193,3 +193,11 @@ def test_only_unused_parts_of_qt_are_removed(tmp_path):
 def test_a_folder_without_qt_is_not_pruned(tmp_path):
     assert prune.main([str(tmp_path)]) == 1
     assert prune.main([]) == 2
+
+
+def test_the_app_and_the_installer_agree_on_the_mark_of_a_running_app():
+    """Otherwise the installer would replace files of an app that is open."""
+    entry = (ROOT / "src" / "draftiqe7" / "__main__.py").read_text(encoding="utf-8")
+    script = (ROOT / "installer" / "draftiqe7.iss").read_text(encoding="utf-8-sig")
+    mark = re.search(r'#define Running "([^"]+)"', script)[1]
+    assert f'CreateMutexW(None, False, "{mark}")' in entry
