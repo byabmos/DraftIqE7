@@ -219,9 +219,12 @@ class Updates(QObject):
             job, self._job, self._thread = self._job, None, None
             self._mail = queue.SimpleQueue()  # whatever the old worker still says is not read
             self._post.stop()
-            if job.kind != TEST:
+            if job.kind == CHECK:
                 self._keep(job.channel, tried=self._time(), problem="", failures=0,
                            note="The last check was cancelled.")
+            elif job.kind == RESUME:  # it will be found again
+                self._keep(job.channel, ready={}, tried="")
+            if job.kind != TEST:
                 self._write(job, kinds.STOPPED, "Cancelled. Nothing was changed.")
             self.changed.emit()
             self._next()
@@ -429,7 +432,9 @@ class Updates(QObject):
         except (CatalogError, UpdateError) as error:
             channel.drop()
             self._keep(channel, ready={})
-            self._failed(replace(job, kind=PACK), error)
+            # Another program may hold the file for a moment, so a check is tried again soon.
+            self._failed(replace(job, kind=CHECK) if job.kind == RESUME else job,
+                         UpdateError(str(error)))
             self.changed.emit()
             return
         self._use(channel)

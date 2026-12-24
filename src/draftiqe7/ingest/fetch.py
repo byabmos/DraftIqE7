@@ -198,7 +198,9 @@ class Fetcher:
         return answer.content
 
     def changed(self, url: str, content: bytes) -> bytes | None:
-        """The file, now also in the cache, if the source has a newer one than this copy of it. Otherwise None.
+        """The file, now also in the cache, if the source has a newer one than this copy.
+
+        Otherwise None.
 
         A copy that did not come from there, such as a player's own picture, is left alone.
         """

@@ -374,6 +374,10 @@ class UpdatesSection(QWidget):
         super().resizeEvent(event)
         self._arrange()
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.refresh()  # the ages of everything have grown since
+
     # Asking
 
     def _sure(self, title: str, question: str) -> bool:

@@ -1,6 +1,8 @@
 """The updates, with invented files, a server and a clock made here. Never the network."""
 
+import hashlib
 import json
+import os
 import re
 import threading
 import urllib.error
@@ -14,7 +16,7 @@ from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.ingest import fetch as web_access
 from draftiqe7.ingest.adapters import NEWEST
 from draftiqe7.ingest.fetch import Answer, Fetcher, Missing, NotApproved
-from draftiqe7.models.hero import load_hero_database
+from draftiqe7.models.hero import APPROVED_SOURCES, load_hero_database, parse_content
 from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.updates import journal, service
 from draftiqe7.updates.changes import compare, digest, keep_history
@@ -112,8 +114,6 @@ class App:
             use=lambda channel: self.used.append(channel.catalog), now=clock, ask=server,
             **({"packaged": True} | options))
         self.updates.said.connect(self.said.append)
-        # Two tries with a wait between them are the fetcher's affair, tested elsewhere.
-        self.monkey = None
 
     def settle(self):
         """Let everything that was begun come to its end."""
@@ -250,10 +250,10 @@ def test_a_players_own_picture_is_left_alone(app, server, clock):
     data = json.loads(app.file())
     own = app.directory / "hero_data" / "portraits" / "own.png"
     own.write_bytes(png("black"))
-    import hashlib
     for hero in data["heroes"]:
         if hero["name"] == "Testa":
-            hero["portrait"] = {"file": "own.png", "sha256": hashlib.sha256(png("black")).hexdigest()}
+            hero["portrait"] = {
+                "file": "own.png", "sha256": hashlib.sha256(png("black")).hexdigest()}
     (app.directory / "hero_data" / "heroes.json").write_text(json.dumps(data), encoding="utf-8")
     for _ in range(13):
         clock.forward(days=1)
@@ -402,6 +402,27 @@ def test_an_unexpected_fault_is_caught_and_reported(app, clock, monkeypatch):
     clock.forward(days=1)
     app.by_itself()
     assert "unexpected" in app.status.problem and app.updates.running is None
+
+
+def test_a_file_that_another_program_holds_is_tried_again(app, server, clock, monkeypatch):
+    before = app.file()
+    add_hero(server)
+    real = os.replace
+
+    def held(source, target):
+        if str(target).endswith("heroes.json"):
+            raise PermissionError(13, "in use")
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", held)
+    clock.forward(days=1)
+    app.by_itself()
+    assert app.file() == before and "in use" in app.status.problem
+    assert not app.updates.waits(app.heroes)
+    monkeypatch.setattr(os, "replace", real)
+    clock.forward(minutes=15)
+    app.by_itself()
+    assert "Newcomer" in app.names() and app.status.problem == ""
 
 
 def test_too_little_space_is_said_before_anything_is_downloaded(start, server, monkeypatch):
@@ -770,7 +791,6 @@ def test_what_is_lost_and_what_is_a_change_of_the_game(app, server, clock):
         if hero["name"] == "Testa":
             hero.pop("imprints")
             hero["changes"] = ["2020-01-01", *hero["changes"]]
-    from draftiqe7.models.hero import APPROVED_SOURCES, parse_content
     changes = compare(old, parse_content(json.dumps(data).encode(), APPROVED_SOURCES))
     assert changes.game == ("Balance change of Dark Testa on 2026-05-31",)
     assert changes.lost == ("Testa (imprints)",)
@@ -783,5 +803,5 @@ def test_the_digest_ignores_only_the_dates():
     assert digest(data) != digest(data | {"heroes": []})
 
 
-def test_the_statistics_of_the_service_match_the_documented_schedule():
+def test_retries_are_not_late():
     assert service.LOOK <= 60_000  # a retry after 15 minutes is not half an hour late
