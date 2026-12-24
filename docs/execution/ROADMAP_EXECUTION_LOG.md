@@ -92,6 +92,9 @@ Decisions, none urgent: does a hero and their Specialty Change version count as 
 owned" keep speed and unavailability?
 
 ## Going on after an interruption
+The owner wants a usage limit to be a pause, not a stop. The Director therefore schedules a wake-up for
+itself shortly after each expected reset; the next is on 2026-12-24 at 09:26 UTC.
+
 1. `git fetch`, then compare the branch with this page. The commits decide, not this page.
 2. In the same session: worktrees `wt/<name>` in the scratch folder, branches `work/<name>`. Look at
    `git log` and `git status` of each, then resume its specialist.
