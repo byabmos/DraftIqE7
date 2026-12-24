@@ -11,9 +11,10 @@ with its first letter, and type the next name.
 import json
 import logging
 import sqlite3
+import time
 from datetime import date
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -227,12 +228,11 @@ class RosterPage(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        # The widths are set here: automatic sizing does not allow for controls inside cells,
+        # and it would measure all rows again at every step of resizing the window.
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
-
-        # Fixed widths: automatic sizing does not allow for controls inside cells.
-        for column in (READINESS, UNAVAILABLE, SPEED):
-            self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+        self._asked: dict[int, int] = {}  # the width each column of words asks for
 
         self._rows = {hero.id: row for row, hero in enumerate(catalog.heroes)}
         self._shown = None
@@ -241,6 +241,9 @@ class RosterPage(QWidget):
         self.unavailable: dict[str, QCheckBox] = _RowControls(self._build_controls)
         self.speed: dict[str, QSpinBox] = _RowControls(self._build_controls)
         self.table.verticalScrollBar().valueChanged.connect(self._build_visible)
+        # Rows just out of view get their controls while nothing else is going on.
+        self._ahead = QTimer(self, singleShot=True, interval=0)
+        self._ahead.timeout.connect(self._build_ahead)
         self.panel = HeroPanel(catalog)
         self.panel.hide()
         self.panel.closed.connect(self.close_details)
@@ -340,22 +343,51 @@ class RosterPage(QWidget):
             self._show_entry(hero_id)
 
     def _build_visible(self) -> None:
-        """Give controls to the rows on screen, and a screenful either side."""
-        height = self.table.viewport().height()
+        """Give controls to the rows on screen now; those around them follow when idle."""
+        if self._build_rows(0, 0):
+            self._order_tabs()
+        self._ahead.start()
+
+    def _rows_near(self, above: int, below: int):
+        """The rows in view and within so many screenfuls above and below it, in order."""
+        table = self.table
+        height = table.viewport().height()
+        start = max(0, table.rowAt(0))
+        while start and table.rowViewportPosition(start - 1) >= -above * height:
+            start -= 1
+        for row in range(start, table.rowCount()):
+            if not table.isRowHidden(row):
+                if table.rowViewportPosition(row) > (1 + below) * height:
+                    return
+                yield row, self._catalog.heroes[row].id
+
+    def _build_rows(self, above: int, below: int, until: float | None = None) -> bool:
+        """Make missing controls there, up to the time given. True if any were made."""
+        made = False
+        for _row, hero_id in self._rows_near(above, below):
+            if not dict.__contains__(self.readiness, hero_id):
+                self._build_controls(hero_id)
+                made = True
+                if until is not None and time.perf_counter() > until:
+                    self._ahead.start()  # the rest in the next quiet moment
+                    break
+        return made
+
+    def _build_ahead(self) -> None:
+        if self._build_rows(1, 2, time.perf_counter() + 0.004):
+            self._order_tabs()
+
+    def _order_tabs(self) -> None:
+        """Rows may be created out of order, so state the Tab order of those near in full."""
         previous = None
-        for row, hero in enumerate(self._catalog.heroes):
-            if self.table.isRowHidden(row):
+        for _row, hero_id in self._rows_near(1, 1):
+            if not dict.__contains__(self.readiness, hero_id):
+                previous = None
                 continue
-            top = self.table.rowViewportPosition(row)
-            if top > 2 * height:
-                break
-            if top < -height:
-                continue
-            # Rows may be created out of order, so state the Tab order in full.
             for control in (self.readiness, self.unavailable, self.speed):
                 if previous is not None:
-                    QWidget.setTabOrder(previous, control[hero.id])
-                previous = control[hero.id]
+                    QWidget.setTabOrder(previous, control[hero_id])
+                previous = control[hero_id]
 
     # Shape and sizes
 
@@ -384,6 +416,21 @@ class RosterPage(QWidget):
             self.table.setColumnWidth(column, max(least, words, control_width))
         combo.deleteLater()
         spin.deleteLater()
+        self._lay_columns()
+
+    def _lay_columns(self) -> None:
+        """Measure the columns of words: when rows, filters, text or density change."""
+        header = self.table.horizontalHeader()
+        header.ensurePolished()
+        for column in (NAME, ELEMENT, HERO_CLASS, ELIGIBLE):
+            self._asked[column] = max(header.sectionSizeHint(column),
+                                      self.table.sizeHintForColumn(column))
+            self.table.setColumnWidth(column, self._asked[column])
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._lay_columns()  # measured again now that the style and its fonts are in place
+        self._arrange()
 
     def fit_density(self) -> None:
         self._fit_table()
@@ -441,13 +488,12 @@ class RosterPage(QWidget):
 
     def _needed(self, columns: set[int]) -> int:
         """The width these columns ask for, with the list's frame and scroll bar."""
-        header = self.table.horizontalHeader()
         total = self.table.verticalScrollBar().sizeHint().width() + 4
         for column in columns:
             if column in (READINESS, UNAVAILABLE, SPEED):
                 total += self.table.columnWidth(column)
             else:
-                total += max(header.sectionSizeHint(column), self.table.sizeHintForColumn(column))
+                total += self._asked.get(column, 0)
         return total
 
     def _fold_columns(self, width: int, beside_details: bool) -> None:
@@ -688,6 +734,7 @@ class RosterPage(QWidget):
         self.clear_button.setVisible(filtered)
         shown = f"Filtered: showing {len(matches)} of {len(self._catalog.heroes)}.   "
         self.summary.setText((shown if filtered else "") + self._counts)
+        self._lay_columns()
         self._build_visible()
 
     def _roster_fits(self, hero_id: str) -> bool:
