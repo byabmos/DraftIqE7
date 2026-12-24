@@ -40,6 +40,7 @@ Awaiting Abmos, Blocked, Accepted.
 | T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
 | T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
 | T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | Waits for T10 |
+| T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
 | T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
