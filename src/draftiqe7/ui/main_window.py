@@ -320,6 +320,8 @@ class MainWindow(QMainWindow):
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
+        page.playstyle_chosen.connect(
+            lambda: self.playstyle_page.show_profile(self._shown_profile))
         self.draft_page = page
         return page
 

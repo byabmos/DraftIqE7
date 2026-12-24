@@ -41,7 +41,7 @@ A tick means done. A ring means open. Press a step to go to the right screen.
    five.
 3. **Playstyle.** Open **Playstyle** and tick how you like to win. This is optional.
 4. **League.** Open **Statistics** and set **Your league now**.
-5. **First draft.** Open **Draft**, choose who picks first, type a hero's name and press Enter.
+5. **First draft.** Open **Draft** and do what the large words say.
 
 Press **Leave** to close the strip at any time. It never blocks anything. Get it back from
 **Settings, First steps**, **Show the first steps**.
@@ -55,7 +55,8 @@ The app only suggests what it can explain. It needs:
 
 - heroes of yours that are **Ready**, and
 - counters and synergies that you have approved, in **Library, Review**, or
-- the top players' statistics, chosen in the advice panel under **Basis**.
+- counted matches. If your league publishes none, those of the top players are used, and the
+  screen says so.
 
 Without these it says so. It does not guess.
 
@@ -88,8 +89,29 @@ Esc closes it. Facts that are missing are marked unknown.
 
 ### Draft
 
-Choose who picks first. Then type part of a hero's name and press Enter. The app knows whose turn
-it is. Initials work too (`bbk` for Blood Blade Karin), and `ml` asks for the Light and Dark
+The large words say what to do now: YOUR PRE-BANS, THEIR PRE-BANS, WHO PICKS FIRST?, YOU PICK 2,
+OPPONENT PICKS 2, BAN THIS, WHOM DID THEY BAN?, WON OR LOST? Gold is you, purple the opponent.
+**Tap a picture and the hero is entered.** Then the next step comes by itself.
+
+- **Your turn:** the large picture is the best choice, the small ones are for when it is taken.
+  **?** says why. "General choice" means: nothing is on record for this very draft, so the overall
+  results decide. "Put this one third": your third pick cannot be banned, so keep the place for
+  this hero.
+- **Their turn:** the heroes met most often come first.
+- **At any time:** type part of a name and press Enter. Large **Undo** takes back the last tap.
+  Tap a hero in the two rows on top to correct an earlier step. The button at the top left changes
+  the playstyle.
+- **Afterwards:** tap Won or Lost, then what fits, for example "Good draft, I misplayed", and write
+  a few words if you like. They are kept with the draft on this PC. Nothing learns from them.
+
+By keys alone: arrow keys go to the pictures, Enter takes one, M or O answers who picks first, W or
+L how it ended.
+
+**Details** shows everything at once: both teams, filters, all reasons and figures, the league, Redo
+and **My drafts**. **Live** leads back. A new draft begins in Live mode, a draft from **My drafts**
+opens in Details. Everything below holds there; typing and the keys work in both.
+
+Initials work too (`bbk` for Blood Blade Karin), and `ml` asks for the Light and Dark
 versions (`ml ken`). Give a hero a name of your own with the button that appears when nothing is
 found, or under Settings, Nicknames.
 
@@ -112,8 +134,8 @@ A step against a confirmed rule is refused, with the reason. Every step is saved
 
 The **League** box on this screen and **Your league** under Statistics are one setting.
 
-While nothing is reviewed in the Library, no hero is suggested. One button then uses the counted
-matches of the top players instead, if you want that.
+If your league publishes no counted matches, those of the top players are used by themselves. To use
+your league's alone, choose it under **Basis**.
 
 The advice panel shows five suggestions with reasons and weaknesses, what the opponent threatens,
 and what your team lacks. Heroes that are not Ready are never suggested. **Helpful** and **Not

@@ -48,8 +48,9 @@ A data pack brings the same data to another PC in your own household
 [docs/hero_import.md](docs/hero_import.md).
 
 ## Entering a draft
-Open **Draft** and choose who picks first. Type part of a hero's name and press Enter; the
-app knows whose turn it is.
+Open **Draft**. Live mode says in large words what to do now, and a tap on a picture enters the
+hero. Typing part of a name and pressing Enter works at every step. **Details** shows everything
+at once, with these ways:
 
 | To | Do |
 |---|---|

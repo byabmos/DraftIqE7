@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.db.drafts import LOST, WON, DraftRepository, StoredDraft
+from draftiqe7.draft.outcome import answers_in, in_words
 from draftiqe7.draft.rules import RuleSet
 from draftiqe7.draft.state import Draft, Kind, Side
 from draftiqe7.models.hero import Hero
@@ -428,6 +429,9 @@ class DraftHistory(QDialog):
             self._unreadable.add(entry.id)
             texts = [entry.started, "", "", "This draft cannot be read", ""]
             facts = f"{entry.started} · This draft cannot be read"
+        said = in_words(answers_in(entry.record))  # what the player tapped after the battle
+        if said:
+            facts += f" · {said}"
         self._drawn[entry.id] = facts, draft
         for column, text in enumerate(texts):
             item = QTableWidgetItem(text)
@@ -443,7 +447,8 @@ class DraftHistory(QDialog):
         note = QLineEdit(entry.note)
         note.setMaxLength(500)
         note.setCursorPosition(0)  # the note is read from its beginning
-        note.setPlaceholderText("Your note" if self.as_cards else "")
+        note.setPlaceholderText(said or ("Your note" if self.as_cards else ""))
+        note.setToolTip(said)
         note.setAccessibleName(f"Note about the draft of {entry.started}")
 
         def store() -> None:

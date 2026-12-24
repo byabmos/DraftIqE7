@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from draftiqe7.access import public_keys  # noqa: E402
 from draftiqe7.ui import motion  # noqa: E402
+from draftiqe7.ui.draft_page import DraftPage  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -45,3 +46,11 @@ def no_leftover_windows(qt_app):
     """Without an event loop, deleteLater does nothing and every test gets slower."""
     yield
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.fixture(autouse=True)
+def draft_page_opens_with(request, monkeypatch):
+    """The tests of the detailed draft screen open that screen. In the app every draft begins
+    in Live mode, which test_live_view.py and test_journey.py use from beginning to end."""
+    live = request.module.__name__ in ("test_live_view", "test_journey")
+    monkeypatch.setattr(DraftPage, "live_first", live)

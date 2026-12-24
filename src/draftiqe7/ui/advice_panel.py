@@ -95,6 +95,8 @@ def footing_text(suggestion: Suggestion, sure: bool = True) -> str:
 def strength_text(suggestion: Suggestion) -> str:
     """How strong the evidence is, before what it adds up to: a card's line under the name."""
     points = points_text(suggestion)
+    if suggestion.general:
+        return f"General choice · {points}" if points else "General choice"
     if suggestion.observed_only:
         return points.replace("Observed", "Only observed", 1)
     return f"{CONFIDENCE[suggestion.confidence]} · {points}"
@@ -241,7 +243,8 @@ class AdviceCard(QAbstractButton):
         for place, reason in enumerate(suggestion.reasons[:3]):  # more of them on tall cards
             if left < 1 or place and reason.points <= 0:
                 break
-            text, metrics = brief(reason), QFontMetricsF(plain)
+            text = suggestion.headline if suggestion.headline and not place else brief(reason)
+            metrics = QFontMetricsF(plain)
             rows = len(lines_of(text, metrics, words.width(), left))
             words.setTop(write(painter, words, text, plain, colour("text"), left))
             left -= rows
@@ -878,6 +881,14 @@ class AdvicePanel(QFrame):
                 parts.append(self._line(
                     f"<span style='color: {COLOURS[ink]}'>{word}:</span> "
                     f"<b>{escape(line.title)}</b><br>{escape(line.text)}"))
+        if plan := advice.plan:
+            lines = [f"Still missing: {', '.join(plan.needs)}." if plan.needs else "",
+                     f"Third pick: {self._name(plan.third)}. {plan.third_why}" if plan.third else "",
+                     "The opponent cannot lose this one any more: "
+                     f"{', '.join(map(self._name, plan.fixed))}." if plan.fixed else ""]
+            if any(lines):
+                parts.append(self._caption("Your plan"))
+                parts += [self._line(escape(line)) for line in lines if line]
         for gap in advice.gaps:
             parts.append(self._caption(f"Your team lacks {gap.name}"))
             who = " &nbsp; ".join(f"{self._face(hero, 24)}{escape(self._name(hero))}"
