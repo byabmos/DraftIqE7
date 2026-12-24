@@ -10,6 +10,7 @@ Nothing here is called by Qt while a stylesheet is being set (no event filter on
 application, no override of the style's polish): PySide crashed now and then with either.
 """
 
+import gc
 from enum import StrEnum
 from string import Template
 
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QStyle,
     QWidget,
 )
+from shiboken6 import isValid
 
 # The one look: near-black and charcoal, gold first, purple second. Every screen takes
 # its colours, sizes and type from here; see docs/design/visual_system.md.
@@ -417,11 +419,24 @@ def set_density(app: QApplication, chosen: Density) -> None:
         return
     _density = Density(chosen)
     app.setStyleSheet(stylesheet())  # every widget is told that its style changed
-    for widget in app.allWidgets():
-        _tidy_widget(widget, _density is Density.COMPACT)
-        fit = getattr(widget, "fit_density", None)
-        if fit is not None:  # sizes of its own
-            fit()
+    # Parts of Qt's own in this list are not told apart from deleted ones by Python. So nothing
+    # may be deleted while it is gone through: neither by the garbage collector, which can end
+    # a closed window at any moment, nor by a part that rebuilds itself.
+    gc.collect()
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        own_sizes = []
+        for widget in app.allWidgets():
+            _tidy_widget(widget, _density is Density.COMPACT)
+            if hasattr(widget, "fit_density"):
+                own_sizes.append(widget)
+    finally:
+        if collecting:
+            gc.enable()
+    for widget in own_sizes:
+        if isValid(widget):
+            widget.fit_density()
 
 
 def apply_theme(app: QApplication) -> None:

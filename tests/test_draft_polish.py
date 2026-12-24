@@ -22,7 +22,7 @@ from draftiqe7.ui.draft_page import MET_FIRST
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.theme import apply_theme
 from hero_datasets import dataset, hero
-from coach_world import matches
+from coach_world import evident, matches
 from test_advice_panel import Screen, begin, drafted, shown
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -309,7 +309,7 @@ def test_one_button_uses_the_top_players_counted_matches(advised, tmp_path):
     assert button.isVisible() and button.accessibleName() == "Use top players' counted matches"
     assert not page.advice.suggestions  # the player chose the league
     button.click()
-    assert [s.hero for s in page.advice.suggestions] == ["sample:20"]
+    assert evident(page.advice) == ["sample:20"]
     QApplication.processEvents()
     assert not button.isVisible()
 

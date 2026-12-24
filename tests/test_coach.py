@@ -799,3 +799,11 @@ def test_a_combination_or_a_missing_part_leads_where_nothing_is_open():
     coach = Coach(CATALOG, library(reviewed("synergy-a", (1, 5))))
     judged = about(coach, drafted(THEIRS, picks=(2, 5, 7)), 1)
     assert judged.reasons[0].leads and "Works with Sample Hero 05" in judged.reasons[0].text
+
+
+def test_a_balanced_player_reads_what_a_hero_brings():
+    from draftiqe7.coach.roles import Role
+    from draftiqe7.coach.shape import NEEDS, fitting_plainly
+    roles = frozenset({Role.BRUISER})
+    assert fitting_plainly(Playstyle.STANDARD, roles, NEEDS) == "Brings damage and a front line"
+    assert fitting_plainly(Playstyle.CONTROL, roles, NEEDS) == "Fits your playstyle"

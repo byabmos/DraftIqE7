@@ -2,7 +2,6 @@
 
 import math
 from dataclasses import replace
-from itertools import zip_longest
 
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
@@ -23,7 +22,7 @@ from draftiqe7.coach.evidence import (
 )
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.plan import OPEN
-from draftiqe7.coach.shape import Roles, fitting, missing, said_plainly
+from draftiqe7.coach.shape import Roles, fitting, fitting_plainly, missing, said_plainly
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.entries import Confidence, Kind
@@ -439,11 +438,14 @@ class PickJudge:
         elif findings:
             found.append(Reason(Basis.FACT, f"Role: {listed(findings)}.",
                                 why=" ".join(findings.values())))
-        fits = [text for style in Playstyle if style in self.styles
-                and (text := fitting(style, frozenset(findings), self.lacking))]
+        roles = frozenset(findings)
+        fits = [(text, fitting_plainly(style, roles, self.lacking))
+                for style in Playstyle if style in self.styles
+                and (text := fitting(style, roles, self.lacking))]
         return found + [Reason(Basis.STYLE, text, 0 if loses else points,
-                               plain=found[0].plain if filled else "Fits your playstyle")
-                        for text, points in zip_longest(fits, STYLE[:len(fits)], fillvalue=0)]
+                               plain=found[0].plain if filled else plain)
+                        for (text, plain), points in zip(fits, (*STYLE, *[0] * len(fits)),
+                                                         strict=False)]
 
     def _speed(self, hero: str) -> list[Reason]:
         entry = self.table.situation.roster.get(hero)

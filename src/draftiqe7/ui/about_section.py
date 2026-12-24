@@ -20,6 +20,12 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.10.0", "to try, 2026-12-25", (
+        "Live mode: one step at a time, one tap for each hero, and a clear \"Ban this\".",
+        "Advice for the whole team from the first pick, and never an empty list on your turn.",
+        "The playstyle counts for picks and pre-bans, and the best hero to protect goes third.",
+        "The import sets readiness and speeds from the gear. It can repair an earlier import.",
+    )),
     ("0.9.2", "to try, 2026-12-24", (
         "Windows fit down to 640 wide, with every suggestion in view where it is high enough.",
         "New versions can be taken from a folder you name, once the owner has set up a key.",
@@ -66,7 +72,8 @@ GAPS = (
     "Artifacts, sets, Warfare Rules and Support Heroes are not part of the advice.",
     "Draft rules are confirmed for ranked World Arena only.",
     "A hero and its Specialty Change version are treated as two heroes.",
-    "The Fribbels import has not yet been tried with a real, current file.",
+    "Your gear is judged by the number of pieces and their enhancement only, not yet by how "
+    "good it is for the hero.",
     "The improved skill texts after the third awakening are not collected.",
 )
 NO_KEYS = "Access keys are not set up yet, so the app opens without one."
@@ -157,7 +164,8 @@ class AboutSection(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
-        self.blocks["Version"].show_lines((f"{PRODUCT} {__version__}. {built()}",))
+        self.blocks["Version"].show_lines(
+            (f"{PRODUCT} {__version__}. {built()}", "Created and developed by Abmos."))
         self.blocks["What changed"].show_lines(tuple(
             "\n".join([f"Version {version} ({when})", *(f"• {line}" for line in lines)])
             for version, when, lines in CHANGES))

@@ -226,8 +226,7 @@ def test_the_best_choice_is_large_and_the_others_say_when(screen):
     assert first.option.hero_id == page.advice.suggestions[0].hero and len(others) == 4
     assert first.width() * first.height() > 2 * others[0].width() * others[0].height()
     assert first.accessibleName().startswith("Best choice: Sample Hero 01")
-    # without a headline from the coach the first reason stands in for it
-    assert first.option.words == page.advice.suggestions[0].reasons[0].brief
+    assert first.option.words == page.advice.suggestions[0].headline != ""
 
 
 def advise(page, **changes):
@@ -243,7 +242,7 @@ def test_a_card_shows_the_headline_and_at_most_a_word_more(screen):
     begin(page, drafted(MINE, picks=(20, 2, 21)))
     first, second, *rest = page.advice.suggestions
     advise(page, close=True, plan=Plan(third=second.hero), suggestions=(
-        replace(first, headline="Strong against Sample Hero 02"),
+        replace(first, headline="Strong against Sample Hero 02", general=False),
         replace(second, headline="You still need a healer", general=True), *rest))
     one, two, *_ = page.live.board.options
     assert one.words == "Strong against Sample Hero 02" and one.marks == (CLOSE,)
@@ -257,7 +256,7 @@ def test_the_hero_for_the_third_place_comes_at_the_third_tap(screen):
     first, second, *_ = page.advice.suggestions
     advice = advise(page, plan=Plan(third=first.hero))
     assert [o.hero_id for o in page.live.board.options[:2]] == [second.hero, first.hero]
-    assert page.live.step.note.startswith("After this, tap Sample Hero 01:")
+    assert page.live.step.note.startswith(f"After this, tap {page._heroes[first.hero].name}:")
     QTest.keyClick(page.search, Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
     assert page.draft.picks(MINE) == (sid(20), second.hero)  # the number seen is the number meant
     settle(page)
@@ -580,6 +579,6 @@ def test_a_reason_without_a_brief_is_shown_in_full(screen):
     page = screen().show(640, 960)
     begin(page, drafted(THEIRS, picks=(2,)))
     first, *rest = page.advice.suggestions
-    advise(page, suggestions=(replace(
-        first, reasons=(Reason(Basis.FACT, "It stands."),)), *rest))
+    advise(page, suggestions=(replace(  # and without a headline a reason stands in for it
+        first, headline="", reasons=(Reason(Basis.FACT, "It stands."),)), *rest))
     assert page.live.board.options[0].words == "It stands."

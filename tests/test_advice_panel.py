@@ -10,7 +10,17 @@ from PySide6.QtGui import QFont, QFontMetricsF
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QVBoxLayout, QWidget
 
-from coach_world import CATALOG, COUNT, EVERYBODY, MINE, THEIRS, drafted, library, matches
+from coach_world import (
+    CATALOG,
+    COUNT,
+    EVERYBODY,
+    MINE,
+    THEIRS,
+    drafted,
+    evident,
+    library,
+    matches,
+)
 from draftiqe7.coach.feedback import from_text
 from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
@@ -220,7 +230,7 @@ def test_every_kind_of_change_reaches_the_advice(screen):
     page.roster_changed()
     assert sid(1) not in [s.hero for s in page.advice.suggestions]
     page.use_book(library(reviewed("counter-z", (20,), (2,))))
-    assert [s.hero for s in page.advice.suggestions] == [sid(20)]
+    assert evident(page.advice) == [sid(20)]
     page.use_book(library(*(reviewed(f"counter-{n}", (n,), (2,)) for n in (10, 11))))
     for style, first in ((Playstyle.CONTROL, 11), (Playstyle.TANK_TURN_TWO, 10)):
         one.profiles.set_playstyles(one.me, {style})
@@ -228,7 +238,7 @@ def test_every_kind_of_change_reaches_the_advice(screen):
         assert page.advice.suggestions[0].hero == sid(first)
     page.choose_slot(Kind.PICK, THEIRS, 0)
     page.enter(sid(20))  # a correction: nothing is known about that hero
-    assert not page.advice.suggestions
+    assert not evident(page.advice)
 
 
 def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
@@ -238,7 +248,7 @@ def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
     one = screen(entries=(), stats=stats)
     page = one.show()
     begin(page, drafted(THEIRS, picks=(2,)))
-    assert [s.hero for s in page.advice.suggestions] == [sid(20)]  # by themselves
+    assert evident(page.advice) == [sid(20)]  # by themselves
     page._choose_group(None)  # the league's alone
     assert not page.advice.suggestions
     assert any("no league is chosen" in note.text for note in page.advice.notes)
@@ -249,11 +259,11 @@ def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
     assert page.panel.group.isVisible() and page.panel.group.count() == 2
     page.panel.group.setCurrentIndex(1)
     page.panel.group.activated.emit(1)
-    assert [s.hero for s in page.advice.suggestions] == [sid(20)]
+    assert evident(page.advice) == [sid(20)]
     assert "Top players" in page.advice.suggestions[0].reasons[0].source
     one.close()
     again = screen(entries=(), stats=stats).show()  # remembered for this profile
-    assert [s.hero for s in again.advice.suggestions] == [sid(20)]
+    assert evident(again.advice) == [sid(20)]
 
 
 # Feedback
@@ -434,10 +444,10 @@ def test_the_end_opens_the_review_where_there_is_room(screen):
     page = screen().show(2536, 990)
     begin(page, drafted(THEIRS, picks=(2, 1, 5, 8, 14, 16, 17, 18, 19, 21),
                         final=((MINE, 8), (THEIRS, 5))))
-    assert page.panel.view is View.TEAM and "Turn order" in reader(page)
+    assert page.panel.view is View.TEAM and "How the draft went" in reader(page)
     page.window().resize(3416, 1350)
     QApplication.processEvents()
-    assert page.panel.view is View.TEAM and "Turn order" in reader(page)
+    assert page.panel.view is View.TEAM and "How the draft went" in reader(page)
     page.undo()
     QApplication.processEvents()
     assert page.panel.view is View.WHY
@@ -517,7 +527,8 @@ def test_a_double_click_on_the_button_enters_one_hero(screen):
         click(button, Qt.MouseButton.LeftButton)
         assert page.advice
         QApplication.processEvents()
-    assert page.draft.picks(MINE) == (sid(20), sid(1))
+    # Hero 1 is meant for the protected third place, so its partner comes first.
+    assert page.draft.picks(MINE) == (sid(20), sid(5))
     QTest.qWait(QApplication.doubleClickInterval() + 30)
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
     assert len(page.draft.picks(MINE)) == 3
@@ -562,7 +573,7 @@ def test_the_link_switches_the_top_players_statistics_on(screen, tmp_path):
     assert page.panel.top_button.isVisible()
     assert "top players" in page.panel.top_button.text().lower()
     QTest.mouseClick(page.panel.top_button, Qt.MouseButton.LeftButton)
-    assert [s.hero for s in page.advice.suggestions] == [sid(20)]
+    assert evident(page.advice) == [sid(20)]
     assert page.panel.group.currentText() == "Top players"
 
 

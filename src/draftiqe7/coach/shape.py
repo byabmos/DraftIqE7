@@ -78,6 +78,13 @@ def fitting(style: Playstyle, has: frozenset[Role], gaps: tuple[Need, ...]
     return f"{STYLE_NAMES[style]} asks for this role: {listed(wanted)}." if wanted else ""
 
 
+def fitting_plainly(style: Playstyle, has: frozenset[Role], gaps: tuple[Need, ...]) -> str:
+    """The same for a card. "Fits your playstyle" says nothing to somebody who plays balanced."""
+    if style is Playstyle.STANDARD:
+        return f"Brings {listed([need.name for need in gaps if has & set(need.roles)])}"
+    return "Fits your playstyle"
+
+
 def style_groups(styles: Iterable[Playstyle], pool: Iterable[str], roles: Roles
                  ) -> tuple[tuple[Playstyle, str, frozenset[str]], ...]:
     """The ready heroes a chosen style rests on. A balanced team rests on each of its parts."""

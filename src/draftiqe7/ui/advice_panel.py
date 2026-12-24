@@ -908,8 +908,12 @@ class AdvicePanel(QFrame):
         table = ("A reviewed entry adds 6, 4 or 1 by its confidence, or takes them away; 1 if it "
                  "is uncertain or clearly loses all the same. A clear result of counted matches "
                  "adds or takes 2, 4 or 6 by its size beyond chance, not by the number of "
-                 "matches; 8 at most each way. A gap in your team, your playstyle and the "
-                 "protected place add 1 each. Only the first two can support a suggestion.")
+                 "matches; 8 at most each way.")
+        team = ("Every hero is judged by the best five your ready heroes still allow with it. What "
+                "that five would lack (damage, somebody in front, help for allies) takes points "
+                "away, and so does what one ban could take. Your playstyle decides between heroes "
+                "who are near each other. If nothing is on record for this draft, overall results "
+                "decide, and the hero is called a general choice.")
         bans = ("A pre-ban also counts how often a hero is picked or pre-banned (up to 4, or minus "
                 "4 if hardly ever), how many of your ready heroes do clearly worse against it, "
                 "whether you have an answer, and whether you could use the hero yourself.")
@@ -918,7 +922,7 @@ class AdvicePanel(QFrame):
         return "".join([self._caption("What the advice rests on"),
                         *(self._line(self._note(note)) for note in self.advice.notes),
                         self._caption("Points"),
-                        *(self._line(self._quiet(text)) for text in (table, bans, ties))])
+                        *(self._line(self._quiet(text)) for text in (table, team, bans, ties))])
 
     # What the player does
 
