@@ -199,3 +199,14 @@ session the `work/…` branches are gone: build what is not merged from the assi
   small windows it is smooth ("very smooth"). Not yet said: whether Repair/Uninstall was offered.
 - **2026-12-24** The owner has finished the drafts with 0.9.0 and released the work. Version 0.10 begun in three parts
   (`assignments/v010.md`), with the redesign prepared beside it (`assignments/redesign.md`).
+- **2026-12-25** 0.10.0 (`d013460`) handed to the owner in `build\0.10 to try\`. Linux: 2,294 passed, 2 skipped. On the owner's
+  Windows 11: self-check and package check passed; a test installer went over 0.9.2 in the same folder and refused
+  while the app was open; with a copy of the real data the repair set 61 speeds and 16 heroes without gear to Planned,
+  left every draft alone, and its undo was exact. A copy of the data from before is in `build\safety_before_0.10\`.
+  Not run there: the test suite of 0.10.0, `test_display`, the question "Repair or Uninstall" by eye.
+- **2026-12-25** Found before the hand-over: the word "Health" counted as healing, so 11 heroes were called healers who do
+  not heal. Repaired, all 49 healers compared with their skill texts.
+- **2026-12-25** To do: with the full statistics the packaged app needs 6 to 9 seconds to open on the owner's PC, 0.9.2 as
+  long as 0.10.0; from source 2 seconds with the same data. Find out whether it is the virus scanner or the reading.
+- **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
+  (F48), placing (F47), RTA terms and nicknames (F55, F56).
