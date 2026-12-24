@@ -68,6 +68,8 @@ Use the lightest model that does the task well, so that the shared usage limit l
 
 ## What the team has learned
 Each was a real mistake. Add new ones here, so that nobody repeats them.
+- **A new file can hold old data.** 53 heroes had skill texts from before a patch, because a source never
+  read a hero twice. Compare with the publisher's patch notes, not with the date of the file.
 - **Legal is not good.** The first advice never broke a rule and still suggested heroes who hurt the own
   team. Judge results as a player would, not only against the criteria.
 - **A small sample can lead a list.** Never rank by a rate without a known number of matches, and never

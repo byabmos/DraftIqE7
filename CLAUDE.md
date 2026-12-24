@@ -7,6 +7,7 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 - Accuracy over confident guesses. Never invent hero skills, draft rules, statistics, counters, or pick rates.
 - Keep hero facts, meta statistics, and strategic counter/synergy knowledge as separate data layers.
 - Show data source, season/patch context, and last-updated time wherever relevant.
+- Always work with current data. Judge how current it is by the publisher's newest patch notes, never by the date of a file or by what a source claims about itself. Data that may be out of date says so.
 - Preserve player ownership, readiness, playstyle, and settings across data updates.
 - Recommendations must respect ownership and readiness filters.
 - The app is a draft coach, not an automated game client. Draft input is manual tap/click only.
