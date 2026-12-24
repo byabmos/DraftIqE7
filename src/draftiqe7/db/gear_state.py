@@ -71,6 +71,8 @@ def go_back(db: sqlite3.Connection, profile_id: int, restored: list[str]) -> Non
 
 
 def mark_by_hand(db: sqlite3.Connection, profile_id: int, hero_id: str) -> None:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'app_settings'").fetchone():
+        return  # format 1, which only the upgrade ever opens: nothing to note yet
     state = read(db, profile_id)
     hand = set(state.get("hand", ()))
     app = state.get("app", {})

@@ -2,10 +2,13 @@
 
 import json
 from contextlib import closing
+from dataclasses import replace
 
 import pytest
 
 import account_files as files
+import stats_samples
+from draftiqe7.account.groups import in_use
 from draftiqe7.account.model import Choices, GearPiece, Slot, Speeds
 from draftiqe7.account.preview import make_preview
 from draftiqe7.account.readiness import best, propose
@@ -20,8 +23,10 @@ from draftiqe7.db.repair import Repair
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness, RosterEntry
+from draftiqe7.stats import StatsBook, StatsStore
 from draftiqe7.ui import gear_repair
 from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.roster_page import RosterPage
 from hero_datasets import dataset, hero
 
 CATALOG = parse_catalog(dataset(*[hero(number) for number in range(1, 9)]))
@@ -267,3 +272,42 @@ def test_no_puts_the_offer_away_for_good(window):
     shown.repair_strip.no.click()
     shown.repair_strip.show_profile(one)
     assert shown.repair_strip.isHidden() and profiles.roster(one)["sample:7"].speed is None
+
+
+# What the roster says about gear
+
+
+def test_the_roster_shows_base_speed_without_gear_and_proposes_readiness(window):
+    shown, profiles, one, _ = window
+    page = shown.roster_page
+    page.show_hero("sample:7")  # no gear, and still Ready as 0.9 left it
+    assert page.gear_words.text() == "No gear. It suggests Planned."
+    assert page.speed["sample:7"].specialValueText() == "-"  # its base speed is unknown here
+    page.use_gear.click()
+    assert profiles.roster(one)["sample:7"].readiness is Readiness.PLANNED
+    assert page.use_gear.isHidden() and profiles.roster(one)["sample:7"].speed is None
+
+
+def test_without_gear_the_base_speed_is_shown_and_not_stored(tmp_path):
+    catalog = replace(CATALOG, heroes=tuple(
+        replace(one, stats=(("Speed", 107.0),)) if one.id == "sample:7" else one
+        for one in CATALOG.heroes))
+    with closing(open_database(tmp_path / "user.db")) as db:
+        profiles = ProfileRepository(db)
+        import_as_0_9(db, profiles.create("One").id)
+        page = RosterPage(profiles, catalog, imports=ImportRepository(db))
+        page.show_profile(profiles.list()[0].id)
+        spin = page.speed["sample:7"]
+        assert (spin.value(), spin.text()) == (0, "107 no gear")
+        assert profiles.roster(profiles.list()[0].id)["sample:7"].speed is None
+        page.deleteLater()
+
+
+def test_heroes_used_in_rta_are_told_apart_and_popular_is_not_called_good(tmp_path):
+    StatsStore(tmp_path).save([stats_samples.counted()])
+    book = StatsBook(StatsStore(tmp_path), today=lambda: stats_samples.TODAY)
+    used = in_use(book, None)
+    assert used.heroes and "top players" in used.source and "good" not in used.source
+    lacking = in_use(book, "gold")
+    assert lacking.heroes == used.heroes and lacking.source.startswith("No figures for Gold.")
+    assert in_use(None, "gold") is None

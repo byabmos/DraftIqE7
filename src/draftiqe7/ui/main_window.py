@@ -313,7 +313,8 @@ class MainWindow(QMainWindow):
                 page.show_profile(self._shown_profile, page.load(self._shown_profile))
 
     def _roster_page(self) -> RosterPage:
-        page = RosterPage(self._repo, self.catalog, self.portraits, settings=self.settings)
+        page = RosterPage(self._repo, self.catalog, self.portraits, settings=self.settings,
+                          imports=ImportRepository(self._connection), stats=self.stats_book)
         self.pictures = page.pictures
         page.changed.connect(lambda: self.draft_page.roster_changed())
         page.changed.connect(lambda: self.library_page.roster_changed())

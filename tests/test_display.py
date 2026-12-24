@@ -50,7 +50,6 @@ from draftiqe7.ui.roster_page import (
     NOT_OWNED_ONLY,
     READINESS,
     SPEED,
-    UNAVAILABLE,
 )
 from hero_datasets import dataset, hero
 
@@ -670,7 +669,7 @@ def test_nothing_is_cut_in_a_small_window_with_large_text(large_text, start, den
     window.tabs.setCurrentWidget(page)
     settle(window)
     assert page.table.horizontalScrollBar().maximum() == 0
-    for column in (READINESS, UNAVAILABLE, SPEED):  # no control is put out of reach
+    for column in (READINESS, SPEED):  # no control is put out of reach
         assert not page.table.isColumnHidden(column)
     assert page.table.rowHeight(0) >= page.readiness["sample:1"].sizeHint().height()
     for box in (page.element_filter, page.readiness_filter, page.rarity_filter,

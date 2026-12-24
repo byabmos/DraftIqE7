@@ -220,17 +220,23 @@ class ImportRepository:
                             hero_ids)
 
     def proposals(self, profile_id: int) -> dict[str, Proposal]:
-        """What the gear of the import in use says, for each hero recognised in it."""
+        """What the gear of the import in use says, for each hero recognised in it.
+
+        Only what readiness depends on is read: the roster asks after every change.
+        """
         latest = self._latest(profile_id)
         if latest is None:
             return {}
-        stored = self.latest(profile_id)
         worn: dict[int, list[GearPiece]] = {}
-        for piece in stored.account.gear:
-            if piece.worn_by is not None:
-                worn.setdefault(piece.worn_by, []).append(piece)
+        for place, slot, enhance, wearer in self._db.execute(
+                "SELECT place, slot, enhance, worn_by FROM imported_gear "
+                "WHERE import_id = ? AND worn_by IS NOT NULL", (latest[0],)):
+            worn.setdefault(wearer, []).append(
+                GearPiece(place, Slot(slot), None, None, None, enhance, None, None))
         places: dict[str, list[int]] = {}
-        for place, hero_id in stored.hero_ids.items():
+        for place, hero_id in self._db.execute(
+                "SELECT place, hero_id FROM imported_heroes WHERE import_id = ? "
+                "AND hero_id IS NOT NULL", (latest[0],)):
             places.setdefault(hero_id, []).append(place)
         return {hero_id: best(worn.get(place, ()) for place in found)
                 for hero_id, found in places.items()}

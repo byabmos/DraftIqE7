@@ -80,10 +80,7 @@ def test_upgrade_from_version_1_keeps_user_data(tmp_path, monkeypatch):
         connection = open_database(path)
         repo = ProfileRepository(connection)
         profile = repo.create("Player")
-        with connection:  # by hand: today's code also writes what version 1 did not have
-            connection.execute(
-                "INSERT INTO profile_heroes (profile_id, hero_id, readiness) "
-                "VALUES (?, 'sample:1', 'ready')", (profile.id,))
+        repo.set_readiness(profile.id, "sample:1", Readiness.READY)
         connection.close()
 
     connection = open_database(path)

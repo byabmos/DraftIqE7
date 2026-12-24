@@ -363,11 +363,11 @@ def test_tab_moves_down_the_rows_even_when_built_out_of_order(tmp_path, start):
     window.show()
     page = window.roster_page
     page.speed["sample:101"]  # created long before its neighbours
-    page.unavailable["sample:103"]
+    page.readiness["sample:103"]
     page.table.verticalScrollBar().setValue(100)
     QApplication.processEvents()
     wanted = [page_part[f"sample:{n}"] for n in (100, 101, 102, 103, 104)
-              for page_part in (page.readiness, page.unavailable, page.speed)]
+              for page_part in (page.readiness, page.speed)]
     known, order, widget = set(wanted), [], wanted[0]
     for _ in range(5000):
         if widget in known:
