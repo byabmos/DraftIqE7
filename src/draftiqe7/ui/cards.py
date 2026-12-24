@@ -17,6 +17,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
     QListView,
     QSizePolicy,
     QStyle,
@@ -31,7 +34,7 @@ from draftiqe7.ui.art import ArtLoader, cutout, element_colour, fade, greyed
 from draftiqe7.ui.controls import colour, rounded
 from draftiqe7.ui.motion import NORMAL, QUICK, SLOW, Blend, Layers, mix
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.theme import RADIUS, title_font
+from draftiqe7.ui.theme import COLOURS, RADIUS, title_font
 
 SIDE_COLOUR = {Side.MINE: "accent", Side.THEIRS: "secondary"}
 
@@ -316,6 +319,55 @@ class HeroCard(QAbstractButton):
                 words.setTop(words.top() + line)
             else:
                 words.setLeft(words.left() + width)
+
+
+class StageLine(QWidget):
+    """The stages of a draft by name, around the marks of the picks. The one that is due is
+    gold, bold and underlined; where the names do not all fit, only that one is shown."""
+
+    NAMES = ("Pre-bans", "Picks", "Final bans", "Result")
+
+    def __init__(self, track: QWidget) -> None:
+        super().__init__()
+        self.setFixedHeight(track.height())
+        self._track, self.now = track, -1
+        self.words = [QLabel(name, objectName="stage") for name in self.NAMES]
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(10)
+        line.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        line.addStretch()
+        for word in self.words[:2]:
+            line.addWidget(word)
+        line.addWidget(track, 4)
+        for word in self.words[2:]:
+            line.addWidget(word)
+        line.addStretch()
+        track.setMaximumWidth(340)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self._track.minimumWidth(), self.height())
+
+    def show_stage(self, now: int) -> None:
+        self.now = now
+        for place, word in enumerate(self.words):
+            due = place == now
+            font = sized(self.font(), -1, due)
+            font.setUnderline(due)
+            word.setFont(font)
+            word.setStyleSheet(f"color: {COLOURS['accent' if due else 'muted']};")
+        self.setAccessibleName(f"Stage of the draft: {self.NAMES[now]}")
+        self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        needed = sum(word.sizeHint().width() + 10 for word in self.words)
+        every = needed + self._track.minimumWidth() <= self.width()
+        for place, word in enumerate(self.words):
+            word.setVisible(every or place == self.now)
 
 
 class TurnTrack(QWidget):

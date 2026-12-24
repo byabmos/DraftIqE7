@@ -400,3 +400,30 @@ def test_the_list_does_not_move_when_the_button_appears(advised):
     page.search.setText("Sample Hero 30")  # the whole name: no other button comes with it
     QApplication.processEvents()
     assert page.why_button.isVisible() and page.grid.mapTo(page, QPoint(0, 0)) == before
+
+
+# The stages of a draft have names
+
+
+def stage(page):
+    word = page.stages.words[page.stages.now]
+    return word.text(), word.font().bold() and word.font().underline()
+
+
+def test_the_stage_is_named_and_follows_the_draft(page):
+    assert stage(page) == ("Pre-bans", True)
+    type_heroes(page, 1, 2, 3, 4)
+    assert stage(page) == ("Picks", True)
+    type_heroes(page, *range(5, 15))
+    assert stage(page) == ("Final bans", True)
+    type_heroes(page, 6, 5)
+    assert stage(page) == ("Result", True)
+    assert page.stages.accessibleName() == "Stage of the draft: Result"
+
+
+def test_the_stage_is_always_in_view(start):
+    for size in ((1000, 640), (1920, 1080)):
+        page = start(size=size).draft_page
+        word = page.stages.words[page.stages.now]
+        assert word.isVisible() and page.rect().contains(word.mapTo(page, word.rect().center()))
+    assert all(word.isVisible() for word in page.stages.words)

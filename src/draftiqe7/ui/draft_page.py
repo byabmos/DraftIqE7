@@ -61,7 +61,15 @@ from draftiqe7.stats.book import Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
 from draftiqe7.ui.art import ArtLoader
-from draftiqe7.ui.cards import HeroCard, HeroGrid, HeroTile, Lineup, Spotlight, TurnTrack
+from draftiqe7.ui.cards import (
+    HeroCard,
+    HeroGrid,
+    HeroTile,
+    Lineup,
+    Spotlight,
+    StageLine,
+    TurnTrack,
+)
 from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea, colour, paint_halo
 from draftiqe7.ui.draft_history import DraftHistory
 from draftiqe7.ui.icons import icon
@@ -254,6 +262,7 @@ class DraftPage(QWidget):
         self.step = FadeLabel(15)
         self.step.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.track = TurnTrack()
+        self.stages = StageLine(self.track)
         self.undo_button = Button(
             icon("undo"), "Undo", toolTip="Take back the last step (Ctrl+Z)")
         self.undo_button.clicked.connect(self.undo)
@@ -274,7 +283,7 @@ class DraftPage(QWidget):
         turn = QVBoxLayout()
         turn.setSpacing(3)
         turn.addWidget(self.step)
-        turn.addWidget(self.track)
+        turn.addWidget(self.stages)
         bar.addLayout(turn, 1)
         for button in (self.undo_button, self.redo_button, self.end_button, self.history_button):
             bar.addWidget(button)
@@ -1239,6 +1248,8 @@ class DraftPage(QWidget):
                 [(self._heroes.get(hero), self._name(hero)) for hero in draft.lineup(side)]
                 for side in Side))
         self._show_track()
+        self.stages.show_stage(
+            3 if turn is None else (Kind.PRE_BAN, Kind.PICK, Kind.FINAL_BAN).index(turn.kind))
         self.result_row.setVisible(draft.finished)
         confirmed = {rule.enforced for rule in draft.rules.rules.values()
                      if rule.value is not None}
