@@ -7,6 +7,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFontMetricsF,
+    QGuiApplication,
     QIcon,
     QLinearGradient,
     QPainter,
@@ -248,12 +249,17 @@ class NavBar(QTabBar):
     def _short_of_room(self) -> bool:
         tabs = self.parentWidget()
         tools = tabs.cornerWidget(Qt.Corner.TopRightCorner) if tabs is not None else None
-        if tools is None:
-            return False
         if not self.property("narrow"):
             self._needed = self.sizeHint().width()
         # the window without the profile tools, the logo and the margins beside them
-        return self._needed > self.window().width() - tools.sizeHint().width() - 76
+        taken = tools.sizeHint().width() if tools is not None and not tools.isHidden() else 0
+        return self._needed > self.window().width() - taken - 76
+
+    def least_width(self) -> int:
+        """What all the tabs need with the least room around their words."""
+        if not self._needed or self.property("narrow"):
+            return max(self.sizeHint().width(), self._needed - 10 * self.count())
+        return self._needed - 10 * self.count()  # 5 less on each side of each word
 
     def _set_room(self, name: str, on: bool) -> None:
         if bool(self.property(name)) != on:
@@ -471,6 +477,48 @@ class Toast(QWidget):
                    colour("accent"))
         painter.setPen(colour("text"))
         painter.drawText(box.adjusted(37, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter, self.text)
+
+
+def keep_on_screen(window: QWidget) -> None:
+    """Make a window fit the screen it is on: at the first start, after a monitor is
+    unplugged or turned, and when its saved place no longer exists.
+
+    A window that fills the screen is left to Windows.
+    """
+    if window.isMaximized() or window.isFullScreen():
+        return
+    frame = window.frameGeometry()
+    screen = QGuiApplication.screenAt(frame.center()) or window.screen()
+    if screen is None:
+        return
+    room = screen.availableGeometry()
+    around = frame.size() - window.size()  # the title bar and the border Windows draws
+    size = window.size().boundedTo(room.size() - around).expandedTo(window.minimumSize())
+    if size != window.size():
+        window.resize(size)
+    outer = size + around
+    x = max(room.left(), min(frame.x(), room.right() + 1 - outer.width()))
+    y = max(room.top(), min(frame.y(), room.bottom() + 1 - outer.height()))
+    if (x, y) != (frame.x(), frame.y()):
+        window.move(x, y)
+
+
+def watch_screens(window: QWidget) -> None:
+    """Keep the window on a screen from now on."""
+    app = QGuiApplication.instance()
+
+    def later(*_) -> None:  # once Windows has finished moving things about
+        QTimer.singleShot(200, window, lambda: keep_on_screen(window))
+
+    def watch(screen) -> None:
+        screen.availableGeometryChanged.connect(later)
+        later()
+
+    for screen in app.screens():
+        screen.availableGeometryChanged.connect(later)
+    app.screenAdded.connect(watch)
+    app.screenRemoved.connect(later)
+    keep_on_screen(window)
 
 
 class Card(QFrame):

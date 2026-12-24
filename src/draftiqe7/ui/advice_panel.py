@@ -489,12 +489,36 @@ class AdvicePanel(QFrame):
 
         def fits(buttons, room: float) -> bool:
             return sum(metrics.horizontalAdvance(self._words[b]) + 58 for b in buttons) <= room
-        for group, room in ((tuple(self.buttons.values()), width - 190),
+        # In a narrow window the title is read whole, and the buttons make do with icons.
+        kept = 190
+        if width < 420:
+            kept = max(kept, QFontMetricsF(self.title.font()).horizontalAdvance(
+                self.title.text()) + 60)
+        for group, room in ((tuple(self.buttons.values()), width - kept),
                             ((self.take_button, *self.helpful.values()), self._text.width())):
             words = fits(group, room)
             for button in group:
                 button.setText(self._words[button] if words else "")
         self._group_word.setVisible(self.view is View.BASIS and width > 330)
+        self._place_title(width)
+
+    def _place_title(self, width: int) -> None:
+        """On a line of its own where the buttons leave too little of it to read."""
+        needed = QFontMetricsF(self.title.font()).horizontalAdvance(self.title.text()) + 6
+        needed += sum(button.sizeHint().width() + 6
+                      for button in (*self.buttons.values(), self.fold_button)
+                      if not button.isHidden())
+        alone = width < 420 and needed > width
+        if alone == (self._head.indexOf(self.title) < 0):
+            return
+        if alone:
+            self._head.removeWidget(self.title)
+            self._head.insertStretch(0, 1)
+            self._layout.insertWidget(0, self.title)
+        else:
+            self._layout.removeWidget(self.title)
+            self._head.takeAt(0)
+            self._head.insertWidget(0, self.title, 1)
 
     # What is shown
 
