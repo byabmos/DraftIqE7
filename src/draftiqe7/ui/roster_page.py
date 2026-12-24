@@ -376,8 +376,8 @@ class RosterPage(QWidget):
         return made
 
     def _build_ahead(self) -> None:
-        if self._build_rows(1, 2, time.perf_counter() + 0.004):
-            self._order_tabs()
+        if self._build_rows(1, 1, time.perf_counter() + 0.008) and not self._ahead.isActive():
+            self._order_tabs()  # once, when nothing near is left to make
 
     def _order_tabs(self) -> None:
         """Rows may be created out of order, so state the Tab order of those near in full."""
