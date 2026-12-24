@@ -32,6 +32,8 @@ class Report:
     skill_texts: TextReport = field(default_factory=TextReport)
     gaps_in_skills: dict[str, list[str]] = field(default_factory=dict)
     failed_sources: dict[str, str] = field(default_factory=dict)  # by source, and why
+    unread_notices: list[str] = field(default_factory=list)  # balance notices not used
+    patches: object = None  # what the balance notices changed (patches.PatchReport)
 
 
 def hero_id(code: str) -> str:
