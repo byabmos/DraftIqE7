@@ -27,9 +27,17 @@ from draftiqe7.ui.motion import NORMAL, Blend, mix
 from draftiqe7.ui.theme import COLOURS, RADIUS, title_font
 
 
+_NAMED: dict[str, QColor] = {}  # each colour is read from its text once
+
+
 def colour(name: str, alpha: int = 255) -> QColor:
-    result = QColor(COLOURS[name])
-    result.setAlpha(alpha)
+    """A colour of the theme. A copy, so that the caller may change it."""
+    known = _NAMED.get(name)
+    if known is None:
+        known = _NAMED[name] = QColor(COLOURS[name])
+    result = QColor(known)
+    if alpha != 255:
+        result.setAlpha(alpha)
     return result
 
 
