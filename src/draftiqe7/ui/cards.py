@@ -354,6 +354,11 @@ class HeroCard(QAbstractButton):
             painter.drawEllipse(dot, 3.2, 3.2)
             words.setTop(write(painter, words.adjusted(11, 0, 0, 0), facts, small, colour("muted")))
         if rows_of_marks < 1:
+            if self.protected and not self.name:  # an empty narrow place: beside its word
+                after = words.left() + QFontMetricsF(name_font).horizontalAdvance(text) + 8
+                if after + line <= words.right():
+                    icons.draw(painter, "shield", QRectF(
+                        after, self.height() / 2 - line / 2, line, line), colour("accent"), 2.2)
             if self.protected and self.name:  # no line left: the shield alone, on the artwork
                 x = 7 if self._side is Side.MINE else self.width() - 7 - line
                 icons.draw(painter, "shield", QRectF(x, self.height() - 7 - line, line, line),

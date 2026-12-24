@@ -567,7 +567,7 @@ class DraftPage(QWidget):
             button.setText(text if self.width() >= 1130 else "")
         self._narrow_parts()
         self._arrange()
-        self._stack_pre_bans()
+        self._fit_to_text()
         self._fit_spotlight()
         self.why_button.setText("Why not this hero?" if self.width() >= 1500 else "Why not?")
 
@@ -589,16 +589,14 @@ class DraftPage(QWidget):
             self._bar.insertWidget(4, self._turn, 1)
             self._top.addWidget(self._actions)
             self._looking.addWidget(self._filter_row)
-        self._result_lines.setDirection(QBoxLayout.Direction.TopToBottom if narrow
-                                        else QBoxLayout.Direction.LeftToRight)
         for panel in self._panels.values():
             column = panel.findChild(QScrollArea).widget().layout()
             column.setContentsMargins(*((5, 4, 5, 6) if narrow else (10, 6, 10, 8)))
             panel.setMinimumWidth(NARROW_TEAM[0] if narrow else TEAM_WIDTH[0])
 
-    def _stack_pre_bans(self) -> None:
-        """Under each other where two side by side would cut the names: narrow windows,
-        and large text in a small one."""
+    def _fit_to_text(self) -> None:
+        """Under each other where side by side would cut words: narrow windows, and large
+        text in a small one."""
         if self._shape is Shape.PORTRAIT:
             team = (self.width() - GAP) // 2
         else:
@@ -609,6 +607,13 @@ class DraftPage(QWidget):
         for row in self._pre_ban_rows.values():
             row.setDirection(QBoxLayout.Direction.TopToBottom if stacked
                              else QBoxLayout.Direction.LeftToRight)
+        # the note about the battle goes under the buttons where it would be a stub
+        middle = self.width() - 2 * team - 2 * GAP - 28
+        answers = self._result_lines.itemAt(0).widget().sizeHint().width()
+        stub = self.note.fontMetrics().horizontalAdvance(self.note.placeholderText()) + 24
+        under = self._narrow or (self._shape is Shape.SMALL and middle - answers - 8 < stub)
+        self._result_lines.setDirection(QBoxLayout.Direction.TopToBottom if under
+                                        else QBoxLayout.Direction.LeftToRight)
 
     def minimumSizeHint(self) -> QSize:
         """What the arrangement for the narrowest windows needs, whatever is shown now.
@@ -1381,6 +1386,8 @@ class DraftPage(QWidget):
         self.stages.show_stage(
             3 if turn is None else (Kind.PRE_BAN, Kind.PICK, Kind.FINAL_BAN).index(turn.kind))
         self.result_row.setVisible(draft.finished)
+        if self._shape is not None:
+            self._fit_to_text()
         confirmed = {rule.enforced for rule in draft.rules.rules.values()
                      if rule.value is not None}
         self.rules_line.setText(
