@@ -45,13 +45,19 @@ def league_url(season_code: str, league: str) -> str:
     return f"{OFFICIAL}/getPopularHero?season_code={season_code}&grade_code={league}&lang=en"
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None  # then it counts as an error: only this one server was approved
+
+
 def download(url: str) -> bytes:
     """For Fetcher(download=...): the official server answers only POST, as its page sends."""
     if not url.startswith(OFFICIAL):
         return _fetch._download(url)
     request = urllib.request.Request(
         url, data=b"", headers={"User-Agent": "hero-data-importer/1"})
-    with urllib.request.urlopen(request, timeout=60) as answer:  # certificates are checked
+    opener = urllib.request.build_opener(_NoRedirects)  # certificates are checked
+    with opener.open(request, timeout=30) as answer:
         content = answer.read(_fetch.MAX_BYTES + 1)
     if len(content) > _fetch.MAX_BYTES:
         raise FetchError(f"Too large: {url}")

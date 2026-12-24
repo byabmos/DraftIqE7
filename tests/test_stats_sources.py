@@ -227,6 +227,10 @@ def test_hero_data_comes_first(fetch, store):
     assert not fetch.asked and "hero data is needed first" in outcome.text
 
 
+def test_the_official_server_cannot_send_us_elsewhere():
+    assert rta._NoRedirects().redirect_request(None, None, 302, "", {}, "https://x") is None
+
+
 def test_a_pause_can_cancel(fetch, store):
     class Cancelled(Exception):
         pass
@@ -252,8 +256,12 @@ def test_the_official_server_is_asked_by_post_without_any_disguise(monkeypatch):
         def read(self, most):
             return b"x" * most if len(seen) > 1 else b"{}"
 
-    monkeypatch.setattr(rta.urllib.request, "urlopen",
-                        lambda request, timeout: seen.append(request) or Answer())
+    class Opener:
+        def open(self, request, timeout):
+            seen.append(request)
+            return Answer()
+
+    monkeypatch.setattr(rta.urllib.request, "build_opener", lambda handler: Opener())
     assert rta.download(rta.SEASONS_URL) == b"{}"
     assert seen[0].get_method() == "POST"
     assert seen[0].get_header("User-agent") == "hero-data-importer/1"
