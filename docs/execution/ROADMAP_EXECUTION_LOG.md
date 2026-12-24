@@ -195,3 +195,7 @@ session the `work/…` branches are gone: build what is not merged from the assi
   package check passed, window after 2.6 s with a copy of the data, and a test installer went over 0.9.0 in the
   same folder. Still to do there: the test suite for 0.9.2 with `test_display`, the question "Repair or
   Uninstall" by eye, speed against 0.9.0, the app's own update with a test key.
+- **2026-12-24** The owner installed 0.9.2 over 0.9.0 on their own PC: it opens and works; on the 4K monitor and in
+  small windows it is smooth ("very smooth"). Not yet said: whether Repair/Uninstall was offered.
+- **2026-12-24** The owner has finished the drafts with 0.9.0 and released the work. Version 0.10 begun in three parts
+  (`assignments/v010.md`), with the redesign prepared beside it (`assignments/redesign.md`).
