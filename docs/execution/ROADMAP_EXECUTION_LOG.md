@@ -154,3 +154,7 @@ and did not survive the pause: the machine starts afresh. After a limit one word
   Stored privately in the scratch folder without opponents' names or numbers; the raw answer was deleted.
 - **2026-12-24** T21: judge the advice on these real drafts (what it would have said, and the results), before 0.9.
 - **2026-12-24** The owner's optimizer is a fork of Fribbels; its name is still to come.
+- **2026-12-24** T21 done: on 96 real matches the scores tell winners from losers (0.63, guessing is 0.5);
+  popularity does not (0.45). Judging for the whole team is slightly better than hero by hero, so it went in
+  (`50dfd27`). Adding up plain win rates does as well (0.62): room to improve ([table](../coach.md)).
+- **2026-12-24** The import names its tested version: `1.12.11-offline`, RexQian's continuation of Fribbels.

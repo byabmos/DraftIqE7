@@ -104,7 +104,8 @@ def folder(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_check_prints_numbers_and_no_private_details(folder, capsys):
+def test_check_prints_numbers_and_no_private_details(folder, capsys, monkeypatch):
+    monkeypatch.setattr("draftiqe7.account.fribbels.TESTED_VERSIONS", ())
     data = files.account()
     data["heroes"].append(files.hero("h4", "Sample Hero 1"))
     data["heroes"][0]["builds"][0]["name"] = "Secret plan"

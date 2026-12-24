@@ -31,7 +31,8 @@ from draftiqe7.account.model import (
 
 # Versions of the program whose real, current files passed. Name one only after that test;
 # the app and its guide then claim exactly these (ROADMAP.md, M15).
-TESTED_VERSIONS: tuple[str, ...] = ()
+# 2026-12-24: a real, current file of the owner; every value compared with the file.
+TESTED_VERSIONS: tuple[str, ...] = ("1.12.11-offline (RexQian's version)",)
 
 MAX_HEROES = 3000  # sanity limits, not the size of anyone's account
 MAX_GEAR = 20_000

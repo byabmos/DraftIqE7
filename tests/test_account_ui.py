@@ -208,6 +208,7 @@ def test_a_tested_format_claims_no_more_than_was_tested(app, save_file, monkeypa
         run.open(save_file)
         return " ".join(label.text() for label in run.page.side.findChildren(QLabel))
 
+    monkeypatch.setattr(fribbels, "TESTED_VERSIONS", ())
     assert "Not tested yet with a real, current file." in state(app())
     monkeypatch.setattr(fribbels, "TESTED_VERSIONS", ("0.0.1",))
     words = state(app())
@@ -376,6 +377,7 @@ def test_a_database_that_refuses_is_reported_and_the_preview_stays(app, save_fil
 
 
 def test_only_fribbels_is_offered_and_its_state_is_honest(app, monkeypatch):
+    monkeypatch.setattr(fribbels, "TESTED_VERSIONS", ())
     page = app().page
     words = " ".join(label.text() for label in page.findChildren(QLabel))
     assert "Fribbels" in words and "Aria" not in words

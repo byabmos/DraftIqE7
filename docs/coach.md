@@ -226,3 +226,20 @@ coach.use_book(book); coach.use_statistics(stats)    # after a review or an upda
 **Speed**, measured with 394 real heroes, all marked ready, 91 entries and the counted season, on the
 development machine: 1 to 62 ms for each step of a draft, about 15 ms with drawing the text for 200
 ready heroes. Advice is worked out after the entered hero is on the screen.
+
+## Does it tell winners from losers? (2026-12-24)
+Tried on 96 real Master, Gold, Silver and Challenger matches of the owner, which none of the statistics hold.
+Each team was scored, pick by pick, as if it were the player's; then the scores were held against the results.
+0.5 means no better than guessing, 1.0 always right.
+
+| Judged by | Value | Our team rated higher | Rated lower |
+|---|---|---|---|
+| This version, statistics only | 0.63 ± 0.06 | won 35 of 56 | won 16 of 37 |
+| This version, proposals counted too | 0.63 ± 0.06 | won 35 of 57 | won 17 of 37 |
+| The version before (hero by hero) | 0.61 ± 0.06 | won 33 of 54 | won 17 of 38 |
+| How popular the heroes are | 0.45 ± 0.06 | won 37 of 69 | won 16 of 27 |
+| Each hero's own win rate, added up | 0.62 ± 0.06 | won 40 of 63 | won 13 of 33 |
+
+What it means: the advice follows something real, and popularity does not. What it does not mean: that every
+suggestion wins, or that this version beats simply adding up win rates; 96 matches cannot show that. The
+teams' gear, speeds and play are not in it. The trial is repeated with later matches.

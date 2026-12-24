@@ -4,10 +4,10 @@ The **Import** page reads the save file of the
 [Fribbels Epic 7 Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) and
 offers its heroes and gear to one profile. It is optional: the app works without it.
 
-**State: not tested with a real, current file.** The reader was written from the program's
-public source code and tested only with files made for the tests. Until a real file has passed
-the check below, the app says so on the page and no support is claimed. No other program's
-file is read.
+**State: tested with one real, current file** (2026-12-24), written by version `1.12.11-offline`, RexQian's
+continuation of the Fribbels optimizer. A separate program read the same file: every hero, piece, substat,
+set, wearer, speed and artifact agreed, and undoing was exact. Files of other versions are read by the same
+rules, but nobody has tried one. The file itself does not name its version.
 
 ## For the player
 1. In the optimizer, bring heroes and gear up to date. It saves by itself.
