@@ -41,6 +41,7 @@ Awaiting Abmos, Blocked, Accepted.
 | T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
 | T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | Waits for T10 |
 | T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
+| T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | Waits for T15 |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
 | T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
@@ -129,3 +130,4 @@ and did not survive the pause: the machine starts afresh. After a limit one word
   installer's first real compile found one unreadable line; repaired in `4743201`.
 - **2026-12-24** The owner added features to v1.0 after the comparison with E7 RTA Bot (T15). No milestone was
   renumbered and no criterion changed.
+- **2026-12-24** The owner added learning from own drafts to v1.0 (T17).

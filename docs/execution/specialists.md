@@ -64,6 +64,20 @@ Use the lightest model that does the task well, so that the shared usage limit l
 - A released set of draft rules is never edited; a test compares its fingerprint.
 - The window shares one smallest width between all pages, also hidden ones.
 
+## What the team has learned
+Each was a real mistake. Add new ones here, so that nobody repeats them.
+- **Legal is not good.** The first advice never broke a rule and still suggested heroes who hurt the own
+  team. Judge results as a player would, not only against the criteria.
+- **A small sample can lead a list.** Never rank by a rate without a known number of matches, and never
+  compare a league with 50%: leagues average between 27% and 67%.
+- **The size of an effect counts**, not only that there is one.
+- **An unreviewed text must never look approved**, not even in a list of changes.
+- **Backups, codes and saved choices can be damaged too.** Never replace a good one, never block the start.
+- **Test with the control that has the focus**, with double clicks, and with long real names.
+- **Correcting is part of a rule.** Enforcing one is only done when every slip can still be put right.
+- **Try on real Windows early.** The installer's script had a line no text check could find.
+- **A second look finds what the builder's own tests miss**: it did so in every part so far.
+
 ## Handover
 Task · what was built · files · decisions · tests run with exact results · evidence (pictures, runs)
 · each acceptance criterion as met, not met or needs the owner · known faults · what was not

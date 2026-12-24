@@ -318,7 +318,7 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | Personal pick, ban and win rates; analytics with six named charts | M12A | [H](product_vision.md#h-performance-analytics-m12-m12a) |
 | Rank found by itself; own results against the league | M12A | [B](product_vision.md#b-rank-aware-rta-intelligence) |
 | Meta trends | v1.0 in M12 for one season; more later in M12 | [H](product_vision.md#h-performance-analytics-m12-m12a) |
-| Learning from own drafts; judging past suggestions | v1.x, more of M12 | [Learning](learning.md) |
+| Learning from own drafts; judging past suggestions | **v1.0** since the owner's decision of 12-24 ([task](execution/assignments/learning.md)); larger models later | [Learning](learning.md) |
 | More from the Fribbels file: gear and account analysis | M16, on M15 | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Aria and other files | Rest of M15, each with a real file and the owner's agreement | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Account optimisation, gear competition between heroes, regear lists | M16 | [D](product_vision.md#d-whole-roster-gear-optimiser-m16) |
