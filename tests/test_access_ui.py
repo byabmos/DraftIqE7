@@ -1,9 +1,13 @@
 """Asking for the key, and what goes on working without one (M13A)."""
 
 import logging
+import os
 import sqlite3
+import subprocess
+import sys
 import zipfile
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QTimer
@@ -155,6 +159,43 @@ def test_with_a_refused_key_backup_report_and_a_new_key_work(
         handler.close()
 
 
+def test_a_library_that_does_not_load_leaves_backup_and_report(tmp_path, owner):
+    """In its own process, from the first import on. Without keys the app must just open."""
+    script = """
+import sys
+for name in ("cryptography", "cryptography.hazmat.primitives.asymmetric.ed25519"):
+    sys.modules[name] = None  # importing it fails
+from pathlib import Path
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+from draftiqe7.access import public_keys
+from draftiqe7.db.database import open_database
+from draftiqe7.ui.access_dialog import allow_access
+app, folder = QApplication([]), Path(sys.argv[1])
+connection = open_database(folder / "user.db")
+public_keys.FILE = folder / "public_keys.json"
+public_keys.FILE.write_text('{"format": 1, "keys": []}')
+print("empty", allow_access(folder, connection))
+public_keys.FILE.write_text('{"format": 1, "keys": ["%s"]}' % sys.argv[2])
+
+def look():
+    dialog = app.activeModalWidget()
+    print(dialog.notice.text(), dialog.back_up.isVisible(), dialog.report.isVisible())
+    dialog.close()
+
+QTimer.singleShot(0, look)
+print("set up", allow_access(folder, connection))
+connection.close()
+"""
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONDONTWRITEBYTECODE="1",
+               PYTHONPATH=str(Path(access_dialog.__file__).parents[2]))
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), owner.public],
+                            env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert "empty True" in result.stdout and "set up False" in result.stdout
+    assert "cannot be loaded" in result.stdout and "True True" in result.stdout
+
+
 def test_a_copy_that_fails_is_explained_and_leaves_nothing(tmp_path, connection, monkeypatch, said):
     monkeypatch.setattr(QFileDialog, "getSaveFileName",
                         staticmethod(lambda *_: (str(tmp_path / "missing" / "copy.db"), "")))
@@ -197,6 +238,10 @@ def test_the_panel_for_the_settings_shows_the_key(access, owner):
     panel = AccessPanel(access)
     assert "Anna" in panel.text.text() and "24 December 2026" in panel.text.text()
     assert not panel.button.isHidden()
+    (access._folder / "revoked.json").write_bytes(b"broken")
+    panel.refresh()
+    assert "Anna" in panel.text.text() and "revoked keys on this PC is damaged" in panel.text.text()
+    assert "newest list" in AccessDialog(access).notice.text()
     access.install_list(owner.file())
     panel.refresh()
     assert "revoked" in panel.text.text()

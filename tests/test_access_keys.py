@@ -2,6 +2,7 @@
 
 import json
 import logging
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -22,8 +23,14 @@ from draftiqe7.access.keys import (
     read_key,
 )
 from draftiqe7.access.public_keys import PublicKeysError, parse_public_keys, to_text
-from draftiqe7.access.signed import OlderFileError, SignedFile, SignedFileError, envelope
-from draftiqe7.access.signed import signed_message
+from draftiqe7.access.signed import (
+    OlderFileError,
+    SignedFile,
+    SignedFileError,
+    envelope,
+    read_signed,
+    signed_message,
+)
 
 TODAY = date(2026, 12, 24)
 ID = "0123456789ab"
@@ -213,7 +220,7 @@ def test_a_clock_set_back_does_not_revive_an_ended_key(access, owner, clock):
     assert access.check().state == State.EXPIRED
     clock.today = TODAY
     status = access.check()
-    assert status.state == State.EXPIRED and "already been used on 4 January 2027" in status.message
+    assert status.state == State.EXPIRED and "only a new key helps" in status.message
     # Entering the same key again does not help. A new one from the owner does.
     assert access.enter(owner.key(status.code, TODAY + timedelta(days=10))).state == State.EXPIRED
     assert access.enter(owner.key(status.code, TODAY + timedelta(days=9), id="a" * 12)).opens
@@ -228,6 +235,19 @@ def test_a_clock_that_is_a_little_or_very_wrong_locks_nobody_out(access, owner, 
     assert access.enter(endless).opens
     clock.today = TODAY
     assert access.check().opens
+
+
+def test_a_clock_set_forward_ends_the_key_and_the_way_out_is_told(access, owner, clock):
+    until = TODAY + timedelta(days=10)
+    access.enter(owner.key(code_of(access), until))
+    clock.today = date(2090, 1, 1)
+    status = access.check()
+    assert status.state == State.EXPIRED and "it is 1 January 2090" in status.message
+    new = owner.key(status.code, until, id="f" * 12)
+    assert "clock right first" in access.enter(new).message
+    clock.today = TODAY
+    assert "only a new key helps" in access.check().message
+    assert access.enter(new).opens  # having been refused before did not spoil it
 
 
 # ---------------------------------------------------------------- revoking
@@ -281,9 +301,31 @@ def test_a_wrong_list_changes_nothing(access, owner, make):
 def test_a_damaged_kept_list_is_ignored_and_can_be_replaced(tmp_path, access, owner):
     access.enter(owner.key(code_of(access)))
     (tmp_path / FOLDER / "revoked.json").write_bytes(b"half a li")
-    assert access.check().opens
+    status = access.check()
+    assert status.opens and "newest list" in status.warning
     access.install_list(owner.file())
-    assert access.check().state == State.REVOKED
+    status = access.check()
+    assert status.state == State.REVOKED and not status.warning
+    assert (tmp_path / FOLDER / "revoked.damaged.json").read_bytes() == b"half a li"
+
+
+def test_a_damaged_list_is_mentioned_until_a_good_one_is_there(tmp_path, owner, clock):
+    shipped, kept = tmp_path / "shipped.json", tmp_path / FOLDER / "revoked.json"
+    access = Access(tmp_path, public_keys=owner.keys, shipped_list=shipped, today=clock)
+    code_of(access)
+    shipped.write_bytes(owner.file(number=5))
+    kept.write_bytes(b"broken")
+    assert "damaged" in access.check().warning  # it may have been newer
+    access.install_list(shipped.read_bytes())  # the same as the shipped one repairs it
+    assert not access.check().warning
+    # A list of a replaced key pair is no fault once there is a newer one.
+    kept.write_bytes(Owner().file(number=4))
+    assert not access.check().warning
+    kept.write_bytes(Owner().file(number=6))
+    assert "damaged" in access.check().warning
+    kept.unlink()
+    shipped.write_bytes(b"broken")
+    assert "Install the app again" in access.check().warning
 
 
 # ---------------------------------------------------------------- the files on this PC
@@ -298,13 +340,52 @@ def test_damaged_files_are_reported_and_a_key_can_be_entered_again(tmp_path, acc
     assert access.enter(key).opens
 
 
-def test_a_damaged_code_is_replaced_and_needs_a_new_key(tmp_path, access, owner):
-    old = code_of(access)
-    access.enter(owner.key(old))
-    (tmp_path / FOLDER / "installation.txt").write_bytes(b"\xff")
+@pytest.mark.parametrize("damage", [None, b"", b"\xff", b"ABCD"])
+def test_a_lost_code_comes_back_from_the_kept_key(tmp_path, access, owner, clock, damage):
+    """Also from an ended key, so that the reason given stays the true one."""
+    code, file = code_of(access), tmp_path / FOLDER / "installation.txt"
+
+    def lose():
+        file.unlink() if damage is None else file.write_bytes(damage)
+
+    access.enter(owner.key(code, TODAY))
+    lose()
     status = access.check()
-    assert status.state == State.WRONG_PC and status.code != old
+    assert status.opens and status.code == code == file.read_text()
+    clock.today += timedelta(days=1)
+    lose()
+    status = access.check()
+    assert status.state == State.EXPIRED and status.code == code
+
+
+@pytest.mark.parametrize("damage", [None, b"ABCD"])
+def test_without_a_signed_key_a_lost_code_is_new_and_the_reason_true(
+        tmp_path, access, owner, damage):
+    old, folder = code_of(access), tmp_path / FOLDER
+    old_key = owner.key(old)
+    access.enter(old_key)
+    # A key somebody else signed must not decide the code of this PC.
+    (folder / "key.json").write_text(json.dumps({"key": Owner().key(old), "seen": None}))
+    (folder / "installation.txt").unlink()
+    if damage:
+        (folder / "installation.txt").write_bytes(damage)
+    status = access.check()
+    assert status.code != old
+    assert (folder / "installation.damaged.txt").read_bytes() == (damage or b"")
+    status = access.enter(old_key)
+    assert status.state == State.WRONG_PC and "lost or damaged" in status.message
     assert access.enter(owner.key(status.code)).opens
+    assert "damaged" not in access.check().message
+
+
+def test_a_first_start_does_not_speak_of_a_lost_code(tmp_path, access):
+    assert "damaged" not in access.check().message
+    assert [path.name for path in (tmp_path / FOLDER).iterdir()] == ["installation.txt"]
+
+
+def test_an_entered_key_never_decides_the_code(tmp_path, access, owner):
+    """Otherwise a copied key would fit any PC that has no code yet."""
+    assert access.enter(owner.key(new_code())).state == State.WRONG_PC
 
 
 def test_a_folder_that_cannot_be_used_is_explained(tmp_path, owner):
@@ -349,7 +430,10 @@ def test_neither_key_code_nor_name_is_logged(access, owner, caplog, tmp_path):
     access.enter(owner.key(new_code()))
     (tmp_path / FOLDER / "installation.txt").write_text("broken")
     access.check()
-    assert "installation code was damaged" in caplog.text
+    (tmp_path / FOLDER / "key.json").write_text("broken")
+    (tmp_path / FOLDER / "installation.txt").write_text("broken")
+    access.check()
+    assert "restored from the key" in caplog.text and "so it is new" in caplog.text
     for private in (code, key, "Anna", ID):
         assert private not in caplog.text
 
@@ -404,6 +488,22 @@ def test_a_damaged_or_missing_public_key_file_opens_nothing(tmp_path, monkeypatc
         assert status.state == State.BAD_PROGRAM and not status.opens
         with pytest.raises(SignedFileError):
             access.install_list(b"{}")
+
+
+LIBRARY = "cryptography.hazmat.primitives.asymmetric.ed25519"
+
+
+def test_without_the_library_the_app_opens_or_says_so(tmp_path, owner, monkeypatch):
+    monkeypatch.setattr(public_keys, "FILE", tmp_path / "public_keys.json")
+    monkeypatch.setitem(sys.modules, LIBRARY, None)  # importing it fails now
+    public_keys.FILE.write_text('{"format": 1, "keys": []}')
+    assert Access(tmp_path).check().state == State.NOT_SET_UP
+    public_keys.FILE.write_text(json.dumps({"format": 1, "keys": [owner.public]}))
+    status = Access(tmp_path).check()
+    assert status.state == State.NO_LIBRARY and "cannot be loaded" in status.message
+    for refused in (lambda: Access(tmp_path).install_list(b"{}"), lambda: read_signed(b"", "x")):
+        with pytest.raises(SignedFileError, match="cannot be loaded"):
+            refused()
 
 
 def test_the_shipped_files_are_usable():

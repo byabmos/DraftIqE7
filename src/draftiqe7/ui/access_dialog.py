@@ -116,9 +116,10 @@ class AccessDialog(QDialog):
         self.entry.setFocus()
 
     def _show(self, status: Status) -> None:
-        self.notice.say(status.message, "info" if status.opens or status.key is None
-                        and not self.entry.toPlainText() else "warning")
-        self.notice.setAccessibleName(status.message)
+        text = f"{status.message} {status.warning}".strip()
+        calm = status.opens or status.key is None and not self.entry.toPlainText()
+        self.notice.say(text, "info" if calm and not status.warning else "warning")
+        self.notice.setAccessibleName(text)
         self.code.setText(status.code)
         self.copy.setEnabled(bool(status.code))
 
@@ -185,7 +186,7 @@ class AccessPanel(QWidget):
 
     def refresh(self) -> None:
         status = self._access.check()
-        self.text.setText(status.message)
+        self.text.setText(f"{status.message}\n\n{status.warning}".strip())
         self.button.setVisible(bool(status.code))  # nothing to enter while not set up
 
     def _open(self) -> None:

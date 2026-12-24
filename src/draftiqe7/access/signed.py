@@ -10,14 +10,24 @@ One small JSON envelope holds the file and four facts that the signature covers 
 The key maker writes these files; the app only reads them.
 """
 
+from __future__ import annotations
+
 import json
 import re
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from draftiqe7.access.public_keys import (
+    PublicKeysError,
+    from_text,
+    is_signed,
+    load_public_keys,
+    to_text,
+)
 
-from draftiqe7.access.public_keys import from_text, is_signed, load_public_keys, to_text
+if TYPE_CHECKING:  # public_keys.py says why it is not loaded here
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 FORMAT = 1
 MAX_BYTES = 20_000_000  # of the whole file
@@ -72,7 +82,10 @@ def read_signed(
     gives others. Without any public key nothing can be checked, so everything is refused.
     """
     if keys is None:
-        keys = load_public_keys()
+        try:
+            keys = load_public_keys()
+        except PublicKeysError as error:
+            raise SignedFileError(str(error)) from error
     if not keys:
         raise SignedFileError("This version of the app has no public key to check the file with")
     if len(data) > MAX_BYTES:

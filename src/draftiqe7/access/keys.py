@@ -4,16 +4,20 @@ A key looks like DE7K1.<facts>.<signature>. The facts are plain JSON that anyone
 the signature is what nobody but the owner can make.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import re
 import secrets
 from dataclasses import dataclass
 from datetime import date
-
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from typing import TYPE_CHECKING
 
 from draftiqe7.access.public_keys import from_text, is_signed, to_text
+
+if TYPE_CHECKING:  # public_keys.py says why it is not loaded here
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 PREFIX = "DE7K1"
 MAX_TEXT = 2000  # characters of a key
