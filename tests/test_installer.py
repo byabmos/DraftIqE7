@@ -207,3 +207,13 @@ def test_no_line_of_the_script_starts_like_an_unknown_directive():
     """A character code such as #13 at the start of a line stops the compiler."""
     script = (ROOT / "installer" / "draftiqe7.iss").read_text(encoding="utf-8-sig")
     assert not re.findall(r"^\s*#(?!define|include|if|error|endif|else)\S*", script, re.M)
+
+
+def test_the_same_version_again_offers_repair_or_uninstall_and_a_newer_one_updates():
+    """Owner, 2026-12-24. The choices themselves are tried on Windows (docs/installation.md)."""
+    script = (ROOT / "installer" / "draftiqe7.iss").read_text(encoding="utf-8-sig")
+    start = script[script.index("function InitializeSetup"):]
+    start = start[:start.index("\nend;")]
+    assert start.index("NewerIsInstalled") < start.index("SameIsInstalled")
+    assert "['Repair', 'Uninstall']" in script and "'UninstallString'" in script
+    assert "'&Update'" in script and "wpSelectDir" in script

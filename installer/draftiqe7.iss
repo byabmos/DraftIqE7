@@ -98,12 +98,46 @@ begin
       mbError, MB_RETRYCANCEL, IDCANCEL) = IDRETRY;
 end;
 
-function InstalledVersion: String;
+function Installed(Value: String): String;
 begin
   if not RegQueryStringValue(HKCU,
     'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + '{' + '{#AppGuid}' + '}_is1',
-    'DisplayVersion', Result) then
+    Value, Result) then
     Result := '';
+end;
+
+function InstalledVersion: String;
+begin
+  Result := Installed('DisplayVersion');
+end;
+
+function SameIsInstalled: Boolean;
+begin
+  Result := InstalledVersion = '{#AppVersion}';
+end;
+
+// The uninstaller asks by itself, also whether to keep the saved data.
+procedure StartUninstaller;
+var
+  Code: Integer;
+begin
+  if not Exec(RemoveQuotes(Installed('UninstallString')), '', '', SW_SHOWNORMAL, ewNoWait, Code) then
+    SuppressibleMsgBox('The uninstaller could not be started. You can remove {#Product} in ' +
+      'the Windows settings, under Apps.', mbError, MB_OK, IDOK);
+end;
+
+// For somebody who opens the installer of the version that is there already.
+function RepairOrUninstall: Boolean;
+var
+  Choice: Integer;
+begin
+  Choice := SuppressibleTaskDialogMsgBox('{#Product} {#AppVersion} is already installed',
+    'What would you like to do? Repairing puts the program back in order. Your profiles, ' +
+    'drafts and settings stay as they are.',
+    mbConfirmation, MB_YESNOCANCEL, ['Repair', 'Uninstall'], 0, IDYES);
+  if Choice = IDNO then
+    StartUninstaller;
+  Result := Choice = IDYES;
 end;
 
 function NewerIsInstalled: Boolean;
@@ -121,7 +155,24 @@ begin
     Result := SuppressibleMsgBox('A newer version (' + InstalledVersion + ') is installed. ' +
       'This installer holds version {#AppVersion}.' + #13#10#13#10 +
       'The older app may not be able to open data the newer one saved. Install it anyway?',
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES
+  else if Result and SameIsInstalled then
+    Result := RepairOrUninstall;
+end;
+
+// An update or a repair knows its folder and choices already: one click is enough.
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (InstalledVersion <> '') and ((PageID = wpSelectDir) or (PageID = wpSelectTasks));
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpReady) and (InstalledVersion <> '') then
+    if SameIsInstalled then
+      WizardForm.NextButton.Caption := '&Repair'
+    else
+      WizardForm.NextButton.Caption := '&Update';
 end;
 
 function TooFull(Folder: String; NeededMB: Integer): String;
@@ -163,8 +214,13 @@ begin
   if MemoTasksInfo <> '' then
     Result := Result + NewLine + NewLine + MemoTasksInfo;
   if InstalledVersion <> '' then
-    Result := Result + NewLine + NewLine + 'Version ' + InstalledVersion + ' is installed and ' +
-      'will be replaced by {#AppVersion}.' + NewLine + Space + 'Your profiles and settings stay.';
+    if SameIsInstalled then
+      Result := Result + NewLine + NewLine + 'Version {#AppVersion} will be repaired.' +
+        NewLine + Space + 'Your profiles, drafts and settings stay.'
+    else
+      Result := Result + NewLine + NewLine + 'Version ' + InstalledVersion + ' is installed and ' +
+        'will be updated to {#AppVersion}.' + NewLine + Space +
+        'Your profiles, drafts and settings stay.';
 end;
 
 function InitializeUninstall: Boolean;

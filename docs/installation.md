@@ -128,3 +128,19 @@ The three biggest costs:
 - Deleting the saved data deletes the access key; the owner then has to make a new one.
 - The content check knows the kinds of file that must not be there. It cannot recognise
   third-party text typed into one of the app's own files: the other tests and the review do.
+
+## Opening the installer again (owner, 2026-12-24)
+
+| What is installed | What the installer does |
+|---|---|
+| Nothing | Installs |
+| An older version | Recognises it and shows one page with **Update**. Same folder, no second installation, everything saved stays |
+| The same version | Asks: **Repair**, **Uninstall** or Cancel |
+| A newer version | Warns and changes nothing unless told to |
+
+Uninstalling asks whether the saved data goes too; the answer given beforehand is No. Nothing else has to be
+installed first: Python, Qt and everything the app needs are inside, and nothing is searched or downloaded
+online. Only the game data comes from the internet, inside the app.
+
+Tried on Windows 11 with separate test installers: 0.9.1 over 0.9.0 went into the same folder, left one entry
+in the Windows settings, removed files of the old version, and passed the self-check.

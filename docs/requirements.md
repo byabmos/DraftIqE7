@@ -348,6 +348,8 @@ used the app ([task](execution/assignments/planner.md), [releases](release_plan.
 | Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.1**, with the planner; the linked account data (M12A) makes it better |
 | Q8 | Strength of each hero from its real gear, artifact and exclusive equipment, used in the advice (owner, 12-24) | **v1.1** as the first step of M16 |
 | Q9 | A pick is judged by what it adds to the whole team, not hero against hero (owner, 12-24) | **0.9**, part of M10 |
+| Q10 | Opening the installer again: update an older version, repair or uninstall the same one (owner, 12-24) | **0.9.1** |
+| Q11 | The app updates itself (owner, 12-24). It stays private, so there is no public place to load from. Way chosen: the app looks into a folder the owner names, for example a synchronised cloud folder of the household, accepts only an installer signed with the owner's key, and offers **Update now**; then it installs over itself and opens again | **v1.0**, after 0.9 was tried; needs the owner's key pair (M13A) |
 
 ## 5. What needs the owner
 
