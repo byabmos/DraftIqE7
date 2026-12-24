@@ -7,6 +7,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -852,3 +853,20 @@ def test_every_page_stays_in_view_on_an_upright_monitor_at_125_percent(start, wi
     bar = window.tabs.tabBar()
     assert window.width() == width and bar.sizeHint().width() <= bar.width()
     assert window.tabs.tabBar().tabRect(bar.count() - 1).right() <= bar.width()
+
+
+def test_a_half_window_keeps_rows_in_view_above_the_details(start):
+    window, page = shaped(start, (960, 1040), "roster_page")
+    window.data_notice.hide()  # the notice about sample data would take height away
+    page.show_hero("sample:1")
+    tall = QImage(385, 580, QImage.Format.Format_ARGB32)
+    tall.fill(Qt.GlobalColor.red)
+    page.panel.portrait.set_image(tall)  # as a real hero's picture
+    page.panel.tabs.setCurrentWidget(page.panel.portrait)
+    settle(window)
+    page.panel.tabs.setCurrentIndex(0)
+    window.resize(960, 1039)
+    settle(window)
+    assert page.form is Form.PORTRAIT and page.list.isVisible() and page.panel.isVisible()
+    assert page.table.viewport().height() >= 5 * page.table.rowHeight(0)
+    assert page.panel.height() >= 300
