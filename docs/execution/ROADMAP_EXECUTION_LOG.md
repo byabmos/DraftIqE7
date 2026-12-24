@@ -29,12 +29,21 @@ Parts are built side by side only where they share no files. They are integrated
 - Tests run on Linux (Python 3.11 and 3.13) and on the owner's Windows PC, there in a separate copy.
 - The owner's database is only ever read, or copied. Its fingerprint is compared before and after.
 
+## Boundaries on the owner's PC (owner, 2026-12-24)
+- Work only in the project folder. Test copies go to its `build\claude\`, which Git ignores: fetch,
+  then `git archive <commit>` into `build\claude\<commit>`. The checkout itself is not changed.
+- No other personal files, no search through the user folders, nothing uploaded, no security
+  setting changed. The app's own data folder is read or copied only, for integrity checks.
+- Never the real database in a test. Its SHA-256 on 2026-12-24 begins `a3d9460489e72206` (ten saved
+  drafts); it changes when the owner uses the app.
+- No force-push, nothing on `main`, no release.
+
 ## State
 
 | Step | Implemented | Tested | Checked by another | Accepted by the owner |
 |---|---|---|---|---|
-| R1, M7 | `107399d` | Windows, Linux | – | – |
-| M8 | `a99cbfd` | Windows, Linux | – | – |
+| R1, M7 | `107399d` | Windows 727, Linux 726 | Running | – |
+| M8 | `a99cbfd` | With M7; alone on Linux 630 | Running | – |
 | M6, M12, R3, M9, M15, M13A | Started | – | – | – |
 | M10, M11, M13 | – | – | – | – |
 
@@ -51,3 +60,5 @@ Collected here so that nothing else waits for it.
 ## Journal
 - **2026-12-24** M8 and M7 committed separately and pushed. Specialists started on M6, M12, R3, M9,
   M15 and M13A, each in its own worktree from `107399d`.
+- **2026-12-24** Build of `107399d` started and closed on the owner's PC with a copy of the database;
+  the ten drafts read the same, 34 illegal steps still only warn there, new drafts use `2026-12-24.3`.
