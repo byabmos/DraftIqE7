@@ -12,7 +12,16 @@ from datetime import date
 from math import ceil, floor
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QFontMetricsF, QIcon, QKeyEvent, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtGui import (
+    QFontMetricsF,
+    QIcon,
+    QKeyEvent,
+    QPainter,
+    QPainterPath,
+    QPalette,
+    QPen,
+    QPolygonF,
+)
 from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from draftiqe7.ui.cards import sized, write
@@ -300,7 +309,8 @@ class Ranking(_Chart):
         if row.note:
             write(painter, QRectF(right - note, lower, note, tiny.height()), row.note, small,
                   colour("muted"), 1, Qt.AlignmentFlag.AlignRight)
-        track = QRectF(x, lower + tiny.height() / 2 - 2.5, right - x - (note + 10 if note else 0), 5)
+        long = right - x - (note + 10 if note else 0)
+        track = QRectF(x, lower + tiny.height() / 2 - 2.5, long, 5)
         self._paint_value(painter, track, row, index == self.shown)
 
     def _paint_value(self, painter: QPainter, track: QRectF, row: Row, now: bool) -> None:
@@ -321,10 +331,12 @@ class Ranking(_Chart):
         painter.setPen(QPen(colour("border"), 1))
         painter.drawLine(QPointF(track.left(), middle), QPointF(track.right(), middle))
         painter.setPen(QPen(colour("muted"), 1))
-        painter.drawLine(QPointF(x(self._middle), middle - 5), QPointF(x(self._middle), middle + 5))
+        even = x(self._middle)
+        painter.drawLine(QPointF(even, middle - 5), QPointF(even, middle + 5))
         if row.interval:
             painter.setPen(QPen(ink, 2))
-            painter.drawLine(QPointF(x(row.interval[0]), middle), QPointF(x(row.interval[1]), middle))
+            low, high = map(x, row.interval)
+            painter.drawLine(QPointF(low, middle), QPointF(high, middle))
         painter.setPen(QPen(colour("surface"), 1.5))
         painter.setBrush(ink)
         painter.drawEllipse(QPointF(x(row.value), middle), 4.5, 4.5)
@@ -451,10 +463,11 @@ class TimeLine(_Chart):
     def _paint_run(self, painter: QPainter, area: QRectF, run: list[int]) -> None:
         spots = [QPointF(self._x(i, area), self._y(self.points[i].value, area)) for i in run]
         if len(run) > 1 and all(self.points[i].interval for i in run):
-            band = QPainterPath(QPointF(spots[0].x(), self._y(self.points[run[0]].interval[0], area)))
             ends = [(i, 1) for i in run] + [(i, 0) for i in reversed(run)]
-            for i, end in ends:
-                band.lineTo(QPointF(self._x(i, area), self._y(self.points[i].interval[end], area)))
+            band = QPainterPath()
+            band.addPolygon(QPolygonF([
+                QPointF(self._x(i, area), self._y(self.points[i].interval[end], area))
+                for i, end in ends]))
             painter.fillPath(band, colour(MARK, 45))
         painter.setPen(QPen(colour(MARK), 2))
         painter.drawPolyline(spots)

@@ -85,9 +85,9 @@ Every `Figure` has `value`, `sample`, `interval`, `date`, `source`, `players`. `
 unknown. `rank.bracket` may be `None`: then there is no scope, and advice says that no league is
 chosen. A whole draft's lookups take a few milliseconds; the first one reads the file (about 30).
 
-**Updating**: `StatsUpdate(store, hero_ids, pause=...).check(fetch, today)` asks the sources and
+**Updating**, in `ingest/rta.py`, the only part that uses the internet: `StatsUpdate(store, hero_ids, pause=...).check(fetch, today)` asks the sources and
 writes nothing; `install(outcome)` stores what is new; `book.reload()`, on the screen's thread,
-brings it into use. `fetch` must be made with `download=ingest.rta.download`.
+brings it into use. `fetch` must be made with `download=rta.download`.
 
 ## Screen and charts
 

@@ -9,7 +9,7 @@ import pytest
 from draftiqe7.ingest import rta
 from draftiqe7.ingest.fetch import Fetcher, FetchError
 from draftiqe7.models.hero import CatalogError
-from draftiqe7.stats import LEAGUES, TOP, Scope, StatsBook, StatsStore, StatsUpdate
+from draftiqe7.stats import LEAGUES, TOP, Scope, StatsBook, StatsStore
 from stats_samples import TODAY, days_before
 
 HEROES = frozenset({"e7:c1901", "e7:c1902", "e7:c1005"})
@@ -79,7 +79,7 @@ def store(tmp_path):
 
 
 def updater(store, **changes):
-    return StatsUpdate(store, HEROES, **{"pause": lambda seconds: None, **changes})
+    return rta.StatsUpdate(store, HEROES, **{"pause": lambda seconds: None, **changes})
 
 
 def refused(url, code=403):
@@ -223,7 +223,7 @@ def test_a_list_that_lost_most_heroes_is_refused(fetch, store, web):
 
 
 def test_hero_data_comes_first(fetch, store):
-    outcome = StatsUpdate(store, frozenset()).check(fetch, TODAY)
+    outcome = rta.StatsUpdate(store, frozenset()).check(fetch, TODAY)
     assert not fetch.asked and "hero data is needed first" in outcome.text
 
 

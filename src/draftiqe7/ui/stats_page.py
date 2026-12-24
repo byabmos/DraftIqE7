@@ -817,8 +817,9 @@ class StatsPage(QWidget):
 
     def _fill_hero(self) -> None:
         hero_id = self._hero_id
-        if hero_id is None and self._shape in (Shape.WIDE, Shape.VERY_WIDE) and self.list.chart.rows:
-            hero_id = self.list.chart.rows[0].key  # there is room for details at once
+        rows = self.list.chart.rows
+        if hero_id is None and rows and self._shape in (Shape.WIDE, Shape.VERY_WIDE):
+            hero_id = rows[0].key  # there is room for details at once
         if hero_id is None:
             return
         self.list.chart.mark(hero_id)

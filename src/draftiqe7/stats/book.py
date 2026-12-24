@@ -22,6 +22,10 @@ _Z = 1.96  # for 95%
 SOURCES = {"e7meta": "e7meta", "smilegate": "Smilegate, Hero Analysis"}
 
 
+def group_name(group: str) -> str:
+    return "Top players" if group == TOP else group.capitalize()
+
+
 @dataclass(frozen=True)
 class Scope:
     """Whose matches, and when."""
