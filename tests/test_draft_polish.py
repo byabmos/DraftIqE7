@@ -1,18 +1,20 @@
 """Small things on the draft screen that matter under a running clock."""
 
+import json
 from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QContextMenuEvent, QFontMetricsF, QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from draftiqe7 import nicknames
 from draftiqe7.backup import checking
 from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
-from draftiqe7.draft.state import Side
+from draftiqe7.db.drafts import DraftRepository
+from draftiqe7.draft.state import Kind, Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import LOW_CARD, Why, strength_text, why_of
@@ -474,3 +476,51 @@ def test_without_hero_data_the_draft_page_says_how_to_get_it(start):
 def test_importing_a_data_pack_has_one_name(start):
     window = start()
     assert window.pack_button.text() == window.updates_section.pack_button.text()
+
+
+# A hero an update removed keeps the name; changing the first pick is announced
+
+
+def without(catalog, number):
+    return replace(catalog, heroes=tuple(h for h in catalog.heroes if h.id != name(number)))
+
+
+def test_a_removed_hero_keeps_the_name_in_running_and_old_drafts(start, monkeypatch):
+    window = start()
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *args, **kwargs: QMessageBox.StandardButton.Yes)
+    type_heroes(window.draft_page, 1, 2, 3, 4, 5, 6)
+    window.draft_page.end_draft()
+    type_heroes(window.draft_page, 7, 8, 9, 10, 11)
+    window.use_catalog(without(without(CATALOG, 5), 11))
+    page = window.draft_page
+    assert page.slots[Kind.PICK, MINE, 0].name == "Sample Hero 11"  # the running draft
+    assert page._name(name(5)) == "Sample Hero 05"  # an ended one
+    dialog = page.history_dialog()
+    mine = dialog.table.item(0, 3).text()
+    dialog.deleteLater()
+    assert "Sample Hero 05" in mine and "Unknown" not in mine
+
+
+def test_a_draft_stored_without_names_still_shows_its_removed_hero(start):
+    window = start()
+    type_heroes(window.draft_page, 5)
+    record = window.draft_page.draft.to_dict()  # as drafts were stored before
+    DraftRepository(window._connection).keep(window.current_profile_id(), json.dumps(record))
+    window.draft_page.show_profile(window.current_profile_id())
+    window.use_catalog(without(CATALOG, 5))
+    assert window.draft_page.slots[Kind.PRE_BAN, MINE, 0].name == f"Unknown hero ({name(5)})"
+
+
+def test_changing_the_first_pick_says_that_the_teams_change_places(page):
+    said = []
+    page.kept.connect(said.append)
+    page.set_first(THEIRS)
+    page.set_first(MINE)
+    type_heroes(page, 1, 2, 3, 4)  # pre-bans stay where they are
+    page.set_first(THEIRS)
+    assert said == []
+    type_heroes(page, 5)
+    page.set_first(MINE)
+    assert len(said) == 1 and "change" in said[0]
+    assert page.draft.picks(MINE) == (name(5),)

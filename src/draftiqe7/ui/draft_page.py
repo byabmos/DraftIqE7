@@ -106,6 +106,15 @@ def _is_typing(event) -> bool:
             and not event.modifiers() & held)
 
 
+def _names_in(record: str) -> dict[str, str]:
+    """The hero names a stored draft carries with it, for heroes the data may lose."""
+    try:
+        return {hero: name for hero, name in json.loads(record)["names"].items()
+                if isinstance(name, str) and name}
+    except (ValueError, AttributeError, KeyError, TypeError, RecursionError):
+        return {}
+
+
 def _before_reopening(record: str) -> dict | None:
     """What an ended draft was before it was taken back to correct it."""
     try:
@@ -229,6 +238,7 @@ class DraftPage(QWidget):
         self._profiles = profiles
         self._drafts = drafts
         self._heroes = {hero.id: hero for hero in catalog.heroes}
+        self._former: dict[str, str] = {}  # names from stored drafts, of heroes now gone
         self._index = HeroIndex(catalog)
         self._pictures, self._art = pictures, art
         self._known_rules = load_rules()
@@ -687,12 +697,32 @@ class DraftPage(QWidget):
         self._feedback = from_text(running.feedback) if running else ()
         self._read_preferences()
         self._reset_filters()
+        self._former = self._former_names(running)
         self.draft = self._open(running)
         self._show_result(running.result if running else None, running.note if running else "")
         if self.draft.league is None and self._before is None:
             self.draft = replace(self.draft, league=self._league())
         self.search.clear()
         self.refresh()
+
+    def _former_names(self, running: StoredDraft | None) -> dict[str, str]:
+        found: dict[str, str] = {}
+        try:
+            stored = self._drafts.history(self._profile_id)
+        except sqlite3.Error:
+            log.warning("Could not read the earlier drafts", exc_info=True)
+            stored = []
+        for draft in (*reversed(stored), *([running] if running else [])):
+            found |= _names_in(draft.record)  # the newest has the last word
+        return found
+
+    def _record(self, draft: Draft) -> dict:
+        """What is stored of a draft: its steps, and the names of its heroes."""
+        for hero in (action.hero for action in draft.actions):
+            if hero in self._heroes:
+                self._former[hero] = self._heroes[hero].name
+        names = {a.hero: self._former[a.hero] for a in draft.actions if a.hero in self._former}
+        return draft.to_dict() | ({"names": names} if names else {})
 
     def _open(self, running: StoredDraft | None) -> Draft:
         if running is not None:
@@ -1057,9 +1087,12 @@ class DraftPage(QWidget):
 
     def set_first(self, side: Side) -> None:
         if side is not self.draft.first:
+            moves = any(action.kind is not Kind.PRE_BAN for action in self.draft.actions)
             for made in (self._corrections, self._uncorrected):
                 made[:] = [(old.swap_first(), new.swap_first()) for old, new in made]
             self._change(self.draft.swap_first())
+            if moves:
+                self.kept.emit("The teams have changed places: the picks were entered in turn.")
         self._back_to_search()
 
     def _set_league(self) -> None:
@@ -1113,7 +1146,7 @@ class DraftPage(QWidget):
         if self.draft.actions:
             # What it was before stays with it until it is ended again, also after a restart.
             before = {"before": self._before} if self._before is not None else {}
-            record = json.dumps(self.draft.to_dict() | before)
+            record = json.dumps(self._record(self.draft) | before)
             saved = save_quietly(lambda: self._drafts.keep(
                 self._profile_id, record, self._result(), self.note.text().strip(),
                 to_text(self._feedback)))
@@ -1136,7 +1169,7 @@ class DraftPage(QWidget):
                 return
         if self.draft.actions:
             record, result, note, feedback = (
-                json.dumps(self.draft.to_dict()), self._result(), self.note.text().strip(),
+                json.dumps(self._record(self.draft)), self._result(), self.note.text().strip(),
                 to_text(self._feedback))
 
             def store() -> None:
@@ -1198,7 +1231,7 @@ class DraftPage(QWidget):
         """An ended draft that was taken back from the history to correct it."""
         self.show_profile(self._profile_id)
         if self.draft.actions:
-            self._before = {"record": self.draft.to_dict(), "result": self._result(),
+            self._before = {"record": self._record(self.draft), "result": self._result(),
                             "note": self.note.text(), "feedback": to_text(self._feedback)}
             self._keep()
             self.refresh()
@@ -1219,7 +1252,9 @@ class DraftPage(QWidget):
 
     def _name(self, hero_id: str) -> str:
         hero = self._heroes.get(hero_id)
-        return hero.name if hero else name_without_data(hero_id)
+        if hero is not None:
+            return hero.name
+        return self._former.get(hero_id) or name_without_data(hero_id)
 
     def refresh(self) -> None:
         draft, target = self.draft, self.target
