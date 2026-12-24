@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QFontMetricsF, QMouseEvent
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtGui import QContextMenuEvent, QFontMetricsF, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -346,3 +346,57 @@ def test_a_card_states_how_strong_its_evidence_is(advised):
     page = advised().show()
     begin(page, drafted(THEIRS, picks=(2,)))
     assert strength_text(page.advice.suggestions[0]).startswith("High confidence · Reviewed +6")
+
+
+# "Why not this hero?"
+
+
+def test_any_marked_hero_can_be_asked_about_and_is_answered(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert not page.why_button.isVisible()  # nothing is marked
+    page.search.setText("30")
+    assert page.why_button.isVisible()
+    page.why_button.click()
+    QApplication.processEvents()
+    text = page.panel.reader.toPlainText()
+    assert page.panel.is_open and "Why it is not suggested: Nothing on record" in text
+    assert not page.draft.picks(MINE)
+
+
+def test_the_answer_for_a_suggested_hero_offers_to_enter_it(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    page.search.setText("03")
+    QTest.keyClick(page.search, Qt.Key.Key_0, Qt.KeyboardModifier.ControlModifier)
+    QTest.qWait(250)  # the list's own look at the marked hero must not take the button away
+    assert page.panel.take_button.isVisible()
+
+
+def test_a_right_click_asks_and_enters_nothing(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    view = page.grid.viewport()
+    at = page.grid.visualRect(page.model.index(2)).center()
+    QTest.mouseClick(view, Qt.MouseButton.RightButton, pos=at)
+    QApplication.sendEvent(view, QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, at, view.mapToGlobal(at)))
+    QApplication.processEvents()
+    assert page.panel.is_open and page.draft.picks(MINE) == ()
+
+
+def test_bans_are_answered_too(advised):
+    page = advised(ready=("sample:2",)).show()
+    begin(page, drafted(MINE, bans=(), picks=()))
+    page.search.setText("30")
+    page.why_button.click()
+    assert "Nothing on record speaks for it here" in page.panel.reader.toPlainText()
+
+
+def test_the_list_does_not_move_when_the_button_appears(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    before = page.grid.mapTo(page, QPoint(0, 0))
+    page.search.setText("Sample Hero 30")  # the whole name: no other button comes with it
+    QApplication.processEvents()
+    assert page.why_button.isVisible() and page.grid.mapTo(page, QPoint(0, 0)) == before

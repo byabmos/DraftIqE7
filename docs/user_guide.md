@@ -99,6 +99,7 @@ it is.
 | Leave out pre-bans | **Go to the picks** |
 | Explain a suggestion | Ctrl+1 to Ctrl+5 |
 | Enter a suggestion | Alt+1 to Alt+5 |
+| Ask why (not) the marked hero | Ctrl+0, or right-click it |
 | Close the words, or leave a change | Esc |
 
 A step against a confirmed rule is refused, with the reason. Every step is saved at once.

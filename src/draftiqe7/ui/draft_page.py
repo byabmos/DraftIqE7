@@ -300,9 +300,14 @@ class DraftPage(QWidget):
         self.leave_button = Button("Leave unchanged")
         self.leave_button.setToolTip("Put this earlier draft back as it was")
         self.leave_button.clicked.connect(self.leave_unchanged)
+        self.why_button = Button(icon("question"), "Why not?")
+        self.why_button.setAccessibleName("Why not this hero?")
+        self.why_button.clicked.connect(lambda _=False: self.explain_marked())
+        # As high as the title beside it, so that its appearing does not move the list.
+        self.why_button.setFixedHeight(self.where.minimumHeight())
         top = QHBoxLayout()
         top.addWidget(self.where, 1)
-        for button in (self.typed_button, self.skip_button, self.remove_button,
+        for button in (self.why_button, self.typed_button, self.skip_button, self.remove_button,
                        self.cancel_button, self.leave_button):
             top.addWidget(button)
             button.hide()
@@ -328,6 +333,9 @@ class DraftPage(QWidget):
         self.grid.setAccessibleName("Heroes to choose from")
         self.grid.setModel(self.model)
         self.grid.installEventFilter(self)
+        # A right click, or the menu key, asks about a hero without entering it.
+        self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.grid.customContextMenuRequested.connect(self._ask_at)
         self.unlisted_button = Button(icon("add"), "")
         self.unlisted_button.setToolTip(
             "For a hero the data does not have yet, for example a new one (Ctrl+Enter)")
@@ -347,7 +355,7 @@ class DraftPage(QWidget):
         # Waits for a pause in typing, so that heroes only typed past are not loaded.
         self._pause = QTimer(self, singleShot=True, interval=150)
         self._pause.timeout.connect(self._show_spotlight)
-        self.grid.selectionModel().currentChanged.connect(lambda *_: self._pause.start())
+        self.grid.selectionModel().currentChanged.connect(lambda *_: self._marked_changed())
         self.lineup = Lineup(pictures, art)
         self.lineup.setMinimumHeight(120)  # low windows also hold the result and the review
         self.grid.clicked.connect(self._enter_clicked)
@@ -419,7 +427,7 @@ class DraftPage(QWidget):
 
         # A click on these leaves the keys with the search field: a space typed in a name
         # would otherwise press the button again. They are still reached with Tab.
-        for button in (*self.first.values(), self.undo_button, self.redo_button,
+        for button in (self.why_button, *self.first.values(), self.undo_button, self.redo_button,
                        self.end_button, self.history_button, self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
                        self.typed_button, self.leave_button, self.nickname_button,
@@ -458,6 +466,9 @@ class DraftPage(QWidget):
             take.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             take.setAutoRepeat(False)  # a held key would fill the team
             take.activated.connect(lambda n=number: self.take_number(n))
+        ask = QShortcut(QKeySequence("Ctrl+0"), self)
+        ask.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        ask.activated.connect(self.explain_marked)
         if settings is not None and settings.get(FOLDED) == "1":
             self.panel.fold(True)
         self._arrange()
@@ -505,6 +516,7 @@ class DraftPage(QWidget):
             button.setText(text if self.width() >= 1130 else "")
         self._arrange()
         self._fit_spotlight()
+        self.why_button.setText("Why not this hero?" if self.width() >= 1500 else "Why not?")
 
     def minimumSizeHint(self) -> QSize:
         """What the arrangement for small windows needs, whatever is shown now.
@@ -579,7 +591,7 @@ class DraftPage(QWidget):
 
     def _order_keys(self) -> None:
         """With Tab from the search field to what is most likely wanted next."""
-        chain = [self.search, self.nickname_button, self.panel.take_button, *self.panel.helpful.values(),
+        chain = [self.search, self.nickname_button, self.why_button, self.panel.take_button, *self.panel.helpful.values(),
                  *self.panel.cards, *self.panel.buttons.values(), self.panel.fold_button,
                  self.element_filter, self.class_filter]
         for one, after in zip(chain, chain[1:], strict=False):
@@ -611,6 +623,7 @@ class DraftPage(QWidget):
             part.setFont(font)
         for panel in self._panels.values():
             _fix_heights(panel)
+        self.why_button.setFixedHeight(self.where.sizeHint().height() + 8)
         self.grid.fit()
 
     def _make_room(self, opened: bool) -> None:
@@ -838,6 +851,38 @@ class DraftPage(QWidget):
     def _keep_folded(self, folded: bool) -> None:
         if self._settings is not None:
             save_quietly(lambda: self._settings.set(FOLDED, "1" if folded else "0"))
+
+    # "Why not this hero?"
+
+    def _marked(self) -> str | None:
+        """The hero marked in the list, if it is one the player could be asking about."""
+        target, index = self.target, self.grid.currentIndex()
+        if (target is None or target.place is not None or target.side is not Side.MINE
+                or not index.isValid()):
+            return None
+        hero = self.model.items[index.row()].hero.id
+        return hero if hero in self._heroes else None
+
+    def _marked_changed(self) -> None:
+        self.why_button.setVisible(self._marked() is not None)
+        self._pause.start()
+
+    def explain_marked(self) -> None:
+        hero = self._marked()
+        if hero is None:
+            return
+        suggested = hero in [suggestion.hero for suggestion in self.advice.suggestions]
+        self.panel.ask_about(
+            hero, None if suggested else self._coach.about(self._situation(), hero))
+        self.search.setFocus()
+
+    def _ask_at(self, point: QPoint) -> None:
+        index = self.grid.indexAt(point)
+        if not index.isValid():
+            index = self.grid.currentIndex()  # the menu key
+        if index.isValid():
+            self.grid.setCurrentIndex(index)
+            self.explain_marked()
 
     # Filters. A forgotten one must never hide a hero in a live draft: a typed name searches
     # everybody, a new draft starts without any, and one that is set can always be seen.
@@ -1353,7 +1398,7 @@ class DraftPage(QWidget):
                 and (len("".join(typed.split())) > 2 or self.model.items[0].fit < MIDDLE)):
             self.grid.setCurrentIndex(self.model.index(0))
         self.grid.scrollToTop()
-        self._pause.start()
+        self._marked_changed()
 
     def _met_first(self, found: list[Choice]) -> list[Choice]:
         """For the opponent's picks and pre-bans, the heroes met most often lead the list.
@@ -1394,8 +1439,8 @@ class DraftPage(QWidget):
             choice = self.model.items[index.row()]
             self.spotlight.show_hero(choice.hero, choice.remark)
             target = self.target
-            if (target is not None and target.place is None and target.kind is Kind.PICK
-                    and target.side is Side.MINE and choice.hero.id in self._heroes):
+            if (target is not None and target.place is None and target.side is Side.MINE
+                    and choice.hero.id in self._heroes):
                 self.panel.show_about(self._coach.about(self._situation(), choice.hero.id))
         else:
             self.panel.show_about(None)

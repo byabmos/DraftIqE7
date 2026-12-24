@@ -523,9 +523,23 @@ class AdvicePanel(QFrame):
 
     def show_about(self, about: tuple[Suggestion, str] | None) -> None:
         """Why a hero the player marked in the list does or does not suit."""
-        if about != self._about:
+        if about is not None and self.advice is not None and any(
+                suggestion.hero == about[0].hero for suggestion in self.advice.suggestions):
+            self._chosen, about = about[0].hero, None  # it is one of the suggestions
             self._about = about
             self._show()
+        elif about != self._about:
+            self._about = about
+            self._show()
+
+    def ask_about(self, hero: str, about: tuple[Suggestion, str] | None) -> None:
+        """Open the answer to "why (not) this hero?". `about` is None for a suggestion."""
+        if about is None:
+            self._chosen = hero
+        self._about = about
+        if self.is_folded or self.view is not View.WHY:
+            self._press(View.WHY)
+        self._show()
 
     def fill_groups(self, entries: list[tuple[str, object]], chosen: object) -> None:
         self.group.clear()
@@ -754,7 +768,8 @@ class AdvicePanel(QFrame):
             advice.caution, advice.rests) if note and self._about is None]
         parts.append(self._title(shown.hero, self._quiet(contributions)))
         if self._about is not None and self._about[1]:
-            parts.append(self._line(escape(self._about[1]), "accent"))
+            parts.append(self._line(
+                f"<b>Why it is not suggested:</b> {escape(self._about[1])}", "accent"))
         parts.append(self._line(self._quiet(footing_text(shown))))
         if advice.ahead and self._about is None:
             parts.append(self._line(self._quiet(
