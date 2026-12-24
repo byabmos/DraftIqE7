@@ -23,6 +23,7 @@ from statistics import fmean, stdev
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.evidence import MIN_BATTLES, STEPS, Observations, beyond_chance
 from draftiqe7.coach.model import Situation
+from draftiqe7.coach.shape import missing
 from draftiqe7.draft.choices import next_target
 from draftiqe7.draft.rules import current_rules
 from draftiqe7.draft.state import Action, Draft, Kind, Side
@@ -178,17 +179,40 @@ def _compare(tally: Tally, judge: Judge, draft: Draft, chosen: dict[str, str],
                                           for pairs in (ours, other))))
 
 
-def whole_teams(catalog: HeroCatalog, snapshot: StatsSnapshot, drafts: int, seed: int = 1
-                ) -> dict[str, list[float]]:
+@dataclass
+class Team:
+    """What five picks by one kind of choice came to, on average over the drafts."""
+
+    answered: float  # their heroes with a clear answer in my team
+    beat_most: float  # their heroes who clearly beat most of mine
+    lose_to_most: float
+    won: float  # clear matchups, of all 25
+    lost: float
+    open: float  # needs (damage, front line, help) nobody of the five meets
+    open_after_ban: float  # the same without the hero whom others ban most often
+    judged: float  # win rate of the pairs in the tables that were not used to choose
+    spread: float  # 95% range of that average
+
+    def text(self) -> str:
+        return (f"answers {self.answered:.2f} of their five; {self.beat_most:.2f} beat most of "
+                f"mine, {self.lose_to_most:.2f} lose to most of mine; {self.won:.1f} matchups "
+                f"clearly won, {self.lost:.1f} lost;\n    needs open {self.open:.2f}, after one ban "
+                f"{self.open_after_ban:.2f}; pairs judged by won {self.judged:.2%} ± "
+                f"{self.spread:.2%}")
+
+
+def whole_teams(catalog: HeroCatalog, snapshot: StatsSnapshot, drafts: int,
+                choose: Sequence[str] = (MATCHUPS, TEAMMATES),
+                judge_by: Sequence[str] = (MATCHUPS, TEAMMATES), seed: int = 1) -> dict[str, Team]:
     """Five picks by one kind of choice alone, against the same opponents' habits.
 
-    Per draft: their heroes with a clear answer in my team, their heroes who clearly beat most
-    of mine, those who clearly lose to most of mine, and all clearly won and lost matchups.
-    Chosen and judged by the same figures, so this shows how a team is put together, not that
-    it wins.
+    Chosen and judged by the same figures this shows how a team is put together, not that it
+    wins. Judged by the other half it shows whether that carries over.
     """
     book, scope = _book(snapshot, (MATCHUPS, TEAMMATES)), Scope(snapshot.group)
-    coach, seen = Coach(catalog, None, book), Observations(book, snapshot.group, {})
+    coach = Coach(catalog, None, _book(snapshot, choose))
+    seen = Observations(book, snapshot.group, {})
+    judge = Judge(_book(snapshot, judge_by), scope, judge_by)
     rates = {share.hero: share.figure.value for share in book.ranking(Measure.PICK, scope)
              if share.hero in catalog.ids()}
     result = {}
@@ -215,17 +239,23 @@ def whole_teams(catalog: HeroCatalog, snapshot: StatsSnapshot, drafts: int, seed
                      for enemy in draft.picks(Side.THEIRS)}
             won = [sum(effect >= CLEAR for effect in row) for row in clear.values()]
             lost = [sum(effect <= -CLEAR for effect in row) for row in clear.values()]
+            mine = draft.picks(Side.MINE)
+            wanted = max((hero for hero in mine if hero not in draft.protected(Side.MINE)),
+                         key=lambda hero: _banned(seen, hero))
+            pairs = [pair.win.value for hero in mine for pair in judge.pairs(hero, draft)]
             rows.append((sum(n > 0 for n in won), sum(n > 2 for n in lost),
-                         sum(n > 2 for n in won), sum(won), sum(lost)))
-        result[choice] = [fmean(column) for column in zip(*rows, strict=True)]
+                         sum(n > 2 for n in won), sum(won), sum(lost),
+                         len(missing(mine, coach.roles)),
+                         len(missing([hero for hero in mine if hero != wanted], coach.roles)),
+                         fmean(pairs) if pairs else 0.5))
+        columns = list(zip(*rows, strict=True))
+        result[choice] = Team(*map(fmean, columns), 1.96 * stdev(columns[-1]) / drafts ** 0.5)
     return result
 
 
-def teams_text(found: dict[str, list[float]]) -> str:
-    return "\n".join(
-        f"  {choice:21} answers {row[0]:.2f} of their five; {row[1]:.2f} beat most of mine, "
-        f"{row[2]:.2f} lose to most of mine; {row[3]:.1f} matchups clearly won, {row[4]:.1f} lost"
-        for choice, row in found.items())
+def _banned(seen: Observations, hero: str) -> float:
+    found = seen.hero(hero)
+    return found.ban.value if found and found.ban else 0.0
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -233,6 +263,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser.add_argument("folder", type=Path)
     parser.add_argument("--drafts", type=int, default=300)
     parser.add_argument("--group", default="top")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--teams", action="store_true", help="only the whole teams")
     given = parser.parse_args(arguments)
     catalog, _ = load_hero_database(given.folder)
     store = StatsStore(given.folder)
@@ -244,9 +276,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
     snapshot = max(snapshots, key=lambda s: s.until)
     print(f"{snapshot.players}, until {snapshot.until}, {snapshot.battles:,} battles")
     for title, choose, judge_by in SPLITS:
-        print(f"\n{title}\n{simulate(catalog, snapshot, choose, judge_by, given.drafts).text()}")
-    print("\nWhole teams of five, chosen and judged by the same figures\n"
-          f"{teams_text(whole_teams(catalog, snapshot, given.drafts // 3))}")
+        print(f"\n{title}")
+        if not given.teams:
+            print(simulate(catalog, snapshot, choose, judge_by, given.drafts, given.seed).text())
+        found = whole_teams(catalog, snapshot, given.drafts // 3, choose, judge_by, given.seed)
+        print("  Whole teams of five:")
+        for choice, team in found.items():
+            print(f"  {choice}: {team.text()}")
     return 0
 
 

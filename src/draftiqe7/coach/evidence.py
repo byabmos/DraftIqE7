@@ -34,6 +34,7 @@ CLEARER = 1.5
 STEPS = ((6.0, 6), (3.0, 4), (1.0, 2))
 MOST_OBSERVED = 8  # points all observations can add, and take away
 FIELD = 20  # how many of the most picked heroes count as those one is likely to meet
+WIDEST = 60  # letters of a headline
 OFTEN = 0.10  # share of matches from which a habit is worth telling
 # Sentences of an entry which say that the effect does not spare one's own side.
 _OWN_SIDE = re.compile(
@@ -45,6 +46,11 @@ _SPARES = re.compile(r"\b(?:without|only (?:for|the) (?:the )?enem|spares?)\b", 
 def listed(names: Iterable[str]) -> str:
     names = list(names)
     return " and ".join(filter(None, (", ".join(names[:-1]), names[-1]))) if names else ""
+
+
+def fitted(*texts: str) -> str:
+    """The first of these headlines that is short enough, or else the last."""
+    return next((text for text in texts if len(text) <= WIDEST), texts[-1])
 
 
 def weight(item: Item) -> int:
@@ -102,12 +108,12 @@ class Library:
 
 
 def reviewed(item: Item, text: str, points: int, heroes: Iterable[str],
-             subject: str = "", brief: str = "") -> Reason:
+             subject: str = "", brief: str = "", plain: str = "") -> Reason:
     entry = item.entry
     return Reason(
         Basis.REVIEWED, text, points, tuple(heroes), entry.why, entry.limits, item.confidence,
         day=item.reviewed_on, source=f"{item.trust.value.capitalize()}, {entry.season}",
-        check_again=item.check_again, subject=subject, brief=brief,
+        check_again=item.check_again, subject=subject, brief=brief, plain=plain,
         cites=" ".join(f"{source.name} {source.url}" for source in entry.sources).casefold())
 
 
@@ -124,6 +130,7 @@ class Observations:
         self._stats = stats if self.origin and self.fresh.usable else None
         self._partners: dict[str, tuple[PairStats, ...]] = {}
         self._feared: dict[str, tuple[PairStats, ...]] = {}
+        self._records: dict[str, Reason | None] = {}
 
     @property
     def usable(self) -> bool:
@@ -233,13 +240,18 @@ class Observations:
             brief=f"{text.removesuffix(' it').removesuffix(' the team')}: {pair.win.value:.0%} won "
             f"({pair.gap * 100:+.1f})")
 
-    def record(self, hero: str, counts: bool = False) -> Reason | None:
+    def record(self, hero: str) -> Reason | None:
         """Its results in the group beside the group's own average, which is not 50% in
         every league.
 
-        They say who plays the hero as much as what it can do. So they count nothing for a
-        pick, and at most as much as the smallest clear result for a final ban.
+        They say who plays the hero as much as what it can do. So they count at most as much
+        as the smallest clear result, and only if the matches behind them were counted.
         """
+        if hero not in self._records:
+            self._records[hero] = self._record(hero)
+        return self._records[hero]
+
+    def _record(self, hero: str) -> Reason | None:
         found = self.hero(hero)
         average = self.average if found and found.win else None
         if average is None:
@@ -247,7 +259,7 @@ class Observations:
         of = (f"of {found.win.sample:,} matches" if found.evidence
               else "of its matches (number of battles unknown)")
         effect = 0.0
-        if counts and found.evidence:
+        if found.evidence:
             low, high = found.win.interval
             gap = found.win.value - average
             left = max(0.0, abs(gap) - (high - low) / 2) * 100
@@ -256,8 +268,8 @@ class Observations:
         return Reason(
             Basis.OBSERVED, f"Overall it won {found.win.value:.0%} {of} among "
             f"{self.players.lower()}. The average hero there wins {average:.0%}.",
-            max(-most, min(most, steps(effect))), effect=effect,
-            brief=f"Overall {found.win.value:.0%} won",
+            max(-most, min(most, steps(effect))), effect=effect, overall=True,
+            brief=f"Overall {found.win.value:.0%} won", plain="Wins often in general",
             sample=found.win.sample, day=found.win.date, source=self.players)
 
     def named(self, hero: str, picks: Iterable[str]) -> Reason | None:

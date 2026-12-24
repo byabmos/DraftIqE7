@@ -45,6 +45,8 @@ class Reason:
     leads: bool = False  # what the hero does for the whole team; shown first
     cites: str = ""  # the sources of an entry, to see whether it rests on the same matches
     subject: str = ""  # what a limit of this entry is about, for example "Against Zio"
+    plain: str = ""  # how it is said in a match, without figures; empty: not worth a headline
+    overall: bool = False  # its results in all matches, which say nothing about this draft
 
 
 @dataclass(frozen=True)
@@ -83,8 +85,8 @@ class Suggestion:
 
     @property
     def supported(self) -> bool:
-        """Whether evidence speaks for it, and more than speaks against it."""
-        return (any(r.points > 0 and r.basis in EVIDENCE for r in self.reasons)
+        """Whether evidence speaks for it in this draft, and more than speaks against it."""
+        return (any(r.points > 0 and r.basis in EVIDENCE and not r.overall for r in self.reasons)
                 and sum(self.points(basis) for basis in EVIDENCE) > 0 and self.total > 0)
 
     @property

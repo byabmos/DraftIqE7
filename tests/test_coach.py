@@ -17,6 +17,7 @@ from coach_world import (
     THEIRS,
     ask,
     drafted,
+    evident,
     library,
     matches,
     roster,
@@ -95,7 +96,8 @@ def test_no_draft_ever_gets_an_illegal_or_unusable_suggestion(seed, tmp_path_fac
                 assert draft.legal(target.kind, MINE, [hero]) == [hero]
                 draft.add(Action(target.kind, MINE, hero))  # the engine takes it too
             assert suggestion.reasons and suggestion.risks
-            assert suggestion.supported or target.kind is Kind.FINAL_BAN  # compared, not advised
+            if target.kind is not Kind.FINAL_BAN:  # there they are only compared
+                assert suggestion.supported != suggestion.general
             given += 1
         for gap in advice.gaps:
             assert not gone & set(gap.heroes)
@@ -106,8 +108,13 @@ def test_no_draft_ever_gets_an_illegal_or_unusable_suggestion(seed, tmp_path_fac
             else:
                 assert draft.legal(target.kind, THEIRS, [likely.hero]) or (
                     len(draft.chosen(target.kind, THEIRS)) >= 1)
+        if target and target.kind is Kind.PICK and (group or entries):  # F40: never empty
+            free = [hero for hero, state in heroes.items() if hero not in gone
+                    and is_eligible(state, include_built=built)]
+            if target.side is MINE or advice.ahead:
+                assert len(advice.suggestions) == min(5, len(free))
         if target is None:
-            assert advice.review and not advice.suggestions
+            assert not advice.suggestions
             break
         options = [hero.id for hero in CATALOG.heroes]
         draft = draft.add(Action(target.kind, target.side, chance.choice(
@@ -117,12 +124,12 @@ def test_no_draft_ever_gets_an_illegal_or_unusable_suggestion(seed, tmp_path_fac
 
 def test_unready_heroes_are_never_suggested_and_built_only_if_wanted(coach):
     draft = drafted(THEIRS, picks=(2,))
-    assert suggested(ask(coach, draft, roster(1, 3))) == [sid(1), sid(3)]
+    assert evident(ask(coach, draft, roster(1, 3))) == [sid(1), sid(3)]
     for entry_of_one in (Readiness.PLANNED, Readiness.IN_PROGRESS, BUILT,
                          RosterEntry(sid(1), READY, unavailable=True)):
-        assert suggested(ask(coach, draft, roster(3, h1=entry_of_one))) == [sid(3)]
+        assert evident(ask(coach, draft, roster(3, h1=entry_of_one))) == [sid(3)]
     heroes = roster(3, h1=BUILT)
-    assert suggested(ask(coach, draft, heroes, include_built=True)) == [sid(1), sid(3)]
+    assert evident(ask(coach, draft, heroes, include_built=True)) == [sid(1), sid(3)]
 
 
 def test_a_pre_banned_or_picked_hero_leaves_the_suggestions(coach):
@@ -145,8 +152,10 @@ def test_reasons_name_their_kind_and_what_each_added(coach):
     counter = best.reasons[1]
     assert "Answers Sample Hero 02" in counter.text and counter.watch == ("Needs to act first.",)
     assert counter.why
-    # Reviewed 6 for the counter. The partner who is still free counts nothing any more.
-    assert best.contributions == ((Basis.REVIEWED, 6, -1), (Basis.STYLE, 1, 0))
+    # Reviewed 6 for the counter. The partner who is still free counts nothing any more. The
+    # team may come to rest on one hero for what this one does not bring.
+    assert best.contributions == (
+        (Basis.REVIEWED, 6, -1), (Basis.FACT, 0, -1), (Basis.STYLE, 3, 0))
     assert best.confidence is Confidence.HIGH and best.sample is None and best.day
     assert "Sample Hero 08" in texts(best.risks)  # who can still answer it
     assert any("Speed" in line for line in best.unknown)
@@ -164,10 +173,12 @@ def test_the_hardest_open_counter_costs_a_little_until_the_last_pick(confidence,
     coach = Coach(CATALOG, library(
         reviewed("counter-a", (8,), (1,), confidence=confidence),
         reviewed("counter-b", (9,), (1,), confidence=confidence)))
-    judged = about(coach, drafted(THEIRS, picks=(2,)), 1)
-    assert sum(risk.points for risk in judged.risks) == cost
+    def costs(draft):
+        return sum(risk.points for risk in about(coach, draft, 1).risks
+                   if risk.basis is Basis.REVIEWED)
+    assert costs(drafted(THEIRS, picks=(2,))) == cost
     last = drafted(MINE, picks=(5, 2, 20, 6, 7, 21, 22, 23))  # one pick each is left
-    assert sum(r.points for r in about(coach, last, 1).risks) == cost
+    assert costs(last) == cost
     after = drafted(THEIRS, picks=(2, 5, 6, 20, 21, 7, 22, 23, 24))  # they have all five
     assert not after.chosen(Kind.PICK, THEIRS)[5:] and about(coach, after, 1).points(
         Basis.REVIEWED) == 0
@@ -207,7 +218,7 @@ def test_playstyle_changes_places_but_never_who_is_eligible(style):
     draft = drafted(THEIRS, picks=(2,))
     plain = ask(coach, draft)
     styled = ask(coach, draft, playstyles=frozenset({style}))
-    assert set(suggested(plain)) == set(suggested(styled)) == {sid(n) for n in (3, 4, 10, 11)}
+    assert set(evident(plain)) == set(evident(styled)) == {sid(n) for n in (3, 4, 10, 11)}
 
 
 def test_playstyle_can_change_the_first_place():
@@ -258,7 +269,7 @@ def test_observed_results_support_only_when_clear_and_counted(tmp_path):
         (11, 2): (2_000, 0.55, 0.08), (12, 2): (99, 0.9, 0.4), (13, 2): (2_000, 0.51, 0.01),
         (14, 2): (2_000, 0.4, -0.08)}))
     advice = ask(coach, draft, group="top")
-    assert suggested(advice) == [sid(11)]
+    assert evident(advice) == [sid(11)]
     best = advice.suggestions[0]
     assert best.observed_only and best.confidence is Confidence.LOW and best.sample == 2_000
     assert "55% of 2,000 matches" in best.reasons[1].text and "counter" not in texts(best.reasons)
@@ -270,13 +281,13 @@ def test_observations_add_at_most_eight_points(tmp_path):
     coach = Coach(CATALOG, None, matches(
         tmp_path, enemies={(11, n): clear for n in (2, 6, 7)}, partners={(11, 5): clear}))
     best = one(ask(coach, drafted(THEIRS, picks=(2, 5, 8, 6, 7)), group="top"), 11)
-    assert best.points(Basis.OBSERVED) == 8
+    assert sum(r.points for r in best.reasons if r.effect) == 8
     assert sum(bool(r.effect) for r in best.reasons) == 4
 
 
-def test_popularity_alone_suggests_nothing(tmp_path):
+def test_popularity_alone_is_no_reason(tmp_path):
     advice = ask(Coach(CATALOG, None, matches(tmp_path)), drafted(THEIRS, picks=(2,)), group="top")
-    assert not advice.suggestions and "guess" in advice.nothing.text
+    assert not evident(advice) and all(s.total <= 0 for s in advice.suggestions)
 
 
 def test_only_the_chosen_league_counts(tmp_path):
@@ -289,7 +300,7 @@ def test_only_the_chosen_league_counts(tmp_path):
         advice = ask(coach, draft, group=group)
         assert not advice.suggestions and not advice.likely
         assert any(said in note.text for note in advice.notes)
-    assert suggested(ask(coach, draft, group="top")) == [sid(11)]
+    assert evident(ask(coach, draft, group="top")) == [sid(11)]
 
 
 def test_figures_without_a_number_of_battles_support_and_rank_nothing(tmp_path):
@@ -300,7 +311,7 @@ def test_figures_without_a_number_of_battles_support_and_rank_nothing(tmp_path):
     coach = Coach(CATALOG, library(*(reviewed(f"counter-{n}", (n,), (2,)) for n in (3, 4))),
                   StatsBook(store, lambda: TODAY))
     advice = ask(coach, drafted(THEIRS, picks=(2,)), group="bronze")
-    assert suggested(advice) == [sid(3), sid(4)]  # equal, so by name and not by popularity
+    assert evident(advice) == [sid(3), sid(4)]  # equal, so by name and not by popularity
     assert all(s.points(Basis.OBSERVED) == 0 for s in advice.suggestions)
     ban = ask(coach, Draft(current_rules(), MINE), roster(2), group="bronze").suggestions
     unknown = [r for s in ban for r in s.reasons if "battles unknown" in r.text]
@@ -409,8 +420,7 @@ def test_a_finished_draft_is_reviewed(coach):
     assert advice.target is None and not advice.suggestions
     assert lines["Sample Hero 02 is answered"].good
     assert "broke it apart" in lines["Your combination: Sample Hero 01 and Sample Hero 05"].text
-    assert "Sample Hero 01 (250)" in lines["Turn order"].text
-    assert "unknown" in lines["Turn order"].text
+    assert not {"Turn order", "Your turn order"} & set(lines)  # one Speed makes no order
     assert lines["Your final ban: Sample Hero 08"].good
 
 
@@ -511,16 +521,16 @@ def test_the_size_of_a_result_decides_not_the_number_of_matches(tmp_path):
         (3, 2): (40_000, 0.52, 0.02), (12, 2): (1_500, 0.62, 0.12), (4, 2): (3_000, 0.55, 0.05),
         (6, 2): (40_000, 0.51, 0.01)}))
     advice = ask(coach, drafted(THEIRS, picks=(2,)), group="top")
-    assert suggested(advice) == [sid(12), sid(4), sid(3)]  # hero 3 is picked most
-    assert [s.points(Basis.OBSERVED) for s in advice.suggestions] == [6, 4, 2]
+    assert evident(advice) == [sid(12), sid(4), sid(3)]  # hero 3 is picked most
+    assert [s.points(Basis.OBSERVED) for s in advice.suggestions] == [6, 4, 2, 0, 0]
 
 
 def test_equal_points_are_settled_by_effect_and_pick_rate_comes_last(tmp_path):
     coach = Coach(CATALOG, None, matches(tmp_path, enemies={
         (3, 2): (2_000, 0.60, 0.09), (12, 2): (2_000, 0.60, 0.10), (13, 2): (2_000, 0.60, 0.10)}))
     advice = ask(coach, drafted(THEIRS, picks=(2,)), group="top")
-    assert suggested(advice) == [sid(12), sid(13), sid(3)]
-    assert len({s.total for s in advice.suggestions}) == 1
+    assert evident(advice) == [sid(12), sid(13), sid(3)]
+    assert len({s.total for s in advice.suggestions[:3]}) == 1
 
 
 def test_better_than_expected_but_still_lost_is_no_reason(tmp_path):
@@ -541,14 +551,14 @@ def test_uncertain_ground_weighs_less_than_a_clear_result(tmp_path):
     coach = Coach(CATALOG, library(
         reviewed("counter-a", (1,), (2,), confidence="medium", trust="uncertain")),
         matches(tmp_path, enemies={(12, 2): (3_000, 0.55, 0.05)}))
-    assert suggested(ask(coach, drafted(THEIRS, picks=(2,)), group="top")) == [sid(12), sid(1)]
+    assert evident(ask(coach, drafted(THEIRS, picks=(2,)), group="top")) == [sid(12), sid(1)]
 
 
 def test_an_open_combination_counts_only_for_the_very_first_pick():
     coach = Coach(CATALOG, library(reviewed("synergy-a", (1, 5))))
     first = ask(coach, drafted(MINE))
-    assert set(suggested(first)) == {sid(1), sid(5)}
-    assert not ask(coach, drafted(THEIRS, picks=(2,))).suggestions
+    assert set(evident(first)) == {sid(1), sid(5)}
+    assert not evident(ask(coach, drafted(THEIRS, picks=(2,))))
 
 
 def test_confidence_is_that_of_the_whole_suggestion(tmp_path):
@@ -574,15 +584,15 @@ def test_the_final_ban_compares_all_and_says_how_thin_the_evidence_is(coach, tmp
     picks = (8, 1, 11, 12, 13, 14, 15, 16, 17, 18)
     advice = ask(coach, drafted(THEIRS, picks=picks))
     assert suggested(advice)[0] == sid(8) and len(advice.suggestions) == 4
-    assert advice.caution is None
+    assert advice.caution is None and not advice.close
     thin = Coach(CATALOG, None, matches(tmp_path, enemies={(8, 1): LOST}))
     advice = ask(thin, drafted(THEIRS, picks=picks), group="top")
-    assert len(advice.suggestions) == 4 and "Nothing is on record" in advice.caution.text
+    assert len(advice.suggestions) == 4 and "better than a guess" in advice.caution.text
     assert suggested(advice)[-1] == sid(8)
     close = Coach(CATALOG, None, matches(tmp_path / "2", enemies={
         (8, 1): (2_000, 0.60, 0.10), (12, 1): (2_000, 0.60, 0.09)}))
-    assert "only 0 points ahead" in ask(
-        close, drafted(THEIRS, picks=picks), group="top").caution.text
+    advice = ask(close, drafted(THEIRS, picks=picks), group="top")
+    assert advice.close and "close call" in advice.caution.text
     nothing = ask(Coach(CATALOG), drafted(THEIRS, picks=picks))
     assert not nothing.suggestions and nothing.nothing
 
@@ -643,7 +653,7 @@ def test_a_hero_taken_late_is_no_opening(tmp_path):
     stats = matches(tmp_path, enemies=field, late=(11,))
     coach = Coach(CATALOG, None, stats)
     advice = ask(coach, drafted(MINE), group="top")
-    assert suggested(advice)[0] == sid(12) and sid(11) not in suggested(advice)
+    assert evident(advice)[0] == sid(12) and sid(11) not in evident(advice)
     habits = []
     for draft in (drafted(MINE), drafted(THEIRS, picks=(30,)), drafted(MINE, picks=(5, 30, 31))):
         risks = about(coach, draft, 11, group="top").risks
@@ -653,7 +663,7 @@ def test_a_hero_taken_late_is_no_opening(tmp_path):
 
 def test_being_opened_with_often_is_never_a_reason(tmp_path):
     advice = ask(Coach(CATALOG, None, matches(tmp_path)), drafted(MINE), group="top")
-    assert not advice.suggestions
+    assert not evident(advice)
 
 
 def test_an_approved_counter_who_loses_all_the_same_is_no_answer(tmp_path):
@@ -724,9 +734,10 @@ def test_an_enemy_nobody_answers_counts_more_than_one_already_answered(tmp_path)
     # Mine: 5 answers their 2. Candidate 11 answers 2 again, 12 answers 6, whom nobody does.
     coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
         {(5, 2): GOOD, (11, 2): GOOD, (12, 6): GOOD})))
-    draft = drafted(MINE, picks=(5, 2, 6))
-    assert suggested(ask(coach, draft, group="top")) == [sid(12), sid(11)]
-    first, second = ask(coach, draft, group="top").suggestions
+    advice = ask(coach, drafted(MINE, picks=(5, 2, 6)), group="top")
+    # Both go into this turn. The better one is entered last, as the protected third pick.
+    assert evident(advice) == [sid(11), sid(12)] and advice.plan.third == sid(12)
+    second, first = advice.suggestions[:2]
     assert (observed(first), observed(second)) == (6, 3)
     assert first.reasons[0].text == (
         "Nobody of yours answers Sample Hero 06 yet. Sample Hero 12 does.")
@@ -768,7 +779,7 @@ def test_the_enemy_who_hurts_several_of_mine_weighs_more_and_is_named(tmp_path):
     coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
         {(2, 5): GOOD, (2, 7): GOOD, (11, 2): GOOD, (12, 6): GOOD})))
     advice = ask(coach, drafted(MINE, picks=(5, 2, 6, 7)), group="top")
-    assert suggested(advice) == [sid(11), sid(12)]
+    assert evident(advice) == [sid(11), sid(12)]
     assert advice.suggestions[0].reasons[0].text == (
         "Nobody of yours answers Sample Hero 02 yet, who beats Sample Hero 05 and Sample Hero 07. "
         "Sample Hero 11 does.")
@@ -779,7 +790,7 @@ def test_one_answer_does_not_make_up_for_two_who_beat_it(tmp_path):
     coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
         {(11, 2): GOOD, (6, 11): GOOD, (20, 11): GOOD, (12, 2): (2_000, 0.55, 0.035)})))
     draft = drafted(THEIRS, picks=(2, 5, 7, 6, 20))
-    assert suggested(ask(coach, draft, group="top")) == [sid(12)]
+    assert evident(ask(coach, draft, group="top")) == [sid(12)]
     assert observed(about(coach, draft, 11, group="top")) == 0
 
 

@@ -96,3 +96,8 @@ def ask(coach, draft, heroes=None, **changes):
 def suggested(advice):
     return [suggestion.hero for suggestion in advice.suggestions]
 
+
+
+def evident(advice):
+    """Those with evidence for this very draft, without the general choices after them."""
+    return [suggestion.hero for suggestion in advice.suggestions if not suggestion.general]

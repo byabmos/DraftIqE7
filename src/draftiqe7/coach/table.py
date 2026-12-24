@@ -36,6 +36,11 @@ class Table:
         """The player's heroes who can be picked at this moment."""
         return self.draft.legal(Kind.PICK, Side.MINE, sorted(self.pool))
 
+    def candidates(self) -> list[str]:
+        """Who may be suggested for a pick, now or, on the opponent's turn, for the next one."""
+        return (self.pickable() if self.my_turn() else
+                [hero for hero in sorted(self.pool) if self.free(Side.MINE, hero)])
+
     def my_turn(self) -> bool:
         """Whether the order of picks allows the player one now."""
         return self.places[Side.MINE] > 0 and not any(
