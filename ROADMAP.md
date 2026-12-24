@@ -6,15 +6,25 @@ to which release is in the [release plan](docs/release_plan.md).
 Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 `PROJECT_BRIEF.md`, which still apply.
 
-## Status (reconciled 2026-12-23)
+## Now (2026-12-24)
+
+| Version | What | State |
+|---|---|---|
+| 0.9.0 | Everything built so far, to try | **Used by the owner in 12 whole RTA drafts**: 4 won, 6 lost, 2 without a result. [51 findings](docs/execution/owner_feedback_0.9.md) |
+| 0.9.2 | Smoother, narrow windows, updates over the old version | **Installed by the owner over 0.9.0**, runs smoothly on a 4K monitor and in small windows |
+| 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | Being built |
+| 0.11 | [New, simpler look](docs/execution/assignments/redesign.md) with the guide inside, plan for the fight, placing the heroes, usual builds | Design being drawn; the owner sees pictures first |
+| Tester version | Zip with installer and readme, for people of the household; reports and wishes from inside the app | After 0.11 |
+| v1.0 | What testing shows put right, final check of every requirement, 14-day update trial | After that |
+| Later | v1.1 own match history and planner, v1.2 learning, v1.3 gear optimizer | [Release plan](docs/release_plan.md) |
+
+## Status (reconciled 2026-12-24)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 727 automated tests, one of them only for Windows. Run by Claude on the owner's
-  Windows 11 PC with Python 3.13.17, where all passed, and on Linux with Python 3.11 and 3.13,
-  where all others passed.
-- **Package**: a PyInstaller build with the draft screen started on Linux. A Windows
-  executable was also built and started under Wine, which stands in for Windows but is no
-  check on it.
+- **Tests**: 2,190 automated tests at 0.9.2. On Linux 2,188 passed and 2 were skipped. On the owner's
+  Windows 11 PC 1,308 passed at 0.9.1; the display tests did not finish there and 0.9.2 was not repeated.
+- **Package**: built with an installer on the owner's Windows 11 PC, checked there and started
+  with a copy of their data.
 - **Owner**: checks the owner did by hand on Windows and reported.
 
 | Step | Status | Evidence |
@@ -30,13 +40,13 @@ Three kinds of evidence, kept apart:
 | R3 Knowledge base | 110 proposals in the app, **none reviewed by the owner** yet. 38 of the 43 heroes behind 90% of picks and pre-bans have a counter and a synergy proposed, most of them on weak evidence | [Proposals](docs/knowledge/README.md); a checker and two readings against the skill texts |
 | M6 Updates | Built for hero data, not accepted. Missing: a run on Windows, the 14-day trial, signed files for rules and strategy (publishing is parked) | [Guide](docs/updates.md); Tests; real sources read twice; 394 heroes with 788 pictures collected |
 | M7 Draft rules engine | Built, not accepted. New drafts refuse steps against the confirmed rules, older ones keep their rules and warn. **Waits for the owner's review** | Tests, both pick sides and all leagues; Owner: recording and statement |
-| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. The independent check of 2026-12-24 found ten more faults, now [repaired](docs/requirements.md#3-defects-and-corrections). Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
+| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. Used in 12 real drafts (2026-12-24): complete and stable, but **too much on the screen for a running match**. Live mode is being built (0.10) | Tests; Owner: 12 drafts, one bug report from inside the app |
 | M9 Knowledge library | Built, not accepted. **Waits for the owner's review** of the entries | [Guide](docs/knowledge.md); Tests; independent check, repaired |
 | M13A Access keys | Built, not accepted. Missing: the owner's key pair and a try on Windows. Until then the app asks for no key | [Guide](docs/access_keys.md); Tests; independent check, repaired |
-| M15 Account import | Fribbels reader built and **read a real, current file of the owner completely** (2026-12-24, on Linux). Written by `1.12.11-offline` (RexQian). Missing: the owner's look in the app, a run on Windows | [Guide](docs/account_import.md); Tests; every piece, substat, set, wearer, speed and artifact compared with the file by a separate program; undo exact |
-| M10 Recommendations, M11 Ban assistance | Built, being repaired: the independent check found the advice always allowed, but not yet good enough | [How it works](docs/coach.md); Tests: 45,640 suggestions without a forbidden one |
+| M15 Account import | Fribbels reader used by the owner in the app on Windows: 77 heroes, 871 pieces. Not accepted: speeds were not taken by default, and heroes without gear became Ready. Being repaired (0.10) | [Guide](docs/account_import.md); Tests; compared with the real file by a separate program; undo exact; Owner |
+| M10 Recommendations, M11 Ban assistance | Built, not accepted. The real drafts showed an empty list once, no plan for the whole team, and a playstyle that hardly counts. Being repaired (0.10) | [How it works](docs/coach.md); Tests; 96 matches of the owner's record: 0.63, guessing is 0.5; Owner: 12 drafts |
 | M12 Statistics | Built, not accepted: current figures of top players and all nine leagues, with date and matches where known. Not available: draft sequences and player tendencies | [Guide](docs/statistics.md); Tests; one full real reading; independent check, repaired |
-| M13 Release | In progress: display settings, backup, guide, installer | – |
+| M13 Release | In progress. Display settings, backup, guide as a document and **installer with update, repair and uninstall** built; the owner has updated 0.9.0 to 0.9.2. The app's own updates are built but off, and never tried on Windows. Missing: guide inside the app, redesign, game icons, clean Windows account, 14-day trial | Tests; Package; Owner: install and update |
 | M12A, M14, M16, M17 | Planned, after v1.0 | Research only |
 
 | Built, but not reachable in the app | Status |
@@ -47,8 +57,7 @@ Three kinds of evidence, kept apart:
 - Suggestions need heroes marked as ready and reviewed entries. Until the owner has reviewed some,
   only the statistics of top players can support a suggestion, if switched on.
 - Permission to learn from own drafts can be given in My drafts, but nothing learns yet.
-- There is no installer, no first-start guidance and no export or restore of profiles.
-  A database copy is made only before an upgrade.
+- The guide is a document and not yet inside the app.
 
 ## Automation (added 2026-12-23)
 
