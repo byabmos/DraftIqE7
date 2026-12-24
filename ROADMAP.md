@@ -27,13 +27,14 @@ Three kinds of evidence, kept apart:
 | R2 Data sources | Done for private use; permission to publish: none | [Register](docs/data_sources.md) |
 | R1 Draft rules | Core rules done, not accepted yet: official evidence for all eight, and all confirmed by the owner (2026-12-24). Heroes banned for a season stay unknown | [Register](docs/draft_rules.md) |
 | R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
-| R3 Knowledge base | Planned | None collected |
-| M6 Updates | Planned; parts exist in the importer | Validation, last good release, offline cache, loss check: Tests |
+| R3 Knowledge base | In progress, not integrated | 91 proposals on a separate branch, none reviewed by the owner |
+| M6 Updates | In progress, not integrated | Validation, last good release, offline cache, loss check: Tests |
 | M7 Draft rules engine | Built, not accepted. New drafts refuse steps against the confirmed rules, older ones keep their rules and warn. **Waits for the owner's review** | Tests, both pick sides and all leagues; Owner: recording and statement |
-| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
-| M9 to M11, M13A | Planned | No code |
-| M12 Statistics | Planned; format and one reader exist | Tests; one real season read once; not used by the app |
-| M12A to M17 | Planned | Research only |
+| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. The independent check of 2026-12-24 found ten more faults, now [repaired](docs/requirements.md#3-defects-and-corrections). Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
+| M9, M13A, M15 | In progress, not integrated | Code on separate branches |
+| M10, M11 | Not started | – |
+| M12 Statistics | In progress, not integrated | Tests; one real season read once; not used by the app |
+| M12A, M13, M14, M16, M17 | Planned | Research only |
 
 | Built, but not reachable in the app | Status |
 |---|---|
@@ -99,7 +100,7 @@ Goal: the owner never types in heroes or updates statistics by hand.
   transparent statistics, stays on the PC, never reacts to a single match, and every
   version can be undone. Rules and strategy still improve only through reviewed updates.
 - Planned file changes are shown before each milestone; exact test results after.
-- Nothing is pushed or published without the owner's approval. Once the owner has
+- Since 2026-12-24 commits and pushes to the development branch are allowed. Nothing goes to `main`, and nothing is released or published, without the owner's approval. Once the owner has
   approved the publishing job, its releases of permitted hero and statistics data
   need no approval each time. Code, rules and strategy still do.
 

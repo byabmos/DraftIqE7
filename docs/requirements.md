@@ -279,19 +279,19 @@ changeable per profile. They were not in any document or in the first session.
 | B14 | 12-24 owner | "Protected heroes can't be banned": a ban was only warned about | `107399d`, new drafts refuse it | `test_draft_enforcement` | As B9 |
 | B15 | 12-24 owner | One pre-ban below Champion, from a fan page | Two everywhere, `107399d` | `test_draft_rules` | Owner confirmed the rule |
 | B16 | 12-22 audit | "Not owned" erases speed and unavailability, with no way back | **Open**, never decided | – | – |
-| B17 | 12-24 independent check, serious | After a mouse click on Undo, the spaces of the next typed name undo more picks; the league box can swallow a name | **Open** | – | – |
-| B18 | Same, serious | Two heroes entered on the wrong sides cannot be exchanged in new drafts | **Open** | – | – |
-| B19 | Same, serious | An opponent's hero missing from the data stops the draft unless a wrong one is entered | **Open** | – | – |
-| B20 | Same, serious | Correcting a step widens a small window for many real names; it stays wide | **Open** | – | – |
-| B21 | Same | "Remove it" is often refused for an earlier extra pick | **Open** | – | – |
-| B22 | Same | A double click enters two heroes | **Open** | – | – |
-| B23 | Same | Ctrl+Z after a wrong correction removes the newest pick instead | **Open** | – | – |
-| B24 | Same | A failed save during a draft is not reported | **Open** | – | – |
-| B25 | Same | A late pre-ban looks like a broken rule to the end | **Open** | – | – |
-| B26 | Same, small | Misleading text for pre-banned or picked; ended drafts cannot be corrected; tight layout at 1000×640 and with 150% text; a damaged saved draft can stop the start | **Open** | – | – |
+| B17 | 12-24 independent check, serious | After a mouse click on Undo, the spaces of the next typed name undo more picks; the league box can swallow a name | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B18 | Same, serious | Two heroes entered on the wrong sides cannot be exchanged in new drafts | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B19 | Same, serious | An opponent's hero missing from the data stops the draft unless a wrong one is entered | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B20 | Same, serious | Correcting a step widens a small window for many real names; it stays wide | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B21 | Same | "Remove it" is often refused for an earlier extra pick | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B22 | Same | A double click enters two heroes | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B23 | Same | Ctrl+Z after a wrong correction removes the newest pick instead | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B24 | Same | A failed save during a draft is not reported | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B25 | Same | A late pre-ban looks like a broken rule to the end | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B26 | Same, small | Misleading text for pre-banned or picked; ended drafts cannot be corrected; tight layout at 1000×640 and with 150% text; a damaged saved draft can stop the start | `0ed9f74`; **open:** the tight layout (M13) | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
 
-B17 to B26 come from the checker's working notes. They are not closed until fixed, tested and looked
-at again.
+B17 to B26 come from the independent check of `107399d`. They count as accepted only when the owner
+has used the corrected screen.
 
 The ten saved drafts with broken rules were a deliberate test (Now 6). They are not the ten real
 drafts of RC1 and are never changed.

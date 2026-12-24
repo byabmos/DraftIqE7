@@ -8,6 +8,7 @@ complete. The draft rules (M7) and the draft screen (M8) are built and await the
 checks. **There is no counter library, ban advice or recommendation yet.**
 
 - [Engineering roadmap](ROADMAP.md): status with evidence, milestones, blockers
+- [Requirements](docs/requirements.md): every wish, decision and fault, and where it stands
 - [Release plan](docs/release_plan.md): what v1.0 will be, and what comes later
 - [Product brief](PROJECT_BRIEF.md): purpose and fixed decisions
 

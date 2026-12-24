@@ -34,7 +34,7 @@ review once real data exists.
 
 | Capability | Needs | Step |
 |---|---|---|
-| Recording own drafts, results and notes, with consent and delete controls | **Built in M8**; the drafts are not read by the learning code yet | M8 |
+| Recording own drafts, results and notes, with consent and delete controls | **Built in M8**, except feedback on suggestions, which comes with M10; the drafts are not read by the learning code yet | M8 |
 | Suggestions in the app, preferred playstyle, roster weaknesses | Reviewed hero roles | M9, M10 |
 | Pick order, likely replies, ban prediction | Verified rules, ordered drafts | M10, M11 |
 | Rank and season models, opponent tendencies, artifacts and sets | Statistics ([routes found](rta_research.md)). These are totals; the engine learns from single matches, so it needs an adapter for totals or own matches | M12 |

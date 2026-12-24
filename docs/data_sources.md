@@ -1,8 +1,8 @@
 # Data source register (R2)
 
-Checked 2026-12-22 and 2026-12-23. Only documentation, terms, about and robots pages were read;
-no data API was called and no dataset was downloaded. Pages were read through an
-automated page reader, so re-read the exact wording before relying on it.
+Checked 2026-12-22 and 2026-12-23. The first check read only documentation, terms, about and
+robots pages. Since 2026-12-23 the importer also reads the public files of the sources in use
+below. Pages were read through an automated page reader, so re-read the exact wording before relying on it.
 
 ## Data policy (owner's decisions, 2026-12-23)
 DRAFTIQᴱ⁷ is **private, non-commercial and for the owner's household only**. It should use the
@@ -137,7 +137,6 @@ written permission. Contact: Help_epic7@smilegate.com.
 
 ## CeciliaBot / E7Tools (checked 2026-12-23)
 
-The "Epic7Tools" entry earlier in this register is taken to mean this project.
 Read from three public repositories by listing files and opening a few text and
 data files. The API was not called, no image was downloaded, and the temporary
 copy was deleted afterwards.
