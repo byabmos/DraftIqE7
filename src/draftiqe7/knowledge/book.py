@@ -256,6 +256,10 @@ class KnowledgeBook:
         return sorted((item for item in self.items if item.waits),
                       key=lambda item: self._put_off.get((item.id, item.entry.digest), -1))
 
+    def put_off(self, item: Item) -> bool:
+        """Whether the owner has said "later" about it as it is now."""
+        return (item.id, item.entry.digest) in self._put_off
+
     def approval_texts(self, item: Item) -> tuple[Basis, ...]:
         """The skill texts as the hero data has them now, for the owner's decision."""
         found = []
