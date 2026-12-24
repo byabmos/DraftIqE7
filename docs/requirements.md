@@ -331,6 +331,19 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | In-progress heroes in advice, as an experiment | Idea, no milestone | 12-22 20:19 |
 | Coaching text by a language model; video analysis; mobile apps; advanced machine learning | Idea, no milestone | [Release plan](release_plan.md#releases) |
 
+### 4.1 Ideas from comparing with E7 RTA Bot (12-24)
+Seen on its public pages at the owner's wish ([comparison](rta_research.md#benchmark-e7-rta-bot)). None is
+approved for v1.0; the owner decides when each is built.
+
+| ID | Idea | Home |
+|---|---|---|
+| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | Idea, first after v1.0 |
+| Q2 | Which owned hero to gear next, and which gap of the roster that closes | M16; a first form without gear data is possible earlier |
+| Q3 | Where to place each hero after the bans | Idea; needs evidence about positions |
+| Q4 | Whether the hero on the current banner would help this roster | Idea |
+| Q5 | Favourite heroes | Idea |
+| Q6 | What a suggestion would lead to in the next turn | Idea; M10 shows likely replies already |
+
 ## 5. What needs the owner
 
 | What | For |
