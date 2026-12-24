@@ -11,6 +11,7 @@ from datetime import date
 
 from draftiqe7.draft.rules import Trust
 from draftiqe7.knowledge.entries import (
+    MAX_TEXT,
     KnowledgeError,
     Status,
     What,
@@ -32,7 +33,7 @@ def _find(raw: dict, entry_id: str) -> dict:
 def _log(item: dict, day: date, what: What, note: str) -> None:
     # A review can be dated a day earlier than the entry, in another time zone.
     latest = max(day.isoformat(), item["history"][-1]["day"])
-    item["history"].append({"day": latest, "change": what.value, "note": note})
+    item["history"].append({"day": latest, "change": what.value, "note": note[:MAX_TEXT]})
 
 
 def corrected(raw: dict, entry_id: str, changes: dict, day: date, note: str) -> dict:
@@ -47,7 +48,7 @@ def corrected(raw: dict, entry_id: str, changes: dict, day: date, note: str) -> 
     item.update(copy.deepcopy(changes), status=Status.PROPOSED.value, reviewed_on=None)
     if item["trust"] == Trust.VERIFIED:
         raise KnowledgeError("A corrected entry is no longer verified; name its new trust level")
-    _log(item, day, What.CORRECTED, "\n".join([note, *before])[:2000])
+    _log(item, day, What.CORRECTED, "\n".join([note, *before]))
     parse_entries(result)
     return result
 
@@ -61,6 +62,34 @@ def withdrawn(raw: dict, entry_id: str, day: date, note: str) -> dict:
     _log(item, day, What.WITHDRAWN, note)
     parse_entries(result)
     return result
+
+
+def with_proposals(raw: dict, proposals: dict) -> tuple[dict, list[str]]:
+    """The file with new and changed proposals from research, and the IDs that were taken.
+
+    Research may only propose. An entry the owner has already decided about can be proposed
+    anew only with a line in its history that says what was corrected.
+    """
+    parse_entries(raw)
+    for entry in parse_entries(proposals):
+        if entry.status is not Status.PROPOSED:
+            raise KnowledgeError(f"{entry.id}: research cannot decide about an entry")
+    result = copy.deepcopy(raw)
+    places = {item["id"]: place for place, item in enumerate(result["entries"])}
+    taken = []
+    for item in copy.deepcopy(proposals["entries"]):
+        place = places.get(item["id"])
+        if place is None:
+            result["entries"].append(item)
+        elif len(item["history"]) > len(result["entries"][place]["history"]) or (
+                result["entries"][place]["status"] == Status.PROPOSED
+                and item != result["entries"][place]):
+            result["entries"][place] = item
+        else:
+            continue  # already there, perhaps reviewed in the meantime
+        taken.append(item["id"])
+    check_follows(raw, result)
+    return result, taken
 
 
 def merged(raw: dict, decisions: Iterable[Decision]) -> tuple[dict, list[str]]:

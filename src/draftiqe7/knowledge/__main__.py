@@ -1,6 +1,7 @@
 """For whoever maintains the knowledge file, not for the player:
 
     python -m draftiqe7.knowledge check FILE [--heroes heroes.json]
+    python -m draftiqe7.knowledge add FILE PROPOSALS     (writes FILE)
     python -m draftiqe7.knowledge merge FILE DECISIONS   (writes FILE)
 """
 
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 
 from draftiqe7.knowledge.book import KnowledgeBook
-from draftiqe7.knowledge.editing import copied_texts, merged
+from draftiqe7.knowledge.editing import copied_texts, merged, with_proposals
 from draftiqe7.knowledge.entries import KnowledgeError, Status, parse_entries, read_json
 from draftiqe7.knowledge.reviews import parse_reviews, write_json
 from draftiqe7.models.hero import CatalogError, load_catalog
@@ -36,6 +37,9 @@ def main(arguments: list[str] | None = None) -> int:
     checking = commands.add_parser("check")
     checking.add_argument("file", type=Path)
     checking.add_argument("--heroes", type=Path)
+    adding = commands.add_parser("add")
+    adding.add_argument("file", type=Path)
+    adding.add_argument("proposals", type=Path)
     merging = commands.add_parser("merge")
     merging.add_argument("file", type=Path)
     merging.add_argument("decisions", type=Path)
@@ -44,6 +48,11 @@ def main(arguments: list[str] | None = None) -> int:
         raw = read_json(chosen.file, "The knowledge file")
         if chosen.command == "check":
             return check(raw, chosen.heroes)
+        if chosen.command == "add":
+            result, taken = with_proposals(raw, read_json(chosen.proposals, "The proposals"))
+            write_json(chosen.file, result)
+            print(f"{len(taken)} proposals were taken over.")
+            return 0
         decisions, _ = parse_reviews(read_json(chosen.decisions, "The file of decisions"))
         result, left = merged(raw, decisions)
         write_json(chosen.file, result)

@@ -15,6 +15,7 @@ from draftiqe7.knowledge.editing import (
     copied_texts,
     corrected,
     merged,
+    with_proposals,
     withdrawn,
 )
 from draftiqe7.knowledge.entries import (
@@ -25,8 +26,10 @@ from draftiqe7.knowledge.entries import (
     only_popularity,
     parse_entries,
 )
+from draftiqe7.knowledge.filters import Filters, Ready, split
 from draftiqe7.knowledge.reviews import REVIEWS_FILE, Decision, Reviews, Verdict
 from draftiqe7.models.hero import Skill, parse_catalog
+from draftiqe7.roster import Readiness, RosterEntry
 from hero_datasets import dataset, hero
 
 DAY = date(2027, 2, 1)
@@ -458,3 +461,82 @@ def test_copied_skill_texts_are_found_before_they_ship(tmp_path, capsys):
     path.write_text(json.dumps(file(entry(sources=[]))), encoding="utf-8")
     assert main(["check", str(path)]) == 2
     assert "names no source" in capsys.readouterr().err
+
+
+def test_a_long_history_is_never_refused_and_a_long_note_still_merges():
+    raw = file(entry())
+    for number in range(40):
+        raw = corrected(raw, "counter-a", {"claim": f"Claim {number}."}, DAY, "x" * 2000)
+    [item] = parse_entries(raw)
+    assert len(item.history) == 41
+    decision = Decision("counter-a", item.digest, Verdict.REJECTED, DAY, note="n" * 2000)
+    result, left = merged(raw, [decision])
+    assert not left and parse_entries(result)[0].status is Status.WITHDRAWN
+
+
+def test_a_pasted_note_is_cleaned_not_refused():
+    reviews = Reviews()
+    reviews.set_note("counter-a", "one\ttwo\x00\nthree\r")
+    assert reviews.notes == {"counter-a": "one two \nthree"}
+
+
+def test_research_can_add_proposals_but_decide_nothing(tmp_path, capsys):
+    shipped, proposals = tmp_path / "entries.json", tmp_path / "proposals.json"
+    shipped.write_text(json.dumps(file(reviewed())), encoding="utf-8")
+    again = entry(claim="A corrected claim.")
+    again["history"].append({"day": "2027-01-20", "change": "corrected", "note": "New season."})
+    proposals.write_text(json.dumps(file(again, entry("synergy-a", (1, 2)))), encoding="utf-8")
+    assert main(["add", str(shipped), str(proposals)]) == 0
+    assert "2 proposals" in capsys.readouterr().out
+    first, second = load_entries(shipped)
+    assert (first.claim, first.status) == ("A corrected claim.", Status.PROPOSED)
+    assert second.id == "synergy-a"
+
+    raw = file(reviewed())
+    assert with_proposals(raw, file(entry())) == (raw, [])  # the owner's review stays
+    with pytest.raises(KnowledgeError, match="cannot decide"):
+        with_proposals(raw, file(reviewed("counter-b")))
+    quiet = file(entry("counter-b"))
+    with pytest.raises(KnowledgeError, match="without a line"):
+        with_proposals(quiet, file(entry("counter-b", claim="Changed quietly.")))
+
+
+def test_filters_ask_only_for_the_heroes_beside_the_one_looked_up():
+    library = book(reviewed(), reviewed("counter-b", (3, 4)), reviewed("counter-c", (5,)),
+                   reviewed("synergy-a", (2, 3)))
+    roster = {f"sample:{n}": RosterEntry(f"sample:{n}", readiness, away) for n, readiness, away in (
+        (1, Readiness.BUILT, False), (3, Readiness.READY, False), (4, Readiness.READY, True))}
+
+    def shown(filters, built=False, items=None):
+        found, hidden = split(items or library.counters_to("sample:2"), filters, "sample:2",
+                              roster, built)
+        return ids(found), hidden
+    assert shown(Filters())[1] == 0
+    assert shown(Filters(owned=True)) == (["counter-a", "counter-b"], 1)
+    assert shown(Filters(ready=Ready.DRAFT)) == ([], 3)  # one of the two is unavailable
+    assert shown(Filters(ready=Ready.DRAFT), built=True) == (["counter-a"], 2)
+    assert shown(Filters(ready=Ready.READY)) == (["counter-b"], 2)
+    # The hero looked up is not owned, which hides nothing.
+    assert shown(Filters(ready=Ready.DRAFT), items=library.good_with("sample:2")) == (
+        ["synergy-a"], 0)
+
+
+def test_what_can_be_drafted_comes_first_and_trust_filters():
+    library = book(reviewed("counter-a", trust="verified"), reviewed("counter-b", (3,)),
+                   reviewed("counter-c", (4,), trust="uncertain"))
+    roster = {"sample:3": RosterEntry("sample:3", Readiness.READY)}
+    items = library.counters_to("sample:2")
+    assert ids(split(items, Filters(), "sample:2", roster, False)[0]) == [
+        "counter-b", "counter-a", "counter-c"]
+    for least, many in ((Trust.VERIFIED, 1), (Trust.COMMUNITY, 2), (Trust.UNCERTAIN, 3)):
+        assert len(split(items, Filters(trust=least), "sample:2", roster, False)[0]) == many
+
+
+def test_filters_are_remembered_and_anything_strange_filters_nothing():
+    heroes = parse_catalog(dataset(hero(1, element="Sample Red"), hero(2)), approved=frozenset())
+    for filters in (Filters(), Filters("Sample Red", None, True, Ready.DRAFT, Trust.COMMUNITY)):
+        assert Filters.from_text(filters.to_text(), heroes) == filters
+        assert filters.active is (filters != Filters())
+    for text in (None, "", "{", "[]", "7", '{"element": "Sample Gone", "ready": "x", "trust": []}',
+                 '{"element": ["a"], "owned": "yes", "ready": {}}', "[" * 100_000):
+        assert Filters.from_text(text, heroes) == Filters()

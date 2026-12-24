@@ -25,6 +25,7 @@ SCHEMA_VERSION = 1
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ENTRIES = 5000
 MAX_LINE, MAX_TEXT = 300, 2000
+MAX_CHANGES = 1000  # of one entry; its history is never shortened
 
 _HERO = re.compile(r"[a-z0-9]{1,30}:[a-z0-9_.-]{1,100}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -269,8 +270,8 @@ def parse_entry(raw: object) -> Entry:
             problems.extend(error.problems)
             return None
 
-    def several(name: str, reader: Callable, what: str) -> tuple:
-        found = read(_items, item[name], f"'{name}'")
+    def several(name: str, reader: Callable, what: str, most: int = 30) -> tuple:
+        found = read(_items, item[name], f"'{name}'", most)
         if found == []:
             problems.append(what)
         return tuple(read(reader, part) for part in found or ())
@@ -280,7 +281,7 @@ def parse_entry(raw: object) -> Entry:
                  or not re.fullmatch(rf"{kind}-[a-z0-9][a-z0-9-]{{0,99}}", item["id"])):
         problems.append(f"the id must look like {kind}-some-name")
     heroes = read(_heroes, item["heroes"], "'heroes'")
-    against = read(_heroes, item.get("against") or [], "'against'")
+    against = read(_heroes, item.get("against", []), "'against'")
     if kind and heroes is not None and against is not None:
         least = {Kind.COUNTER: 1, Kind.SYNERGY: 2, Kind.COMPOSITION: 3}[kind]
         if not least <= len(heroes) <= 5:
@@ -298,8 +299,8 @@ def parse_entry(raw: object) -> Entry:
     sources = several("sources", _source, "it names no source")
     rests_on = several("rests_on", _basis, "it names no skill it rests on, so a balance change "
                        "could not be noticed")
-    history = several("history", _change, "it has no history")
-    roles = item.get("roles") or {}
+    history = several("history", _change, "it has no history", MAX_CHANGES)
+    roles = item.get("roles", {})
     if not isinstance(roles, dict) or not roles.keys() <= {*(heroes or ()), *(against or ())}:
         problems.append("roles must belong to heroes of the entry")
         roles = {}

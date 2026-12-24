@@ -24,7 +24,7 @@ from draftiqe7.knowledge.entries import (
     load_entries,
 )
 from draftiqe7.knowledge.reviews import Decision, Reviews, Verdict
-from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.models.hero import HeroCatalog, Skill
 
 log = logging.getLogger("draftiqe7")
 
@@ -138,6 +138,7 @@ class KnowledgeBook:
                  reviews: Reviews | None = None, today: date | None = None) -> None:
         self.entries = tuple(entries)
         self._catalog = catalog
+        self._given_day = today
         self._today = today or date.today()  # a change announced for later is not in effect
         self.reviews = reviews or Reviews()
         heroes = catalog.heroes if catalog else ()
@@ -206,6 +207,10 @@ class KnowledgeBook:
     def name(self, hero_id: str) -> str:
         return self._names.get(hero_id) or f"Unknown hero ({hero_id})"
 
+    def skill(self, hero_id: str, slot: int) -> Skill | None:
+        """The skill as the installed hero data has it now."""
+        return self._texts.get((hero_id, slot))
+
     def get(self, entry_id: str) -> Item | None:
         return self._by_id.get(entry_id)
 
@@ -237,6 +242,11 @@ class KnowledgeBook:
         return [item for item in self.items
                 if item.status is Status.WITHDRAWN and hero_id in item.entry.named]
 
+    def waiting(self, hero_id: str) -> list[Item]:
+        """Proposals about this hero that nobody has reviewed yet. Never to be used as advice."""
+        return [item for item in self.items
+                if item.status is Status.PROPOSED and hero_id in item.entry.named]
+
     def known_heroes(self) -> frozenset[str]:
         """Heroes with at least one usable entry."""
         return frozenset(hero for item in self.items if item.usable for hero in item.entry.named)
@@ -267,7 +277,7 @@ class KnowledgeBook:
 
     def renewed(self) -> "KnowledgeBook":
         """The same entries after a change to the decisions."""
-        return KnowledgeBook(self.entries, self._catalog, self.reviews)
+        return KnowledgeBook(self.entries, self._catalog, self.reviews, self._given_day)
 
     def changes(self) -> list[Line]:
         """Additions, corrections, withdrawals and decisions made here, the newest first."""

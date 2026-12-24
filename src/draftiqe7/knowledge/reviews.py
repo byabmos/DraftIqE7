@@ -76,7 +76,7 @@ def _note(value: object) -> str:
 
 def parse_reviews(raw: object) -> tuple[list[Decision], dict[str, str]]:
     data = _fields(raw, "The review file", ("schema_version", "decisions", "notes"))
-    if data["schema_version"] != SCHEMA_VERSION:
+    if type(data["schema_version"]) is not int or data["schema_version"] != SCHEMA_VERSION:
         raise KnowledgeError("The review file has an unsupported format")
     if not isinstance(data["notes"], dict):
         raise KnowledgeError("The notes of the review file are damaged")
@@ -141,7 +141,9 @@ class Reviews:
         self._save([*self.decisions, decision], self.notes)
 
     def set_note(self, entry_id: str, note: str) -> None:
-        note = note.strip()[:MAX_TEXT]
+        # Pasted text may hold characters that the file format refuses.
+        note = "".join(char if char == "\n" or char.isprintable() else " "
+                       for char in note).strip()[:MAX_TEXT]
         notes = {key: text for key, text in self.notes.items() if key != entry_id}
         if note:
             notes[entry_id] = _note(note)
