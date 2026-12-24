@@ -34,3 +34,30 @@ First one: won, "a very good pick"; one hero died through play and not through t
 | F27 | Learn from that note: was the matchup bad, which own hero would have been better, which passive mattered | The app finds the hero names in the note, then shows the skill texts and figures of that matchup and better own heroes. What the opponent wore stays "possible". It does not claim to understand more than the names and a few plain words | Collected |
 | F28 | Testers' bug reports reach the owner by themselves | Possible with a place that receives them, without a password in the app. The tester sees what is sent and presses Send; no notes or names without consent. Today the app sends nothing | Needs a receiving place; part of F22 |
 | F29 | Testers can send wishes | The same way, "Suggest something" beside "Report a Bug" | Part of F22 |
+
+## Research for F1, F4, F5, F11, F17, F18, F20 (2026-12-24, reported by one specialist, not yet tried in the app)
+
+- **Usual builds exist at the publisher.** The Hero Analysis page asks
+  `POST https://e7api.onstove.com/gameApi/getHeroAnalysis` (hero, season, league) and gets the five most used set
+  combinations with share and win rate, and how final Speed, Attack, Health and others are spread, per league.
+  The total of a spread is the sample (42,251 for one popular hero in Master, 26 for a rare one). No artifact and
+  no main stats. Speeds come in steps of 16, so only ranges can be shown.
+  robots.txt allows it. The terms bar "unauthorized" collection: the same judgement and the same risk as for the
+  statistics collected today, and no permission. If used: only owned, picked and likely heroes, kept for a day.
+  To decide before building: how many requests a day, against 13 now.
+- **Artifacts and sets of top players:** in the e7meta data the app has already; 206 heroes, with samples. Its speed targets
+  come from hunts, so they are not for RTA.
+- **Not used:** Hideout Gacha (terms and robots.txt forbid it), Epic7RTAStats (offers no access to its data),
+  Epic7DB (reportedly a year old, not checked), e7rtabot and slendy (as before).
+- **Playstyles:** no authoritative definition found. The app's own, named as such: aggressive = high usual speed, openers;
+  turn two = tanks, much Health and Defense; bruiser = Counter or Lifesteal sets; control = stuns and debuffs,
+  Effectiveness; standard = fills the gaps; flexible = fits several. The same for pre-bans.
+- **Speed without gear:** the hero data has it for level 60, fully awakened. Imprints are separate. The account file names
+  the artifact, but exclusive equipment only by a number. Whether the file's speed already holds it is not confirmed:
+  add nothing on top before that is known.
+- **Icons:** set icons lie on the host the portraits come from; collected on each PC, never packaged. None found for
+  the pieces: draw our own in the manner of the game.
+- To correct when this is built: `docs/statistics.md` and `docs/data_sources.md` say that the publisher shows no sets
+  per league and no sample.
+- For the record: Hideout Gacha's page and terms were read before its robots.txt, which bars this; reading stopped there.
+  At the publisher about 80 public script files and two hero requests were loaded to find this. No login, no player data.
