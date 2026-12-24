@@ -1,49 +1,73 @@
-"""Looking back at a whole draft: what fitted, what stayed open, and what nobody knows.
+"""Looking back at a whole draft: what fitted, and what stayed open.
 
-It says what the evidence shows about the two teams. It never says who should win.
+It says what the evidence shows about the two teams. It never says who should win, and
+nothing of what nobody can know, such as the opponent's gear.
 """
 
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.enemies import Enemies
-from draftiqe7.coach.evidence import listed
+from draftiqe7.coach.evidence import STEPS, listed
 from draftiqe7.coach.model import EVIDENCE, Line
 from draftiqe7.coach.shape import missing
 from draftiqe7.draft.state import Kind, Side
 from draftiqe7.knowledge.entries import Kind as Entry
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
+CLEARLY = STEPS[1][0]  # an effect from which one hero counts as an answer to another
 
 
-def review(enemies: Enemies, bans: BanJudge) -> tuple[Line, ...]:
-    mine = enemies.mine
-    lines = [*_combinations(enemies, MINE, "Your combination"),
-             *_combinations(enemies, THEIRS, "Their combination"), *_answered(enemies)]
-    lacking = missing(mine, enemies.roles)
-    if lacking:
-        lines.append(Line("Your team lacks", "Nobody left is known to bring "
-                          f"{listed(need.name for need in lacking)}.", False))
-    elif mine:
-        lines.append(Line("Your team's shape", "Damage, a front line and help for allies are all "
-                          "there, by the roles that are known.", True))
-    return (*lines, *_final_ban(enemies, bans), _speeds(enemies))
+def review(enemies: Enemies, bans: BanJudge, passed_over: str | None) -> tuple[Line, ...]:
+    """`passed_over`: who was suggested first for the player's last pick, if the player took
+    somebody else."""
+    return (*_combinations(enemies, MINE, "Your combination"),
+            *_combinations(enemies, THEIRS, "Their combination"), *_answered(enemies),
+            *_shape(enemies, passed_over), *_final_ban(enemies, bans), *_speeds(enemies))
+
+
+def _shape(enemies: Enemies, passed_over: str | None) -> list[Line]:
+    """What the team lacks, and whose doing that was. A gap that the ban tore or the advice
+    left is no fault of the player."""
+    picks, roles, name = enemies.table.picks[MINE], enemies.roles, enemies.name
+    if not picks:
+        return []
+    never, now = missing(picks, roles), missing(enemies.mine, roles)
+    if not now:
+        return [Line("Your team's shape", "Damage, a front line and help for allies are all "
+                     "there, by the roles that are known.", True)]
+    lines = []
+    if torn := [need.name for need in now if need not in never]:
+        lines.append(Line("What the ban took", f"Without {listed(map(name, _gone(enemies)))} "
+                          f"nobody left is known to bring {listed(torn)}."))
+    for need in never:
+        by_choice = passed_over and roles.set(passed_over) & set(need.roles)
+        lines.append(Line(f"Nobody brings {need.name}", f"{name(passed_over)}, the first "
+                          "suggestion for your last pick, would have." if by_choice else
+                          "None of your ready heroes could add it at a small cost at the end.",
+                          False if by_choice else None))
+    return lines
+
+
+def _gone(enemies: Enemies) -> tuple[str, ...]:
+    return enemies.table.draft.chosen(Kind.FINAL_BAN, THEIRS)
 
 
 def _answered(enemies: Enemies) -> list[Line]:
-    """For each enemy hero left: who answers it, what it does, or that nobody knows."""
-    lines, silent, name = [], [], enemies.name
+    """For each enemy hero left who answers it and what it does. Where nothing is known,
+    nothing is said."""
+    lines, name, seen = [], enemies.name, enemies.seen
     for threat in enemies.threats():
-        have = [answer for answer in threat.answers if answer.picked]
+        have = [answer.reason.text for answer in threat.answers if answer.picked]
+        pairs = [pair for mine in enemies.mine if (pair := seen.matchup(mine, threat.hero))
+                 and seen.effect(pair) >= CLEARLY]
+        if not have and pairs:
+            best = max(pairs, key=seen.effect)
+            have = [seen.reason(best, f"Against it your {name(best.hero)}").text]
         worst = [reason.text for reason in threat.against_you
                  if reason.points > 0 and set(reason.heroes) & set(enemies.mine)]
         if have:
-            lines.append(Line(f"{name(threat.hero)} is answered", have[0].reason.text, True))
+            lines.append(Line(f"{name(threat.hero)} is answered", have[0], True))
         if worst:
             lines.append(Line(f"{name(threat.hero)} is a danger", worst[0], False))
-        if not have and not worst:
-            silent.append(name(threat.hero))
-    if silent:
-        lines.append(Line("Nothing on record", "No reviewed entry or clear result says how your "
-                          f"team does against {listed(silent)}."))
     return lines
 
 
@@ -68,20 +92,16 @@ def _final_ban(enemies: Enemies, bans: BanJudge) -> list[Line]:
         return []
     for_it = [reason.text for reason in bans.final_ban(chosen[0], MINE).reasons
               if reason.points > 0 and reason.basis in EVIDENCE]
-    return [Line(f"Your final ban: {enemies.name(chosen[0])}", for_it[0] if for_it else
-                 "Nothing on record speaks for this choice.", True if for_it else None)]
+    return [Line(f"Your final ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
 
 
-def _speeds(enemies: Enemies) -> Line:
-    roster, name = enemies.table.situation.roster, enemies.name
+def _speeds(enemies: Enemies) -> list[Line]:
+    """The order of the player's own heroes, as far as their Speed is known."""
+    roster = enemies.table.situation.roster
     known = {hero: roster[hero].speed for hero in enemies.mine
              if hero in roster and roster[hero].speed}
-    if not known:
-        text = "You have entered no Speed for these heroes"
-    else:
-        text = "By the Speed you entered: " + ", then ".join(
-            f"{name(hero)} ({known[hero]})" for hero in sorted(known, key=lambda h: -known[h]))
-        rest = [name(hero) for hero in enemies.mine if hero not in known]
-        text += f". Not entered: {listed(rest)}" if rest else ""
-    return Line("Turn order", f"{text}. The opponent's real speeds are unknown, so nobody can "
-                "say who moves first.")
+    if len(known) < 2:
+        return []
+    return [Line("Your turn order", "By your Speed: " + ", then ".join(
+        f"{enemies.name(hero)} ({known[hero]})" for hero in sorted(known, key=lambda h: -known[h]))
+        + ".")]

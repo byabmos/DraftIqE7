@@ -1,27 +1,28 @@
 """The coach: one question, one answer, always the same for the same situation."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import replace
 
 from draftiqe7.coach.bans import BanJudge
+from draftiqe7.coach.cover import Cover
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import Library, Observations
-from draftiqe7.coach.model import EVIDENCE, Advice, Gap, Go, Note, Situation, Suggestion
-from draftiqe7.coach.picks import PickJudge
+from draftiqe7.coach.model import EVIDENCE, Advice, Gap, Go, Note, Plan, Situation, Suggestion
+from draftiqe7.coach.ranking import Ranking
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
-from draftiqe7.coach.shape import SEEN, Roles, missing, weaknesses
+from draftiqe7.coach.shape import SEEN, STYLE_NAMES, Roles, missing, weaknesses
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.choices import Target, next_target
 from draftiqe7.draft.state import Action, Kind, Side
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
-from draftiqe7.roster import RosterEntry, is_eligible
+from draftiqe7.roster import Playstyle, is_eligible
 from draftiqe7.stats.book import Age, StatsBook
 
 SUGGESTIONS = 5
-THIN = 2  # a final ban with a smaller lead is called thin
+THIN = 2  # with a smaller lead than this it is a close call
 NOT_CONSIDERED = ("Not considered: Warfare Rules, Support Heroes and heroes banned for the season. "
                   "The app does not know them.")
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -59,9 +60,10 @@ class Coach:
         table = Table(situation, self._known)
         seen = self._observations(situation.group)
         enemies = Enemies(table, self.library, seen, self.roles)
-        bans = BanJudge(table, self.library, seen)
+        bans = BanJudge(table, self.library, seen, self.roles)
         target = situation.target or next_target(situation.draft)
         ahead, suggestions, likely, nothing = False, (), (), None
+        third, third_why = None, ""
         if target is None:
             title = "Your draft in review"
         elif target.place is not None:
@@ -73,19 +75,18 @@ class Coach:
                 title = "Whom to pre-ban" if mine else "What they may pre-ban"
                 likely = bans.likely_pre_bans()
                 if mine:
-                    suggestions = self._best(bans.pre_bans(sorted(self._known)), seen)
+                    suggestions = self._bans(bans, target.kind)
             elif target.kind is Kind.PICK:
                 ahead = (blocked or not mine) and table.places[MINE] > 0
                 title = ("Ahead: your next pick" if ahead else "Whom to pick" if mine
                          else "Their last pick")
                 if mine or ahead:
-                    suggestions = self._picks(table, seen, ahead)
+                    suggestions, third, third_why = self._picks(table, seen)
                 likely = enemies.replies()
             else:
                 title = "Whom to ban" if mine else "Whom they may ban"
                 if mine:
-                    # A ban has to be made, so all who may be banned are compared.
-                    suggestions = self._best(bans.final_bans(MINE), seen, compare=True)
+                    suggestions = self._bans(bans, target.kind)
                 likely = bans.likely_final_bans()
             if not suggestions and (mine or ahead):
                 nothing = self._nothing(table, seen, target)
@@ -94,8 +95,11 @@ class Coach:
             self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, self.roles, self.library, seen, seen.popular(SEEN), self._names),
-            review(enemies, bans) if target is None else (),
-            self._proposals(table, target), self._notes(table, seen, target))
+            review(enemies, bans, self._not_taken(table, seen)) if target is None else (),
+            self._proposals(table, target), self._notes(table, seen, target),
+            self._plan(table, enemies, third, third_why) if target else None,
+            # Two heroes meant for one turn are no choice between them.
+            _close(suggestions) and not (third and table.draft.turn().left > 1))
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
         """Why a hero does or does not suit the player's pick or ban, and what keeps it from
@@ -105,8 +109,8 @@ class Coach:
         target = situation.target or next_target(situation.draft)
         if target is not None and target.kind is not Kind.PICK:
             return self._about_ban(table, seen, target.kind, hero)
-        judge = PickJudge(table, self.library, seen, self.roles)
-        judged = judge.completed(judge.judge(hero))
+        ranking = self._ranking(table, seen)
+        judged = ranking.shown(ranking.judged(hero))
         entry = situation.roster.get(hero)
         if entry is None:
             return judged, "You do not own it."
@@ -116,49 +120,55 @@ class Coach:
             return judged, "You have not marked it ready."
         if not table.free(MINE, hero):
             return judged, "It can no longer be picked."
-        best = self._picks(table, seen, not table.my_turn()) if judged.supported else ()
-        return judged, _passed_over(judged, best)
+        return judged, _passed_over(judged, self._picks(table, seen)[0])
 
     def _about_ban(self, table: Table, seen: Observations, kind: Kind, hero: str
                    ) -> tuple[Suggestion, str]:
-        bans = BanJudge(table, self.library, seen)
+        bans = BanJudge(table, self.library, seen, self.roles)
         final = kind is Kind.FINAL_BAN
         judged = bans.final_ban(hero, MINE) if final else bans.pre_ban(hero)
         if not table.draft.legal(kind, MINE, [hero]):
             return judged, "It cannot be banned now."
-        best = ()
-        if judged.supported or final:
-            found = bans.final_bans(MINE) if final else bans.pre_bans(sorted(self._known))
-            best = self._best(found, seen, compare=final)
-        return judged, _passed_over(judged, best)
+        return judged, _passed_over(
+            judged, self._bans(bans, kind) if judged.supported or final else ())
 
     # Suggestions
 
-    def _picks(self, table: Table, seen: Observations, ahead: bool) -> tuple[Suggestion, ...]:
-        """The one check of who may be suggested comes first; only then is anyone judged."""
-        heroes = ([hero for hero in sorted(table.pool) if table.free(MINE, hero)] if ahead
-                  else table.pickable())
-        judge = PickJudge(table, self.library, seen, self.roles)
-        best = self._best(map(judge.judge, heroes), seen, table.situation.roster)
-        return tuple(map(judge.completed, best))
+    def _not_taken(self, table: Table, seen: Observations) -> str | None:
+        """Who was suggested first for the player's last pick, if somebody else was taken."""
+        draft, mine = table.draft, table.picks[MINE]
+        if not mine or not missing(mine, self.roles):
+            return None  # nothing stayed open that anybody could ask about
+        before = replace(draft, undone=(), actions=draft.actions[:draft.actions.index(
+            Action(Kind.PICK, MINE, mine[-1]))])
+        then = Table(replace(table.situation, draft=before), self._known)
+        first = self._picks(then, seen)[0][:1]
+        return first[0].hero if first and first[0].hero != mine[-1] else None
 
-    def _best(self, judged: Iterable[Suggestion], seen: Observations,
-              roster: Mapping[str, RosterEntry] | None = None, compare: bool = False
-              ) -> tuple[Suggestion, ...]:
-        """The best with evidence. Readiness only decides between equals, and only when that
-        is equal too, how often a hero is picked.
+    def _ranking(self, table: Table, seen: Observations) -> Ranking:
+        return Ranking(table, self.library, seen, self.roles, self._names)
 
-        To compare means to rank all of them, as long as anything at all is known.
+    def _picks(self, table: Table, seen: Observations
+               ) -> tuple[tuple[Suggestion, ...], str | None, str]:
+        """The best five, and which hero is meant for the protected place, with the reason.
+
+        Without anything reviewed or counted there is nothing to rank by, and so nobody.
         """
-        def place(s: Suggestion) -> tuple:
-            built_only = roster is not None and not is_eligible(roster[s.hero])
-            return (tuple(-part for part in s.order), built_only, -seen.popularity(s.hero),
-                    self._names.get(s.hero, ""), s.hero)
+        if not self.library.size and not seen.pairings:
+            return (), None, ""
+        ranking = self._ranking(table, seen)
+        found, third, why = ranking.with_third() if table.my_turn() else (ranking.found, None, "")
+        return tuple(map(ranking.shown, _shown(found))), third, why
 
-        judged = list(judged)
-        some = compare and any(s.contributions for s in judged)
-        found = sorted((s for s in judged if some or s.supported), key=place)
-        return tuple(replace(s, alternatives=_others_like(s, found)) for s in found[:SUGGESTIONS])
+    def _bans(self, bans: BanJudge, kind: Kind) -> tuple[Suggestion, ...]:
+        """A final ban has to be made, so there all who may be banned are compared, as long as
+        anything at all could be known about them."""
+        final = kind is Kind.FINAL_BAN
+        judged = bans.final_bans(MINE) if final else bans.pre_bans(sorted(self._known))
+        known = final and (self.library.size or bans.seen.usable)
+        return _shown(sorted((s for s in judged if known or s.supported), key=lambda s: (
+            tuple(-part for part in s.order), -bans.seen.popularity(s.hero),
+            self._names.get(s.hero, ""), s.hero)))
 
     @staticmethod
     def _caution(table: Table, target: Target | None, suggestions: tuple[Suggestion, ...]
@@ -171,16 +181,11 @@ class Coach:
         if target.kind is not Kind.FINAL_BAN or not suggestions:
             return None
         first = suggestions[0]
-        lead = first.total - suggestions[1].total if suggestions[1:] else THIN
-        if not first.contributions:
-            return Note("Nothing is on record about the first of these bans. It comes first only "
-                        "because your team is known to stand well against the others.")
         if not first.supported:
-            return Note("Nothing speaks clearly for any of these bans. The first is only the least "
-                        "bad of them on record.")
-        if lead < THIN:
-            return Note(f"The evidence is thin: the first is only {lead} "
-                        f"{'point' if lead == 1 else 'points'} ahead of the next.")
+            return Note("Nothing on record speaks clearly for one of these bans, so the first is "
+                        "only a little better than a guess.")
+        if _close(suggestions):
+            return Note("A close call: the next one is nearly as good.")
         return None
 
     def _nothing(self, table: Table, seen: Observations, target: Target) -> Note:
@@ -220,6 +225,18 @@ class Coach:
         return seen.group != TOP and self._observations(TOP).pairings
 
     # What goes with them
+
+    def _plan(self, table: Table, enemies: Enemies, third: str | None, why: str) -> Plan:
+        """What the whole team is heading for. Without places left nothing is open any more."""
+        mine, left = table.picks[MINE], table.places[MINE] > 0
+        held = Cover(table, self.library, enemies.seen).held
+        styles = table.situation.playstyles
+        return Plan(
+            tuple(need.plain for need in missing(mine, self.roles)) if mine and left else (),
+            third, why,
+            tuple(enemy for enemy in table.draft.protected(THEIRS)
+                  if left and not held[enemy].answers),
+            tuple(STYLE_NAMES[style] for style in Playstyle if style in styles))
 
     def _gaps(self, table: Table) -> tuple[Gap, ...]:
         mine = table.draft.lineup(MINE)
@@ -272,6 +289,14 @@ class Coach:
                 and place not in protected and place + 1 in protected)
 
 
+def _close(suggestions: tuple[Suggestion, ...]) -> bool:
+    """Whether the first is hardly better than the second."""
+    if not suggestions[1:]:
+        return False
+    first, second = suggestions[:2]
+    return first.total - second.total < THIN and first.general == second.general
+
+
 def _rests(enemies: Enemies) -> Note | None:
     found = enemies.rests_on()
     if found is None:
@@ -311,6 +336,11 @@ def _passed_over(judged: Suggestion, best: tuple[Suggestion, ...]) -> str:
     if any(reason.points > 0 and reason.basis in EVIDENCE for reason in judged.reasons):
         return "What speaks against it weighs at least as much as what speaks for it."
     return "Nothing on record speaks for it here."
+
+
+def _shown(ranked: list[Suggestion]) -> tuple[Suggestion, ...]:
+    """The first ones, each with who could stand in for it."""
+    return tuple(replace(s, alternatives=_others_like(s, ranked)) for s in ranked[:SUGGESTIONS])
 
 
 def _others_like(chosen: Suggestion, ranked: list[Suggestion]) -> tuple[str, ...]:

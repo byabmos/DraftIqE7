@@ -17,15 +17,15 @@ from draftiqe7.roster import Playstyle
 class Need:
     name: str
     roles: tuple[Role, ...]  # any one of them meets it
+    plain: str  # as it is said in a match
 
 
 NEEDS = (
-    Need("damage", (Role.DAMAGE, Role.BRUISER)),
-    Need("a front line", (Role.TANK, Role.BRUISER)),
-    Need("help for allies", (Role.SUPPORT,)),
+    Need("damage", (Role.DAMAGE, Role.BRUISER), "damage"),
+    Need("a front line", (Role.TANK, Role.BRUISER), "somebody sturdy in front"),
+    Need("help for allies", (Role.SUPPORT,), "a healer or protector"),
 )
-# What each playstyle asks for. "Standard" covers gaps and "Flexible" keeps options open,
-# which is counted in picks.py.
+# What each playstyle asks for. "Standard" and "Flexible" are in `fitting`.
 WANTED: dict[Playstyle, tuple[Role, ...]] = {
     Playstyle.TANK_TURN_TWO: (Role.TANK, Role.SUPPORT),
     Playstyle.AGGRESSIVE_TEMPO: (Role.OPENER, Role.DAMAGE),
@@ -63,10 +63,54 @@ class Roles:
         return frozenset(finding.role for finding in self.of(hero))
 
 
+def fitting(style: Playstyle, has: frozenset[Role], gaps: tuple[Need, ...]
+            ) -> str:
+    """Why a hero with these roles fits the style, or nothing. `gaps`: what its team lacks."""
+    if style is Playstyle.STANDARD:  # balanced: what is missing, and at first two things at once
+        met = [need.name for need in gaps if has & set(need.roles)]
+        enough = 2 if len(gaps) == len(NEEDS) else 1
+        return (f"Standard asks for a balanced team: it brings {listed(met)}."
+                if len(met) >= enough else "")
+    if style is Playstyle.FLEXIBLE:
+        return (f"Flexible asks for heroes with several roles; it has {len(has)}."
+                if len(has) >= VERSATILE else "")
+    wanted = [role for role in WANTED[style] if role in has]
+    return f"{STYLE_NAMES[style]} asks for this role: {listed(wanted)}." if wanted else ""
+
+
+def style_groups(styles: Iterable[Playstyle], pool: Iterable[str], roles: Roles
+                 ) -> tuple[tuple[Playstyle, str, frozenset[str]], ...]:
+    """The ready heroes a chosen style rests on. A balanced team rests on each of its parts."""
+    has = {hero: roles.set(hero) for hero in pool}
+
+    def of(wanted: Iterable[Role]) -> frozenset[str]:
+        return frozenset(hero for hero in has if has[hero] & set(wanted))
+
+    found = []
+    for style in sorted(styles, key=list(Playstyle).index):
+        if style is Playstyle.STANDARD:
+            wanted = [(f"who bring {need.name}", of(need.roles)) for need in NEEDS]
+        elif style is Playstyle.FLEXIBLE:
+            wanted = [("with several roles", frozenset(
+                hero for hero in has if len(has[hero]) >= VERSATILE))]
+        else:
+            wanted = [(f"who fit {STYLE_NAMES[style]}", of(WANTED[style]))]
+        found += [(style, who, heroes) for who, heroes in wanted if heroes]
+    return tuple(found)
+
+
 def missing(team: Iterable[str], roles: Roles) -> tuple[Need, ...]:
     """What nobody in the team is known to bring."""
     has = frozenset().union(*(roles.set(hero) for hero in team))
     return tuple(need for need in NEEDS if not has & set(need.roles))
+
+
+def said_plainly(need: Need, findings: Iterable[RoleFinding]) -> str:
+    """What a hero brings, as the player says it. Not everybody who helps allies is a healer."""
+    if need.roles != (Role.SUPPORT,):
+        return need.plain
+    why = next(finding.why for finding in findings if finding.role is Role.SUPPORT)
+    return "a healer" if "healing" in why or "revival" in why else "help for your allies"
 
 
 def weaknesses(eligible: Iterable[str], roles: Roles, library: Library, seen: Observations,

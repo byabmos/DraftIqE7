@@ -4,14 +4,16 @@ Whom to pick, whom to ban, what the opponent threatens, and a look back at the w
 the roster, the draft rules, the [library](knowledge.md), the [statistics](statistics.md) and the
 hero data, and says of every reason which of them it comes from.
 
-**Without evidence it suggests nobody and says so.** Until the owner has reviewed entries, that is
-what it does, except for counted pairings if the player chose the top players' statistics.
+**On the player's turn there are always five heroes**, or as many as are ready and free. First come
+those with evidence for this very draft. The rest are **general choices** and are named so
+(`Suggestion.general`): ranked by their overall results, what the team needs and the playstyle. Only
+where nothing at all is reviewed and no matches were counted is nobody suggested, with the reason.
 
 ## Who may be suggested
 
 One check comes first, in `coach/table.py`, before anything is counted: owned, ready, available
 (`roster.eligible_hero_ids`; Built only if switched on), and allowed by the rules engine
-(`Draft.legal`). While the opponent picks, the coach looks ahead. Those suggestions are eligible and
+(`Draft.check`). While the opponent picks, the coach looks ahead. Those suggestions are eligible and
 still free, are labelled "Ahead", and cannot be entered.
 
 ## What counts, and how much
@@ -20,10 +22,11 @@ still free, are labelled "Ahead", and cannot be entered.
 |---|---|---|
 | Reviewed knowledge | 6, 4 or 1 by the confidence of the entry. 1 if its ground is uncertain, it is to be checked again, or a partner is still missing. The same against a hero | Yes |
 | Observed statistics | 2, 4 or 6 by the size of a clear result, for or against. At most 8 each way | Yes, labelled as observed |
+| A hero's own results in all matches | 2 for or against, if they are clearly above or below the average | No |
 | Draft rule | 1 for a hero of a reviewed combination in the protected place | No |
-| Hero data | 1 for something the team lacks | No |
-| Playstyle | 1 for each chosen style the hero fits, at most 2 | No |
-| How often a hero is met | Pre-bans only, see below | No |
+| Hero data | 1 for something the team lacks, and what the pick costs the whole team, see below | No |
+| Playstyle | 3 for a chosen style the hero fits, 1 for a second one | No |
+| Habits of other players | For picks: seldom opened, often banned at the end. For pre-bans: how often met | No |
 
 - The places follow the sum. The screen shows what each kind added **and** took away, also when
   both cancel out.
@@ -63,13 +66,44 @@ better of the reviewed and the observed answer, half of it if another enemy clea
 A hero who answers one enemy and is clearly beaten by two others gets nothing for that answer. The
 first line of a suggestion says what the hero does for the team; the single matchups follow.
 
+The opponent's third pick cannot be banned. An answer to that hero counts 2 more as long as nobody
+gives one, and `Plan.fixed` names the hero until somebody does.
+
+**The best team that can still be made** (`coach/plan.py`). From the first pick on every hero is put
+into the best five that the ready, free heroes still allow: with the picks made, and with as many
+more as there are places, each of them worth what it was judged to be worth now. What that team
+still lacks counts against the hero, as far as another pick would leave it lacking less:
+
+| What the best five with this hero lack | Points |
+|---|---|
+| Nobody deals damage, stands in front, or helps allies (each) | −5, with Standard −7 |
+| Only one hero does, and a ban can take that one | −1, with Standard −2 |
+| Only one free hero still could, and may be gone by the next turn | −2 |
+
+The search itself weighs these against the worth of the heroes. So a need stays open only if
+filling it would cost more than that, or if nobody ready can. The protected third pick counts as
+safe. A hero who meets a need that others would leave open stands among those with evidence.
+A bond with a hero who is still to come is not foreseen, but for the second of two picks.
+
+**The third place** (`Plan.third`). It always falls into a turn, for one side with two picks. The coach
+looks for the best pair and puts the hero there whom the team would miss more: by what each adds
+to a team with the other one, and by how often others ban it at the end (ten points for 100%).
+The first suggestion is always the one to enter now, so in the second place the partner comes
+first. Being banned after a quarter of its picks counts 1, after 35% of them 2: for a hero in the
+turn with the third place, against it in any other.
+
+**The playstyle** (`fitting` in `coach/shape.py`) decides between heroes who are near each other. It adds
+nothing to a hero whose results in this draft and overall speak against it, and a clear answer (6)
+beats it. Who fits it but is clearly beaten by an enemy hero says so in the headline.
+
 **My own team.** Pairs with my picks count in both directions. A reviewed counter between the hero
 and one of my picks is a warning ("may also hit"). It counts against the hero if the entry's own
 words say that both sides are hit, or if the counted pair clearly did worse.
 
-**Before the opponent has anybody** a hero is held against the 20 most picked heroes: 2 or 4 points
-if it does clearly better against more of them than worse (from a tenth and from three tenths of
-those counted), or the same against it.
+**Who may still come.** A hero is held against those of the 20 most picked heroes whom the opponent can
+still pick: 2 or 4 points if it does clearly better against more of them than worse (from a tenth
+and from three tenths of those counted), or the same against it. That is the full count before
+their first pick; it shrinks with every pick they make.
 
 **Rarely opened.** Some heroes are taken late, as an answer, and look good in every figure for that
 reason. If less than 2% of a hero's picks were the very first pick of a match, it loses 6 points for
@@ -92,14 +126,18 @@ A **pre-ban** joins how often a hero is met with how badly my ready heroes stand
 | How often is it picked or pre-banned? (only counted figures) | 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
 | Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1. An approved counter who clearly loses to it is no answer |
 | Could I use it myself? | −4; −2 if the opponent picks first and may take it |
+| Does it break my playstyle? Of my ready heroes for it, how many does it beat clearly? | 2 from a quarter, 3 from half |
+
+The heroes a style rests on are those with its roles; at least three are needed. For Standard it is
+each part of a balanced team by itself (damage, front line, help), and the worst counts.
 
 How often it is met never supports a pre-ban by itself. A hero the opponent has pre-banned too is
 judged like any other.
 
 For the **final ban** every hero who may be banned is compared, because a ban has to be made:
-what it does to my team, its combinations, and who of mine answers it. Here a hero's overall result
-counts up to 2, since the whole team has to face it. The screen says so if the first leads by less
-than 2 points or if nothing speaks clearly for anybody.
+what it does to my team, its combinations, and who of mine answers it. A hero's overall result
+counts up to 2, since the whole team has to face it. One is always named, as long as there is
+anything to know them by. `Advice.close` says that the first leads by less than 2 points.
 
 The coach warns if at least two, and two thirds, of the team's answers and combinations need one
 hero who can still be banned.
@@ -112,6 +150,24 @@ figures have no number of battles and no pairings, so they support nothing and d
 they are shown, it says "number of battles unknown". The top players' figures are used only if
 the player chooses them in the panel under Basis, and every reason then names them. Figures that
 are out of date or of a past season are not used.
+
+## In a match
+
+`Suggestion.headline` is one reason in plain words, without figures, at most 60 letters: the one that
+counts most. "Strong against …" needs a reviewed or clearly observed answer, "You still need a
+healer" a hero whose texts name healing or revival; for a barrier it says help. The points and
+everything else stay in the details.
+
+`Plan` holds what the team still lacks, the hero for the third place with the reason, their protected
+pick as long as nobody answers it, and the chosen styles. `Advice.close` also holds for picks, but
+not where the first two are meant for one turn.
+
+## The review
+
+It says what the evidence shows and leaves out what nobody can know: no line for a hero about whom
+nothing is on record, none about the opponent's speed. What the ban took is said as that. A gap in
+the five picks counts as the player's own choice only if the first suggestion for the last pick
+would have filled it.
 
 ## Roles
 
@@ -142,42 +198,50 @@ of all 394 heroes no rule fits; their role is unknown.
 
 A team is asked for damage (damage dealer or bruiser), a front line (tank or bruiser) and help for
 allies (support). Tank / turn two wants tanks and supports, Aggressive openers and damage dealers,
-Control crowd control and debuffers, Counterattack bruisers; Standard covers gaps, and Flexible
-likes three roles or more. These are general drafting ideas, not verified knowledge.
+Control crowd control and debuffers, Counterattack bruisers. Standard means balanced: it likes who
+brings what is missing, and at the start who brings two of the three at once. Flexible likes three
+roles or more. These are general drafting ideas, not verified knowledge.
 
 ## Does it help to win?
 
-**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 1500` holds the first suggestion,
+**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 400` holds the first suggestion,
 made from statistics alone, against the most picked and a random eligible hero in the same
 simulated situations. Choosing and judging by the same figures would only show that the coach can
-read. So it chooses by one kind (matchups or teammates) and is judged by the other. Result with the
-top players' figures until 2026-12-22 (165,540 battles), average win rate against the other choice:
+read. So it chooses by one kind (matchups or teammates) and is judged by the other. Results with the
+top players' figures until 2026-12-22 (165,540 battles), 1,200 drafts for each version, average win
+rate against the other choice:
 
-| Chosen by, judged by | Against the most picked | Against a random one |
-|---|---|---|
-| Matchups, teammates | +0.8 ± 0.2 points | +3.7 ± 0.3 points |
-| Teammates, matchups | −1.0 ± 0.3 points | +3.6 ± 0.4 points |
-
-So a hero who fits my team is not thereby a better answer to the other one, and the most picked
-hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
-either on the other half of the evidence, and worse than the most picked in the second row. The two
-halves were counted in the same matches, and no simulated draft was played. A real test needs
-matches played after the suggestion was made: two collections of statistics some weeks apart, or
-the player's own recorded drafts. For that the first statistics of each month are kept whole.
-
-**Whole teams.** The same tool puts teams of five together in 500 simulated drafts, chosen and judged by
-the same figures. So this shows how a team is built, not that it wins:
-
-| Picks by | Of their five, answered | Beat most of mine | Lose to most of mine | Matchups clearly won / lost |
+| Chosen by, judged by | Version | Against the most picked | Against a random one | Picks with a suggestion |
 |---|---|---|---|---|
-| The coach, before it looked at the whole team | 3.72 | 0.05 | 0.65 | 6.6 / 2.0 |
-| The coach now | 3.85 | 0.04 | 0.35 | 6.0 / 2.0 |
-| Most picked | 3.35 | 0.19 | 0.26 | 5.0 / 3.7 |
-| Random | 1.20 | 0.05 | 0.01 | 1.3 / 2.0 |
+| Matchups, teammates | 0.9 | +0.7 ± 0.3 points | +3.6 ± 0.4 | 87% |
+| | 0.10 | +3.4 ± 0.3 points | +6.2 ± 0.4 | 100% |
+| Teammates, matchups | 0.9 | −0.9 ± 0.4 points | +3.8 ± 0.4 | 75% |
+| | 0.10 | +2.0 ± 0.2 points | +6.3 ± 0.3 | 100% |
 
-More enemies are answered, but fewer matchups are won in all, because a third answer is no longer
-sought. The parts one half, three quarters and one quarter were kept after a stricter set (a third,
-a half, nothing) had won fewer matchups without answering more.
+**Whole teams** of five, 399 drafts for each version, following every first suggestion:
+
+| Chosen by, judged by | Version | Pairs won in the other half | Enemies answered | Needs open | After one ban |
+|---|---|---|---|---|---|
+| Matchups, teammates | 0.9 | 53.4 ± 0.4% | 4.08 | 0.06 | 0.13 |
+| | 0.10 | 57.1 ± 0.4% | 3.91 | 0.00 | 0.11 |
+| Teammates, matchups | 0.9 | 51.0 ± 0.3% | 2.69 | 0.07 | 0.21 |
+| | 0.10 | 52.7 ± 0.3% | 2.98 | 0.00 | 0.09 |
+| Both by both (circular) | 0.9 | 53.9 ± 0.3% | 3.87 | 0.08 | 0.18 |
+| | 0.10 | 56.0 ± 0.3% | 3.83 | 0.01 | 0.11 |
+
+**What that shows.** It is no worse than 0.9 by these measures, never silent, and leaves hardly a need open.
+**What it does not show.** Most of the gain comes from counting a hero's own results, and those
+are in both halves of the evidence. Without them the pairs won were 54.6% and 50.3% in a smaller
+run, about as in 0.9. Beyond what the heroes' own results explain, neither version chose better than the most picked
+hero on the other half (+0.07 ± 0.08 and −0.26 ± 0.09 points). Both halves were counted in the same
+matches, the opponents pick by habit and do not react, and no simulated draft was played. Whether
+the three needs, the third place and the playstyles win matches is not shown at all. A real test
+needs matches played after the suggestion was made: two collections of statistics some weeks
+apart, or the player's own recorded drafts. For that the first statistics of each month are kept whole.
+
+**The playstyle is felt.** In 40 simulated drafts for each style 1.5 to 2 of the five picks became
+other heroes, and 0.5 to 1.3 more of them had the roles of the style. That cost less than one point
+of win rate by the same figures.
 
 ## What it does not know
 
@@ -222,12 +286,12 @@ judged, obstacle = coach.about(situation, hero_id)   # why a hero does or does n
 coach.use_book(book); coach.use_statistics(stats)    # after a review or an update
 ```
 
-`Advice` holds `suggestions`, or `nothing` with the reason, and `likely`, `threats`, `gaps`, `roster`,
-`review` and `notes`. The same situation always gives the same advice.
+`Advice` holds `suggestions`, or `nothing` with the reason, `plan` and `close`, and `likely`, `threats`,
+`gaps`, `roster`, `review` and `notes`. The same situation always gives the same advice.
 
-**Speed**, measured with 394 real heroes, all marked ready, 91 entries and the counted season, on the
-development machine: 1 to 62 ms for each step of a draft, about 15 ms with drawing the text for 200
-ready heroes. Advice is worked out after the entered hero is on the screen.
+**Speed**, measured on two cores of the development machine with the counted season, every step of
+eight drafts: with 77 ready heroes 23 ms in the middle and 59 ms at most, with all 394 ready 71 and
+123 ms. Advice is worked out after the entered hero is on the screen.
 
 ## Does it tell winners from losers? (2026-12-24)
 Tried on 96 real Master, Gold, Silver and Challenger matches of the owner, which none of the statistics hold.
@@ -236,11 +300,13 @@ Each team was scored, pick by pick, as if it were the player's; then the scores 
 
 | Judged by | Value | Our team rated higher | Rated lower |
 |---|---|---|---|
-| This version, statistics only | 0.63 ± 0.06 | won 35 of 56 | won 16 of 37 |
-| This version, proposals counted too | 0.63 ± 0.06 | won 35 of 57 | won 17 of 37 |
+| 0.9, statistics only | 0.63 ± 0.06 | won 35 of 56 | won 16 of 37 |
+| 0.9, proposals counted too | 0.63 ± 0.06 | won 35 of 57 | won 17 of 37 |
 | The version before (hero by hero) | 0.61 ± 0.06 | won 33 of 54 | won 17 of 38 |
 | How popular the heroes are | 0.45 ± 0.06 | won 37 of 69 | won 16 of 27 |
 | Each hero's own win rate, added up | 0.62 ± 0.06 | won 40 of 63 | won 13 of 33 |
+
+This trial was made with version 0.9 and has not been repeated with 0.10.
 
 What it means: the advice follows something real, and popularity does not. What it does not mean: that every
 suggestion wins, or that this version beats simply adding up win rates; 96 matches cannot show that. The

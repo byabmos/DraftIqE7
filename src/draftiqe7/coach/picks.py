@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import replace
+from itertools import zip_longest
 
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
@@ -11,6 +12,7 @@ from draftiqe7.coach.evidence import (
     Library,
     Observations,
     beyond_chance,
+    fitted,
     hits_own_side,
     listed,
     once,
@@ -20,18 +22,36 @@ from draftiqe7.coach.evidence import (
     weight,
 )
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
-from draftiqe7.coach.shape import STYLE_NAMES, VERSATILE, WANTED, Roles, missing
+from draftiqe7.coach.plan import OPEN
+from draftiqe7.coach.shape import Roles, fitting, missing, said_plainly
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.entries import Confidence, Kind
 from draftiqe7.roster import Playstyle
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
-MOST_STYLE = 2  # points playstyles can add
+# What the first and the second chosen style add that a hero fits. More than one step of an
+# observed result, so that a style is felt, and less than a clear answer to an enemy.
+STYLE = (3, 1)
 # How rarely a hero is the very first pick, as a share of its own picks, and what that costs
 # for the first pick of the draft. A hero taken without regard to order would be at 10%.
 SELDOM_OPENED = ((0.02, -6), (0.05, -3))
+# How often a hero is banned at the end after being picked, and what it is then worth to have
+# it in the protected place. In any other place it costs the same. One in five is banned.
+OFTEN_BANNED = ((0.35, 2), (0.25, 1))
+NOTHING = Reason(Basis.FACT, "Nothing on record speaks for it in this draft. It is ready and free.",
+                 brief="Ready and free")
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
+
+
+def third_in_turn(table: Table) -> int | None:
+    """Where in the turn the protected pick comes, if this turn has several picks: 0 or 1."""
+    turn = table.draft.turn()
+    if turn is None or turn.side is not MINE or turn.left < 2:
+        return None
+    place = len(table.picks[MINE]) + 1
+    protected = table.draft.rules["protected_picks"].value or []
+    return next((n for n in range(turn.left) if place + n in protected), None)
 
 
 class PickJudge:
@@ -39,9 +59,13 @@ class PickJudge:
         self.table, self.library, self.seen, self.roles = table, library, seen, roles
         self.name = seen.name
         self.mine, self.theirs = table.picks[MINE], table.picks[THEIRS]
-        self.gaps = missing(self.mine, roles) if len(self.mine) >= 2 else ()
+        self.lacking = missing(self.mine, roles)
+        self.gaps = self.lacking if len(self.mine) >= 2 else ()
+        self.fixed = [enemy for enemy in table.draft.protected(THEIRS)
+                      if table.places[MINE]]  # no ban takes them any more
         self.place = len(self.mine) + 1
         self.protected = self.place in (table.draft.rules["protected_picks"].value or [])
+        self.safe_now = self.protected or third_in_turn(table) is not None
         self.styles = table.situation.playstyles
         self.cover = Cover(table, library, seen)
 
@@ -52,17 +76,22 @@ class PickJudge:
                      for r in reasons)
         better, worse = self._observed(hero)
         reasons = once(reasons + better, self.seen)
-        risks = once(risks + worse, self.seen) + self._exposed(hero)
-        if habit := self._seldom_opened(hero):
-            risks.append(habit)
+        risks = once(risks + worse, self.seen)
+        if (record := self.seen.record(hero)) and record.points:
+            (reasons if record.points > 0 else risks).append(record)
+        loses = sum(r.points for r in (*reasons, *risks) if r.basis in EVIDENCE) < 0
+        risks += self._exposed(hero)
+        for habit in (self._seldom_opened(hero), self._often_banned(hero)):
+            if habit:
+                (reasons if habit.points > 0 else risks).append(habit)
         if not self.mine and not self.theirs:
             reasons += self._partners_ready(hero)
-        if not self.theirs and (field := self._open_field(hero)):
+        if self.table.places[THEIRS] and (field := self._open_field(hero)):
             (reasons if field.points >= 0 else risks).append(field)
         reasons += self._order(joined)
-        reasons += self._shape(hero)
+        reasons += self._shape(hero, loses)
         reasons += self._speed(hero)
-        reasons = self._for_the_team(hero, reasons)
+        reasons = self._for_the_team(hero, reasons) or [NOTHING]
         risks = sorted(risks, key=lambda r: r.points)
         reasons.sort(key=lambda r: (not r.leads, -r.points, list(Basis).index(r.basis)))
         return Suggestion(
@@ -84,18 +113,20 @@ class PickJudge:
         """The first line says what the hero does for the team, before the single matchups."""
         held = [self.cover.held[enemy] for enemy in self.theirs
                 if self._shares[enemy] and self.cover.answer(hero, enemy) > 1]
-        new = sorted((h for h in held if not h.answers), key=lambda h: -len(h.beats))
+        new = sorted((h for h in held if not h.answers),
+                     key=lambda h: (h.enemy not in self.fixed, -len(h.beats)))
         spare = [h for h in held if len(h.answers) == 1]
         if new:
             first, others = new[0], [self.name(h.enemy) for h in new[1:]]
             who = self.name(first.enemy)
             text = f"Nobody of yours answers {who} yet" + (
                 f", who beats {listed(map(self.name, first.beats))}" if first.beats else "")
+            text += (", and cannot be banned" if first.enemy in self.fixed else "")
             text += f". {self.name(hero)} does" + (
                 f", and {listed(others)} too." if others else ".")
             return [*reasons, self._leading(
                 first.enemy, text, f"First answer to {listed([who, *others])}", reasons,
-                OPEN_THREAT if first.open_threat else 0)]
+                OPEN_THREAT if first.open_threat or first.enemy in self.fixed else 0)]
         whole = [r for r in reasons if r.basis is Basis.REVIEWED and r.points > 1
                  and r.heroes and set(r.heroes) <= set(self.mine)]
         filled = [r for r in reasons if r.basis is Basis.FACT and r.points > 0]
@@ -124,7 +155,7 @@ class PickJudge:
 
         Only for the few that are shown: it looks through everything counted about a hero.
         """
-        if record := self.seen.record(judged.hero):
+        if (record := self.seen.record(judged.hero)) and not record.points:
             judged = replace(judged, reasons=(*judged.reasons, record))
         if judged.risks:
             return judged
@@ -142,6 +173,24 @@ class PickJudge:
         return replace(judged, risks=tuple(limits) or (Reason(
             Basis.FACT, "No weakness is on record. That does not mean there is none.",
             brief="None is on record"),))
+
+    def headline(self, judged: Suggestion, in_time: bool) -> str:
+        """The one reason to show in a match, in plain words and without figures.
+
+        `in_time`: it meets a need that other picks would leave open.
+        """
+        hero, name = judged.hero, self.name
+        enemies = sorted((enemy for enemy in self.theirs if self.cover.answer(hero, enemy) > 1),
+                         key=lambda enemy: enemy not in self.fixed)
+        found = [(r.points + OPEN * (in_time and r.basis is Basis.FACT), r.plain)
+                 for r in judged.reasons if r.plain and r.points > 0]
+        found.append((sum(r.points for r in judged.reasons if set(r.heroes) & set(enemies)),
+                      fitted(*(f"Strong against {listed(map(name, enemies[:most]))}"
+                               for most in (3, 2, 1))) if enemies else "Ready and still free"))
+        best = max(found, key=lambda entry: entry[0])[1]
+        if not (beaten := self.cover.beaten_by(hero)):
+            return best
+        return fitted(f"{best}, but weak to {name(beaten[0])}", f"{best}, but risky", best)
 
     # Reviewed knowledge
 
@@ -184,13 +233,15 @@ class PickJudge:
                 reasons.append(reviewed(
                     item, f"{what} with {listed(map(name, others))}.{later}",
                     full if new else 0, others,
-                    "" if absent else f"With {listed(map(name, others))}"))
+                    "" if absent else f"With {listed(map(name, others))}",
+                    plain=f"Works well with {name(here[0])}"))
         if opens:
             item, _ = opens[0]
             partners = list(dict.fromkeys(other for _, others in opens for other in others))
             reasons.append(reviewed(
                 item, f"Can still be combined with {listed(map(name, partners[:3]))}, whom you "
-                "have ready.", 0 if self.mine or self.theirs else 1, partners[:3]))
+                "have ready.", 0 if self.mine or self.theirs else 1, partners[:3],
+                plain=f"Works well with your {name(partners[0])}"))
         return reasons, self._own_side(hero) + self._countered(hero)
 
     def _own_side(self, hero: str) -> list[Reason]:
@@ -275,6 +326,23 @@ class PickJudge:
             cost if not early else int(cost / 3), sample=stats.pick.sample, day=stats.pick.date,
             source=self.seen.players, brief="Usually taken late")
 
+    def _often_banned(self, hero: str) -> Reason | None:
+        """A hero the opponent bans at the end does not fight, unless it is the third pick.
+        This is a habit of other players and no strength."""
+        stats = self.seen.hero(hero)
+        if stats is None or stats.ban is None or not stats.ban.sample:
+            return None
+        points = next((points for least, points in OFTEN_BANNED if stats.ban.value >= least), 0)
+        if not points:
+            return None
+        text = (f"Banned at the end after {stats.ban.value:.0%} of {stats.ban.sample:,} picks "
+                f"among {self.seen.players.lower()}")
+        return Reason(
+            Basis.MET, f"{text}. As your third pick it cannot be." if self.safe_now else
+            f"{text}. Only your third pick is safe from that.",
+            points if self.safe_now else -points, sample=stats.ban.sample, day=stats.ban.date,
+            source=self.seen.players, brief="Often banned at the end")
+
     # Counted matches
 
     def _observed(self, hero: str) -> tuple[list[Reason], list[Reason]]:
@@ -284,7 +352,9 @@ class PickJudge:
                  for enemy in self.theirs]
         found += [(seen.pair(hero, ally), f"With {self.name(ally)} the team")
                   for ally in self.mine]
-        found = [seen.reason(pair, text) for pair, text in found if pair]
+        found = [replace(seen.reason(pair, text), plain="" if pair.other in self.theirs else
+                         f"Works well with {self.name(pair.other)}")
+                 for pair, text in found if pair]
         known = {other for reason in found if reason.effect for other in reason.heroes}
         for enemy in self.theirs:  # lost, though no worse than its own results let expect
             if enemy not in known and (lost := seen.loses(hero, enemy)):
@@ -314,26 +384,30 @@ class PickJudge:
         more = f" {len(pairs) - 1} more of your ready heroes did well with it." if pairs[1:] else ""
         reason = self.seen.reason(
             best, f"With {self.name(best.other)}, whom you have ready, the team")
-        return [replace(reason, text=reason.text + more, points=min(2, reason.points))]
+        return [replace(reason, text=reason.text + more, points=min(2, reason.points),
+                        plain=f"Works well with your {self.name(best.other)}")]
 
     def _open_field(self, hero: str) -> Reason | None:
-        """Before the opponent has anybody: how it does against those one is likely to meet."""
+        """How it does against those one is likely to meet. It counts by the picks the opponent
+        still has: in full before the first one, nothing after the last."""
         seen = self.seen
-        pairs = [pair for enemy in seen.popular(FIELD) if self.table.free(THEIRS, enemy)
-                 and enemy != hero and (pair := seen.matchup(hero, enemy, clear=False))]
+        met = [(pair, effect) for pair, effect in seen.field(hero)
+               if self.table.free(THEIRS, pair.other)]
+        pairs, effects = [pair for pair, _ in met], [effect for _, effect in met]
         if len(pairs) < FIELD // 2:
             return None
-        effects = [seen.effect(pair) if seen.clear(pair) else 0.0 for pair in pairs]
         better, worse = sum(e >= 1 for e in effects), sum(e <= -1 for e in effects)
         share = (better - worse) / len(pairs)
         size = 4 if abs(share) >= 0.3 else 2 if abs(share) >= 0.1 else 0
+        size = size * self.table.places[THEIRS] // self.table.draft.rules.team_size
         return Reason(
             Basis.OBSERVED, f"The opponent can still pick anybody. Of the {len(pairs)} most met "
             f"heroes it was counted against, it did clearly better against {better} and clearly "
             f"worse against {worse}.", size if share > 0 else -size,
             sample=min(pair.win.sample for pair in pairs), day=pairs[0].win.date,
             source=seen.players, effect=sum(effects) / len(pairs),
-            brief=f"Better against {better} of the {len(pairs)} most met")
+            brief=f"Better against {better} of the {len(pairs)} most met",
+            plain="Good against many heroes you may meet")
 
     # Everything else: it only decides between heroes with evidence
 
@@ -350,31 +424,26 @@ class PickJudge:
                 Basis.RULE, "The opponent has all five picks, so nobody can be picked against it."))
         return found
 
-    def _shape(self, hero: str) -> list[Reason]:
-        findings = {finding.role: finding.why for finding in self.roles.of(hero)}
+    def _shape(self, hero: str, loses: bool) -> list[Reason]:
+        """What it is in a team. A style decides between heroes who are near each other, so it
+        adds nothing to one whose results speak against it."""
+        known = self.roles.of(hero)
+        findings = {finding.role: finding.why for finding in known}
         found = []
         filled = [(need, role) for need in self.gaps for role in need.roles if role in findings]
         if filled:
             need, role = filled[0]
             found.append(Reason(
                 Basis.FACT, f"Brings {need.name}, which your team lacks: {role}.", 1,
-                why=findings[role]))
+                why=findings[role], plain=f"You still need {said_plainly(need, known)}"))
         elif findings:
             found.append(Reason(Basis.FACT, f"Role: {listed(findings)}.",
                                 why=" ".join(findings.values())))
-        fits = []
-        for style in Playstyle:
-            if style not in self.styles:
-                continue
-            wanted = [role for role in WANTED.get(style, ()) if role in findings]
-            if wanted:
-                fits.append(f"{STYLE_NAMES[style]} asks for this role: {listed(wanted)}.")
-            elif style is Playstyle.STANDARD and filled:
-                fits.append("Standard asks to cover your team's gaps.")
-            elif style is Playstyle.FLEXIBLE and len(findings) >= VERSATILE:
-                fits.append(f"Flexible asks for heroes with several roles; it has {len(findings)}.")
-        return found + [Reason(Basis.STYLE, text, int(place < MOST_STYLE))
-                        for place, text in enumerate(fits)]
+        fits = [text for style in Playstyle if style in self.styles
+                and (text := fitting(style, frozenset(findings), self.lacking))]
+        return found + [Reason(Basis.STYLE, text, 0 if loses else points,
+                               plain=found[0].plain if filled else "Fits your playstyle")
+                        for text, points in zip_longest(fits, STYLE[:len(fits)], fillvalue=0)]
 
     def _speed(self, hero: str) -> list[Reason]:
         entry = self.table.situation.roster.get(hero)
@@ -394,6 +463,8 @@ class PickJudge:
             found.append(f"How it does against {listed(map(self.name, silent))}.")
         if not self.roles.of(hero):
             found.append("Its role in a team.")
+        if self.seen.pairings and not self.seen.record(hero):
+            found.append(f"Its overall results: too few matches among {self.seen.players.lower()}.")
         entry = self.table.situation.roster.get(hero)
         if entry is None or entry.speed is None:
             found.append("Your Speed on it: you have not entered it.")
