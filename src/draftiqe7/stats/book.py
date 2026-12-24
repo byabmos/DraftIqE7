@@ -16,6 +16,7 @@ from draftiqe7.stats.store import StatsStore
 MIN_GAMES = 100  # below this a hero's win or ban rate is not worth showing
 MIN_TOGETHER = 30  # the source itself publishes no pairing below this
 RARE = 0.01  # without a number of matches, a hero picked less often is called rarely picked
+NOTABLE = 1.96  # standard errors beyond which chance alone hardly explains a change
 CURRENT_DAYS, OLD_DAYS = 3, 14  # both sources publish daily
 GAP_DAYS = 8  # older history is kept weekly, so only a longer silence is a gap
 _Z = 1.96  # for 95%
@@ -128,6 +129,15 @@ class HeroStats:
     artifacts: tuple[Common, ...] = ()
 
     @property
+    def evidence(self) -> bool:
+        """Whether the win rate rests on a known and sufficient number of matches.
+
+        Advice (M10) may build on it only then. A league's rates come without any number.
+        """
+        return self.win is not None and self.win.sample is not None \
+            and self.win.sample >= MIN_GAMES
+
+    @property
     def rare(self) -> bool:
         """The win rate may rest on a handful of matches, and nobody can tell."""
         return self.pick.sample is None and self.pick.value < RARE
@@ -172,6 +182,21 @@ class Change:
     @property
     def points(self) -> float:
         return self.now.value - self.before.value
+
+    @property
+    def clear(self) -> bool | None:
+        """Whether it is larger than chance alone explains. None: nobody can tell.
+
+        The later figure contains the earlier matches, so those since then are compared
+        with those before.
+        """
+        a, b = self.before, self.now
+        if a.sample is None or b.sample is None or b.sample <= a.sample:
+            return None
+        hits, more = a.value * a.sample, b.sample - a.sample
+        since = (b.value * b.sample - hits) / more
+        both = b.value * (1 - b.value) * (1 / a.sample + 1 / more)
+        return abs(since - a.value) > NOTABLE * both ** 0.5
 
 
 class Age(StrEnum):
@@ -272,20 +297,37 @@ class _Page:
                             self._count(teams, worn.known)) for codes, teams in worn.choices)
 
     def ranking(self, measure: Measure) -> tuple[Share, ...] | None:
-        """None if the source does not publish this figure at all."""
+        """None if the source does not publish this figure, or no number of matches for it.
+
+        Without that number, a hero who won 8 of 9 matches would lead a list of win rates.
+        """
+        if measure in (Measure.WIN, Measure.BAN) and not self.snapshot.counted:
+            return None
         if measure not in self._rankings:
             known, found = False, []
             for hero in self.snapshot.heroes:
                 stats = self.hero(hero)
                 figure = getattr(stats, measure)
                 known |= figure is not None or stats.pick.sample is not None
-                # A win rate of a hero hardly anybody picks says nothing, so it leads no list.
-                if figure and figure.value and not (
-                        stats.rare and measure in (Measure.WIN, Measure.BAN)):
+                if figure and figure.value:
                     found.append(Share(hero, figure))
             found.sort(key=lambda share: (-share.figure.value, share.hero))
             self._rankings[measure] = tuple(found) if known else None
         return self._rankings[measure]
+
+    def average(self) -> Figure | None:
+        """The win rate of all heroes together, each counting as often as it played."""
+        s = self.snapshot
+        if s.counted:
+            played = sum(r.played for r in s.heroes.values())
+            won = sum(r.won for r in s.heroes.values())
+        else:
+            played = sum(r.pick * (1 - r.ban) for r in s.heroes.values())
+            won = sum(r.pick * (1 - r.ban) * r.win for r in s.heroes.values())
+        if not played:
+            return None
+        # Teams of a match win and lose together, so an interval would claim too much.
+        return Figure(min(1.0, won / played), played if s.counted else None, None, self.origin)
 
     def pair(self, hero: str, other: str, table) -> PairStats | None:
         found: Meeting | None = table.get(hero, {}).get(other)
@@ -309,7 +351,8 @@ class StatsBook:
         self.reload()
 
     def reload(self) -> None:
-        """Use what an update has just stored."""
+        """Use what an update has just stored. Files refused before are no longer news."""
+        self._store.problems.clear()
         self._days = self._store.days()
         self._pages: dict[tuple[str, str], _Page | None] = {}
         self._history: dict[tuple[str, str], list[_Page]] = {}
@@ -365,6 +408,13 @@ class StatsBook:
             and (page := self._stored(group, code)))
         return Freshness(age, max(days, 0), newer)
 
+    def average(self, scope: Scope) -> Figure | None:
+        """What a hero of average success wins in this group. Not 50% in every league:
+        the players of a high league mostly win, those of a low one mostly lose.
+        """
+        page = self._page(scope)
+        return page.average() if page else None
+
     def hero(self, hero_id: str, scope: Scope) -> HeroStats | None:
         page = self._page(scope)
         return page.hero(hero_id) if page else None
@@ -389,7 +439,7 @@ class StatsBook:
         return page.pairs(hero, page.snapshot.enemies) if page else ()
 
     def ranking(self, measure: Measure, scope: Scope) -> tuple[Share, ...] | None:
-        """Heroes by one figure, highest first. None: this source does not publish it."""
+        """Heroes by one figure, highest first. None: not collected, or nothing to judge it by."""
         page = self._page(scope)
         return page.ranking(Measure(measure)) if page else None
 

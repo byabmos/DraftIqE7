@@ -53,7 +53,7 @@ class Row:
 
     key: str
     label: str
-    value: float  # from 0 to 1
+    value: float | None  # from 0 to 1; None draws no bar, since there is no figure
     exact: str  # the value in words, always written out
     note: str  # its sample, or that none is known
     detail: str  # everything, for the line below the chart and for screen readers
@@ -181,7 +181,8 @@ class Ranking(_Chart):
     """Heroes, sets or artifacts as short bars, each with its value and sample written out.
 
     With `middle`, a value is a dot on a line around it, which suits win rates; the thin
-    line through the dot is the 95% interval.
+    line through the dot is the 95% interval. `centre` moves the middle to the average of
+    those the figures are about, which is not always a half.
     """
 
     chosen = Signal(str)  # key of the row clicked, or entered with Enter
@@ -196,11 +197,16 @@ class Ranking(_Chart):
         if clickable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def centre(self, middle: float) -> None:
+        """Before set_rows."""
+        self._middle = middle
+
     def set_rows(self, rows: Sequence[Row]) -> None:
         self.rows = tuple(rows)
-        values = [end for row in rows for end in (row.value, *(row.interval or ()))]
+        known = [row for row in rows if row.value is not None]
+        values = [end for row in known for end in (row.value, *(row.interval or ()))]
         if self._middle is None:
-            self._low, self._high = 0.0, max((row.value for row in rows), default=1) or 1
+            self._low, self._high = 0.0, max((row.value for row in known), default=1) or 1
         else:  # as wide on both sides, so that the middle stays in the middle
             reach = max([abs(value - self._middle) for value in values], default=0.1)
             reach = max(0.05, min(0.5, reach * 1.08))
@@ -311,7 +317,8 @@ class Ranking(_Chart):
                   colour("muted"), 1, Qt.AlignmentFlag.AlignRight)
         long = right - x - (note + 10 if note else 0)
         track = QRectF(x, lower + tiny.height() / 2 - 2.5, long, 5)
-        self._paint_value(painter, track, row, index == self.shown)
+        if row.value is not None:
+            self._paint_value(painter, track, row, index == self.shown)
 
     def _paint_value(self, painter: QPainter, track: QRectF, row: Row, now: bool) -> None:
         def x(value: float) -> float:
@@ -503,6 +510,7 @@ class KeyFigures(QWidget):
         super().__init__()
         self.title = title
         self.items: tuple[tuple[str, str, str], ...] = ()
+        self.one_row = False
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_items(self, items: Sequence[tuple[str, str, str]]) -> None:
@@ -514,6 +522,13 @@ class KeyFigures(QWidget):
         self._fit()
         self.update()
 
+    def keep_to_one_row(self, one_row: bool) -> None:
+        """In a low window the last figures are left out; the tooltip still has them."""
+        if one_row != self.one_row:
+            self.one_row = one_row
+            self._fit()
+            self.update()
+
     def _fonts(self):
         return sized(self.font(), -1), title_font(self.font().pointSizeF() + 5)
 
@@ -523,8 +538,8 @@ class KeyFigures(QWidget):
         least = max(120.0, small.horizontalAdvance("Banned after a pick") + 24)
         many = max(1, len(self.items))
         columns = max(1, min(many, int((self.width() + 8) // (least + 8))))
-        rows = ceil(many / columns)
-        columns = ceil(many / rows)  # no row with a single leftover
+        rows = 1 if self.one_row else ceil(many / columns)
+        columns = min(columns, ceil(many / rows))  # no row with a single leftover
         return columns, rows, big.height() + 2 * small.height() + 18
 
     def _fit(self) -> None:
@@ -549,9 +564,9 @@ class KeyFigures(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         small, big = self._fonts()
-        columns, _, high = self._cell()
+        columns, rows, high = self._cell()
         wide = (self.width() - 8 * (columns - 1)) / columns
-        for index, (name, value, note) in enumerate(self.items):
+        for index, (name, value, note) in enumerate(self.items[:columns * rows]):
             box = QRectF(index % columns * (wide + 8), index // columns * (high + 8), wide, high)
             shape = rounded(box.adjusted(0.5, 0.5, -0.5, -0.5), 8)
             painter.fillPath(shape, colour("raised"))
@@ -560,7 +575,7 @@ class KeyFigures(QWidget):
             painter.drawPath(shape)
             words = box.adjusted(12, 8, -10, -6)
             words.setTop(write(painter, words, name, small, colour("muted")))
-            unknown = value in ("Unknown", "Not published", "Too few")
+            unknown = value in ("Unknown", "Not published", "Not collected", "Too few")
             fits = QFontMetricsF(big).horizontalAdvance(value) <= words.width()
             words.setTop(write(painter, words, value, big if fits else sized(self.font(), 1, True),
                                colour("muted" if unknown else "text")))

@@ -12,7 +12,8 @@ from draftiqe7.models.hero import CatalogError
 from draftiqe7.stats import LEAGUES, TOP, Scope, StatsBook, StatsStore
 from stats_samples import TODAY, days_before
 
-HEROES = frozenset({"e7:c1901", "e7:c1902", "e7:c1005"})
+FILLERS = [f"c{n}" for n in range(1902, 1913)]  # they fill the ten picks of a match
+HEROES = frozenset({"e7:c1901", "e7:c1005", *(f"e7:{code}" for code in FILLERS)})
 STATE = {"code": "s2", "updated": "2026-05-20"}
 
 
@@ -29,6 +30,7 @@ def body(content):
 @pytest.fixture
 def web():
     def count(pick, played, win):
+        """Eleven fillers share what is missing to 10 picks, 8 teams and 4 wins a match."""
         return {"pick": pick, "played": played, "win": win, "ban": pick - played, "preban": 20,
                 "first": 10}
 
@@ -37,10 +39,11 @@ def web():
             "season": "Sample Season", "players": 1100, "since": "2026-05-01",
             "until": "2026-05-19", "battles": 1000, "heroes": {
                 "c1901": count(300, 250, 150), "c0001": count(100, 90, 40),
-                "c0002": count(50, 50, 25), "m0001": count(5, 5, 0)}},
+                "c0002": count(50, 50, 25), "m0001": count(5, 5, 0),
+                **{code: count(868, 691, 344) for code in FILLERS}}},
         rta.E7META_TABLE: STATE | {"battles": 1000, "minGames": 30, "heroes": {
-            "c1901": {"with": [["c0001", 40, 62.9, 20.4, 1], ["c0002", 90, 55, 3, 0],
-                               ["m0001", 30, 1, 1, 0]], "versus": [["c1902", 60, 45, -3, 0]]}}},
+            "c1901": {"with": [["c0001", 40, 62.9, 6.5, 1], ["c0002", 90, 55, -1.4, 0],
+                               ["m0001", 30, 1, 1, 0]], "versus": [["c1902", 60, 45, -15.2, 0]]}}},
         rta.E7META_BUILDS: STATE | {
             "setNames": {"set_a": "Sample Set"}, "artifactNames": {"ring": "Sample Ring"},
             "heroes": {"c1901": {
@@ -53,7 +56,9 @@ def web():
              "is_now_season": 0}]),
         **{rta.league_url("s2", league): body([
             entry("c1901", seasonTierCode=league), entry("c1902", seasonTierCode=league),
-            entry("c1005", seasonTierCode=league, pick_rate=0.0)]) for league in LEAGUES},
+            entry("c1005", seasonTierCode=league, pick_rate=0.0),
+            *(entry(code, seasonTierCode=league, pick_rate=30) for code in FILLERS[1:])])
+            for league in LEAGUES},
     }
 
 
@@ -88,10 +93,11 @@ def refused(url, code=403):
 
 def test_counts_of_top_players(fetch):
     s = rta.e7meta_stats(fetch, HEROES)
-    assert s.battles == 1000 and "1,100 top players" in s.players
-    assert set(s.heroes) == {"e7:c1901", "e7:c1005"}  # a monster is not a hero
+    assert s.battles == 1000 and s.players.startswith(
+        "1,100 players: leaderboard leaders and their frequent opponents")
+    assert set(s.heroes) == HEROES  # a monster is not a hero
     assert s.heroes["e7:c1005"].picked == 150  # one hero under two codes
-    assert s.partners["e7:c1901"]["e7:c1005"] == (90, 0.55, 0.03)
+    assert s.partners["e7:c1901"]["e7:c1005"] == (90, 0.55, -0.014)
     assert s.enemies["e7:c1901"]["e7:c1902"].win == 0.45
     assert s.sets["e7:c1901"].choices == ((("set_a",), 90),)
     assert s.names["ring"] == "Sample Ring"
@@ -106,6 +112,36 @@ def test_files_of_different_days_are_not_mixed(fetch, web):
 def test_many_unknown_heroes_mean_a_changed_format(fetch):
     with pytest.raises(CatalogError, match="unknown"):
         rta.e7meta_stats(fetch, frozenset({"e7:c1005"}))
+
+
+def scaled(entries, factor, *keys):
+    for hero in entries:
+        for key in keys:
+            hero[key] *= factor
+
+
+@pytest.mark.parametrize("change", [
+    lambda web: web[rta.E7META_URL].update(battles=2000),  # picks per team, not per match
+    lambda web: scaled(web[rta.E7META_URL]["heroes"].values(), 2, "pick", "played", "win", "ban"),
+    lambda web: web[rta.E7META_TABLE]["heroes"]["c1901"]["with"][1].__setitem__(2, 0.55),
+    lambda web: web[rta.E7META_TABLE]["heroes"]["c1901"]["versus"][0].__setitem__(3, -0.152),
+])
+def test_e7meta_counting_differently_is_noticed(fetch, web, store, change):
+    change(web)
+    web[rta.E7META_TABLE]["battles"] = web[rta.E7META_URL]["battles"]
+    outcome = updater(store, groups=[TOP]).check(fetch, TODAY)
+    assert "count differently" in outcome.problems[TOP]
+
+
+@pytest.mark.parametrize("factor, keys", [
+    (0.01, ["pick_rate"]), (0.01, ["win_rate"]), (0.01, ["ban_rate"]), (0.2, ["pick_rate"]),
+    (0.01, ["pick_rate", "win_rate", "ban_rate"]),
+])
+def test_smilegate_counting_differently_is_noticed(fetch, web, store, factor, keys):
+    scaled(web[rta.league_url("s2", "gold")]["value"]["result_body"], factor, *keys)
+    outcome = updater(store, groups=["gold", "legend"]).check(fetch, TODAY)
+    assert "count differently" in outcome.problems["gold"]
+    assert [s.group for s in outcome.snapshots] == ["legend"]
 
 
 @pytest.mark.parametrize("break_it", [
@@ -127,7 +163,8 @@ def test_rates_of_a_league(fetch):
     s = rta.league_stats(fetch, season, "gold", HEROES)
     assert (s.group, s.season, s.players, s.battles) == (
         "gold", "Sample Season", "Players in Gold league", None)
-    assert s.heroes == {"e7:c1901": (0.205, 0.51, 0.1), "e7:c1902": (0.205, 0.51, 0.1)}
+    assert s.heroes["e7:c1901"] == s.heroes["e7:c1902"] == (0.205, 0.51, 0.1)
+    assert "e7:c1005" not in s.heroes  # its share rounds to nothing
     assert s.named["e7:c1901"].weak_against == ("e7:c1005",)
 
 
@@ -199,8 +236,8 @@ def test_without_a_connection_the_last_figures_stay(fetch, store, web, tmp_path)
 
 
 @pytest.mark.parametrize("change, reason", [
-    ({"heroes": {}}, "no heroes"), ({"until": "2027-05-19"}, "future"),
-    ({"battles": 900, "until": "2026-05-20"}, "fewer matches"),
+    ({"heroes": {}}, "add up to 0.0"), ({"until": "2027-05-19"}, "future"),
+    ({"battles": 990, "until": "2026-05-20"}, "fewer matches"),
 ])
 def test_a_suspicious_update_keeps_the_earlier_figures(fetch, store, web, change, reason):
     update = updater(store, groups=[TOP])
@@ -215,11 +252,12 @@ def test_a_suspicious_update_keeps_the_earlier_figures(fetch, store, web, change
 def test_a_list_that_lost_most_heroes_is_refused(fetch, store, web):
     url = rta.league_url("s2", "gold")
     full = copy.deepcopy(web[url])
-    web[url]["value"]["result_body"] += [entry("c1005")]
     update = updater(store, groups=["gold"])
     update.install(update.check(fetch, days_before(0)))
-    web[url] = body([full["value"]["result_body"][0] | {"regDate": "2026-05-21 10:00:00.0"}])
-    assert "only 1 heroes instead of 3" in update.check(fetch, TODAY).problems["gold"]
+    few = [hero | {"regDate": "2026-05-21 10:00:00.0", "pick_rate": 60}
+           for hero in full["value"]["result_body"][-4:]]
+    web[url] = body(few)
+    assert "only 4 heroes instead of 12" in update.check(fetch, TODAY).problems["gold"]
 
 
 def test_hero_data_comes_first(fetch, store):

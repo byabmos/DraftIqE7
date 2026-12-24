@@ -14,6 +14,7 @@ from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QFontMetricsF, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -40,7 +41,7 @@ from draftiqe7.stats import (
     StatsBook,
     group_name,
 )
-from draftiqe7.stats.book import MIN_GAMES, MIN_TOGETHER, RARE
+from draftiqe7.stats.book import MIN_GAMES, MIN_TOGETHER
 from draftiqe7.ui.art import ArtLoader, element_colour
 from draftiqe7.ui.cards import paint_figure, shade, sized, write
 from draftiqe7.ui.charts import (
@@ -69,6 +70,8 @@ ANY_PICK, FIRST_PICK, SECOND_PICK = "any", "first", "second"
 SHORT_LIST = 5
 LOW = 830  # below this height the filters fold away, so that the figures keep their room
 MOST_PAIRS = 12  # a panel shows this many partners and opponents
+_UNRANKED = ("Not ranked: {} gives no number of matches, so a hero with a handful of lucky ones "
+             "could come first. The rates of a single hero are in its details.")
 _POINTS = "usualPoints"  # the text size of a part before it was enlarged
 
 
@@ -110,6 +113,10 @@ def figure_text(figure: Figure) -> str:
     low, high = figure.interval
     return (f"{percent(figure.value)} of {figure.sample:,}, "
             f"95% range {percent(low)} to {percent(high)}")
+
+
+def _short(figure: Figure) -> str:
+    return percent(figure.value) + (f" of {figure.sample:,}" if figure.sample else "")
 
 
 class _Combo(QComboBox):
@@ -188,7 +195,7 @@ class _Columns(QWidget):
 
     LEAST = 330
 
-    def __init__(self, panels: Sequence[ChartPanel], most: int = 4) -> None:
+    def __init__(self, panels: Sequence[QFrame], most: int = 4) -> None:
         super().__init__(objectName="scrollBody")
         self._panels, self._most = list(panels), most
         self._row = QHBoxLayout(self)
@@ -226,8 +233,9 @@ class _Columns(QWidget):
         for line in self._lines:
             line.addStretch()
         # Tab goes through the panels in the order of their meaning, not of the columns.
-        for a, b in zip(self._panels, self._panels[1:], strict=False):
-            QWidget.setTabOrder(a.chart, b.chart)
+        charts = [panel.chart for panel in self._panels if isinstance(panel, ChartPanel)]
+        for a, b in zip(charts, charts[1:], strict=False):
+            QWidget.setTabOrder(a, b)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -286,6 +294,21 @@ class _Choices(QScrollArea):
         if (now := self.focusWidget()) is not None:
             self.ensureWidgetVisible(now)
         return moved
+
+
+class _Remarks(QFrame):
+    """What a source does not say, beside the charts of what it does."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__(objectName="panel")
+        head, self.text = QLabel(title), QLabel(objectName="muted")
+        head.setFont(title_font(12))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        for label in (head, self.text):
+            label.setWordWrap(True)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            layout.addWidget(label)
 
 
 class HeroBanner(QWidget):
@@ -441,7 +464,8 @@ class StatsPage(QWidget):
         self.changed = ChartPanel(Ranking("Biggest changes in pick rate"), lines=3)
         for panel in (*self.lists.values(), self.changed):
             panel.chart.chosen.connect(self.show_hero)
-        self.overview = _Columns([*self.lists.values(), self.changed])
+        self.limits = _Remarks("What these figures do not say")
+        self.overview = _Columns([*self.lists.values(), self.limits, self.changed])
 
         self.banner = HeroBanner(self._pictures, art)
         self.hero_figures = KeyFigures("This hero")
@@ -450,6 +474,8 @@ class StatsPage(QWidget):
         self.hero_note.setTextFormat(Qt.TextFormat.PlainText)
         self.pick_trend = ChartPanel(TimeLine("Pick rate over time"))
         self.win_trend = ChartPanel(TimeLine("Win rate over time"))
+        self.preban_trend = ChartPanel(TimeLine("Pre-bans over time"))
+        self.ban_trend = ChartPanel(TimeLine("Bans after a pick over time"))
         self.partners = ChartPanel(Ranking("Won together with", 0.5), lines=3)
         self.enemies = ChartPanel(Ranking("Won against", 0.5), lines=3)
         self.good_with = ChartPanel(Ranking("Named as good partners"))
@@ -459,7 +485,8 @@ class StatsPage(QWidget):
         self.sets = ChartPanel(Ranking("Sets worn", clickable=False))
         self.artifacts = ChartPanel(Ranking("Artifacts worn", clickable=False))
         self._details = [self.enemies, self.partners, self.weak_against, self.good_with,
-                         self.sets, self.artifacts, self.win_trend, self.pick_trend]
+                         self.sets, self.artifacts, self.win_trend, self.pick_trend,
+                         self.preban_trend, self.ban_trend]
         self.detail = _Columns(self._details)
 
     def _build_layout(self) -> None:
@@ -674,11 +701,11 @@ class StatsPage(QWidget):
                     "They come with the next update. Figures of other players are not shown "
                     "in their place; choose them above if you want to see them.")
         if side == SECOND_PICK:
-            return ("Second pick: not published",
-                    "Neither source says how heroes do for the side that picks second.")
+            return ("Second pick: not collected",
+                    "The figures collected here do not tell the side that picks second apart.")
         if side == FIRST_PICK and self._book.ranking(Measure.FIRST, self.scope) is None:
-            return (f"First picks of {whose}: not published",
-                    f"{origin.source_name} gives no first picks. The figures of top players do.")
+            return (f"First picks of {whose}: not collected",
+                    "They are collected for top players only.")
         return None
 
     def _say_scope(self, origin: Origin | None) -> None:
@@ -726,18 +753,21 @@ class StatsPage(QWidget):
         def top(measure: Measure) -> tuple[str, str, str]:
             found = self._book.ranking(measure, self.scope)
             if not found:
-                return NAMES[measure], "Not published", "by this source"
+                return NAMES[measure], "Not collected", "for this league"
             of = "of matches" if found[0].figure.sample else "as published"
             return (NAMES[measure], self._name(found[0].hero),
                     f"{percent(found[0].figure.value)} {of}")
 
         picked = self._book.ranking(Measure.PICK, self.scope)
+        average = self._book.average(self.scope)
         behind = self._book.heroes_covering(0.9, self.scope) or ()
         self.figures.set_items([
             ("Matches", "Not published" if origin.battles is None else f"{origin.battles:,}",
              period_text(origin.since, origin.until)),
             ("Heroes picked", str(len(picked)), f"{len(behind)} make up 90% of all picks"),
-            top(Measure.PICK), top(Measure.PREBAN)])
+            top(Measure.PICK), top(Measure.PREBAN),
+            ("Average win rate", percent(average.value) if average else "Unknown",
+             "of all heroes here, by matches played")])
 
     def _row(self, hero_id: str, figure: Figure, measure: Measure) -> Row:
         name = self._name(hero_id)
@@ -750,10 +780,15 @@ class StatsPage(QWidget):
 
     def _hint(self, measure: Measure, origin: Origin) -> str:
         if measure in (Measure.WIN, Measure.BAN):
-            return (f"Only heroes with at least {MIN_GAMES} matches." if origin.battles
-                    else f"Heroes picked in under {RARE:.0%} are left out: nobody can tell on how "
-                    "few matches their rate rests.")
+            middle = f" {self._middle()}" if measure is Measure.WIN else ""
+            return f"Only heroes with at least {MIN_GAMES} matches.{middle}"
         return "How popular a hero is, not how strong." if measure is Measure.PICK else ""
+
+    def _middle(self) -> str:
+        """What the small line in the middle of win rates stands for."""
+        average = self._book.average(self.scope)
+        return f"The small line marks {percent(average.value)}, the average here." \
+            if average else ""
 
     def _order(self) -> Measure:
         """What the long list is ordered by."""
@@ -773,8 +808,9 @@ class StatsPage(QWidget):
         chart.title = NAMES[measure]
         self.list.title.setText(NAMES[measure])
         if found is None:
-            self.list.say("", empty=f"{origin.source_name} does not publish this for "
-                                    f"{group_name(self.scope.group)}.")
+            chart.set_rows([])
+            self.list.say("", empty="Not collected for this league." if measure in (
+                Measure.PREBAN, Measure.FIRST) else _UNRANKED.format(origin.source_name))
             return
         if words.strip():
             wanted = {hero.id for hero in self._index.search(words)}
@@ -785,6 +821,16 @@ class StatsPage(QWidget):
                       "" if found else "No hero with such a name has figures here.")
 
     def _fill_overview(self, origin: Origin) -> None:
+        average = self._book.average(self.scope)
+        self.limits.setVisible(origin.battles is None)
+        self.limits.text.setText(
+            f"{origin.source_name} gives no number of matches, so nobody can tell how sure a win "
+            "or ban rate is, and heroes are not ranked by them. Choose a hero to see its rates."
+            + (f" Win rates here average {percent(average.value)}." if average else "")
+            + " Pre-bans and first picks are not collected for leagues.")
+        if average:
+            for panel in (self.lists[Measure.WIN], self.partners, self.enemies):
+                panel.chart.centre(average.value)
         for measure, panel in self.lists.items():
             found = self._book.ranking(measure, self.scope)
             # The long list beside it shows this order already; what is not published says so
@@ -804,10 +850,14 @@ class StatsPage(QWidget):
         rows = []
         for c in changes[:SHORT_LIST]:
             name, points = self._name(c.hero), f"{c.points * 100:+.1f} points"
+            sure = {True: "More than chance alone explains.",
+                    False: "Chance alone can explain it.",
+                    None: "Without the number of matches nobody can tell whether it is chance."}
             rows.append(Row(
                 c.hero, name, abs(c.points), points, f"now {percent(c.now.value)}",
-                f"{name}: {percent(c.before.value)} until {day_text(c.before.date)}, "
-                f"{percent(c.now.value)} until {day_text(c.now.date)}", None, self._face(c.hero)))
+                f"{name}: {_short(c.before)} until {day_text(c.before.date)}, "
+                f"{_short(c.now)} until {day_text(c.now.date)}. {sure[c.clear]}",
+                None, self._face(c.hero)))
         self.changed.chart.set_rows(rows)
         self.changed.say(scope_text(origin),
                          "Both figures count from the start of the season."
@@ -844,6 +894,10 @@ class StatsPage(QWidget):
         if stats.rare:
             said.append("Hardly ever picked here, so its win and ban rates may rest on very few "
                         "matches.")
+        average = self._book.average(self.scope)
+        if average and stats.origin.battles is None:
+            said.append(f"Win rates here average {percent(average.value)}: compare with that, "
+                        "not with 50%.")
         hero, origin = self._heroes.get(stats.hero), stats.origin
         inside = [day for day in (hero.changes or () if hero else ())
                   if origin.since < day <= origin.until]
@@ -864,7 +918,7 @@ class StatsPage(QWidget):
                     note += f", {low * 100:.1f} to {high * 100:.1f}%"
                 items.append((SHORT[measure], percent(figure.value), note))
             elif stats.origin.battles is None:
-                items.append((SHORT[measure], "Not published", "by this source"))
+                items.append((SHORT[measure], "Not collected", "for this league"))
             else:
                 items.append((SHORT[measure], "Too few", "not enough matches yet"
                               if stats.played is None or measure is Measure.BAN
@@ -892,13 +946,13 @@ class StatsPage(QWidget):
             many = f"The {MOST_PAIRS} met most often. " if len(pairs) > MOST_PAIRS else ""
             panel.say(scope if pairs else "",
                       f"{many}What happened, not why: this alone proves no counter and no "
-                      "synergy." if pairs else "",
+                      f"synergy. {self._middle()}" if pairs else "",
                       "" if pairs else f"None with at least {MIN_TOGETHER} matches.")
         for panel, heroes in ((self.good_with, stats.good_with),
                               (self.weak_against, stats.weak_against)):
             panel.setVisible(not counted)
             panel.chart.set_rows([
-                Row(hero, self._name(hero), 0.0, "", "no figure given",
+                Row(hero, self._name(hero), None, "", "no figure given",
                     f"{self._name(hero)}: named by {origin.source_name} without any figure",
                     None, self._face(hero)) for hero in heroes])
             panel.say(scope if heroes else "",
@@ -921,7 +975,10 @@ class StatsPage(QWidget):
                       if rows else "", "" if rows else "Too few matches with a known choice.")
 
     def _fill_trends(self, stats: HeroStats) -> None:
-        for panel, measure in ((self.pick_trend, Measure.PICK), (self.win_trend, Measure.WIN)):
+        self.preban_trend.setVisible(stats.origin.battles is not None)
+        for panel, measure in ((self.pick_trend, Measure.PICK), (self.win_trend, Measure.WIN),
+                               (self.preban_trend, Measure.PREBAN),
+                               (self.ban_trend, Measure.BAN)):
             trend = self._book.trend(stats.hero, measure, self.scope)
             last = len(trend.points) - 1
             points = []
@@ -974,6 +1031,7 @@ class StatsPage(QWidget):
         # Where it is tight, the figures at a glance make room for open filters or large text.
         tight = (self.height() < LOW and self.fold.isChecked()
                  or self.height() < 28 * self.fontMetrics().lineSpacing())
+        self.figures.keep_to_one_row(self.height() < LOW)
         self.figures.setVisible(self.empty_box.isHidden() and not tight)
 
     def _place(self) -> None:
