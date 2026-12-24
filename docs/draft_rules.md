@@ -117,3 +117,19 @@ their version, so they go on warning.
 | 2026-12-24 | Same values. Six rules confirmed by the owner, and so enforced |
 | 2026-12-24.2 | Same values. The same hero on both sides confirmed too |
 | 2026-12-24.3 | Same values. Pre-bans in Champion and above confirmed too, so every core rule is enforced |
+
+## Checked against real matches (2026-12-24)
+The publisher's match record of the owner, 96 complete matches from October to December 2026 in Silver, Gold,
+Master and Challenger, agrees with every confirmed rule:
+
+| Rule | In 96 matches |
+|---|---|
+| Two pre-bans for each side, in every league | 96 of 96 |
+| Both sides may pre-ban the same hero | Happened in 28 matches |
+| A pre-banned hero is picked by nobody | No exception |
+| No hero on both teams | No exception |
+| One final ban for each side | 96 of 96 |
+| The third pick is protected | None of 192 final bans hit a third pick; 30 hit a first, 18 a second, 66 a fourth, 78 a fifth |
+
+Not seen in these matches, so still open: a hero together with their Specialty Change version. The order
+between the teams is not in the record, only the order within each team and who picked first.

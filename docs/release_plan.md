@@ -19,8 +19,8 @@ quality is that of a finished product all the same.
 |---|---|---|
 | **0.9, to try** | Everything built so far in one installer: draft with suggestions, roster, library, statistics, updates, backup. The owner uses it and says what is wrong. **Nothing new is added before that** | M6 to M13A as they are, the main parts of M13 |
 | **v1.0** | A dependable coach for a whole RTA draft, from pre-bans to the last ban. 0.9 with what the owner found put right, the rest of M13 and the 14-day trial | M6 to M12, Fribbels part of M15, M13A, M13 |
-| v1.1 | The [planner](execution/assignments/planner.md): check of two whole teams, who to gear next, what a new hero would bring, a playstyle that fits the account, the next turn, favourites; how strong each hero is by its real gear ([step 1](product_vision.md#d-whole-roster-gear-optimiser-m16)) | Addition to M10 |
-| v1.2 | [Learning from own drafts](execution/assignments/learning.md). It needs about 30 matches per finding, which 0.9 and v1.0 collect | More of M12 |
+| v1.1 | The player's own match history by link: the last 100 matches with picks, bans and results, on this PC only, opponents without names; what works for this player. Then the [planner](execution/assignments/planner.md): check of two whole teams, who to gear next, what a new hero would bring, a playstyle that fits the account, the next turn, favourites; how strong each hero is by its real gear ([step 1](product_vision.md#d-whole-roster-gear-optimiser-m16)) | Addition to M10 |
+| v1.2 | [Learning from own drafts](execution/assignments/learning.md). It needs about 30 matches per finding; the match history brings the first 100 | More of M12 |
 | v1.3 | The whole-roster gear optimiser | M16 |
 | v1.x | [Performance analytics](product_vision.md#h-performance-analytics-m12-m12a): first from the drafts recorded in the app, then from the linked match history; results compared with one's league; learning from own drafts | M12A, more of M12 |
 | Later | Guild War assistant; everything connected | M14, M17 |

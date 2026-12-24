@@ -149,3 +149,8 @@ and did not survive the pause: the machine starts afresh. After a limit one word
   left the test database as before. The file stays private in the session's scratch folder. Speeds are
   Fribbels' own figures. Its version is still to be asked, so no version is named as tested yet.
 - **2026-12-24** T13a (display) and T19 (skill texts) integrated; 2,032 tests passed on Linux.
+- **2026-12-24** The owner gave the link to their match record. Two requests, for this record only. 96 complete
+  matches confirm all draft rules ([table](../draft_rules.md#checked-against-real-matches-2026-12-24)).
+  Stored privately in the scratch folder without opponents' names or numbers; the raw answer was deleted.
+- **2026-12-24** T21: judge the advice on these real drafts (what it would have said, and the results), before 0.9.
+- **2026-12-24** The owner's optimizer is a fork of Fribbels; its name is still to come.

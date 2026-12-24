@@ -55,6 +55,16 @@ Freshness and sample size are always shown; delays and missing history are expla
 | Can ownership be proven? | **No official way was found.** Anyone can open any profile. The app can show nickname, server, league and last matches and ask the player to confirm | Finding |
 | What does CeciliaBot do? | No account linking was found in its public files | Finding |
 
+**Seen with the owner's own link (2026-12-24)**
+- The address is `https://epic7.onstove.com/en/gg/battlerecord/<server>/<player number>`. The page asks
+  `getUserInfo` and `getBattleList` of the same official service as the hero analysis (POST, no login), and
+  one answer holds the last 100 matches.
+- Each match has: day, season, league of both sides, result, turns, both pre-bans, both teams **in pick
+  order**, who picked first, the final bans, and per hero artifact, sets, position and results.
+- A few matches come without teams (4 of 100 here).
+- 100 matches at once make learning from own results useful from the first day. The match history therefore
+  moves ahead of the planner, to v1.1.
+
 **Design consequences**
 - Ask for the player's own address, confirm on screen, store the number and server
   only on this PC, per app profile. Linking can always be changed or removed, with a
