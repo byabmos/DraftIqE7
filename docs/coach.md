@@ -121,6 +121,26 @@ allies (support). Tank / turn two wants tanks and supports, Aggressive openers a
 Control crowd control and debuffers, Counterattack bruisers; Standard covers gaps, and Flexible
 likes three roles or more. These are general drafting ideas, not verified knowledge.
 
+## Does it help to win?
+
+**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 1000` holds the first suggestion,
+made from statistics alone, against the most picked and a random eligible hero in the same
+simulated situations. Choosing and judging by the same figures would only show that the coach can
+read. So it chooses by one kind (matchups or teammates) and is judged by the other. Result with the
+top players' figures until 2026-12-22 (165,540 battles), average win rate against the other choice:
+
+| Chosen by, judged by | Against the most picked | Against a random one |
+|---|---|---|
+| Matchups, teammates | +0.7 ± 0.3 points | +3.2 ± 0.4 points |
+| Teammates, matchups | −1.3 ± 0.4 points | +3.7 ± 0.5 points |
+
+So a hero who fits my team is not thereby a better answer to the other one, and the most picked
+hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
+either on the other half of the evidence, and worse than the most picked in the second row. The two
+halves were counted in the same matches, and no simulated draft was played. A real test needs
+matches played after the suggestion was made: two collections of statistics some weeks apart, or
+the player's own recorded drafts.
+
 ## What it does not know
 
 - Real speeds of the opponent. The player's own Speed is shown if entered, and counts nothing.
