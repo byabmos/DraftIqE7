@@ -252,7 +252,8 @@ class UpdatesSection(QWidget):
         self.automatic = QCheckBox("Keep game data up to date by itself")
         self.automatic.toggled.connect(self._set_automatic)
         self.about = _wrapped("muted")
-        self.check_button = Button(icon("import"), "Check for updates", objectName="primary")
+        self.check_button = Button(
+            icon("import", "on_accent"), "Check for updates", objectName="primary")
         self.check_button.clicked.connect(self.ask_check)
         self.cancel_button = Button(icon("close"), "Cancel")
         self.cancel_button.clicked.connect(updates.cancel)
@@ -350,7 +351,7 @@ class UpdatesSection(QWidget):
     def _arrange(self) -> None:
         """Side by side where there is room for both halves, else one below the other."""
         em = QFontMetricsF(self.font()).horizontalAdvance("0")
-        wide = self.width() >= 150 * em
+        wide = self.width() >= 190 * em
         main = self.width() * 0.56 if wide else self.width()
         columns = 2 if main >= 100 * em else 1
         if (wide, columns) == self._shape:
@@ -471,7 +472,7 @@ class UpdatesSection(QWidget):
                 lines.append(f"Version {status.ready['version']} is ready. It will be used as "
                              "soon as your draft has ended and no question is open.")
             if status.problem:
-                lines.append(f"{channel.name}: {status.problem} What you have stays in use.")
+                lines.append(f"{channel.name}: {status.problem}")
                 kind = "warning"
             elif status.note:
                 lines.append(status.note)
@@ -488,7 +489,7 @@ class UpdatesSection(QWidget):
         values = {"In use": "Nothing yet"}
         if release is not None:
             values = {"In use": f"Version {release.version}: {release.content}",
-                      "Data from": f"{release.dated:%Y-%m-%d}" if release.dated else "Not stated",
+                      "Data from": f"{release.dated:%Y-%m-%d}" if release.dated else "",
                       "Sources": release.source}
         if not channel.automatic:
             return values | {"Status": channel.status}
@@ -508,8 +509,9 @@ class UpdatesSection(QWidget):
         if channel.needs_consent():
             return "Nothing collected yet"
         at = updates.next_check(channel) if updates.automatic else None
-        # The schedule is looked at once a minute.
-        again = f" Next check: {at:%Y-%m-%d %H:%M}, if the app is open." if at else ""
+        again = "" if at is None else (  # the schedule is looked at once a minute
+            f" Next check: {at:%Y-%m-%d %H:%M}, if the app is open." if at > updates._now()
+            else " Next check: within a minute.")
         if status.failures:
             return "The last check had a problem." + again
         if not status.succeeded:

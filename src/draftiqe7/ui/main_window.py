@@ -143,7 +143,7 @@ class MainWindow(QMainWindow):
 
         self.data_notice = Notice()
         self.collect_button = Button(
-            icon("import"), f"Collect hero data ({FIRST_SIZE})", objectName="primary")
+            icon("import", "on_accent"), f"Collect hero data ({FIRST_SIZE})", objectName="primary")
         self.collect_button.clicked.connect(self._collect)
         self.pack_button = Button("Import a data pack…")
         self.pack_button.clicked.connect(self._ask_pack)
@@ -175,7 +175,6 @@ class MainWindow(QMainWindow):
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
         self._add_pages()
-        self._say_data(data_problem)
 
         central = QWidget(objectName="root")
         central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -187,6 +186,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.crash_notice)
         layout.addWidget(tabs)
         self.setCentralWidget(central)
+        self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
         if self.updates is not None:
             self.updates.said.connect(self.toast.say)
@@ -340,7 +340,11 @@ class MainWindow(QMainWindow):
         if notices:
             self.data_notice.say(" ".join(notices), "warning" if problem else "info")
         self.data_notice.setVisible(bool(notices))
-        self.offer.setVisible(not catalog.heroes and self.updates is not None)
+        self._show_offer()
+
+    def _show_offer(self) -> None:
+        self.offer.setVisible(not self.catalog.heroes and self.updates is not None
+                              and self.updates.running is None)
 
     def _show_attention(self) -> None:
         """A mark on the settings while an update has a problem, wherever the player is."""
@@ -350,8 +354,7 @@ class MainWindow(QMainWindow):
         self.tabs.setTabIcon(place, icon("report", "accent") if failing else QIcon())
         self.tabs.setTabToolTip(
             place, f"Not updated: {', '.join(failing)}. See Settings." if failing else "")
-        self.collect_button.setEnabled(self.updates.running is None)
-        self.pack_button.setEnabled(self.updates.running is None)
+        self._show_offer()
         self._fit_header()
 
     def show_updates(self) -> None:

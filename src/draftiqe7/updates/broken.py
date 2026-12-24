@@ -37,7 +37,11 @@ def _damaged(content: bytes) -> list[tuple[str, bytes]]:
         return json.dumps(data, ensure_ascii=False).encode("utf-8")
 
     def half(data: dict) -> None:
-        data["heroes"] = data["heroes"][: len(data["heroes"]) // 2]
+        kept = {hero["id"] for hero in data["heroes"][: len(data["heroes"]) // 2]}
+        data["heroes"] = [{name: value for name, value in hero.items() if name != "version_of"}
+                          for hero in data["heroes"] if hero["id"] in kept]
+        data["exclusive_equipment"] = [
+            item for item in data.get("exclusive_equipment", []) if item["hero"] in kept]
 
     def stranger(data: dict) -> None:
         data["sources"].append({

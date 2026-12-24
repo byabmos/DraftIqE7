@@ -363,7 +363,7 @@ class Updates(QObject):
             self._succeeded(job, result)
 
     def _failed(self, job: _Job, error: UpdateError) -> None:
-        reason = f"{str(error).rstrip('.')}."
+        reason = f"{str(error).rstrip('.')}. What you have stays in use."
         log.warning("Update of %s failed: %s", job.channel.id, reason)
         if job.kind == CHECK:
             self._keep(job.channel, tried=self._time(), problem=reason, note="",
@@ -372,7 +372,7 @@ class Updates(QObject):
                 self._set_trial(self.trial.unreachable(self._now()))
         else:
             self._keep(job.channel, problem=reason, note="", ready={})
-        self._write(job, kinds.FAILED, f"{reason} The data in use was not changed.")
+        self._write(job, kinds.FAILED, reason)
 
     def _succeeded(self, job: _Job, found: Found) -> None:
         down = "; ".join(f"{name}: {reason}" for name, reason in found.problems.items())
@@ -380,8 +380,10 @@ class Updates(QObject):
         note = f"{found.note}." if found.note else ""
         if job.kind == CHECK:
             time = self._time()
-            self._keep(job.channel, tried=time, succeeded=time, problem=problem, note=note,
-                       failures=self.of(job.channel).failures + 1 if down else 0)
+            last = self.of(job.channel)
+            self._keep(job.channel, tried=time, problem=problem, note=note,
+                       succeeded=last.succeeded if down else time,
+                       failures=last.failures + 1 if down else 0)
             if job.by == BY_APP and job.channel is self.heroes:
                 self._set_trial(self.trial.checked(
                     self._now(), whole=not down, ahead=found.ahead))

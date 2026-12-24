@@ -1,24 +1,25 @@
 # Importing hero data
 
-The app contains no hero data. A separate importer collects it from several public
-sources, checks it and installs it in the user data folder.
+The app contains no hero data. **It collects and updates it by itself**: see
+[updates.md](updates.md). This page is about the importer behind it, which can also be run by
+hand from the source folder.
 
-## On Windows
-After `build_windows.bat` has run once:
+## By hand on Windows
+After `build_windows.bat` has run once, close the app and run:
 
 ```
 .\import_hero_data.bat
 ```
 
-The first run downloads about 140 MB and takes several minutes; later runs reuse the
-pictures. Then reopen the app. Run it again whenever new heroes or balance changes
-appear. Nothing runs by itself: automatic updates are M6.
+The first run downloads about 140 MB. Then reopen the app. During the
+[two-week trial](updates.md#the-two-week-trial) this puts the trial back to day 0.
 
 ### For other PCs in the household
 ```
 .\import_hero_data.bat --pack DraftIqE7-hero-data.zip
 ```
-Copy the ZIP and press **Import hero data** in the app there. Packs contain other people's
+Copy the ZIP and choose **Import hero data** in the app there (Settings, Updates). No restart is
+needed. Packs contain other people's
 data and artwork: use them only between PCs in your own household
 ([data policy](data_sources.md)).
 
@@ -51,8 +52,10 @@ Awakening bonuses are worked out from class and zodiac sign. Checked against
 published stats, 359 of 394 heroes match exactly and the other 35 only exceed it.
 
 ## Safety
-- One broken source is skipped. Without the official list nothing is installed.
+- One broken source is skipped by this command. The app itself uses the source's last usable
+  files instead. Without the official list nothing is installed.
 - Data that loses more than 2% of its heroes or of any kind of fact is refused.
+- Only the addresses of approved sources are read.
 - Everything passes the [format checks](hero_data_format.md) before it is installed,
   and the last good release is kept.
 - Pictures are checked, stored unmodified, and named by checksum. Missing,
@@ -62,4 +65,4 @@ published stats, 359 of 394 heroes match exactly and the other 35 only exceed it
 
 ## Adding a source
 Write an adapter in `src/draftiqe7/ingest/adapters.py`, add it to `ADAPTERS`, add its
-ID to `APPROVED_SOURCES`, and record its terms in [data_sources.md](data_sources.md).
+ID to `APPROVED_SOURCES` and its address to `ADDRESSES` in `ingest/fetch.py`, and record its terms in [data_sources.md](data_sources.md).

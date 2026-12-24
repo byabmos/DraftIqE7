@@ -38,6 +38,7 @@ class SettingsPage(QWidget):
         layout.setContentsMargins(*PAGE)
         layout.addWidget(self.scroll)
         self.sections: dict[str, QWidget] = {}
+        self._headings: dict[str, QLabel] = {}
 
     def add_section(self, title: str, content: QWidget) -> None:
         """Below the sections that are there already."""
@@ -46,7 +47,7 @@ class SettingsPage(QWidget):
         self._sections.insertWidget(place, heading)
         self._sections.insertWidget(place + 1, content)
         content.setAccessibleName(title)
-        self.sections[title] = content
+        self.sections[title], self._headings[title] = content, heading
 
     def show_section(self, title: str) -> None:
-        self.scroll.ensureWidgetVisible(self.sections[title], 0, 0)
+        self.scroll.verticalScrollBar().setValue(self._headings[title].y())
