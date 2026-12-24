@@ -26,7 +26,7 @@ After three games: one won, two lost. First one: won, "a very good pick"; one he
 | F19 | Statistics page strains | Simpler | Collected |
 | F20 | Icons of the gear; gear shown much as in the game | As far as sources and rules allow; the file is never packaged | Needs a source |
 | F21 | The owner's name as developer in the app | In About: "Abmos" (spelling confirmed 2026-12-24) | Collected |
-| F22 | A version for friends to test: zip with installer and readme, guide inside | After most of the above. **Conflicts with "household only" in CLAUDE.md; the owner has to decide** | Decision |
+| F22 | A version for testers: zip with installer and readme, guide inside | After the redesign. **Settled, do not ask again** (owner, 2026-12-24): "friends" always means people of the household; nothing goes public, and the owner will say so if that ever changes | Planned |
 | F23 | What the app needs must come with it, and it should update itself | Everything is in the installer already; own updates are built (T24) and need a key | Mostly done |
 | F24 | An assistant that gets to know the player | From results, notes and own drafts, on this PC only | v1.2, `assignments/learning.md` |
 | F25 | Better integration of the parts | Import, roster, playstyle, draft and review as one path | Collected |
