@@ -45,7 +45,8 @@ Parts are built side by side only where they share no files. They are integrated
 | R1, M7 | `107399d` | Windows 727, Linux 726 | Running | – |
 | M8 | `a99cbfd` | With M7; alone on Linux 630 | Running | – |
 | M6, M12, R3, M9, M15, M13A | Started | – | – | – |
-| M10, M11, M13 | – | – | – | – |
+| M10, M11 | Assignment written; starts when M6, M12 and M9 are integrated | – | – | – |
+| M13 | – | – | – | – |
 
 ## Needs the owner
 Collected here so that nothing else waits for it.
@@ -62,3 +63,7 @@ Collected here so that nothing else waits for it.
   M15 and M13A, each in its own worktree from `107399d`.
 - **2026-12-24** Build of `107399d` started and closed on the owner's PC with a copy of the database;
   the ten drafts read the same, 34 illegal steps still only warn there, new drafts use `2026-12-24.3`.
+- **2026-12-24** The app stopped all seven specialists after a few minutes; none had reported. Their files
+  were kept, and replacements continue in the same worktrees. Assignments are now saved as files.
+- **2026-12-24** Of the working methods the owner named, only the skill `understanding` is in this
+  workspace. The harness playbook, the project builder and the two workflow notes are not.
