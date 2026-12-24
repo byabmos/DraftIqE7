@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QFontMetricsF, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -14,6 +14,7 @@ from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.stats.rank import RankChoice, save_rank
+from draftiqe7.ui.advice_panel import LOW_CARD, Why, strength_text, why_of
 from draftiqe7.ui.draft_page import MET_FIRST
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.theme import apply_theme
@@ -306,3 +307,42 @@ def test_one_button_uses_the_top_players_counted_matches(advised, tmp_path):
     assert [s.hero for s in page.advice.suggestions] == ["sample:20"]
     QApplication.processEvents()
     assert not button.isVisible()
+
+
+# A card says why, also where there is room for one line only
+
+
+def whys(page):
+    wide = QFontMetricsF(page.font())
+    return [card.why.fitted(wide, 10_000) for card in page.panel.cards if card.isVisible()]
+
+
+def test_a_card_says_vs_an_enemy_or_with_one_of_the_team(advised):
+    page = advised().show(1000, 570)
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert page.panel.cards[0].height() < LOW_CARD
+    assert whys(page)[0] == "vs Sample Hero 02"
+    begin(page, drafted(THEIRS, picks=(20, 5)))  # hero 1 works with hero 5
+    assert "with Sample Hero 05" in [
+        why_of(s, page.advice, page._name).fitted(QFontMetricsF(page.font()), 10_000)
+        for s in page.advice.suggestions]
+
+
+def test_a_ban_card_says_whom_it_counters(advised):
+    page = advised(ready=("sample:2",)).show(1000, 570)
+    begin(page, drafted(MINE, bans=(), picks=()))
+    assert page.where.text() == "Your pre-ban"
+    assert whys(page)[0] == "counters Sample Hero 02"
+
+
+def test_a_long_name_is_shortened_to_initials_and_the_last_word():
+    why = Why("vs", "Sample Monarch of the Sword", 1)
+    metrics = QFontMetricsF(QApplication.instance().font())
+    assert why.fitted(metrics, 10_000) == "vs Sample Monarch of the Sword +1"
+    assert why.fitted(metrics, 40) == "vs S. M. Sword +1"
+
+
+def test_a_card_states_how_strong_its_evidence_is(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert strength_text(page.advice.suggestions[0]).startswith("High confidence · Reviewed +6")

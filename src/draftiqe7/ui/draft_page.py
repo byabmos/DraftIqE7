@@ -529,7 +529,7 @@ class DraftPage(QWidget):
         beside = shape in (Shape.WIDE, Shape.VERY_WIDE)
         high = self.height()
         card = (124 if high >= 1000 else 104) if beside else (
-            124 if shape is Shape.PORTRAIT else 48 if high < 590 else 110 if high < 720
+            124 if shape is Shape.PORTRAIT else 56 if high < 590 else 110 if high < 720
             else 124 if high < 960 else 136)
         form = {Shape.WIDE: Form.COLUMN, Shape.VERY_WIDE: Form.BROAD,
                 Shape.PORTRAIT: Form.ROW}.get(shape, Form.STRIP)

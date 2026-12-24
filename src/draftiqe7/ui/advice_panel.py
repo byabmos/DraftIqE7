@@ -4,6 +4,7 @@ It only shows an Advice. What to do with a click is decided by the draft screen.
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from enum import Enum
 from html import escape
 
@@ -33,6 +34,7 @@ from draftiqe7.coach.model import (
     Suggestion,
     Threat,
 )
+from draftiqe7.draft.state import Kind
 from draftiqe7.knowledge.entries import Confidence
 from draftiqe7.models.hero import Hero
 from draftiqe7.ui import icons
@@ -82,12 +84,58 @@ def brief(reason: Reason) -> str:
     return reason.brief or reason.text
 
 
-def footing_text(suggestion: Suggestion) -> str:
+def footing_text(suggestion: Suggestion, sure: bool = True) -> str:
     """Confidence, sample size and age in a few words."""
-    sure = "Observed only" if suggestion.observed_only else CONFIDENCE.get(suggestion.confidence)
+    word = "Observed only" if suggestion.observed_only else CONFIDENCE.get(suggestion.confidence)
     sample = f"{suggestion.sample:,} matches" if suggestion.sample else ""
     day = f"as of {suggestion.day}" if suggestion.day else ""
-    return " · ".join(filter(None, (sure, sample, day)))
+    return " · ".join(filter(None, (word if sure else "", sample, day)))
+
+
+def strength_text(suggestion: Suggestion) -> str:
+    """How strong the evidence is, before what it adds up to: a card's line under the name."""
+    points = points_text(suggestion)
+    if suggestion.observed_only:
+        return points.replace("Observed", "Only observed", 1)
+    return f"{CONFIDENCE[suggestion.confidence]} · {points}"
+
+
+def _short(name: str) -> str:
+    """"M. S. Iseria" for "Monarch of the Sword Iseria": the last word tells them apart."""
+    words = name.split()
+    first = [f"{word[0]}." for word in words[:-1] if word.lower() not in ("of", "the", "and")]
+    return " ".join([*first, *words[-1:]])
+
+
+@dataclass(frozen=True)
+class Why:
+    """The main reason in a few words, for a card with room for one line."""
+
+    word: str  # "vs", "with" or "counters"; empty if the reason names no hero
+    words: str  # the hero it is about, or else the reason itself
+    more: int = 0  # further heroes of the same reason
+
+    def fitted(self, metrics: QFontMetricsF, width: float) -> str:
+        if not self.word:
+            return self.words
+        more = f" +{self.more}" if self.more else ""
+        text = f"{self.word} {self.words}{more}"
+        if metrics.horizontalAdvance(text) <= width:
+            return text
+        return f"{self.word} {_short(self.words)}{more}"
+
+
+def why_of(suggestion: Suggestion, advice: Advice, name: Callable[[str], str]) -> Why:
+    """"vs" an enemy hero or "with" one of the same team. A ban "counters" the player's hero."""
+    reason = suggestion.reasons[0]
+    if not reason.heroes:
+        return Why("", brief(reason))
+    enemy = reason.heroes[0] in {threat.hero for threat in advice.threats}
+    if advice.target is not None and advice.target.kind is Kind.PICK:
+        word = "vs" if enemy else "with"
+    else:  # banned heroes work with their own team, and against the player's
+        word = "with" if enemy else "counters"
+    return Why(word, name(reason.heroes[0]), len(reason.heroes) - 1)
 
 
 class AdviceCard(QAbstractButton):
@@ -103,6 +151,7 @@ class AdviceCard(QAbstractButton):
         self._hero: Hero | None = None
         self.suggestion: Suggestion | None = None
         self.name = ""
+        self.why = Why("", "")
         self._hover, self._chosen = Blend(self), Blend(self, ms=NORMAL)
         self._come = Blend(self, ms=NORMAL, value=1)
         self.toggled.connect(self._chosen.to)
@@ -113,10 +162,11 @@ class AdviceCard(QAbstractButton):
     def minimumSizeHint(self) -> QSize:
         return QSize(60, 46)
 
-    def show_suggestion(self, suggestion: Suggestion, hero: Hero | None, name: str) -> None:
+    def show_suggestion(self, suggestion: Suggestion, hero: Hero | None, name: str,
+                        why: Why) -> None:
         if self.suggestion is None or self.suggestion.hero != suggestion.hero:
             self._come.restart()
-        self.suggestion, self._hero, self.name = suggestion, hero, name
+        self.suggestion, self._hero, self.name, self.why = suggestion, hero, name, why
         said = (f"Suggestion {self._number}: {name}", points_text(suggestion),
                 suggestion.reasons[0].text, f"Weakness: {suggestion.risks[0].text}",
                 footing_text(suggestion))
@@ -164,28 +214,26 @@ class AdviceCard(QAbstractButton):
         suggestion, base = self.suggestion, self.font()
         name_font, plain, small = sized(base, 0.5, True), sized(base, -0.5), sized(base, -1)
         line, small_line = QFontMetricsF(plain).height(), QFontMetricsF(small).height()
-        low = box.height() < LOW_CARD
-        size = min(box.height() - 10, 34 if low else 40 if box.height() < 122 else 46)
+        if box.height() < LOW_CARD:
+            self._paint_line(painter, box)
+            return
+        size = min(box.height() - 10, 40 if box.height() < 122 else 46)
         face = QRectF(box.left() + 7, box.top() + 5 if box.height() < 122 else box.top() + 8,
                       size, size)
         if self._hero is not None:
             self._pictures.icon(self._hero).paint(painter, face.toRect())
         beside = QRectF(face.right() + 8, face.top(), box.right() - face.right() - 14, 0)
-        if low:  # the name and what it rests on; the rest is one click away
-            beside.setTop(write(painter, beside, self.name, sized(base, -0.5, True),
-                                colour("text")))
-            write(painter, beside, points_text(suggestion), small, colour("accent"))
-            return
         rows = len(lines_of(self.name, QFontMetricsF(name_font), beside.width(), 2))
         y = write(painter, beside, self.name, name_font, colour("text"), 2)
         spare = 3 - rows if box.height() > 90 or rows == 1 else 0
         if spare:
             beside.setTop(y)
-            y = write(painter, beside, points_text(suggestion), small, colour("accent"), spare)
+            y = write(painter, beside, strength_text(suggestion), small, colour("accent"), spare)
         words = QRectF(box.left() + 9, max(y, face.bottom()) + 3, box.width() - 18, 0)
         # A reason and a weakness come first. What they rest on is added where there is room.
         lines = int((box.bottom() - words.top() - 4) // line)
-        foot = footing_text(suggestion) if lines >= (4 if words.width() > 300 else 5) else ""
+        foot = (footing_text(suggestion, sure=False)
+                if lines >= (4 if words.width() > 300 else 5) else "")
         lines -= bool(foot)
         weakness = max(1, min(3, lines // 2)) if lines > 1 else 0
         left = lines - weakness
@@ -204,6 +252,32 @@ class AdviceCard(QAbstractButton):
         if foot:
             write(painter, QRectF(words.left(), box.bottom() - small_line - 4, words.width(), 0),
                   foot, small, colour("muted"))
+
+
+    def _paint_line(self, painter: QPainter, box: QRectF) -> None:
+        """On a low card: who, and how sure; "vs" or "with" whom; and the main risk."""
+        suggestion, base = self.suggestion, self.font()
+        bold, plain, small = sized(base, -0.5, True), sized(base, -0.5), sized(base, -1)
+        line = QFontMetricsF(plain).height()
+        top = box.top() + max(2.0, (box.height() - 3 * line) / 2)
+        face = QRectF(box.left() + 6, top, line, line)
+        if self._hero is not None:
+            self._pictures.icon(self._hero).paint(painter, face.toRect())
+        sure = "Observed" if suggestion.observed_only else CONFIDENCE[
+            suggestion.confidence].split()[0]
+        wide = QFontMetricsF(small).horizontalAdvance(sure) + 2
+        right = box.right() - 6
+        write(painter, QRectF(right - wide, top, wide, line), sure, small, colour("accent"))
+        write(painter, QRectF(face.right() + 5, top, right - wide - face.right() - 9, line),
+              self.name, bold, colour("text"))
+        words = QRectF(box.left() + 6, top + line, right - box.left() - 6, line)
+        write(painter, words, self.why.fitted(QFontMetricsF(plain), words.width()), plain,
+              colour("text"))
+        words.translate(0, line)
+        icons.draw(painter, "report", QRectF(words.left(), words.top() + 1, line - 4, line - 4),
+                   colour("accent"), 2)
+        write(painter, words.adjusted(line, 0, 0, 0), brief(suggestion.risks[0]), small,
+              colour("muted"))
 
 
 class Reader(QTextBrowser):
@@ -432,7 +506,8 @@ class AdvicePanel(QFrame):
             self._chosen = suggested[0] if suggested else None
         for card, suggestion in zip(self.cards, advice.suggestions, strict=False):
             card.show_suggestion(suggestion, self._hero(suggestion.hero),
-                                 self._name(suggestion.hero))
+                                 self._name(suggestion.hero),
+                                 why_of(suggestion, advice, self._name))
         finished = advice.target is None
         if finished and self.view is View.WHY:
             self.view, self._turned = View.TEAM, True
