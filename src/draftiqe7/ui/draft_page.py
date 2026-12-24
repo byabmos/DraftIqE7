@@ -58,7 +58,7 @@ from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
 from draftiqe7.stats.book import Measure, Scope, StatsBook, group_name
-from draftiqe7.stats.rank import RankChoice, load_rank
+from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import (
@@ -196,6 +196,7 @@ class _ChoiceModel(QAbstractListModel):
 class DraftPage(QWidget):
     kept = Signal(str)  # something worth a short confirmation
     go = Signal(object)  # a coach.model.Go: the player wants the review, Roster or Statistics
+    league_chosen = Signal()  # it is the profile's league, which Statistics shows too
 
     def __init__(
         self,
@@ -688,6 +689,8 @@ class DraftPage(QWidget):
         self._reset_filters()
         self.draft = self._open(running)
         self._show_result(running.result if running else None, running.note if running else "")
+        if self.draft.league is None and self._before is None:
+            self.draft = replace(self.draft, league=self._league())
         self.search.clear()
         self.refresh()
 
@@ -702,14 +705,11 @@ class DraftPage(QWidget):
         return self._new_draft()
 
     def _new_draft(self) -> Draft:
-        league = None
-        try:
-            for stored in self._drafts.history(self._profile_id)[:1]:
-                league = json.loads(stored.record)["league"]
-            return Draft(self._rules, Side.MINE, league)
-        # Only a convenience, so whatever is wrong with the last draft does not matter.
-        except (sqlite3.Error, ValueError, KeyError, TypeError, RecursionError):
-            return Draft(self._rules, Side.MINE)
+        return Draft(self._rules, Side.MINE, self._league())
+
+    def _league(self) -> str | None:
+        """The profile's league: the same choice as on the Statistics screen."""
+        return self._rank.current if self._rank.current in self._rules.leagues else None
 
     def roster_changed(self) -> None:
         try:
@@ -770,7 +770,13 @@ class DraftPage(QWidget):
 
     def advice_changed(self) -> None:
         """Playstyle, league or anything else the advice depends on was changed elsewhere."""
+        before = self._league()
         self._read_preferences()
+        if self._league() != before and self._before is None:  # not into an earlier draft
+            self.draft = replace(self.draft, league=self._league())
+            if self.draft.actions:
+                self._keep()
+            self.refresh()
         self._ask.start()
 
     def use_book(self, book: KnowledgeBook) -> None:
@@ -1057,7 +1063,16 @@ class DraftPage(QWidget):
         self._back_to_search()
 
     def _set_league(self) -> None:
-        self._attempt(lambda: replace(self.draft, league=self.league.currentData()))
+        league = self.league.currentData()
+        if not self._attempt(lambda: replace(self.draft, league=league)):
+            return
+        # An earlier draft being corrected keeps the league it was played in.
+        if self._settings is None or self._profile_id is None or self._before is not None:
+            return
+        rank = replace(self._rank, chosen=league)
+        if save(self, lambda: save_rank(self._settings, self._profile_id, rank)):
+            self.advice_changed()
+            self.league_chosen.emit()
 
     def choose_slot(self, kind: Kind, side: Side, number: int) -> None:
         """Enter the next hero here instead, or correct the one that is here."""

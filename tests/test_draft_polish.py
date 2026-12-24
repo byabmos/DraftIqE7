@@ -13,7 +13,7 @@ from draftiqe7.backup import checking
 from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import parse_catalog
-from draftiqe7.stats.rank import RankChoice, save_rank
+from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import LOW_CARD, Why, strength_text, why_of
 from draftiqe7.ui.draft_page import MET_FIRST
 from draftiqe7.ui.main_window import MainWindow
@@ -427,3 +427,29 @@ def test_the_stage_is_always_in_view(start):
         word = page.stages.words[page.stages.now]
         assert word.isVisible() and page.rect().contains(word.mapTo(page, word.rect().center()))
     assert all(word.isVisible() for word in page.stages.words)
+
+
+# One league: the profile's
+
+
+def test_the_league_chosen_under_statistics_is_the_drafts(start):
+    window = start()
+    page, stats = window.draft_page, window.stats_page
+    stats.mine.setCurrentIndex(stats.mine.findData("master"))
+    assert page.league.currentData() == page.draft.league == "master"
+    type_heroes(page, 1, 2, 3, 4, 5)
+    stats.mine.setCurrentIndex(stats.mine.findData("gold"))  # also in the running draft
+    assert page.draft.league == "gold" and len(entered(page)) == 5
+
+
+def test_the_league_chosen_on_the_draft_is_the_profiles(start):
+    window = start()
+    page = window.draft_page
+    page.league.setCurrentIndex(page.league.findData("champion"))
+    assert window.stats_page.mine.currentData() == "champion"
+    first = window.current_profile_id()
+    assert load_rank(window.settings, first).current == "champion"
+    window.create_profile("Second")
+    assert page.draft.league is None and page.league.currentData() is None
+    window.profiles.setCurrentIndex(window.profiles.findData(first))
+    assert page.draft.league == "champion"

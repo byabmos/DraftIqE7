@@ -288,6 +288,7 @@ class MainWindow(QMainWindow):
             book=self.book, stats=self.stats_book, settings=self.settings)
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
+        page.league_chosen.connect(self._show_league)
         self.draft_page = page
         return page
 
@@ -298,6 +299,12 @@ class MainWindow(QMainWindow):
         page.rank_changed.connect(lambda _: self.draft_page.advice_changed())
         self.stats_page = page
         return page
+
+    def _show_league(self) -> None:
+        """Chosen on the draft screen: Statistics shows the same."""
+        if self.stats_book is not None and self._shown_profile is not None:
+            self.stats_page.show_profile(
+                self._shown_profile, self.stats_page.load(self._shown_profile))
 
     def _open_book(self) -> None:
         """The counters and synergies, checked against the hero data in use. A file the
