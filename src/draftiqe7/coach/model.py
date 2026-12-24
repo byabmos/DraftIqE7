@@ -57,6 +57,8 @@ class Suggestion:
     unknown: tuple[str, ...]
     alternatives: tuple[str, ...] = ()
     not_reviewed: tuple[str, ...] = ()  # proposals nobody has checked; they count nothing
+    headline: str = ""  # the one reason to show in a match, at most about 60 characters
+    general: bool = False  # nothing on record for this very draft; ranked by overall results
 
     def points(self, basis: Basis) -> int:
         return sum(r.points for r in (*self.reasons, *self.risks) if r.basis is basis)
@@ -193,6 +195,17 @@ class Line:
 
 
 @dataclass(frozen=True)
+class Plan:
+    """What the player's whole team is heading for, from the first pick on."""
+
+    needs: tuple[str, ...] = ()  # what is still missing, in plain words
+    third: str | None = None  # the hero to enter as the protected third pick
+    third_why: str = ""
+    fixed: tuple[str, ...] = ()  # opponents who cannot be banned any more, to be answered
+    styles: tuple[str, ...] = ()  # the playstyles that shape it, as they are shown
+
+
+@dataclass(frozen=True)
 class Situation:
     """Everything advice depends on. The same situation always gives the same advice."""
 
@@ -220,3 +233,5 @@ class Advice:
     review: tuple[Line, ...] = ()
     not_reviewed: tuple[str, ...] = ()  # proposals about this situation
     notes: tuple[Note, ...] = ()  # what the advice does not know or consider
+    plan: Plan | None = None
+    close: bool = False  # the first suggestion is hardly better than the second
