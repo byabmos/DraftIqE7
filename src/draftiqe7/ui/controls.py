@@ -230,15 +230,34 @@ class NavBar(QTabBar):
     def __init__(self) -> None:
         super().__init__()
         self.setDrawBase(False)  # Qt's own line above or below the tabs
+        self._needed = 0  # the width of all tabs when tight
         self._from = self._to = QRectF()
         self._way = Blend(self, ms=NORMAL, value=1)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.currentChanged.connect(self._travel)
 
     def set_tight(self, tight: bool) -> None:
-        """Less room around the words, so that all pages stay in view in a small window."""
-        if bool(self.property("tight")) != tight:
-            self.setProperty("tight", tight)
+        """Less room around the words, so that all pages stay in view in a small window.
+
+        Where even that is not enough, as on an upright monitor at 125% scaling, the words
+        get the least room there is.
+        """
+        self._set_room("tight", tight)
+        self._set_room("narrow", tight and self._short_of_room())
+
+    def _short_of_room(self) -> bool:
+        tabs = self.parentWidget()
+        tools = tabs.cornerWidget(Qt.Corner.TopRightCorner) if tabs is not None else None
+        if tools is None:
+            return False
+        if not self.property("narrow"):
+            self._needed = self.sizeHint().width()
+        # the window without the profile tools, the logo and the margins beside them
+        return self._needed > self.window().width() - tools.sizeHint().width() - 76
+
+    def _set_room(self, name: str, on: bool) -> None:
+        if bool(self.property(name)) != on:
+            self.setProperty(name, on)
             self.style().unpolish(self)
             self.style().polish(self)
             self.setElideMode(self.elideMode())  # Qt keeps the old widths of the tabs otherwise

@@ -89,7 +89,7 @@ _ROOM = {
     "button": ("7px 14px", "4px 10px"), "tool": ("6px", "4px"),
     "field": ("7px 10px", "4px 8px"), "search": ("8px 10px", "5px 8px"),
     "tab": ("9px 20px", "5px 14px"), "page_tab": ("12px 20px", "8px 16px"),
-    "tight_tab": ("12px 9px", "8px 8px"), "hero_tab": ("8px 12px", "5px 10px"),
+    "tight_tab": ("12px 9px", "8px 8px"), "narrow_tab": ("12px 4px", "8px 4px"), "hero_tab": ("8px 12px", "5px 10px"),
     "cell": ("0 10px", "0 6px"), "header": ("9px 10px", "5px 8px"),
     "choice": ("28px", "24px"), "hero_text": ("6px", "3px"),
 }
@@ -152,6 +152,7 @@ QTabBar::tab:selected { color: $accent; }
 QTabBar::tab:selected:focus { color: $accent_hover; }
 QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: $page_tab; }
 QTabWidget#pages > QTabBar[tight="true"]::tab { padding: $tight_tab; margin-right: 0; }
+QTabWidget#pages > QTabBar[narrow="true"]::tab { padding: $narrow_tab; }
 
 QTableWidget {
     background: $surface; alternate-background-color: $alternate; color: $text;

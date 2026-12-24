@@ -842,3 +842,13 @@ def test_the_keys_stay_with_the_player_when_the_list_is_covered(start):
     window.resize(1000, 640)
     settle(window)
     assert QApplication.focusWidget() is page.panel.close_button
+
+
+@pytest.mark.parametrize("width", [861, 864, 900, 1000])
+def test_every_page_stays_in_view_on_an_upright_monitor_at_125_percent(start, width):
+    window = start((width, 1200))
+    window.resize(width, 1200)
+    settle(window)
+    bar = window.tabs.tabBar()
+    assert window.width() == width and bar.sizeHint().width() <= bar.width()
+    assert window.tabs.tabBar().tabRect(bar.count() - 1).right() <= bar.width()
