@@ -24,6 +24,7 @@ from draftiqe7.ui.theme import LEAST_POINTS, RADIUS, title_font
 
 STEP_MS = 160  # from one step to the next; under 200, so that it never holds anybody up
 GAP = 8
+THIRD = "Put this one third"  # the hero for the place that cannot be banned
 INK = {Side.MINE: "accent_hover", Side.THEIRS: "opponent"}
 
 
@@ -281,7 +282,7 @@ class Option:
     name: str
     words: str = ""  # the one reason, in plain words
     tag: str = ""  # what this one is: "Best choice", or its number
-    marks: tuple[str, ...] = ()  # "Put this one third" and the like
+    marks: tuple[str, ...] = ()  # THIRD and the like
     number: int = 0  # as a suggestion, for the keys; 0 if it is none
 
 
@@ -447,7 +448,8 @@ class LiveCard(QAbstractButton):
             pieces.append((option.words, font, "accent_hover" if self.large else "text", high,
                            box.width()))
         if marks:
-            pieces.append((marks, mark_font, "opponent", mark_high, box.width()))
+            pieces.append((marks, mark_font, "accent_hover" if THIRD in option.marks else "muted",
+                           mark_high, box.width()))
         spare = box.height() - sum(piece[3] for piece in pieces)
         between = max(0.0, min(12.0 if self.large else 3.0, spare / max(1, len(pieces))))
         total = sum(piece[3] for piece in pieces) + between * (len(pieces) - 1)

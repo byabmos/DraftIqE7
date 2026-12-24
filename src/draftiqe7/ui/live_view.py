@@ -33,11 +33,10 @@ from draftiqe7.ui.advice_panel import Reader, brief
 from draftiqe7.ui.cards import Lineup, sized
 from draftiqe7.ui.controls import Button, FadeLabel
 from draftiqe7.ui.icons import icon
-from draftiqe7.ui.live_parts import INK, STEP_MS, Band, Board, Option, TeamRow
+from draftiqe7.ui.live_parts import INK, STEP_MS, THIRD, Band, Board, Option, TeamRow
 from draftiqe7.ui.playstyle_page import PLAYSTYLE_LABELS
 from draftiqe7.ui.theme import COLOURS, PAGE, title_font
 
-THIRD = "Put this one third"
 CLOSE = "Close call"
 GENERAL = "General choice"
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -113,7 +112,7 @@ def _pick_step(draft: Draft, target: Target, done: int, name, plan) -> Step:
         if protected_place(draft, done + 1):
             note = "This is your third pick: nobody can ban it."
         elif left > 1 and protected_place(draft, done + 2):
-            note = (f"Take {name(third)} with your next tap: nobody can ban the third pick."
+            note = (f"Tap {name(third)} next: nobody can ban a third pick."
                     if third else "The next one is your third pick: nobody can ban it.")
         elif plan and plan.fixed:
             note = "They cannot lose this one any more: " + ", ".join(map(name, plan.fixed)) + "."
@@ -558,7 +557,9 @@ class LiveView(QWidget):
         for button in (*self.first.values(), *self.results.values()):
             button.setFont(title_font((17 if narrow else 22) * step))
             button.setMinimumWidth(60)
-            button.setFixedHeight(round((76 if low else 130) * step))
+            asked = button in self.first.values()  # the only thing on the screen then
+            button.setFixedHeight(round(max(76, min(300, high * 0.24)) if asked else
+                                        (76 if low else 130 if high < 1300 else 170) * step))
         for button in (*self.answers.values(), self.next_button, self.enter_button,
                        self.back_button):
             button.setFont(sized(self.font(), (base + (1 if low or narrow else 3)) * step - base,

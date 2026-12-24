@@ -22,6 +22,7 @@ screens reuse the same parts. There is no light theme.
 | `theme.py` | Colours, sizes, fonts, and the style of all standard controls |
 | `controls.py` | Button, page tabs, titles, messages, confirmation, cards, empty states, light and shadow |
 | `motion.py` | All movement: timing, reduced motion, dissolving, page changes |
+| `live_view.py`, `live_parts.py` | Live mode: the step in large words, its pictures and team rows |
 | `cards.py` | Hero card, hero grid and tile, line-up, spotlight, team faces, turn track |
 | `art.py` | Cropping, background loading, element colours |
 | `icons.py` | One set of line icons, drawn in code |
@@ -132,6 +133,22 @@ then "Recommend?"), never one with a control. On very large displays the text an
 these screens take a step up (`theme.is_large`, `theme.LARGE_TEXT`). The draft screen, the
 library, statistics, import and settings have their own arrangements; see
 [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
+
+## Live mode
+The face of a running draft: one step at a time (`ui/live_view.py`). The words come from the
+draft itself (`step_of`), never from a second list of steps.
+
+| Part | What it does | Rule |
+|---|---|---|
+| Band | The step in large words, with the large Undo | Gold or purple, and the words name the side too |
+| Team rows | Both teams, always in view | Only filled places can be tapped, to correct them |
+| Board | The best choice large, four smaller | One reason each. Letters give way before words do |
+| List | Below the board where a whole row fits | While typing it stands alone, right below the field |
+
+- It borrows the page's search field, list, messages and note (`borrow`), so there is one of each.
+- A tap enters. The rest of a double click is swallowed, also where the next step has buttons.
+- Between steps the words and pictures come up within 160 ms (`STEP_MS`).
+- Below 520 high only what the step needs is shown.
 
 ## Narrow windows
 The window can be 640 wide: half a 1920 screen, or an upright monitor, at 150% scaling.

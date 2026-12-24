@@ -16,8 +16,8 @@ from draftiqe7.draft.state import Draft, Kind
 from draftiqe7.roster import Playstyle
 from draftiqe7.stats.rank import RankChoice, save_rank
 from draftiqe7.ui import motion
-from draftiqe7.ui.live_parts import STEP_MS
-from draftiqe7.ui.live_view import CLOSE, GENERAL, THIRD, Stage, in_order, step_of
+from draftiqe7.ui.live_parts import STEP_MS, THIRD
+from draftiqe7.ui.live_view import CLOSE, GENERAL, Stage, in_order, step_of
 from draftiqe7.ui.main_window import MainWindow
 from stats_samples import sid
 from test_advice_panel import Screen
@@ -242,7 +242,7 @@ def test_the_hero_for_the_third_place_comes_at_the_third_tap(screen):
     first, second, *_ = page.advice.suggestions
     advice = advise(page, plan=Plan(third=first.hero))
     assert [o.hero_id for o in page.live.board.options[:2]] == [second.hero, first.hero]
-    assert "next tap" in page.live.step.note and "Sample Hero 01" in page.live.step.note
+    assert page.live.step.note.startswith("Tap Sample Hero 01 next")
     QTest.keyClick(page.search, Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
     assert page.draft.picks(MINE) == (sid(20), second.hero)  # the number seen is the number meant
     settle(page)
