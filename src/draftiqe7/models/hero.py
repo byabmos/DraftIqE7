@@ -23,6 +23,9 @@ SAMPLE_PREFIX = "sample:"
 # Where installed hero data lives inside the user data folder.
 INSTALLED_FILE = Path("hero_data") / "heroes.json"
 PREVIOUS_FILE = Path("hero_data") / "heroes.previous.json"
+# A checked release that waits to be used, and what then becomes the previous one.
+NEXT_FILE = Path("hero_data") / "heroes.next.json"
+KEPT_FILE = Path("hero_data") / "heroes.kept.json"
 
 # Sources the owner has approved for this private, household app. Terms and limits
 # of each are recorded in docs/data_sources.md. Data naming any other is refused.
@@ -606,7 +609,7 @@ def load_catalog(path: Path, approved: frozenset[str] = APPROVED_SOURCES) -> Her
     return parse_content(content, approved)
 
 
-def _write_safely(path: Path, content: bytes) -> None:
+def write_safely(path: Path, content: bytes) -> None:
     """Replace a file completely or not at all, even if the power fails."""
     temporary = path.with_suffix(".tmp")
     try:
@@ -623,13 +626,13 @@ def _write_safely(path: Path, content: bytes) -> None:
         raise
 
 
-def install_hero_data(
+def stage_hero_data(
     directory: Path, content: bytes, approved: frozenset[str] = APPROVED_SOURCES
 ) -> HeroCatalog:
-    """Check a new release, then put it in place, keeping the last good one.
+    """Check a new release and lay it ready. The release in use is not touched.
 
-    Raises CatalogError and leaves the release in use alone if the new one is bad
-    or cannot be saved. Touches only the hero data folder, never the user's database.
+    Everything slow happens here, so that `activate_hero_data` is instant. Raises
+    CatalogError if the release is bad or cannot be saved.
     """
     catalog = parse_content(content, approved)
     installed = directory / INSTALLED_FILE
@@ -640,14 +643,47 @@ def install_hero_data(
     except CatalogError:
         current = None  # damaged: it must not replace the last good release
     if current == content:
-        return catalog  # keeping a copy of itself would lose the earlier release
+        current = None  # keeping a copy of itself would lose the earlier release
     try:
         installed.parent.mkdir(parents=True, exist_ok=True)
-        if current is not None:
-            _write_safely(directory / PREVIOUS_FILE, current)
-        _write_safely(installed, content)
+        if current is None:
+            (directory / KEPT_FILE).unlink(missing_ok=True)
+        else:
+            write_safely(directory / KEPT_FILE, current)
+        write_safely(directory / NEXT_FILE, content)
     except OSError as error:
         raise CatalogError(f"Hero data could not be saved: {error.strerror or error}") from error
+    return catalog
+
+
+def activate_hero_data(directory: Path) -> None:
+    """Use the staged release, keeping the last good one. Two renames, never half done.
+
+    Touches only the hero data folder, never the user's database.
+    """
+    try:
+        if (directory / KEPT_FILE).exists():
+            os.replace(directory / KEPT_FILE, directory / PREVIOUS_FILE)
+        os.replace(directory / NEXT_FILE, directory / INSTALLED_FILE)
+    except OSError as error:
+        raise CatalogError(f"Hero data could not be saved: {error.strerror or error}") from error
+
+
+def drop_staged(directory: Path) -> None:
+    for name in (NEXT_FILE, KEPT_FILE):
+        (directory / name).unlink(missing_ok=True)
+
+
+def install_hero_data(
+    directory: Path, content: bytes, approved: frozenset[str] = APPROVED_SOURCES
+) -> HeroCatalog:
+    """Check a new release, then put it in place, keeping the last good one.
+
+    Raises CatalogError and leaves the release in use alone if the new one is bad
+    or cannot be saved.
+    """
+    catalog = stage_hero_data(directory, content, approved)
+    activate_hero_data(directory)
     return catalog
 
 

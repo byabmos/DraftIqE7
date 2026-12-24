@@ -112,7 +112,8 @@ def download(fetch: Fetcher, heroes: list[dict], *, refresh: bool,
                     return where, (fetch.copy(url), ".png")
                 if not look_again(hero["id"]):
                     return where, stored
-                if fetch.changed(url, stored.path.read_bytes()) is None:
+                newer = fetch.changed(url, stored.path.read_bytes())
+                if newer is None or read_image(newer, ".png") is None:
                     return where, stored
                 return where, (fetch.copy(url), ".png")
             except Missing:
@@ -148,12 +149,14 @@ def from_folder(folder: Path, heroes: list[dict], report: ImageReport) -> dict:
     return found
 
 
-def store(pictures: dict, heroes: list[dict], folder: Path, report: ImageReport) -> None:
+def store(pictures: dict, heroes: list[dict], folder: Path, report: ImageReport,
+          stop: Callable[[], None] = lambda: None) -> None:
     """Check each picture, save it, and attach it to its hero."""
     folder.mkdir(parents=True, exist_ok=True)
     owners: dict[str, list[str]] = {}
     sizes: dict[str, set] = {kind: set() for kind in KINDS}
     for hero in heroes:
+        stop()
         for kind in KINDS:
             given = pictures.get((hero["id"], kind))
             if isinstance(given, Stored):  # checked when it was stored
@@ -166,6 +169,8 @@ def store(pictures: dict, heroes: list[dict], folder: Path, report: ImageReport)
                 content = content.read_bytes()
             image = read_image(content, suffix) if content else None
             if image is None:
+                if given and isinstance(given[0], Path):
+                    given[0].unlink(missing_ok=True)  # so that it is asked for again
                 (report.unreadable if content else report.missing.setdefault(kind, [])).append(
                     hero["name"])
                 continue

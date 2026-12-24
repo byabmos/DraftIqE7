@@ -9,6 +9,7 @@ from pathlib import Path
 from draftiqe7.models.hero import (
     APPROVED_SOURCES,
     INSTALLED_FILE,
+    NEXT_FILE,
     NONE,
     PREVIOUS_FILE,
     SAMPLE,
@@ -61,10 +62,10 @@ def _member(pack: zipfile.ZipFile, name: str, limit: int) -> bytes:
     return content
 
 
-def install_pack(
+def unpack(
     directory: Path, source: Path, approved: frozenset[str] = APPROVED_SOURCES
-) -> HeroCatalog:
-    """Check a pack and install it. The data comes last, so a failure changes nothing in use.
+) -> bytes:
+    """Check a pack, store its pictures and return its data. Nothing in use is changed.
 
     Only pictures the data names are taken, each under a checked file name, so a
     pack cannot write anywhere else. The user's database is never touched.
@@ -90,9 +91,16 @@ def install_pack(
                 temporary = path.with_suffix(".part")
                 temporary.write_bytes(picture)
                 os.replace(temporary, path)
-        return install_hero_data(directory, content, approved)
+        return content
     except (OSError, zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
         raise CatalogError(f"The pack could not be installed: {error}") from error
+
+
+def install_pack(
+    directory: Path, source: Path, approved: frozenset[str] = APPROVED_SOURCES
+) -> HeroCatalog:
+    """The data comes last, so a failure changes nothing in use."""
+    return install_hero_data(directory, unpack(directory, source, approved), approved)
 
 
 def _same(path: Path, digest: str) -> bool:
@@ -103,9 +111,9 @@ def _same(path: Path, digest: str) -> bool:
 
 
 def remove_unused_pictures(directory: Path) -> int:
-    """Delete imported pictures that neither the current nor the previous release names."""
+    """Delete imported pictures that no release here names."""
     keep: set[str] = set()
-    for name in (INSTALLED_FILE, PREVIOUS_FILE):
+    for name in (INSTALLED_FILE, PREVIOUS_FILE, NEXT_FILE):
         if (directory / name).exists():
             try:
                 keep |= _pictures(load_catalog(directory / name)).keys()
