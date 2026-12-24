@@ -1,7 +1,7 @@
 # What the owner found while using 0.9.0 (from 2026-12-24)
 
 Being collected. **Nothing here is built before the owner says "I'm done".** The owner plays ten real drafts with it.
-First one: won, "a very good pick"; one hero died through play and not through the draft.
+Second one: lost. First one: won, "a very good pick"; one hero died through play and not through the draft.
 
 | # | Finding or wish | Meant solution | State |
 |---|---|---|---|
@@ -34,6 +34,9 @@ First one: won, "a very good pick"; one hero died through play and not through t
 | F27 | Learn from that note: was the matchup bad, which own hero would have been better, which passive mattered | The app finds the hero names in the note, then shows the skill texts and figures of that matchup and better own heroes. What the opponent wore stays "possible". It does not claim to understand more than the names and a few plain words | Collected |
 | F28 | Testers' bug reports reach the owner by themselves | Possible with a place that receives them, without a password in the app. The tester sees what is sent and presses Send; no notes or names without consent. Today the app sends nothing | Needs a receiving place; part of F22 |
 | F29 | Testers can send wishes | The same way, "Suggest something" beside "Report a Bug" | Part of F22 |
+| F30 | "Why don't you put who to ban?" The final ban advice was not noticed | Replayed in 0.9.0 at 1080x1880: "Whom to ban" stands at the bottom, small, and opened with "Nothing speaks clearly for any of these bans". Wanted: one large "BAN THIS" with one reason, at the place where the ban is entered; if it is close, say so in a word and still name one | Confirmed fault of the screen |
+| F31 | Keeping up is hard: a live mode with one large screen for each step | Pre-bans (mine, then theirs), picks in turn order with the side in large words and colour, my final ban, theirs. One tap enters the hero for whoever's turn it is and goes on by itself. Best suggestions largest on my turn, the most met heroes first on theirs, search always there, one large Undo. The order of steps exists already; this is a new face for it. The full screen stays for afterwards | Collected, high priority |
+| F32 | Second draft: lost, "everything was good" about the draft itself | Look at the record together with the other games | Collected |
 
 ## Research for F1, F4, F5, F11, F17, F18, F20 (2026-12-24, reported by one specialist, not yet tried in the app)
 
