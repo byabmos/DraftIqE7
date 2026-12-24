@@ -1,6 +1,5 @@
 """The player's earlier drafts: result, note, deletion and consent."""
 
-import json
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
@@ -79,6 +78,10 @@ class DraftHistory(QDialog):
             "Nothing learns from them yet. Your drafts stay on this PC either way.")
         self.consent.setChecked(drafts.may_learn(profile_id))
         self.consent.clicked.connect(self._set_consent)
+        self.reopened = False
+        self.reopen_button = Button(icon("undo"), "Correct selected")
+        self.reopen_button.setToolTip("Open this draft again to correct a step")
+        self.reopen_button.clicked.connect(self._reopen)
         self.delete_button = Button(icon("delete"), "Delete selected")
         self.delete_button.clicked.connect(self._ask_delete)
         self.delete_all_button = Button("Delete all")
@@ -88,7 +91,7 @@ class DraftHistory(QDialog):
         buttons = QHBoxLayout()
         buttons.addWidget(self.consent)
         buttons.addStretch()
-        for button in (self.delete_button, self.delete_all_button, close):
+        for button in (self.reopen_button, self.delete_button, self.delete_all_button, close):
             button.setAutoDefault(False)  # Enter in a note must not press one of these
             buttons.addWidget(button)
 
@@ -103,14 +106,14 @@ class DraftHistory(QDialog):
         layout.addWidget(self.table, 1)
         layout.addWidget(self.empty, 1)
         layout.addLayout(buttons)
-        self.table.itemSelectionChanged.connect(
-            lambda: self.delete_button.setEnabled(self._selected() is not None))
+        self.table.itemSelectionChanged.connect(self._selection_changed)
         self.reload()
         close.setFocus()
 
     def reload(self) -> None:
         self.entries = self._drafts.history(self._profile_id)
         self.controls: dict[int, tuple[QComboBox, QLineEdit]] = {}
+        self._unreadable: set[int] = set()
         self.table.setRowCount(0)
         self.table.setRowCount(len(self.entries))
         for row, entry in enumerate(self.entries):
@@ -121,7 +124,7 @@ class DraftHistory(QDialog):
             if self.entries else "Your drafts are stored only on this PC.")
         self.table.setVisible(bool(self.entries))
         self.empty.setVisible(not self.entries)
-        self.delete_button.setEnabled(False)
+        self._selection_changed()
         self.delete_all_button.setEnabled(bool(self.entries))
 
     def showEvent(self, event):
@@ -136,7 +139,7 @@ class DraftHistory(QDialog):
 
     def _show(self, row: int, entry: StoredDraft) -> None:
         try:
-            draft = Draft.from_dict(json.loads(entry.record), self._rules)
+            draft = Draft.read(entry.record, self._rules)
             teams = {column: [(self._hero(hero), hero not in draft.lineup(side))
                               for hero in draft.picks(side)]
                      for column, side in ((MY_TEAM, Side.MINE), (THEIR_TEAM, Side.THEIRS))}
@@ -145,6 +148,7 @@ class DraftHistory(QDialog):
                      self._team(draft, Side.MINE), self._team(draft, Side.THEIRS)]
         except ValueError:  # still shown, so that it can be deleted
             teams = {}
+            self._unreadable.add(entry.id)
             texts = [entry.started, "", "", "This draft cannot be read", ""]
         for column, text in enumerate(texts):
             item = QTableWidgetItem(text)
@@ -178,6 +182,25 @@ class DraftHistory(QDialog):
     def _selected(self) -> StoredDraft | None:
         rows = self.table.selectionModel().selectedRows()
         return self.entries[rows[0].row()] if rows else None
+
+    def _selection_changed(self) -> None:
+        entry = self._selected()
+        self.delete_button.setEnabled(entry is not None)
+        self.reopen_button.setEnabled(entry is not None and entry.id not in self._unreadable)
+
+    def _reopen(self) -> None:
+        entry = self._selected()
+        done = []
+        if entry is None or not save(self, lambda: done.append(
+                self._drafts.reopen(self._profile_id, entry.id))):
+            return
+        if not done[0]:
+            QMessageBox.information(
+                self, self.windowTitle(),
+                "Another draft is still in progress. End it first, then open this one again.")
+            return
+        self.reopened = True
+        self.accept()
 
     def _set_consent(self, allowed: bool) -> None:
         if not save(self, lambda: self._drafts.set_may_learn(self._profile_id, allowed)):

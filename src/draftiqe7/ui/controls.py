@@ -191,6 +191,10 @@ class FadeLabel(QLabel):
             super().setText(text)
             self._move.restart()
 
+    def minimumSizeHint(self) -> QSize:
+        """A long title is shortened. It never makes the window wider."""
+        return QSize(0, super().minimumSizeHint().height())
+
     def set_ink(self, name: str) -> None:
         if colour(name) != self._next:
             self._ink, self._next = mix(self._ink, self._next, self._tone.value), colour(name)

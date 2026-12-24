@@ -27,9 +27,14 @@ def save(parent: QWidget, action: Callable[[], object]) -> bool:
     return True
 
 
-def save_quietly(action: Callable[[], object]) -> None:
-    """For conveniences such as window size, where a warning would only annoy."""
+def save_quietly(action: Callable[[], object]) -> bool:
+    """For conveniences such as window size, where a warning would only annoy.
+
+    False means it was not stored; a caller for whom that matters says so in its own way.
+    """
     try:
         action()
     except sqlite3.Error:
-        log.warning("A preference could not be saved", exc_info=True)
+        log.warning("A change could not be saved", exc_info=True)
+        return False
+    return True

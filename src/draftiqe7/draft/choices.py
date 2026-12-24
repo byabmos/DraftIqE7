@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from draftiqe7.catalog import HeroIndex
 from draftiqe7.draft.state import Action, Draft, Kind, Problem, Severity, Side
+from draftiqe7.draft.unlisted import name_without_data
 from draftiqe7.models.hero import Hero
 from draftiqe7.roster import RosterEntry, is_eligible
 
@@ -63,6 +64,14 @@ def _problems(draft: Draft, target: Target, hero_id: str) -> list[Problem]:
     return draft.check(Action(target.kind, target.side, hero_id))
 
 
+def _without_data(draft: Draft, target: Target, index: HeroIndex) -> list[Hero]:
+    """Picks that are not in the hero data. They can be banned like any other."""
+    if target.kind is not Kind.FINAL_BAN:
+        return []
+    return [Hero(hero_id, name_without_data(hero_id), None, None, "")
+            for hero_id in draft.picks(target.side.other) if hero_id not in index.ids]
+
+
 def left_out(draft: Draft, target: Target | None, index: HeroIndex, text: str) -> list[Choice]:
     """Heroes whose name fits but who cannot go here at all, each with the reason."""
     if target is None:
@@ -70,7 +79,7 @@ def left_out(draft: Draft, target: Target | None, index: HeroIndex, text: str) -
     turn = draft.turn()
     banning = target.kind is Kind.FINAL_BAN and (turn is None or turn.kind is Kind.FINAL_BAN)
     found = []
-    for fit, hero in index.best_first(text):
+    for fit, hero in index.best_first(text, _without_data(draft, target, index)):
         reasons = [p.message for p in _problems(draft, target, hero.id)
                    if p.severity is Severity.BLOCKED]
         if reasons and banning and hero.id in draft.pre_banned():
@@ -107,7 +116,7 @@ def choices(
     if target is None:
         return []
     found = []
-    for fit, hero in index.best_first(text):
+    for fit, hero in index.best_first(text, _without_data(draft, target, index)):
         remark = ""
         problems = _problems(draft, target, hero.id)
         if any(problem.severity is Severity.BLOCKED for problem in problems):

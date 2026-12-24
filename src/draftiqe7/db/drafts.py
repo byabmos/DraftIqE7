@@ -48,6 +48,15 @@ class DraftRepository:
             self._db.execute(
                 "UPDATE drafts SET ended = 1 WHERE profile_id = ? AND ended = 0", (profile_id,))
 
+    def reopen(self, profile_id: int, draft_id: int) -> bool:
+        """Take an ended draft back to correct it. Not while another one is in progress."""
+        with self._db:
+            changed = self._db.execute(
+                "UPDATE drafts SET ended = 0 WHERE profile_id = ? AND id = ? AND ended = 1 "
+                "AND NOT EXISTS (SELECT 1 FROM drafts WHERE profile_id = ? AND ended = 0)",
+                (profile_id, draft_id, profile_id))
+        return changed.rowcount == 1
+
     def discard(self, profile_id: int) -> None:
         with self._db:
             self._db.execute(

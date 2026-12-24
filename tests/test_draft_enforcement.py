@@ -165,8 +165,11 @@ def test_a_hero_of_one_side_cannot_be_picked_by_the_other(first):
     draft = enter(draft, (Kind.PICK, first.other, "x"), (Kind.PICK, first.other, "y"))
     with pytest.raises(IllegalAction, match="other side has picked"):
         draft.add(Action(Kind.PICK, first, "x"))
-    with pytest.raises(IllegalAction, match="other side has picked"):
-        draft.correct(4, "y")
+    # Naming the other side's pick in a correction means the two were entered the wrong
+    # way round. They trade places, so each hero is still picked only once.
+    swapped = draft.correct(4, "y")
+    assert (swapped.picks(first), swapped.picks(first.other)) == (("y",), ("x", "Estelle"))
+    assert not swapped.problems()
     free = draft.correct(4, "Estelle 2")  # once the wrong pick is corrected, she is free
     assert not free.problems()
     assert not enter(free, (Kind.PICK, first, "Estelle")).problems()

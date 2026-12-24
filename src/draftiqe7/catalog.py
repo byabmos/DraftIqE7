@@ -1,6 +1,7 @@
 """Searching and filtering the hero list."""
 
 import unicodedata
+from collections.abc import Iterable
 
 from draftiqe7.models.hero import Hero, HeroCatalog
 
@@ -18,6 +19,7 @@ class HeroIndex:
 
     def __init__(self, catalog: HeroCatalog) -> None:
         self._entries = [(hero, _fold(hero.name)) for hero in catalog.heroes]
+        self.ids = frozenset(hero.id for hero in catalog.heroes)
 
     def search(self, text: str = "", *, element=ANY, hero_class=ANY) -> list[Hero]:
         """Heroes whose name contains every typed word, in catalogue order."""
@@ -30,14 +32,18 @@ class HeroIndex:
             and all(word in name for word in words)
         ]
 
-    def best_first(self, text: str) -> list[tuple[int, Hero]]:
-        """The same heroes with how well the name fits: 0 is best."""
+    def best_first(self, text: str, also: Iterable[Hero] = ()) -> list[tuple[int, Hero]]:
+        """The same heroes with how well the name fits: 0 is best.
+
+        `also` adds heroes who are not in the data, for example one drafted by name only.
+        """
         words = _fold(text).split()
         typed = " ".join(words)
+        entries = [*self._entries, *((hero, _fold(hero.name)) for hero in also)]
         if not words:
-            return [(0, hero) for hero, _ in self._entries]
+            return [(0, hero) for hero, _ in entries]
         found = []
-        for hero, name in self._entries:
+        for hero, name in entries:
             if all(word in name for word in words):
                 fit = (0 if name == typed else 1 if name.startswith(typed)
                        else 2 if f" {typed}" in name else 3)

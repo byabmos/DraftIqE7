@@ -448,6 +448,10 @@ class HeroGrid(QListView):
         super().leaveEvent(event)
         self.hover.move(-1)
 
+    def mouseDoubleClickEvent(self, event) -> None:
+        """The first click has chosen. The second must not choose whoever is there now."""
+        event.accept()
+
     def resizeEvent(self, event) -> None:
         self.fit()
         super().resizeEvent(event)

@@ -4,6 +4,7 @@ It knows the rules but no screen, no heroes' data and no advice, so every
 situation can be tested by itself.
 """
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -69,7 +70,8 @@ class Turn:
 
 class IllegalAction(DraftError):
     def __init__(self, problems: list[Problem]) -> None:
-        super().__init__(" ".join(problem.message for problem in problems))
+        # Said once, however many later steps it would concern.
+        super().__init__(" ".join(dict.fromkeys(problem.message for problem in problems)))
         self.problems = problems
 
 
@@ -266,14 +268,27 @@ class Draft:
     def correct(self, place: int, hero: str) -> "Draft":
         """Another hero at one place, for example after a wrong tap many steps ago.
 
-        A final ban of the wrong hero moves to the right one. Naming another pick of
-        the same side swaps the two, since their order decides which is protected.
+        A final ban of the wrong hero moves to the right one. Naming another pick swaps
+        the two: on the same side their order decides which is protected, and across the
+        sides the two heroes were entered the wrong way round. Neither could be put right
+        alone, because a hero can be picked only once.
         Refused if anything else after it would then make no sense.
         """
         if not 0 <= place < len(self.actions):
             raise DraftError("There is no such step")
         actions = list(self.actions)
         wrong = actions[place]
+        if wrong.kind is Kind.PRE_BAN and self.rules["pre_banned_unavailable"].enforced and any(
+                hero in self.picks(side) for side in Side):
+            raise IllegalAction([Problem(
+                Severity.BLOCKED, "That hero has been picked. Correct the pick first.",
+                "pre_banned_unavailable")])
+        if (wrong.kind is Kind.PICK and hero in self.picks(wrong.side.other)
+                and self.rules["same_hero_both_sides"].enforced):
+            other = {wrong.hero: hero, hero: wrong.hero}
+            return self._changed([a if a.kind is Kind.PRE_BAN
+                                  else replace(a, hero=other.get(a.hero, a.hero))
+                                  for a in actions])
         actions[place] = replace(wrong, hero=hero)
         swapped = Action(Kind.PICK, wrong.side, hero)
         if wrong.kind is Kind.PICK and swapped in self.actions:
@@ -284,10 +299,20 @@ class Draft:
         return self._changed(actions)
 
     def remove(self, place: int) -> "Draft":
-        """Take out one step that never happened, for example a pre-ban."""
+        """Take out one step that never happened, for example a pre-ban.
+
+        Without a pick, the picks after it were entered one place too late. Where the
+        order is a confirmed rule they are dealt to the sides again, and final bans have
+        to be entered again, because a pick is missing now.
+        """
         if not 0 <= place < len(self.actions):
             raise DraftError("There is no such step")
-        return self._changed([a for n, a in enumerate(self.actions) if n != place])
+        left = [a for n, a in enumerate(self.actions) if n != place]
+        if self.actions[place].kind is Kind.PICK and self.rules["pick_order"].enforced:
+            sides = iter([self._owner(who) for who in self.rules.order])
+            left = [replace(a, side=next(sides)) if a.kind is Kind.PICK else a
+                    for a in left if a.kind is not Kind.FINAL_BAN]
+        return self._changed(left)
 
     def _changed(self, actions: list[Action]) -> "Draft":
         changed = replace(self, actions=tuple(actions), undone=())
@@ -316,6 +341,15 @@ class Draft:
             "first": self.first.value, "league": self.league,
             "actions": [[a.kind.value, a.side.value, a.hero] for a in self.actions],
         }
+
+    @classmethod
+    def read(cls, text: str, known: dict[str, RuleSet]) -> "Draft":
+        """The same from the stored text, however damaged that is."""
+        try:
+            raw = json.loads(text)
+        except (ValueError, TypeError, RecursionError) as error:
+            raise DraftError("The saved draft is damaged") from error
+        return cls.from_dict(raw, known)
 
     @classmethod
     def from_dict(cls, raw: object, known: dict[str, RuleSet]) -> "Draft":

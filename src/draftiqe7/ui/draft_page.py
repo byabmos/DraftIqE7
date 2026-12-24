@@ -8,6 +8,7 @@ from dataclasses import replace
 from PySide6.QtCore import QAbstractListModel, QEvent, QModelIndex, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QPainter, QRegion, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QComboBox,
     QFrame,
@@ -34,7 +35,8 @@ from draftiqe7.draft.choices import (
 )
 from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
-from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Side
+from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
+from draftiqe7.draft.unlisted import name_without_data, unlisted_id
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import HeroCard, HeroGrid, HeroTile, Lineup, Spotlight, TurnTrack
@@ -55,6 +57,13 @@ DONE = {Kind.PRE_BAN: "pre-banned", Kind.PICK: "picked", Kind.FINAL_BAN: "banned
 TEAM_WIDTH = (224, 380)  # least and most
 SPOTLIGHT_FROM = 820  # width of the middle at which one hero is shown in full
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
+
+
+def _is_typing(event) -> bool:
+    """A key that writes something. Space alone presses the button that has the focus."""
+    held = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
+    return (event.text().isprintable() and bool(event.text().strip())
+            and not event.modifiers() & held)
 
 
 class _ChoiceModel(QAbstractListModel):
@@ -110,6 +119,11 @@ class DraftPage(QWidget):
         self._include_built = False
         self._chosen: Target | None = None  # a place the player clicked
         self.draft = Draft(self._rules, Side.MINE)
+        # Corrections as (before, after), so that Undo takes back the correction itself.
+        self._corrections: list[tuple[Draft, Draft]] = []
+        self._uncorrected: tuple[Draft, Draft] | None = None  # for Redo
+        self._unsaved = False
+        self._reopened = False  # an earlier draft, never deleted by undoing it
 
         # Top bar
         self.first = {side: Button(text, checkable=True)
@@ -125,6 +139,7 @@ class DraftPage(QWidget):
         for league in self._rules.leagues:
             self.league.addItem(league.capitalize(), league)
         self.league.currentIndexChanged.connect(self._set_league)
+        self.league.installEventFilter(self)
         self.step = FadeLabel(15)
         self.step.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.track = TurnTrack()
@@ -182,6 +197,12 @@ class DraftPage(QWidget):
         self.grid = HeroGrid(pictures, art)
         self.grid.setAccessibleName("Heroes to choose from")
         self.grid.setModel(self.model)
+        self.grid.installEventFilter(self)
+        self.unlisted_button = Button(icon("add"), "")
+        self.unlisted_button.setToolTip(
+            "For a hero the data does not have yet, for example a new one (Ctrl+Enter)")
+        self.unlisted_button.clicked.connect(self.enter_unlisted)
+        self.unlisted_button.hide()
         self.empty = Empty("search")
         self.empty.hide()
         self.refused = QLabel(objectName="muted")  # why a hero with the typed name is not listed
@@ -231,6 +252,7 @@ class DraftPage(QWidget):
         finding.addWidget(self.refused)
         finding.addWidget(self.grid, 1)
         finding.addWidget(self.empty, 1)
+        finding.addWidget(self.unlisted_button, 0, Qt.AlignmentFlag.AlignHCenter)
         choosing.addLayout(finding, 1)
         choosing.addWidget(self.spotlight)
         middle.addLayout(choosing, 1)
@@ -238,6 +260,14 @@ class DraftPage(QWidget):
         middle.addWidget(self.message)
         middle.addWidget(self.result_row)
         middle.addWidget(self.advice)
+
+        # A click on these leaves the keys with the search field: a space typed in a name
+        # would otherwise press the button again. They are still reached with Tab.
+        for button in (*self.first.values(), self.undo_button, self.redo_button,
+                       self.end_button, self.history_button, self.remove_button,
+                       self.cancel_button, self.skip_button, self.unlisted_button,
+                       *self.results.values()):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
         # Teams
         self.slots: dict[tuple[Kind, Side, int], HeroCard] = {}
@@ -343,6 +373,8 @@ class DraftPage(QWidget):
         self._profile_id = profile_id
         self._roster, self._include_built = roster, profile.include_built
         self._chosen = None
+        self._forget_corrections()
+        self._unsaved = self._reopened = False
         self.draft = self._open(running)
         self._show_result(running.result if running else None, running.note if running else "")
         self.search.clear()
@@ -351,7 +383,7 @@ class DraftPage(QWidget):
     def _open(self, running: StoredDraft | None) -> Draft:
         if running is not None:
             try:
-                return Draft.from_dict(json.loads(running.record), self._known_rules)
+                return Draft.read(running.record, self._known_rules)
             except (ValueError, RulesError):
                 # Kept in the history rather than overwritten by the next draft.
                 log.warning("The draft in progress could not be opened", exc_info=True)
@@ -364,7 +396,8 @@ class DraftPage(QWidget):
             for stored in self._drafts.history(self._profile_id)[:1]:
                 league = json.loads(stored.record)["league"]
             return Draft(self._rules, Side.MINE, league)
-        except (sqlite3.Error, ValueError, KeyError, TypeError):  # only a convenience
+        # Only a convenience, so whatever is wrong with the last draft does not matter.
+        except (sqlite3.Error, ValueError, KeyError, TypeError, RecursionError):
             return Draft(self._rules, Side.MINE)
 
     def roster_changed(self) -> None:
@@ -404,9 +437,33 @@ class DraftPage(QWidget):
         if target is None:
             return False
         if target.place is not None:
-            return self._attempt(lambda: self.draft.correct(target.place, hero_id))
+            return self._correct(lambda: self.draft.correct(target.place, hero_id))
         return self._attempt(
             lambda: self.draft.add(Action(target.kind, target.side, hero_id)))
+
+    def enter_unlisted(self) -> None:
+        """A hero the data does not have, by the name typed."""
+        used = [action.hero for action in self.draft.actions]
+        hero_id = unlisted_id(self.search.text(), used)
+        if hero_id is not None and self.unlisted_button.isVisible():
+            self.enter(hero_id)
+            self.search.setFocus()
+
+    def _correct(self, change) -> bool:
+        before = self.draft
+        if not self._attempt(change):
+            return False
+        self._corrections.append((before, self.draft))
+        self._uncorrected = None
+        return True
+
+    def _forget_corrections(self) -> None:
+        self._corrections, self._uncorrected = [], None
+
+    def _back_to_search(self) -> None:
+        """Typing goes on there, unless a button is being used with the keyboard."""
+        if not isinstance(QApplication.focusWidget(), Button):
+            self.search.setFocus()
 
     def _enter_index(self, index: QModelIndex) -> None:
         # One click can arrive as both "clicked" and "activated".
@@ -418,19 +475,47 @@ class DraftPage(QWidget):
                 self._entering = False
             self.search.setFocus()
 
+    @staticmethod
+    def _same(one: Draft, other: Draft) -> bool:
+        return one.actions == other.actions and one.first is other.first
+
     def undo(self) -> None:
-        self._change(self.draft.undo())
+        """The last thing done: a correction, or else the newest step."""
+        if self._corrections and self._same(self._corrections[-1][1], self.draft):
+            self._uncorrected = self._corrections.pop()
+            self._change(replace(self._uncorrected[0], league=self.draft.league))
+        else:
+            self._change(self.draft.undo())
+        self._back_to_search()
 
     def redo(self) -> None:
-        self._change(self.draft.redo())
+        if self._can_correct_again():
+            self._corrections.append(self._uncorrected)
+            self._uncorrected = None
+            self._change(replace(self._corrections[-1][1], league=self.draft.league))
+        else:
+            self._change(self.draft.redo())
+        self._back_to_search()
+
+    def _can_correct_again(self) -> bool:
+        return self._uncorrected is not None and self._same(self._uncorrected[0], self.draft)
 
     def remove_step(self) -> None:
-        if self._chosen is not None and self._chosen.place is not None:
-            self._attempt(lambda: self.draft.remove(self._chosen.place))
+        if self._chosen is None or self._chosen.place is None:
+            return
+        place = self._chosen.place
+        later = [a for a in self.draft.actions[place + 1:] if a.kind is not Kind.PRE_BAN]
+        moved = bool(later) and self.draft.actions[place].kind is Kind.PICK
+        sides = [a.side for a in self.draft.actions if a.kind is Kind.PICK]
+        if self._correct(lambda: self.draft.remove(place)) and moved and sides != [
+                a.side for a in self.draft.actions if a.kind is Kind.PICK]:
+            self.kept.emit("The later picks moved up by one. Check the teams.")
+        self._back_to_search()
 
     def set_first(self, side: Side) -> None:
         if side is not self.draft.first:
             self._change(self.draft.swap_first())
+        self._back_to_search()
 
     def _set_league(self) -> None:
         self._attempt(lambda: replace(self.draft, league=self.league.currentData()))
@@ -473,11 +558,16 @@ class DraftPage(QWidget):
             return
         if self.draft.actions:
             record = json.dumps(self.draft.to_dict())
-            save_quietly(lambda: self._drafts.keep(
+            saved = save_quietly(lambda: self._drafts.keep(
                 self._profile_id, record, self._result(), self.note.text().strip()))
+        elif self._reopened:  # it stays as it was last stored until something is entered
+            return
         else:
             self._show_result(None, "")
-            save_quietly(lambda: self._drafts.discard(self._profile_id))
+            saved = save_quietly(lambda: self._drafts.discard(self._profile_id))
+        if saved is self._unsaved:  # it failed just now, or works again
+            self._unsaved = not saved
+            self._show_problems()
 
     def end_draft(self) -> None:
         if not self.draft.finished and self.draft.actions:
@@ -501,15 +591,26 @@ class DraftPage(QWidget):
                 return  # nothing is lost: it is still on the screen
             self.kept.emit("Draft kept in My drafts")
         self._show_result(None, "")
+        self._forget_corrections()
+        self._reopened = False
         self._change(self._new_draft())
         self.search.setFocus()
 
     def open_history(self) -> None:
-        self.history_dialog().exec()
+        dialog = self.history_dialog()
+        dialog.exec()
+        if dialog.reopened:
+            self.show_reopened()
 
     def history_dialog(self) -> DraftHistory:
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
                             self._heroes.get, self._pictures)
+
+    def show_reopened(self) -> None:
+        """An ended draft that was taken back from the history to correct it."""
+        self.show_profile(self._profile_id)
+        self._reopened = True
+        self.search.setFocus()
 
     def report_text(self) -> str:
         """The draft on the screen for a problem report, or else the last one."""
@@ -517,7 +618,7 @@ class DraftPage(QWidget):
         try:
             if not draft.actions and self._profile_id is not None:
                 for stored in self._drafts.history(self._profile_id)[:1]:
-                    draft = Draft.from_dict(json.loads(stored.record), self._known_rules)
+                    draft = Draft.read(stored.record, self._known_rules)
             return describe(draft, self._name) if draft.actions else ""
         except (sqlite3.Error, ValueError) as error:
             return f"The last draft could not be read ({type(error).__name__}).\n"
@@ -526,7 +627,7 @@ class DraftPage(QWidget):
 
     def _name(self, hero_id: str) -> str:
         hero = self._heroes.get(hero_id)
-        return hero.name if hero else f"Unknown hero ({hero_id})"
+        return hero.name if hero else name_without_data(hero_id)
 
     def refresh(self) -> None:
         draft, target = self.draft, self.target
@@ -536,8 +637,9 @@ class DraftPage(QWidget):
         self.league.blockSignals(True)
         self.league.setCurrentIndex(max(self.league.findData(draft.league), 0))
         self.league.blockSignals(False)
-        self.undo_button.setEnabled(bool(draft.actions))
-        self.redo_button.setEnabled(bool(draft.undone))
+        self.undo_button.setEnabled(bool(draft.actions) or bool(
+            self._corrections and self._same(self._corrections[-1][1], draft)))
+        self.redo_button.setEnabled(bool(draft.undone) or self._can_correct_again())
         self.end_button.setEnabled(bool(draft.actions))
         self.step.setText(self._step_text())
         now = turn.side if turn else None
@@ -555,6 +657,7 @@ class DraftPage(QWidget):
         self.skip_button.setVisible(
             self._chosen is None and turn is not None and turn.kind is Kind.PRE_BAN)
         self.where.setText(self._where_text(target))
+        self.where.setToolTip(self.where.text())
         self.search.setVisible(target is not None)
         self._fit_spotlight()
         if target is None:
@@ -644,14 +747,22 @@ class DraftPage(QWidget):
         slot.setChecked(here)
 
     def _show_problems(self) -> None:
-        """Steps that break a rule stay marked until they are corrected. All are listed."""
-        newest_first = sorted(self.draft.problems(), key=lambda entry: -entry[0])
+        """Steps that break a rule stay marked until they are corrected. All are listed.
+
+        A step entered late is no violation, so it is not in the list.
+        """
+        newest_first = sorted(
+            ((place, problem) for place, problem in self.draft.problems()
+             if problem.severity is not Severity.NOTE), key=lambda entry: -entry[0])
         found = [f"{self._name(self.draft.actions[place].hero)}: {problem.message}"
                  for place, problem in newest_first]
         if len(found) > 1:
             found.insert(0, f"{len(found)} violations, newest first:")
+        if self._unsaved:
+            found.insert(0, "This draft cannot be saved at the moment. It is complete on the "
+                            "screen, and the app tries again at every step. Keep the app open.")
         if found:
-            self.message.say("\n".join(found), "warning")
+            self.message.say("\n".join(found), "error" if self._unsaved else "warning")
         else:
             self.message.hide()
 
@@ -679,6 +790,12 @@ class DraftPage(QWidget):
             self.empty.say("No heroes to choose from", "Use Import hero data to add them.")
         self.grid.setVisible(choosing and some)
         self.empty.setVisible(choosing and not some)
+        unknown = (choosing and not some and not refused and len(typed) > 1
+                   and self.target.kind is not Kind.FINAL_BAN and bool(unlisted_id(typed)))
+        if unknown:
+            shown = typed if len(typed) <= 24 else f"{typed[:23]}…"
+            self.unlisted_button.setText(f"Enter “{shown}” without hero data")
+        self.unlisted_button.setVisible(unknown)
         self._show_problems()
         # Nothing is preselected before a name is typed, so that pressing Enter once
         # too often cannot enter a hero, nor when the name means a hero who is refused.
@@ -706,11 +823,17 @@ class DraftPage(QWidget):
 
     def eventFilter(self, watched, event):
         """Everything can be done from the search field without the mouse."""
+        if (watched in (self.grid, self.league) and event.type() == QEvent.Type.KeyPress
+                and self._type_on(event)):
+            return True
         if watched is self.search and event.type() == QEvent.Type.KeyPress:
             if event.matches(QKeySequence.StandardKey.Undo):
                 self.undo()
             elif event.matches(QKeySequence.StandardKey.Redo):
                 self.redo()
+            elif (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                  and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+                self.enter_unlisted()
             elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
                 self._enter_index(self.grid.currentIndex())
             elif event.key() in ARROWS and not event.modifiers() & (
@@ -725,6 +848,18 @@ class DraftPage(QWidget):
                 return super().eventFilter(watched, event)
             return True
         return super().eventFilter(watched, event)
+
+    def _type_on(self, event) -> bool:
+        """A name typed while a button, the list or the league has the focus."""
+        if not _is_typing(event) or not self.search.isVisible():
+            return False
+        self.search.setFocus()
+        QApplication.sendEvent(self.search, event)
+        return True
+
+    def keyPressEvent(self, event):
+        if not self._type_on(event):  # letters that the control with the focus did not want
+            super().keyPressEvent(event)
 
     def hideEvent(self, event):
         super().hideEvent(event)
