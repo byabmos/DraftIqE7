@@ -82,15 +82,20 @@ def style_groups(styles: Iterable[Playstyle], pool: Iterable[str], roles: Roles
                  ) -> tuple[tuple[Playstyle, str, frozenset[str]], ...]:
     """The ready heroes a chosen style rests on. A balanced team rests on each of its parts."""
     has = {hero: roles.set(hero) for hero in pool}
+
+    def of(wanted: Iterable[Role]) -> frozenset[str]:
+        return frozenset(hero for hero in has if has[hero] & set(wanted))
+
     found = []
     for style in sorted(styles, key=list(Playstyle).index):
         if style is Playstyle.STANDARD:
-            wanted = [(f"who bring {need.name}", {h for h in has if has[h] & set(need.roles)}) for need in NEEDS]
+            wanted = [(f"who bring {need.name}", of(need.roles)) for need in NEEDS]
         elif style is Playstyle.FLEXIBLE:
-            wanted = [("with several roles", {h for h in has if len(has[h]) >= VERSATILE})]
+            wanted = [("with several roles", frozenset(
+                hero for hero in has if len(has[hero]) >= VERSATILE))]
         else:
-            wanted = [(f"who fit {STYLE_NAMES[style]}", {h for h in has if has[h] & set(WANTED[style])})]
-        found += [(style, who, frozenset(heroes)) for who, heroes in wanted if heroes]
+            wanted = [(f"who fit {STYLE_NAMES[style]}", of(WANTED[style]))]
+        found += [(style, who, heroes) for who, heroes in wanted if heroes]
     return tuple(found)
 
 

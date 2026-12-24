@@ -131,6 +131,8 @@ class Observations:
         self._partners: dict[str, tuple[PairStats, ...]] = {}
         self._feared: dict[str, tuple[PairStats, ...]] = {}
         self._records: dict[str, Reason | None] = {}
+        self._met: dict[tuple[str, str], PairStats | None] = {}
+        self._field: dict[str, tuple[tuple[PairStats, float], ...]] = {}
 
     @property
     def usable(self) -> bool:
@@ -171,10 +173,21 @@ class Observations:
 
     def matchup(self, hero: str, enemy: str, clear: bool = True) -> PairStats | None:
         """Only if chance does not explain it, unless all well counted ones are asked for."""
-        found = self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
-        if clear:
-            return found if self.clear(found) else None
-        return found if found and found.win.sample >= MIN_BATTLES else None
+        key = hero, enemy
+        if key not in self._met:  # every hero is held against every enemy, at every step
+            found = self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
+            self._met[key] = found if found and found.win.sample >= MIN_BATTLES else None
+        found = self._met[key]
+        return found if not clear or self.clear(found) else None
+
+    def field(self, hero: str) -> tuple[tuple[PairStats, float], ...]:
+        """How it did against the heroes one is likely to meet, and what of it is clear."""
+        if hero not in self._field:
+            pairs = [pair for enemy in self.popular(FIELD) if enemy != hero
+                     and (pair := self.matchup(hero, enemy, clear=False))]
+            self._field[hero] = tuple(
+                (pair, self.effect(pair) if self.clear(pair) else 0.0) for pair in pairs)
+        return self._field[hero]
 
     def pair(self, hero: str, other: str) -> PairStats | None:
         found = self._stats.pair(hero, other, self.scope) if self.pairings else None
@@ -215,16 +228,15 @@ class Observations:
 
     def loses(self, hero: str, enemy: str) -> PairStats | None:
         """The counted matchup, if even the good end of its range is below the average."""
-        found = self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
-        return found if (found and found.win.sample >= MIN_BATTLES and self.average is not None
+        found = self.matchup(hero, enemy, clear=False)
+        return found if (found and self.average is not None
                          and found.win.interval[1] < self.average) else None
 
     def feared(self, hero: str) -> tuple[PairStats, ...]:
         """Of the heroes one is likely to meet, those it loses to by the largest step."""
         if hero not in self._feared:
-            pairs = (self.matchup(hero, enemy) for enemy in self.popular(FIELD) if enemy != hero)
             self._feared[hero] = tuple(
-                pair for pair in pairs if pair and self.effect(pair) <= -STEPS[0][0])
+                pair for pair, effect in self.field(hero) if effect <= -STEPS[0][0])
         return self._feared[hero]
 
     def reason(self, pair: PairStats, text: str) -> Reason:

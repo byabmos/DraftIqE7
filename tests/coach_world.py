@@ -56,10 +56,13 @@ def library(*entries):
     return book(*entries, heroes=CATALOG)
 
 
-def matches(tmp_path, partners=None, enemies=None, today=TODAY, late=(), **changes):
+def matches(tmp_path, partners=None, enemies=None, today=TODAY, late=(), banned=(),
+            winners=(), **changes):
     """Counted matches of the top players. A pair is (games, win rate, gap).
 
-    Everybody is opened with in about every tenth pick, but the late ones never.
+    Everybody is opened with in about every tenth pick, but the late ones never. Everybody
+    is banned at the end after about every tenth pick, but the `banned` ones after four of
+    ten. Everybody wins half, but the `winners` six of ten.
     """
     def table(pairs):
         found = {}
@@ -70,6 +73,9 @@ def matches(tmp_path, partners=None, enemies=None, today=TODAY, late=(), **chang
         10_000 - 100 * n, 9_000 - 100 * n, 4_500 - 50 * n, 1_000, 200 * n, 1_000)
                for n in range(1, COUNT + 1)}
     records |= {sid(n): records[sid(n)]._replace(first=0) for n in late}
+    records |= {sid(n): HeroRecord(10_000, 6_000, 3_000, 4_000, 200 * n, 1_000) for n in banned}
+    records |= {sid(n): records[sid(n)]._replace(
+        won=records[sid(n)].played * 6 // 10) for n in winners}
     store = StatsStore(tmp_path)
     store.save([replace(
         counted(battles=40_000), heroes=records, partners=table(partners),

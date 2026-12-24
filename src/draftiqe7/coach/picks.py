@@ -391,11 +391,11 @@ class PickJudge:
         """How it does against those one is likely to meet. It counts by the picks the opponent
         still has: in full before the first one, nothing after the last."""
         seen = self.seen
-        pairs = [pair for enemy in seen.popular(FIELD) if self.table.free(THEIRS, enemy)
-                 and enemy != hero and (pair := seen.matchup(hero, enemy, clear=False))]
+        met = [(pair, effect) for pair, effect in seen.field(hero)
+               if self.table.free(THEIRS, pair.other)]
+        pairs, effects = [pair for pair, _ in met], [effect for _, effect in met]
         if len(pairs) < FIELD // 2:
             return None
-        effects = [seen.effect(pair) if seen.clear(pair) else 0.0 for pair in pairs]
         better, worse = sum(e >= 1 for e in effects), sum(e <= -1 for e in effects)
         share = (better - worse) / len(pairs)
         size = 4 if abs(share) >= 0.3 else 2 if abs(share) >= 0.1 else 0

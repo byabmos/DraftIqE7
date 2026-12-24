@@ -96,6 +96,7 @@ def test_no_draft_ever_gets_an_illegal_or_unusable_suggestion(seed, tmp_path_fac
                 assert draft.legal(target.kind, MINE, [hero]) == [hero]
                 draft.add(Action(target.kind, MINE, hero))  # the engine takes it too
             assert suggestion.reasons and suggestion.risks
+            assert 0 < len(suggestion.headline) <= 60 and "%" not in suggestion.headline
             if target.kind is not Kind.FINAL_BAN:  # there they are only compared
                 assert suggestion.supported != suggestion.general
             given += 1

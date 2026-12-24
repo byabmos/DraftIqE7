@@ -95,11 +95,11 @@ class Coach:
             self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, self.roles, self.library, seen, seen.popular(SEEN), self._names),
-            review(enemies, bans, self._passed_over(table, seen)) if target is None else (),
+            review(enemies, bans, self._not_taken(table, seen)) if target is None else (),
             self._proposals(table, target), self._notes(table, seen, target),
             self._plan(table, enemies, third, third_why) if target else None,
             # Two heroes meant for one turn are no choice between them.
-            _close(suggestions) and third != suggestions[1].hero)
+            _close(suggestions) and not (third and table.draft.turn().left > 1))
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
         """Why a hero does or does not suit the player's pick or ban, and what keeps it from
@@ -134,7 +134,7 @@ class Coach:
 
     # Suggestions
 
-    def _passed_over(self, table: Table, seen: Observations) -> str | None:
+    def _not_taken(self, table: Table, seen: Observations) -> str | None:
         """Who was suggested first for the player's last pick, if somebody else was taken."""
         draft, mine = table.draft, table.picks[MINE]
         if not mine or not missing(mine, self.roles):
@@ -184,7 +184,9 @@ class Coach:
         if not first.supported:
             return Note("Nothing on record speaks clearly for one of these bans, so the first is "
                         "only a little better than a guess.")
-        return Note("A close call: the next one is nearly as good.") if _close(suggestions) else None
+        if _close(suggestions):
+            return Note("A close call: the next one is nearly as good.")
+        return None
 
     def _nothing(self, table: Table, seen: Observations, target: Target) -> Note:
         """Why there is no suggestion, starting with what the player can change."""

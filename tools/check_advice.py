@@ -196,8 +196,8 @@ class Team:
     def text(self) -> str:
         return (f"answers {self.answered:.2f} of their five; {self.beat_most:.2f} beat most of "
                 f"mine, {self.lose_to_most:.2f} lose to most of mine; {self.won:.1f} matchups "
-                f"clearly won, {self.lost:.1f} lost;\n    needs open {self.open:.2f}, after one ban "
-                f"{self.open_after_ban:.2f}; pairs judged by won {self.judged:.2%} ± "
+                f"clearly won, {self.lost:.1f} lost;\n    needs open {self.open:.2f}, after one "
+                f"ban {self.open_after_ban:.2f}; pairs judged by won {self.judged:.2%} ± "
                 f"{self.spread:.2%}")
 
 

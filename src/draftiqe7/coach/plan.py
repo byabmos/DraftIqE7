@@ -7,6 +7,8 @@ so the search fills it wherever that costs less. A hero whose best team lacks mo
 hero's best team loses the difference.
 """
 
+import math
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cache
@@ -59,7 +61,11 @@ class Planner:
         self._worth = worth
         self._free = [sum(len(heroes) for meets, heroes in self._classes.items() if meets[n])
                       for n in range(len(NEEDS))]
-        self._teams = cache(self._team)
+        most = min(self._later, max(0, len(worth) - 1))
+        self._mixes = [  # how many of each kind come later, and who then meets each need
+            (Counter(kinds), tuple(sum(kind[n] for kind in kinds) for n in range(len(NEEDS))))
+            for kinds in combinations_with_replacement(self._classes, most)]
+        self._teams, self._lacks = cache(self._team), cache(self._lack)
         lacks = [self.lack(hero) for hero in worth]
         self._least = min((lack.cost for lack in lacks), default=0)
         self._pressing = {need for lack in lacks if lack.cost > self._least
@@ -83,20 +89,20 @@ class Planner:
             if kind == meets and place is not None:
                 del values[place]  # the hero itself is not there a second time
             sums[kind] = [sum(values[:n]) for n in range(min(len(values), self._later) + 1)]
-        have = [h + m * (1 + self._this_is_safe) for h, m in zip(self._have, meets, strict=True)]
-        found = []
-        most = min(self._later, sum(len(values) - 1 for values in sums.values()))
-        for chosen in combinations_with_replacement(sums, most):
-            counts = {kind: chosen.count(kind) for kind in chosen}
+        have = tuple(h + m * (1 + self._this_is_safe)
+                     for h, m in zip(self._have, meets, strict=True))
+        best, found = -math.inf, Lack(0)
+        for counts, later in self._mixes:
             if any(count >= len(sums[kind]) for kind, count in counts.items()):
-                continue
-            lack = self._lack([number + sum(kind[n] for kind in chosen)
-                               for n, number in enumerate(have)], have, meets)
-            found.append((sum(sums[kind][count] for kind, count in counts.items()) - lack.cost,
-                          -lack.cost, lack))
-        return max(found, key=lambda entry: entry[:2])[2]
+                continue  # there are not so many of that kind
+            lack = self._lacks(tuple(min(2, h + n) for h, n in zip(have, later, strict=True)),
+                               have, meets)
+            value = sum(sums[kind][count] for kind, count in counts.items()) - lack.cost
+            if value > best or value == best and lack.cost < found.cost:
+                best, found = value, lack
+        return found
 
-    def _lack(self, whole: list[int], sure: list[int], meets: Meets) -> Lack:
+    def _lack(self, whole: tuple[int, ...], sure: tuple[int, ...], meets: Meets) -> Lack:
         """What a whole team lacks. `sure`: the same without the picks still to come."""
         missing, alone, scarce = [], [], []
         for n, need in enumerate(NEEDS):
