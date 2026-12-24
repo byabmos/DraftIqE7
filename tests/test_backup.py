@@ -776,3 +776,30 @@ def test_settings_that_would_stop_the_app_are_left_out(good, tmp_path):
     read = read_backup(good)
     assert [row["key"] for row in read.rows["app_settings"]] == ["advice_folded"]
     assert read.remarks == ("4 damaged setting(s) are left out.",)
+
+
+def test_an_account_read_by_the_importer_survives_backup_and_restore(install, tmp_path):
+    """The app's own imports must pass the checks, whatever the file held."""
+    import account_files
+    from draftiqe7.account.model import Choices, Speeds
+    from draftiqe7.account.preview import make_preview
+    from draftiqe7.account.reading import parse_account
+    from draftiqe7.db.builds import ImportRepository
+    from draftiqe7.models.hero import parse_catalog
+    from hero_datasets import dataset, hero
+
+    catalog = parse_catalog(dataset(hero(1), hero(2)))
+    here = install()
+    number = here.profiles.create("Importer").id
+    account = parse_account(account_files.content(account_files.account()))[1]
+    preview = make_preview(account, catalog, {})
+    choices = Choices(add=frozenset({"sample:1", "sample:2"}), speeds=Speeds.FILL_GAPS)
+    ImportRepository(here.db).apply(number, preview, choices)
+    path = backup_of(here, tmp_path / "a.draftiqe7-backup")
+
+    clean = install("clean")
+    restore(clean.db, clean.directory, read_backup(path), Mode.REPLACE)
+    before, after = ImportRepository(here.db), ImportRepository(clean.db)
+    assert after.latest(number).account == before.latest(number).account
+    assert after.latest(number).hero_ids == before.latest(number).hero_ids
+    assert after.undo_plan(number) == before.undo_plan(number)

@@ -38,7 +38,7 @@ RESTORE_MARK = "restore_commit"
 Rows = dict[str, list[dict]]
 
 _MAX_TEXT = 2_000_000  # characters of one value: far above any note or draft
-_MAX_NAME = 2000
+_MAX_NAME = 40_000  # what a name field of Qt takes, so no own profile is refused
 _MAX_NUMBER = 10**15
 _MAX_ROWS = 2_000_000  # of all tables together
 _SQL = re.compile(r"('(?:[^']|'')*')|--[^\n]*|/\*.*?\*/", re.DOTALL)

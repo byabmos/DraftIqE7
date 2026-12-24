@@ -1,0 +1,320 @@
+# DRAFTIQᴱ⁷ user guide
+
+DRAFTIQᴱ⁷ helps you draft in Epic Seven Real-Time Arena (RTA). You type in what happens in the
+draft. The app answers with picks and bans from the heroes you really own, and says why.
+
+It never touches the game. It does not read your screen and does not press anything.
+
+It is a private app for one household. Do not pass it, or its data, to other people.
+
+## 1. Install
+
+**There is no installer yet.** You get the app as a folder.
+
+- If someone gives you the folder `DraftIqE7`, copy it anywhere you like, for example to
+  Documents. Start `DraftIqE7.exe` inside it. You need no administrator rights.
+- If you have the source code, install Python 3.11 or newer, then run `build_windows.bat`. The
+  folder appears in `dist\DraftIqE7`.
+
+You need Windows 10 or 11, 64-bit. You need no Java, no Epic Seven and no other program.
+
+The program is not signed. Windows may warn you at the first start. Choose **More info**, then
+**Run anyway**, but only for a copy that you trust.
+
+Your data is kept apart from the program, in `%LOCALAPPDATA%\DraftIqE7`. To update the app,
+replace the program folder. Your data stays. To remove the app, delete the program folder. To
+remove your data too, delete the data folder.
+
+Only one copy of the app can run at a time.
+
+## 2. First start
+
+At the first start a strip called **First steps** appears above the screens. It has five steps.
+A tick means done. A ring means open. Press a step to go to the right screen.
+
+1. **Hero data.** Press **Collect hero data**. It downloads about 140 MB, once. You need the
+   internet and about 400 MB of free space. If another PC in your household has the data, press
+   **Import a data pack** instead.
+2. **Your heroes.** Open **Roster**. For each hero you have geared, choose **Ready**. A team needs
+   five.
+3. **Playstyle.** Open **Playstyle** and tick how you like to win. This is optional.
+4. **League.** Open **Statistics** and set **Your league now**.
+5. **First draft.** Open **Draft**, choose who picks first, type a hero's name and press Enter.
+
+Press **Leave** to close the strip at any time. It never blocks anything. Get it back from
+**Settings, First steps**, **Show the first steps**.
+
+While another notice is shown above the screens, the strip has one row only. Point at a step to
+read what it says.
+
+### Why there may be no suggestions yet
+
+The app only suggests what it can explain. It needs:
+
+- heroes of yours that are **Ready**, and
+- counters and synergies that you have approved, in **Library, Review**, or
+- the top players' statistics, chosen in the advice panel under **Basis**.
+
+Without these it says so. It does not guess.
+
+## 3. Profiles
+
+A profile holds one player's heroes, playstyles and drafts. Use the box at the top to change
+profile. The buttons beside it add, rename and delete one. Deleting a profile deletes its roster
+and drafts for good. Save a backup first if you may want them back.
+
+## 4. The screens
+
+### Roster
+
+Every hero, with search by name and filters for element and class. **Owned only** shows yours.
+
+| Readiness | Meaning | Suggested? |
+|---|---|---|
+| Ready | Fully geared | Yes |
+| Built | Usable, could be better | Only with **Also recommend Built heroes** |
+| In progress | Being geared | No |
+| Planned | Not geared yet | No |
+| Not owned | You do not have it | No |
+
+**Unavailable** switches a hero off for now. Switching it on again brings back its readiness.
+**Speed** is optional. It is shown to you and does not change the order of suggestions.
+
+Click a hero, or press Enter, to see skills, build, portrait and where each fact comes from.
+Esc closes it. Facts that are missing are marked unknown.
+
+### Draft
+
+Choose who picks first. Then type part of a hero's name and press Enter. The app knows whose turn
+it is.
+
+| To | Do |
+|---|---|
+| Choose another match | Arrow keys, or click a hero |
+| Take a step back or forward | Ctrl+Z, Ctrl+Y |
+| Change an earlier step | Click its place in the team, then enter the right hero |
+| Enter a hero who is not in the list | Type the whole name, then **Enter as typed**, or Ctrl+Enter |
+| Leave out pre-bans | **Go to the picks** |
+| Explain a suggestion | Ctrl+1 to Ctrl+5 |
+| Close the words, or leave a change | Esc |
+
+A step against a confirmed rule is refused, with the reason. Every step is saved at once.
+
+The **League** box on this screen sets how many pre-bans there are.
+
+The advice panel shows five suggestions with reasons and weaknesses, what the opponent threatens,
+and what your team lacks. Heroes that are not Ready are never suggested. **Helpful** and **Not
+helpful** are kept with the draft. Nothing learns from them.
+
+**End draft** moves the draft to **My drafts**. There you set **Won** or **Lost**, write a note,
+open a draft again to correct it, or delete it.
+
+### Playstyle
+
+Tick any number of six styles. They change the order of suggestions. They never hide a hero.
+
+### Library
+
+Counters, synergies and compositions, each with its reason, its limits and its sources.
+
+An entry counts only after you have approved it. Open **Review** to decide, one entry at a time.
+
+| Key | Does |
+|---|---|
+| A | Approve |
+| R | Reject |
+| L | Later |
+| N, then Esc | Write a note |
+| G | Seen working in the game |
+| Z | Take back the last decision |
+
+In the library: type to find a hero, Enter opens it, Esc or Alt+Left goes back, Ctrl+F returns
+to the search box.
+
+If a skill changes in the game, an entry that relies on it is marked **check again**.
+
+### Statistics
+
+What others play, with the date and whose matches it covers. Two sources, never mixed: e7meta
+(about 1,100 top players, with numbers of matches) and Smilegate's official page (each league,
+without numbers of matches). Set **Your league now** and, if you like, the league you want to
+reach. A pick rate is popularity. It is not a counter.
+
+In a chart, the arrow keys show exact values.
+
+### Import
+
+Reads the save file of the Fribbels Epic 7 Optimizer.
+
+**This has not been tried with a real, current file yet.** Check the result against the optimizer
+before you trust it. Save a backup first.
+
+1. Press **Choose file…** and pick `autosave.json`, usually in
+   `Documents\FribbelsOptimizerSaves`. The app never looks for it by itself.
+2. Check what was found. Nothing is stored yet.
+3. Tick the heroes you own, choose their readiness, and press **Import**.
+4. **Undo this import…** takes the last import back.
+
+No other program's file is read. More: [account import](account_import.md).
+
+### Settings
+
+| Section | For |
+|---|---|
+| Updates | Keeping hero data and statistics current |
+| First steps | Showing the first steps again |
+| Backup and restore | Keeping your data safe or moving it |
+| Your own pictures | Using your pictures of heroes |
+| Signed files | Opening knowledge the owner has signed |
+| About | Version, changes, sources, privacy, known gaps |
+
+## 5. Keyboard
+
+Every control can be reached with Tab and Shift+Tab. Space presses a button and ticks a box.
+Arrow keys move in lists and tables. The keys of each screen are listed above.
+
+## 6. Updates
+
+The app keeps hero data and statistics current by itself. It checks when it starts and every six
+hours while open. Each source is asked once a day at most. New data never comes into a running
+draft.
+
+In **Settings, Updates** you can see how old each kind of data is, press **Check for updates**,
+go back to the version before, or switch automatic updates off. Draft rules, counters and
+synergies come with the app and change only after the owner's review.
+
+**Data pack.** To bring hero data to another PC of your household, see
+[hero import](hero_import.md). On that PC press **Import hero data**.
+
+## 7. Backup and restore
+
+**Settings, Backup and restore.**
+
+### Save
+
+Press **Save a backup…** and choose where. Choose somewhere off this PC, such as a USB stick.
+The app reads the file back and checks it before it gives it its name. Then it lists what is in
+it.
+
+In the file: all profiles, rosters, readiness, speeds, playstyles, drafts with results, notes
+and feedback, settings, imported gear and your reviews of counters and synergies.
+
+Never in the file: your access key, hero data, pictures, statistics or logs. A new PC collects
+those itself.
+
+The file is not encrypted. It holds your profile names and notes.
+
+### Restore
+
+1. Press **Choose a backup file…**. The app checks the whole file.
+2. It shows what the file holds and what is on this PC now. Nothing has changed yet.
+3. Choose one:
+   - **Add its profiles beside mine.** Nothing here is changed. A name that is taken gets
+     "(restored)". Reviews are taken only if you have none here.
+   - **Replace everything here.** Profiles, rosters, drafts, settings and imported gear become
+     those of the file. Reviews are replaced only if the file holds some.
+4. Press **Restore**. A restore happens completely or not at all.
+
+Before each restore the app saves a **safety copy** of what was there. To undo a restore, press
+**Safety copies…**, choose the newest one and restore it with **Replace everything here**. The
+ten newest are kept, in `%LOCALAPPDATA%\DraftIqE7\safety_copies`.
+
+You can also choose a plain database copy, such as `user.db.v3.bak`, or the file made by **Save
+my profiles** when a key is refused. These hold no reviews. A backup from an older version of the
+app is upgraded. One from a newer version is refused: update the app first.
+
+### Move to another PC
+
+1. Save a backup on the old PC.
+2. Start the app on the new PC and collect the hero data.
+3. Restore the file there with **Replace everything here**.
+4. A new PC needs its own access key.
+
+## 8. Your own pictures
+
+**Settings, Your own pictures, Choose a picture folder…**
+
+Name each file after the hero, by game code or by name.
+
+| File name | Picture |
+|---|---|
+| `c1144.png` or `Abigail.png` | Large portrait |
+| `c1144_s.png` or `Abigail_icon.png` | Small picture |
+
+PNG, JPG or WebP, up to 5 MB each. Folders inside the chosen folder are read too. The app keeps
+its own copy, so you may move your folder afterwards. It lists names that match no hero.
+**Remove my pictures** brings back the collected ones. Your pictures are not in backups.
+
+## 9. Signed files
+
+The owner can sign a file of counters and synergies with the key maker (channel `knowledge`).
+**Settings, Signed files** opens it. The app checks the signature, the channel and the number. A
+file that is not newer than the one in use is refused. Where the app's own entries are newer than
+the signed file, the app's own are used.
+
+Until the owner has set up signing, the app says so and opens nothing.
+
+Signed files of **draft rules** cannot be opened. Every saved draft keeps the rules it was made
+with. A rules file that only one PC has would make its drafts unreadable after a restore
+elsewhere. Rules therefore come with the app.
+
+## 10. Access keys
+
+The owner decides who can use the app. **Until the owner has set this up, the app asks for
+nothing.**
+
+Once it is set up:
+
+1. On a new PC the app shows an **installation code**. Send it to the owner.
+2. The owner sends back a key. Paste it, or press **Open a file…**, then **Use this key**.
+
+A key works only on that PC. It may have an end date. If a key is refused, the app says why. You
+can still **Save my profiles** and make a problem report. Your profiles are never locked away or
+deleted. More: [access keys](access_keys.md).
+
+## 11. Privacy
+
+Everything you enter stays on your PC. There is no account and no tracking. Nothing is sent. The
+app uses the internet only to fetch hero data, pictures and statistics. Those sources see your
+internet address, like any website.
+
+## 12. Report a Bug
+
+Press **Report a Bug**, say what happened, read each tab, then **Save report…**. You get a ZIP
+file. Nothing is sent. Private details are filtered, but not everything can be recognised, so
+read it before you pass it on. After a crash, the next start tells you.
+
+## 13. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| "DRAFTIQᴱ⁷ is already open" | Look for its window. If there is none, restart the PC |
+| No heroes in the list | Collect hero data, or import a data pack |
+| Collecting fails | Check the internet and free space, then press the button again. It goes on where it was |
+| "The newest hero data was refused" | The version before is in use. Try **Check for updates** later |
+| A new hero is missing | Press **Check for updates**. In a draft, type the whole name and press Ctrl+Enter |
+| A picture is an empty frame | It could not be read. The app tries again at a later check |
+| No suggestions | See [why there may be none](#why-there-may-be-no-suggestions-yet) |
+| A hero of yours is not suggested | Check that it is Ready and not Unavailable, banned or picked |
+| "Your change was not saved" | Close programs that may use the data folder, such as a cleaner or sync tool |
+| The app cannot start | Press **Save** in the message to make a report. Your data is not deleted |
+| "Has to be upgraded … no safety copy" | Free some disk space and start again. Nothing was changed |
+| A backup is refused | The message says why. A damaged file cannot be repaired: use another backup |
+| "A restore was cut off" | The app has completed or undone it. Look at your profiles |
+| Something looks wrong after a restore | Restore the newest safety copy with **Replace everything here** |
+
+## 14. Known gaps
+
+- Heroes banned for a season are not known, so the app does not block them.
+- The opponent's speeds are never known. Your own speed does not count in the advice.
+- Counters and synergies count only after your review. Many heroes have none.
+- Statistics show what others play, not what beats what. League figures have no number of
+  matches.
+- Artifacts, sets, Warfare Rules and Support Heroes are not part of the advice.
+- Draft rules are confirmed for ranked World Arena only.
+- The app treats a hero and its Specialty Change version as two heroes.
+- The Fribbels import has not been tried with a real, current file.
+- Improved skill texts after the third awakening are not collected.
+- There is no installer yet.
+- Smilegate says that programs it has not approved may be considered unauthorized. The app never
+  touches the game, but using any companion program is your own decision.

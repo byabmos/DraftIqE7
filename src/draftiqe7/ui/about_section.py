@@ -54,6 +54,7 @@ GAPS = (
     "of matches.",
     "Artifacts, sets, Warfare Rules and Support Heroes are not part of the advice.",
     "Draft rules are confirmed for ranked World Arena only.",
+    "A hero and its Specialty Change version are treated as two heroes.",
     "The Fribbels import has not yet been tried with a real, current file.",
     "The improved skill texts after the third awakening are not collected.",
 )
