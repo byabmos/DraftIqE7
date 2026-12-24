@@ -27,7 +27,8 @@ quality is that of a finished product all the same.
 | v1.3 | The whole-roster gear optimiser | M16 |
 | v1.x | [Performance analytics](product_vision.md#h-performance-analytics-m12-m12a): first from the drafts recorded in the app, then from the linked match history; results compared with one's league; learning from own drafts | M12A, more of M12 |
 | Later | Guild War assistant; everything connected | M14, M17 |
-| Ideas, no milestone yet | Advanced AI coaching, video battle analysis, mobile apps | To be defined first |
+| Later: phones and web | The coach beside the game on a phone: web page first, then Android, then iOS (F54). For the household only | New project; shares logic, rules and data |
+| Ideas, no milestone yet | Advanced AI coaching, video battle analysis | To be defined first |
 
 **How new ideas are handled** (owner, 2026-12-24: "it doesn't mean everything I'm saying should be pumped
 into version 1"). Every idea is kept. The Director places it by three questions: does it help within a
