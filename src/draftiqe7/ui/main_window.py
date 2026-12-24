@@ -30,6 +30,7 @@ from draftiqe7.app_update.service import AppUpdate
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
 from draftiqe7.db.builds import ImportRepository
+from draftiqe7.db.repair import Repair
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
@@ -361,7 +362,9 @@ class MainWindow(QMainWindow):
         self.draft_page.use_book(book)
 
     def _import_page(self) -> ImportPage:
-        page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog)
+        page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog,
+                          stats=self.stats_book, settings=self.settings,
+                          repair=Repair(self._connection))
         page.kept.connect(self.toast.say)
         page.changed.connect(self._show_selected)
         self.import_page = page

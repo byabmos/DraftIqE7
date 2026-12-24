@@ -235,6 +235,11 @@ class ImportRepository:
         return {hero_id: best(worn.get(place, ()) for place in found)
                 for hero_id, found in places.items()}
 
+    def by_hand(self, profile_id: int, roster: Mapping[str, RosterEntry]) -> set[str]:
+        """Owned heroes whose readiness the player set: no gear changes it by itself."""
+        return gear_state.by_hand(self._db, profile_id, {
+            hero_id: entry.readiness.value for hero_id, entry in roster.items()})
+
     def speeds(self, profile_id: int) -> dict[str, int]:
         """The speed the import in use gives a hero, unless two copies disagree."""
         latest = self._latest(profile_id)
