@@ -285,7 +285,7 @@ def steamnews(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
     data = SourceData(dict(STEAMNEWS))
     url = data.source["url"]
     age = fetch.age(url)
-    recent = age is not None and timedelta(0) <= age < ONCE_A_DAY
+    recent = age is not None and abs(age) < ONCE_A_DAY  # a copy just written too
     try:
         answer = json.loads(fetch.get(url, reuse=recent).decode("utf-8-sig"))
         posts = [post for post in answer["appnews"]["newsitems"]

@@ -193,7 +193,9 @@ def test_every_category_says_how_current_it_is(window, clock):  # noqa: F811
     assert list(cards) == ["Heroes and pictures", "RTA statistics", "Draft rules",
                            "Counters and synergies"]
     heroes = cards["Heroes and pictures"]
-    assert heroes["In use"].text() == "Version 2026-06-01: 5 heroes, 3 portraits, 3 icons"
+    assert heroes["In use"].text() == (
+        "Version 2026-06-01: 5 heroes, 3 portraits, 3 icons; skill texts follow balance notices "
+        "to 2026-09-17")
     assert heroes["Data from"].text() == "2026-06-01"
     assert "just now" in heroes["Last checked"].text()
     assert "just now" in heroes["Last successful check"].text()

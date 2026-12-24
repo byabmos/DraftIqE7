@@ -11,8 +11,17 @@ from draftiqe7.data_pack import install_pack, remove_unused_pictures
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.ingest import __main__ as cli
-from draftiqe7.ingest import images
-from draftiqe7.ingest.adapters import Names, awakenings, clean, day, fill, key, label
+from draftiqe7.ingest import adapters, images
+from draftiqe7.ingest.adapters import (
+    MIRRORED,
+    Names,
+    awakenings,
+    clean,
+    day,
+    fill,
+    key,
+    label,
+)
 from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing
 from draftiqe7.ingest.merge import originals, specialty_bonuses
 from draftiqe7.ingest.texts import EffectFinder, fill_holes, refresh, says_the_same, words
@@ -42,9 +51,17 @@ def skill(name, **changes):
             "upgrades": [{"level": 1, "text": "+5% damage"}], **changes}
 
 
+def mirrored(day):
+    """A page of the mirror that changes a hero nobody lists, so that it touches nothing."""
+    return (f"<title>{day.month}/{day.day} (Thu) Update</title><p>Nobody Listed</p><table>"
+            "<tr><td>Poke (Before)</td><td>Poke (After)</td></tr>"
+            "<tr><td>Pokes once.</td><td>Pokes twice.</td></tr></table>").encode()
+
+
 @pytest.fixture
-def web():
+def web(monkeypatch):
     """Every file the importer asks for, by the end of its address."""
+    monkeypatch.setattr(adapters, "PAUSE", 0)  # between pages of the mirror
     return {
         "epic7_hero.json": {"en": [
             official("c1901", "Testa"), official("c2901", "Dark Testa", "dark"),
@@ -68,7 +85,11 @@ def web():
                 skill("Big", cooldown="4 Turns")]},
             "exclusive": {}},
         "feed.json": {"balance": {"date": "2026-05-20", "changes": [
-            {"code": "c1901", "details": [{"skill": "Big", "after": "(Edited) Hits all."}]}]}},
+            {"code": "c1901", "name": "Testa", "details": [{
+                "skill": "Big", "before": "Attacks the enemy.",
+                "after": "(Edited) Hits all."}]}]}},
+        "maxlength=0": {"appnews": {"newsitems": []}},
+        **{f"news/{page}": mirrored(day) for page, day in MIRRORED},
         "public/data/index.json": {"periods": ["2026-05-28"]},
         "gear.json": {"artifacts": {"efw99": {
             "grade": 5, "description": "Adds @, then @@.",
@@ -160,11 +181,12 @@ def test_skills_are_read_in_full(fetcher):
     assert (stun["name"], stun["kind"]) == ("Stun", "debuff")  # kind from another source
 
 
-def test_a_patch_newer_than_the_texts_is_pointed_out(fetcher):
-    heroes, *_ = collect(fetcher)
-    assert any("2026-05-20" in n and "Big is now: Hits all." in n
-               for n in heroes["Testa"]["notes"])
+def test_a_patch_is_applied_whenever_the_texts_were_collected(fetcher, web):
+    web["public/data/skills.json"]["fetchedAt"] = "2027-01-01"  # a hero was added later
+    heroes, _, report, _ = collect(fetcher)
+    assert heroes["Testa"]["skills"][2]["description"] == "Hits all."
     assert heroes["Testa"]["changes"] == ["2026-03-01", "2026-05-20"]
+    assert report.patches.updated == ["Skill 3 of Testa (2026-05-20)"]
 
 
 def test_artifacts_get_the_right_numbers_and_materials_are_left_out(fetcher):

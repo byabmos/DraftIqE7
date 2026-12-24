@@ -77,7 +77,7 @@ class HeroChannel:
             return None
         coverage, total = self.catalog.coverage(), len(self.catalog.heroes)
         day = texts_current_to(self.catalog)
-        texts = (f"skill texts follow the balance notices to {day}" if day
+        texts = (f"skill texts follow balance notices to {day}" if day
                  else "skill texts may be several balance changes old")
         return Release(
             self.catalog.data_version, self.catalog.updated,
