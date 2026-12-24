@@ -66,6 +66,14 @@ def _is_typing(event) -> bool:
             and not event.modifiers() & held)
 
 
+def _was_reopened(record: str) -> bool:
+    """Whether this draft had ended before and was taken back to correct it."""
+    try:
+        return json.loads(record).get("reopened") is True
+    except (ValueError, AttributeError, RecursionError):
+        return False
+
+
 class _ChoiceModel(QAbstractListModel):
     def __init__(self) -> None:
         super().__init__()
@@ -374,7 +382,8 @@ class DraftPage(QWidget):
         self._roster, self._include_built = roster, profile.include_built
         self._chosen = None
         self._forget_corrections()
-        self._unsaved = self._reopened = False
+        self._unsaved = False
+        self._reopened = running is not None and _was_reopened(running.record)
         self.draft = self._open(running)
         self._show_result(running.result if running else None, running.note if running else "")
         self.search.clear()
@@ -557,7 +566,9 @@ class DraftPage(QWidget):
         if self._profile_id is None:
             return
         if self.draft.actions:
-            record = json.dumps(self.draft.to_dict())
+            # The mark survives a restart. It goes when the draft is ended again.
+            mark = {"reopened": True} if self._reopened else {}
+            record = json.dumps(self.draft.to_dict() | mark)
             saved = save_quietly(lambda: self._drafts.keep(
                 self._profile_id, record, self._result(), self.note.text().strip()))
         elif self._reopened:  # it stays as it was last stored until something is entered
@@ -610,6 +621,7 @@ class DraftPage(QWidget):
         """An ended draft that was taken back from the history to correct it."""
         self.show_profile(self._profile_id)
         self._reopened = True
+        self._keep()
         self.search.setFocus()
 
     def report_text(self) -> str:

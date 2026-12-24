@@ -349,6 +349,7 @@ def test_undoing_an_opened_draft_never_deletes_it(start):
     record = page._drafts.history(page._profile_id)[0].record
     page._drafts.reopen(page._profile_id, page._drafts.history(page._profile_id)[0].id)
     page.show_reopened()
+    page.show_profile(page._profile_id)  # as after a restart or another profile
     while page.draft.actions:
         page.undo()
     stored = page._drafts.running(page._profile_id)
