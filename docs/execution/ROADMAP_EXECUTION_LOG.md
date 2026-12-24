@@ -39,6 +39,7 @@ Awaiting Abmos, Blocked, Accepted.
 | T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Working |
 | T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
 | T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
+| T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | Waits for T10 |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
 | T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
@@ -125,3 +126,5 @@ and did not survive the pause: the machine starts afresh. After a limit one word
 - **2026-12-24** `cryptography` was installed into the project's `.venv` on the PC, as `build_windows.bat` does.
 - **2026-12-24** Inno Setup 6.7.3 installed on the PC for this user with `winget`, allowed by the owner. The
   installer's first real compile found one unreadable line; repaired in `4743201`.
+- **2026-12-24** The owner added features to v1.0 after the comparison with E7 RTA Bot (T15). No milestone was
+  renumbered and no criterion changed.

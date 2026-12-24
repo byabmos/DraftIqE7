@@ -332,17 +332,19 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | Coaching text by a language model; video analysis; mobile apps; advanced machine learning | Idea, no milestone | [Release plan](release_plan.md#releases) |
 
 ### 4.1 Ideas from comparing with E7 RTA Bot (12-24)
-Seen on its public pages at the owner's wish ([comparison](rta_research.md#benchmark-e7-rta-bot)). None is
-approved for v1.0; the owner decides when each is built.
+Seen on its public pages at the owner's wish ([comparison](rta_research.md#benchmark-e7-rta-bot)). **The owner
+decided on 2026-12-24: implement most of them, and be clearly better.** Q1, Q2, Q4, Q5 and Q6 therefore
+belong to v1.0, as an addition to M10 ([task](execution/assignments/planner.md)). The match history (M12A)
+and the gear optimiser (M16) stay the next steps after v1.0, because each is a milestone of its own.
 
 | ID | Idea | Home |
 |---|---|---|
-| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | Idea, first after v1.0 |
-| Q2 | Which owned hero to gear next, and which gap of the roster that closes | M16; a first form without gear data is possible earlier |
-| Q3 | Where to place each hero after the bans | Idea; needs evidence about positions |
-| Q4 | Whether the hero on the current banner would help this roster | Idea |
-| Q5 | Favourite heroes | Idea |
-| Q6 | What a suggestion would lead to in the next turn | Idea; M10 shows likely replies already |
+| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | **v1.0**, with M10 |
+| Q2 | Which owned hero to gear next, and which gap of the roster that closes | **v1.0**, with M10, without gear data; the full form in M16 |
+| Q3 | Where to place each hero after the bans | Idea, not in v1.0: no evidence about positions yet |
+| Q4 | What a hero the player does not own would bring to this roster | **v1.0**, with M10. Never advice to spend |
+| Q5 | Favourite heroes | **v1.0**, with M10 |
+| Q6 | What a suggestion would lead to in the next turn | **v1.0**, with M10 |
 
 ## 5. What needs the owner
 

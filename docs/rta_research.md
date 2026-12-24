@@ -61,13 +61,13 @@ predictions. Only the list of features was noted.
 | It also has | DRAFTIQᴱ⁷ |
 |---|---|
 | Thumbs up or down for the advice; likely ban of the opponent; trending heroes; artifacts and sets | Built |
-| Quick analysis: both teams entered at once, without the steps | Idea Q1 |
-| "Build next": which owned hero to gear next, and why | Idea Q2, belongs to M16 |
-| Who is likely to act first, per pick | Only what is known: base speed and the player's own speeds (M10). More with imported gear: M16 |
+| Quick analysis: both teams entered at once, without the steps | Coming in v1.0 (Q1) |
+| "Build next": which owned hero to gear next, and why | Coming in v1.0 without gear data (Q2); in full with M16 |
+| Who is likely to act first, per pick | Coming in v1.0 with what is known: base speed, the player's own speeds, readiness effects. More with imported gear: M16 |
 | Where to place each hero after the bans | Idea Q3: needs evidence about positions first |
 | Warfare rule chosen before a draft; "Lunatic" format where heroes used earlier in a set stay banned | Not known to our rules. Community evidence that both exist; to be checked in the game (R1) |
-| Whether the hero on the current banner helps the roster | Idea Q4 |
-| Favourite heroes; preview of the next turn for a suggestion | Ideas Q5, Q6 |
+| Whether the hero on the current banner helps the roster | Coming in v1.0 for any hero the player asks about (Q4) |
+| Favourite heroes; preview of the next turn for a suggestion | Coming in v1.0 (Q5, Q6) |
 | Heroes filled in from recent battles | M12A, with the linked match history |
 | Gear optimiser | M16 |
 | Win chance as a percentage | Not planned without an honest basis |
