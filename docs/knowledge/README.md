@@ -6,7 +6,7 @@ Spring 2027 (since 2026-12-12).
 
 | File | Holds |
 |---|---|
-| [proposals.json](proposals.json) | 104 entries: 70 counters, 30 synergies, 4 compositions |
+| [proposals.json](proposals.json) | 110 entries: 76 counters, 30 synergies, 4 compositions |
 | [sources.md](sources.md) | What was read, what was refused, what was not found |
 | [check_proposals.py](../../tools/check_proposals.py) | The checker, see below |
 
@@ -18,15 +18,19 @@ Spring 2027 (since 2026-12-12).
 
 | Label | Given when |
 |---|---|
-| Community, **high** (10) | The skill texts show it, a written source names the same matchup or effect, **and** the results are much better than expected in 1,000 battles or more |
+| Community, **high** (7) | The skill texts show it, a written source names the same matchup or effect, **and** the results are much better than expected in 1,000 battles or more, at least half of them won |
 | Community, **medium** (23) | The skill texts show it and a guide, note or analysis supports the matchup or the effect |
-| Community, **low** (2) | As above, but another effect works against it or the results show no gain |
-| Uncertain, **low** (69) | Only match results support it, or one tournament match, or the skill text is in doubt. Each entry says which |
+| Community, **low** (7) | As above, but another effect works against it, or the results do not clearly support it |
+| Uncertain, **low** (73) | Only match results support it, or one tournament match, or the skill text is in doubt. Each entry says which |
 
 No entry is called official: the publisher says what a hero is good at, never whom it beats.
 **Two thirds of the entries are uncertain.** They are ideas to try, not advice. An independent
 check of 47 entries on the same day led to a second reading of all of them, five removals and
 these stricter labels. That check was not the owner's review.
+
+Later on 2026-12-24 the skill texts were brought up to the publisher's balance notices. The 21
+entries about heroes whose texts changed were read again: one was dropped, others corrected,
+and seven new ones added. Each entry's history says what happened to it.
 
 The `roles` are our reading of the skill texts. A hero without a role is one whose texts leave
 it open. `rests_on` names each skill and, where a claim needs it, the definition of an effect.
@@ -58,53 +62,53 @@ reached. Codes for monsters were left out, and the codes of one hero joined. Tha
 43 heroes of [criterion 17](../release_plan.md#v10-acceptance-criteria), in this order.
 
 **The strict rule:** a hero counts as covered only with at least one counter *against* it and
-one synergy *with* it. By that rule **38 of 43** have both, but only **6** have both
+one synergy *with* it. By that rule **38 of 43** have both, but only **3** have both
 with more than low confidence. In brackets: entries above low confidence.
 
 | Hero | Counters against | Synergies with | Counters others | Teams | Strict rule |
 |---|---|---|---|---|---|
-| Lisette | 4 (4) | 1 (0) | 0 (0) | 0 | both |
-| Psyche | 1 (0) | 6 (4) | 7 (6) | 1 | both |
+| Lisette | 4 (3) | 1 (0) | 0 (0) | 0 | both |
+| Psyche | 4 (0) | 6 (4) | 7 (6) | 1 | both |
 | Rhianna and Luciella | 1 (0) | 1 (0) | 0 (0) | 0 | both |
 | Lady of the Scales | 2 (2) | 3 (0) | 2 (0) | 1 | both |
 | Bunny Girl Mafia Yufine | 2 (0) | 3 (0) | 2 (0) | 0 | both |
 | Bunny Girl Maid Cecilia | 2 (0) | 1 (0) | 1 (0) | 1 | both |
 | School Nurse Yulha | 1 (0) | 1 (0) | 1 (1) | 0 | both |
 | Notos | 2 (0) | 2 (1) | 5 (0) | 1 | both |
-| Harsetti | 1 (0) | 2 (1) | 4 (2) | 0 | both |
+| Harsetti | 1 (0) | 2 (1) | 3 (2) | 0 | both |
 | Shepherd of the Dark Diene | 4 (4) | 2 (1) | 3 (0) | 1 | both |
-| Sea Phantom Politis | 1 (0) | 1 (0) | 2 (0) | 0 | both |
-| Monarch of the Sword Iseria | 1 (1) | 0 (0) | 1 (0) | 0 | **open:** no synergy |
+| Sea Phantom Politis | 1 (0) | 1 (0) | 3 (0) | 0 | both |
+| Monarch of the Sword Iseria | 1 (1) | 0 (0) | 2 (1) | 0 | **open:** no synergy |
 | Estelle | 3 (1) | 2 (1) | 0 (0) | 1 | both |
 | Uncharted Pioneer Politis | 1 (0) | 1 (0) | 2 (0) | 1 | both |
 | Perfumer Byblis | 3 (0) | 3 (0) | 1 (0) | 1 | both |
 | Mort | 1 (0) | 3 (0) | 4 (3) | 1 | both |
 | Eye of the Abyss Fumyr | 0 (0) | 2 (0) | 0 (0) | 0 | **open:** no counter against |
-| Mei Lin | 3 (0) | 1 (0) | 1 (1) | 0 | both |
+| Mei Lin | 4 (0) | 1 (0) | 1 (0) | 0 | both |
 | Zio | 1 (1) | 1 (0) | 0 (0) | 0 | both |
 | Boss Arunka | 2 (0) | 1 (0) | 2 (0) | 1 | both |
 | Tidal Rift Elvira | 1 (0) | 2 (0) | 1 (0) | 0 | both |
-| Arbiter Vildred | 1 (0) | 1 (0) | 0 (0) | 0 | both |
+| Arbiter Vildred | 2 (0) | 1 (0) | 0 (0) | 0 | both |
 | Belian | 1 (0) | 1 (0) | 3 (2) | 0 | both |
 | Midnight Gala Lilias | 2 (0) | 1 (0) | 1 (0) | 0 | both |
 | New Moon Luna | 1 (1) | 1 (0) | 2 (0) | 0 | both |
 | Aubade Ludwig | 3 (2) | 1 (0) | 1 (0) | 0 | both |
 | Salome | 1 (0) | 1 (0) | 0 (0) | 0 | both |
 | Nil | 1 (0) | 2 (2) | 1 (1) | 0 | both |
-| Maid Chloe | 3 (2) | 1 (1) | 0 (0) | 0 | both |
-| Rinak | 3 (2) | 2 (1) | 1 (0) | 1 | both |
+| Maid Chloe | 3 (0) | 1 (1) | 0 (0) | 0 | both |
+| Rinak | 3 (2) | 2 (0) | 1 (0) | 1 | both |
 | Lone Crescent Bellona | 2 (0) | 1 (0) | 2 (0) | 0 | both |
 | Haru | 1 (0) | 1 (0) | 1 (0) | 0 | both |
 | Genesis Ras | 1 (0) | 1 (0) | 0 (0) | 0 | both |
-| Elvira | 1 (1) | 0 (0) | 2 (0) | 0 | **open:** no synergy |
+| Elvira | 1 (1) | 0 (0) | 3 (0) | 0 | **open:** no synergy |
 | Ivana | 1 (1) | 0 (0) | 1 (1) | 0 | **open:** no synergy |
-| Kawerik | 1 (0) | 0 (0) | 1 (0) | 0 | **open:** no synergy |
+| Kawerik | 1 (0) | 0 (0) | 2 (0) | 0 | **open:** no synergy |
 | Empyrean Ilynav | 1 (0) | 1 (0) | 2 (0) | 0 | both |
 | Schniel | 1 (0) | 1 (0) | 2 (0) | 0 | both |
 | Frieren | 2 (1) | 1 (0) | 0 (0) | 0 | both |
-| Setsuka | 3 (1) | 1 (1) | 1 (0) | 0 | both |
-| Hecate | 1 (0) | 1 (0) | 5 (5) | 0 | both |
-| Tactical Archetype Coli | 1 (1) | 1 (1) | 1 (0) | 0 | both |
+| Setsuka | 4 (2) | 1 (1) | 1 (0) | 0 | both |
+| Hecate | 1 (0) | 1 (0) | 6 (4) | 0 | both |
+| Tactical Archetype Coli | 1 (1) | 1 (0) | 1 (0) | 0 | both |
 | Aube | 1 (0) | 1 (0) | 2 (0) | 1 | both |
 
 **Still open**
@@ -112,20 +116,21 @@ with more than low confidence. In brackets: entries above low confidence.
 | Hero | Missing | What was looked at |
 |---|---|---|
 | Eye of the Abyss Fumyr | Counter against | Good results of Psyche and of Rhianna and Luciella, but no mechanism we can show |
-| Monarch of the Sword Iseria | Synergy | Estelle and Salome fit the texts, the results show no gain |
+| Monarch of the Sword Iseria | Synergy | Estelle, Salome and Schniel fit the texts, the results show no clear gain |
 | Elvira | Synergy | Lady of the Scales and Rhianna and Luciella do well, without a clear mechanism |
 | Ivana | Synergy | Belian does well beside her, without a mechanism; a guide names only heroes outside the 43 |
-| Kawerik | Synergy | His skill text may be out of date. His counter entries are low for the same reason |
+| Kawerik | Synergy | His new texts name no partner, and no pair with a clear gain has a mechanism. A counter against him was found |
 
 Briar Witch Iseria and Sinful Angelica are not among the 43; they are here as answers to
 Lisette.
 
 ## Check in the game first
-- **Kawerik and Monarch of the Sword Iseria:** a
-  [guide](https://allthings.how/epic-seven-9-17-balance-patch-kawerik-rework-and-frida-buff/)
-  describes changes of 17 September 2026 that our hero data does not show. The same holds
-  for Frida, Elena and Desert Jewel Basar, who are not covered here.
-- **Sea Phantom Politis:** do Souls and Fighting Spirit count as the "resources" she halves?
+- **Jenua:** our text of her third skill may be older than the change of July 2026.
+- **Warfare Rules** (Champion and above, one per match): 10 Souls at the start, a barrier at the
+  start, 30% less Evasion or 50% more Effect Resistance. Entries about Souls and Evasion name
+  their rule. Whatever needs a debuff to land is weaker under the last one.
+- **Arbiter Vildred with Bunny Girl Mafia Yufine:** does his death count although he returns?
+- **Sea Phantom Politis:** do Souls, Mana and Fighting Spirit count as the "resources" she halves?
 - **Frieren:** does her resource bonus raise the Fighting Spirit that comes from lost Health?
 - **Eye of the Abyss Fumyr with Genesis Ras:** does a detained enemy count as missing?
 - **Notos:** does his battlefield also stop buffs that cannot be dispelled, such as Boss
@@ -149,6 +154,7 @@ Either the results gave no support, or a second reading found that the mechanism
 | Lisette with Notos | Clearly worse, although a guide suggests a team with both |
 | Rinak with Perfumer Byblis | Used in the world championship; results show no gain |
 | Zio with Aube or Uncharted Pioneer Politis | Won one championship set; results are worse than expected |
+| Harsetti against Kawerik | His damage no longer grows with Speed |
 | Psyche against Zio | The clearest results of all, but no mechanism found: his damage grows with present Health, so her heal is no reason |
 | Ivana against Zio | Being safe from his pushback explains too little |
 | Sea Phantom Politis against Frieren | Frieren's own resource bonus undoes most of the cut |
