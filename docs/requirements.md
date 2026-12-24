@@ -83,7 +83,7 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | RC14 | Known gaps in the guide | M13 | – | – | – | Not started |
 | RC15 | No outside data in repository, program, installer; credits shown | M13 | `ui/roster_page.py` (credit) | `test_packaging` checks the repository's file names only | – | In progress |
 | RC16 | Every ban suggestion legal and explained | M11 | – | – | – | Legal: independently verified. Quality: being repaired |
-| RC17 | Reviewed knowledge for heroes of 90% of picks and pre-bans | R3, M9 | `work/r3`, `work/m9` | – | – | Awaiting owner: 104 proposals to review |
+| RC17 | Reviewed knowledge for heroes of 90% of picks and pre-bans | R3, M9 | `work/r3`, `work/m9` | – | – | Awaiting owner: 110 proposals to review |
 | RC18 | Playstyle changes order, never eligibility | M10 | – | – | – | Independently verified |
 | RC19 | Works only with a key for that installation | M13A | `work/m13a` | On the branch | – | Awaiting owner: key pair |
 | RC20 | Every screen in every shape and scaling | M9 to M13 | Nothing clipped; no rearranging yet | `test_visuals` (sizes, large text) | – | In progress |

@@ -1,7 +1,7 @@
 """The owner's review of the knowledge library, one entry at a time."""
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from pathlib import Path
 
@@ -24,8 +24,9 @@ from PySide6.QtWidgets import (
 from draftiqe7.draft.rules import Trust
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.book import Item, KnowledgeBook
-from draftiqe7.knowledge.entries import Kind, KnowledgeError, Status
+from draftiqe7.knowledge.entries import Confidence, Kind, KnowledgeError, Status
 from draftiqe7.knowledge.reviews import Verdict
+from draftiqe7.roster import RosterEntry, is_eligible
 from draftiqe7.ui.cards import sized
 from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea
 from draftiqe7.ui.icons import icon
@@ -65,6 +66,7 @@ class ReviewView(QWidget):
         self.book = KnowledgeBook()
         self.item: Item | None = None
         self._about: str | None = None  # a hero whose entries come first
+        self._roster: Mapping[str, RosterEntry] = {}  # entries for the player's heroes follow
         self._low = False  # no room for the guide once the owner knows how it works
         self._made: list[str] = []  # decided since the view was opened; these can be taken back
 
@@ -161,6 +163,24 @@ class ReviewView(QWidget):
             shortcut.setAutoRepeat(False)  # a key held down must not decide about the next one
             shortcut.activated.connect(action)
 
+    def set_roster(self, roster: Mapping[str, RosterEntry]) -> None:
+        self._roster = roster
+        if not self.isVisible() and not self._made:  # never under the owner's eyes
+            self.set_book(self.book)
+
+    def _use(self, item: Item) -> int:
+        """How much an entry can do for this player: 0 is most."""
+        entry = item.entry
+        mine = [self._roster.get(hero) for hero in entry.heroes]
+        if all(owned is not None for owned in mine):
+            return 0 if all(is_eligible(owned) for owned in mine) else 1
+        return 2 if any(hero in self._roster for hero in entry.against) else 3
+
+    def _turn(self, item: Item) -> tuple:
+        """What helps this player comes first, the best supported before the weak."""
+        return (self._about not in item.entry.named, self.book.put_off(item), self._use(item),
+                list(Confidence).index(item.confidence))
+
     def start(self, book: KnowledgeBook, about: str | None = None) -> None:
         self._about, self._made = about, []
         self.set_book(book)
@@ -173,15 +193,17 @@ class ReviewView(QWidget):
     def set_book(self, book: KnowledgeBook, stay: str | None = None) -> None:
         """Show the entry to stay with, or the next one that waits."""
         self.book = book
-        queue = sorted(book.to_review(), key=lambda item: self._about not in item.entry.named)
+        queue = sorted(book.to_review(), key=self._turn)
         self.item = (book.get(stay) if stay else None) or next(iter(queue), None)
         self._show(len(queue))
 
     def _show(self, left: int) -> None:
         item, book = self.item, self.book
         late = sum(book.put_off(waiting) for waiting in book.to_review())
+        mine = sum(self._use(waiting) < 2 for waiting in book.to_review())
         self.progress.setText(
-            f"{left} to review" + (f", {late} of them put off" if late else "")
+            f"{left} to review" + (f", {mine} of them for heroes you own" if mine else "")
+            + (f", {late} of them put off" if late else "")
             + (f" · {len(self._made)} done now" if self._made else ""))
         self.undo_button.setEnabled(bool(self._made))
         self.export_button.setEnabled(bool(book.reviews.decisions or book.reviews.notes))

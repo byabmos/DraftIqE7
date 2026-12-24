@@ -630,3 +630,37 @@ def test_arrow_keys_move_in_the_list_from_the_search_field(library):
 def test_no_colours_of_its_own():
     for module in (library_page, library_parts, library_review):
         assert '"#' not in Path(module.__file__).read_text(encoding="utf-8")
+
+
+def test_the_review_begins_with_what_helps_this_player(library):
+    """Ready are 1, built 3 and planned 5. Strong entries come before weak ones."""
+    page = library(raw=[
+        entry("counter-nobody", (20,), (21,)),
+        entry("counter-against-mine", (22,), (1,)),
+        entry("counter-owned", (3,), (21,)),
+        entry("counter-weak", (1,), (23,), confidence="low"),
+        entry("counter-strong", (1,), (24,), confidence="high"),
+    ])
+    page.open_view("review")
+    review, seen = page.review, []
+    assert "5 to review, 3 of them for heroes you own" in review.progress.text()
+    for _ in range(5):
+        seen.append(review.item.id)
+        QTest.keyClick(review.evidence, Qt.Key.Key_A)
+    assert seen == ["counter-strong", "counter-weak", "counter-owned", "counter-against-mine",
+                    "counter-nobody"]
+
+
+def test_a_changed_roster_never_swaps_the_entry_in_view(library):
+    page = library(raw=[entry("counter-a", (1,), (21,)), entry("counter-b", (9,), (22,))])
+    page.open_view("review")
+    before = page.review.item.id
+    profiles, _, profile = page.used
+    profiles.remove_hero(profile, "sample:1")
+    profiles.set_readiness(profile, "sample:9", Readiness.READY)
+    page.roster_changed()
+    assert page.review.item.id == before
+    page.open_view("heroes")
+    page.roster_changed()
+    page.open_view("review")
+    assert page.review.item.id == "counter-b"

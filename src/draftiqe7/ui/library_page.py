@@ -464,6 +464,7 @@ class LibraryPage(QWidget):
         profile, self._roster = loaded or self.load(profile_id)
         self._profile_id, self._include_built = profile_id, profile.include_built
         self._load_filters()
+        self.review.set_roster(self._roster)
         self._show_heroes()
         self._show_hero()
 
@@ -475,6 +476,7 @@ class LibraryPage(QWidget):
             self._include_built = profile.include_built
         except sqlite3.Error:
             log.warning("Could not reread the roster", exc_info=True)
+        self.review.set_roster(self._roster)
         self._show_hero()
 
     def _state(self, hero_id: str) -> tuple[str, bool]:
