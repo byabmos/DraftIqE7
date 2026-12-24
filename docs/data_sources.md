@@ -131,9 +131,12 @@ permission (support@e7rtabot.com).
 receiving permission on Discord. That is second-hand and does not cover us. The
 optimizer is in maintenance mode, though new units are still added.
 
-**Smilegate / STOVE.** `epic7.onstove.com/robots.txt` disallows
-several automated crawlers, so we do not build a collector for that host without
-written permission. Contact: Help_epic7@smilegate.com.
+**Smilegate / STOVE.** Read again on 2026-12-24: `epic7.onstove.com/robots.txt` closes the site to
+several AI training crawlers, by name, and allows its public pages to everyone else.
+`e7api.onstove.com/robots.txt`, the host the public hero analysis loads its figures from, allows
+everything. Each PC therefore reads the few files that page itself loads, slowly and without a
+login. There is no crawler and no written permission; see the table above for the judgement and its
+limit. For publishing anything, permission would be needed. Contact: Help_epic7@smilegate.com.
 
 ## CeciliaBot / E7Tools (checked 2026-12-23)
 
