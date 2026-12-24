@@ -25,20 +25,27 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7.access.checking import Access, State
 from draftiqe7.branding import ICON, PRODUCT
+from draftiqe7.coach.model import Go
+from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
 from draftiqe7.draft.rules import current_rules
+from draftiqe7.knowledge.book import open_book
 from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.stats import StatsBook, StatsStore
+from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.import_page import ImportPage
+from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import apply_system_effects, reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
@@ -132,6 +139,12 @@ class MainWindow(QMainWindow):
         self.report_button = Button(icon("report"), "")
         self.report_button.clicked.connect(self.open_report)
         self._labelled = {self.report_button: "Report a Bug"}
+        self._access = Access(directory) if directory is not None else None
+        if self._access and self._access.check().state != State.NOT_SET_UP:
+            self.access_button = Button(icon("lock"), "")
+            self.access_button.clicked.connect(
+                lambda: AccessDialog(self._access, parent=self).exec())
+            self._labelled[self.access_button] = "Access key"
         for button, text in self._labelled.items():
             button.setToolTip(text)
             button.setAccessibleName(text)
@@ -175,6 +188,7 @@ class MainWindow(QMainWindow):
         tabs.setCornerWidget(tools, Qt.Corner.TopRightCorner)
         self._pages: list[_Page] = []
         self.stats_book = StatsBook(StatsStore(directory)) if directory else None
+        self._open_book()
         self.updates: Updates | None = None
         if directory is not None:
             self.updates = make_updates(
@@ -221,8 +235,10 @@ class MainWindow(QMainWindow):
         self.add_page("Draft", self._draft_page, place=0)
         self.playstyle_page = self.add_page(
             "Playstyle", lambda: PlaystylePage(self._repo), renew=lambda page: None)
+        self.add_page("Library", self._library_page)
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page)
+        self.add_page("Import", self._import_page)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
             self.updates_section = UpdatesSection(self.updates)
@@ -251,13 +267,16 @@ class MainWindow(QMainWindow):
         page = RosterPage(self._repo, self.catalog, self.portraits)
         self.pictures = page.pictures
         page.changed.connect(lambda: self.draft_page.roster_changed())
+        page.changed.connect(lambda: self.library_page.roster_changed())
         self.roster_page = page
         return page
 
     def _draft_page(self) -> DraftPage:
         page = DraftPage(
-            self._repo, DraftRepository(self._connection), self.catalog, self.pictures, self.art)
+            self._repo, DraftRepository(self._connection), self.catalog, self.pictures, self.art,
+            book=self.book, stats=self.stats_book, settings=self.settings)
         page.kept.connect(self.toast.say)
+        page.go.connect(self._go)
         self.draft_page = page
         return page
 
@@ -265,8 +284,40 @@ class MainWindow(QMainWindow):
         page = ProfileStatsPage(self.settings, self.stats_book, self.catalog, self.pictures,
                                 self.art)
         page.update_wanted.connect(self.show_updates)
+        page.rank_changed.connect(lambda _: self.draft_page.advice_changed())
         self.stats_page = page
         return page
+
+    def _open_book(self) -> None:
+        """The counters and synergies, checked against the hero data in use."""
+        self.book, self._book_problem = open_book(self.catalog, self._directory)
+
+    def _library_page(self) -> LibraryPage:
+        page = LibraryPage(self._repo, self.catalog, self.pictures, self.art, self.book,
+                           self._book_problem, self.settings.get, self.settings.set)
+        page.kept.connect(self.toast.say)
+        page.book_changed.connect(self._take_book)
+        self.library_page = page
+        return page
+
+    def _take_book(self, book) -> None:
+        """The owner has decided about an entry."""
+        self.book = book
+        self.draft_page.use_book(book)
+
+    def _import_page(self) -> ImportPage:
+        page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog)
+        page.kept.connect(self.toast.say)
+        page.changed.connect(self._show_selected)
+        self.import_page = page
+        return page
+
+    def _go(self, where: Go) -> None:
+        """From a remark in the advice to the place where something can be done about it."""
+        self.tabs.setCurrentWidget({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
+                                    Go.STATISTICS: self.stats_page}[where])
+        if where is Go.REVIEW:
+            self.library_page.open_review()
 
     # Updates
 
@@ -284,9 +335,17 @@ class MainWindow(QMainWindow):
             Included("rules", "Draft rules", Release(
                 rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
                 "Comes with the app. Changes need the owner's review"),
-            Included("knowledge", "Counters and synergies", None,
-                     "Not part of this version yet. Changes need the owner's review"),
+            Included("knowledge", "Counters and synergies", self._book_release(),
+                     "Comes with the app. An entry counts once you have approved it"),
         ]
+
+    def _book_release(self) -> Release | None:
+        entries = self.book.entries
+        if not entries:
+            return None
+        newest = max(entry.checked_on for entry in entries)
+        return Release(newest.isoformat(), newest, "Our own texts, each with its sources",
+                       f"{len(entries)} entries")
 
     def start_updates(self) -> None:
         """Begin checking by itself. Not done by the constructor, so that no test and no
@@ -296,7 +355,8 @@ class MainWindow(QMainWindow):
 
     def _busy(self) -> bool:
         """New data must not come into a draft, nor under an open question or list."""
-        return bool(self.draft_page.draft.actions or QApplication.activeModalWidget()
+        return bool(self.draft_page.draft.actions or self.import_page.checking
+                    or self.library_page.reviewing or QApplication.activeModalWidget()
                     or QApplication.activePopupWidget())
 
     def _use(self, channel: Channel) -> None:
@@ -304,11 +364,13 @@ class MainWindow(QMainWindow):
             self.use_catalog(channel.catalog)
         elif channel is self.stats_channel:
             self.stats_page.refresh()
+            self.draft_page.use_statistics(self.stats_book)
 
     def use_catalog(self, catalog: HeroCatalog) -> None:
         """Show new hero data everywhere, without a restart and without writing anything."""
         self.catalog = catalog
         old_art, self.art = self.art, ArtLoader(self.portraits, self)
+        self._open_book()
         chosen, focus = self.tabs.currentIndex(), QApplication.focusWidget()
         focus_on_tabs = focus is self.tabs.tabBar()
         self.tabs.blockSignals(True)
@@ -397,7 +459,7 @@ class MainWindow(QMainWindow):
         """A picture of this window only, with the player's own words painted over."""
         picture = self.grab()
         painter = QPainter(picture)
-        for private in (self.profiles, self.draft_page.note):
+        for private in (self.profiles, self.draft_page.note, *self.library_page.private()):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
                 painter.fillRect(QRect(corner, private.size()), QColor("#808080"))
@@ -515,6 +577,7 @@ class MainWindow(QMainWindow):
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
+        self.tabs.tabBar().set_tight(self.width() < 1240)
         self._word.show()
         needed = (self._brand.sizeHint().width() + self._tools.sizeHint().width()
                   + self.tabs.tabBar().sizeHint().width())
@@ -523,6 +586,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if self.updates is not None:
             self.updates.close()
+        self.import_page.finish()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self.settings.set(GEOMETRY, geometry))

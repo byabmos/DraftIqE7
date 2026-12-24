@@ -173,6 +173,8 @@ import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 import draftiqe7.__main__ as entry
+from draftiqe7.access import checking
+checking.load_public_keys = lambda: ()  # the owner's keys in the app must not ask for one here
 app = QApplication([])
 entry._tell_user = lambda window: (print("told"), app.quit())
 QTimer.singleShot(8000, app.quit)

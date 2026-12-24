@@ -84,3 +84,7 @@ CREATE TABLE import_changes (
     after_speed        INTEGER,
     PRIMARY KEY (import_id, hero_id)
 );
+
+-- What the player said about suggestions during the draft, as JSON; see coach/feedback.py.
+-- It is part of the draft, so deleting the draft deletes it.
+ALTER TABLE drafts ADD COLUMN feedback TEXT NOT NULL DEFAULT '';

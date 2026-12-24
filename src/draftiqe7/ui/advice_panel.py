@@ -1,0 +1,773 @@
+"""The coach's advice on the draft screen: cards for the suggestions, and why.
+
+It only shows an Advice. What to do with a click is decided by the draft screen.
+"""
+
+from collections.abc import Callable, Mapping
+from enum import Enum
+from html import escape
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QFontMetricsF, QLinearGradient, QPainter, QPen, QTextDocument
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QBoxLayout,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+from draftiqe7.coach.model import (
+    Advice,
+    Basis,
+    Go,
+    Likely,
+    Note,
+    Reason,
+    Suggestion,
+    Threat,
+)
+from draftiqe7.knowledge.entries import Confidence
+from draftiqe7.models.hero import Hero
+from draftiqe7.ui import icons
+from draftiqe7.ui.cards import lines_of, sized, write
+from draftiqe7.ui.controls import Button, FadeLabel, colour, rounded
+from draftiqe7.ui.icons import icon
+from draftiqe7.ui.motion import NORMAL, Blend, mix
+from draftiqe7.ui.pictures import HeroPictures
+from draftiqe7.ui.theme import COLOURS, GAP, RADIUS
+
+SHORT = {Basis.REVIEWED: "Reviewed", Basis.OBSERVED: "Observed", Basis.RULE: "Draft order",
+         Basis.FACT: "Team", Basis.STYLE: "Playstyle"}
+CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium confidence",
+              Confidence.LOW: "Low confidence"}
+LEAST_CARD = 138  # width below which a card says too little; then fewer are shown at once
+MOST = 5
+LOW_CARD = 60  # below this a card shows only the name and the points
+
+
+class View(Enum):
+    WHY = ("Why", "question", "Why these heroes, one by one (Ctrl+1 to Ctrl+5)")
+    ENEMY = ("Opponent", "swords", "What the opponent's team threatens, and what may come next")
+    TEAM = ("My team", "shield", "What your team and your roster lack")
+    BASIS = ("Basis", "info", "What the advice rests on, and what it does not know")
+
+
+class Form(Enum):
+    """How the panel is laid out. The draft screen chooses it by the shape of the window."""
+
+    STRIP = "strip"  # a row of cards; the text opens in place of the hero list
+    ROW = "row"  # a row of cards with the text below
+    COLUMN = "column"  # cards one below the other, then the text
+    BROAD = "broad"  # cards, text and opponent side by side
+
+
+def points_text(suggestion: Suggestion) -> str:
+    """What each kind of reason contributed. Never added up without saying so."""
+    return " · ".join(f"{SHORT[basis]} {points:+d}".replace("-", "−")
+                      for basis, points in suggestion.contributions)
+
+
+def footing_text(suggestion: Suggestion) -> str:
+    """Confidence, sample size and age in a few words."""
+    sure = "Observed only" if suggestion.observed_only else CONFIDENCE.get(suggestion.confidence)
+    sample = f"{suggestion.sample:,} matches" if suggestion.sample else ""
+    day = f"as of {suggestion.day}" if suggestion.day else ""
+    return " · ".join(filter(None, (sure, sample, day)))
+
+
+class AdviceCard(QAbstractButton):
+    """One suggestion: the hero, the strongest reason, a weakness, and what it rests on."""
+
+    def __init__(self, pictures: HeroPictures, number: int) -> None:
+        super().__init__()
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._pictures, self._number = pictures, number
+        self._hero: Hero | None = None
+        self.suggestion: Suggestion | None = None
+        self.name = ""
+        self._hover, self._chosen = Blend(self), Blend(self, ms=NORMAL)
+        self._come = Blend(self, ms=NORMAL, value=1)
+        self.toggled.connect(self._chosen.to)
+
+    def sizeHint(self) -> QSize:
+        return QSize(170, 104)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(60, 46)
+
+    def show_suggestion(self, suggestion: Suggestion, hero: Hero | None, name: str) -> None:
+        if self.suggestion is None or self.suggestion.hero != suggestion.hero:
+            self._come.restart()
+        self.suggestion, self._hero, self.name = suggestion, hero, name
+        said = (f"Suggestion {self._number}: {name}", points_text(suggestion),
+                suggestion.reasons[0].text, f"Weakness: {suggestion.risks[0].text}",
+                footing_text(suggestion))
+        self.setAccessibleName(". ".join(part.rstrip(".") for part in said if part))
+        self.setToolTip(f"<p style='width: 300px'><b>{escape(name)}</b><br>"
+                        f"{escape(suggestion.reasons[0].text)}<br>Click to read why "
+                        f"(Ctrl+{self._number}).</p>")
+        self.update()
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self._hover.to(1)
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover.to(0)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        hover, chosen = self._hover.value, self._chosen.value
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        shape = rounded(box, RADIUS - 2)
+        ground = QLinearGradient(box.topLeft(), box.bottomLeft())
+        ground.setColorAt(0, mix(mix(colour("raised"), colour("hover"), hover),
+                                 mix(colour("raised"), colour("accent"), 0.16), chosen))
+        ground.setColorAt(1, colour("surface"))
+        painter.fillPath(shape, ground)
+        if self.suggestion is not None:
+            painter.save()
+            painter.setClipPath(shape)
+            painter.setOpacity(0.3 + 0.7 * self._come.value)
+            self._paint_words(painter, box)
+            painter.restore()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(mix(mix(colour("border"), colour("secondary"), hover),
+                                colour("accent"), chosen), 1 + 0.6 * chosen))
+        painter.drawPath(shape)
+        if self.hasFocus():
+            painter.setPen(QPen(colour("secondary"), 1.6))
+            painter.drawPath(rounded(box.adjusted(2.5, 2.5, -2.5, -2.5), RADIUS - 4))
+
+    def _paint_words(self, painter: QPainter, box: QRectF) -> None:
+        suggestion, base = self.suggestion, self.font()
+        name_font, plain, small = sized(base, 0.5, True), sized(base, -0.5), sized(base, -1)
+        line, small_line = QFontMetricsF(plain).height(), QFontMetricsF(small).height()
+        low = box.height() < LOW_CARD
+        size = min(box.height() - 10, 34 if low else 46)
+        face = QRectF(box.left() + 7, box.top() + 5 if low else box.top() + 8, size, size)
+        if self._hero is not None:
+            self._pictures.icon(self._hero).paint(painter, face.toRect())
+        beside = QRectF(face.right() + 8, face.top(), box.right() - face.right() - 14, 0)
+        if low:  # the name and what it rests on; the rest is one click away
+            beside.setTop(write(painter, beside, self.name, sized(base, -0.5, True),
+                                colour("text")))
+            write(painter, beside, points_text(suggestion), small, colour("accent"))
+            return
+        rows = len(lines_of(self.name, QFontMetricsF(name_font), beside.width(), 2))
+        y = write(painter, beside, self.name, name_font, colour("text"), 2)
+        spare = 3 - rows if box.height() > 90 or rows == 1 else 0
+        if spare:
+            beside.setTop(y)
+            y = write(painter, beside, points_text(suggestion), small, colour("accent"), spare)
+        words = QRectF(box.left() + 9, max(y, face.bottom()) + 4, box.width() - 18, 0)
+        room = box.bottom() - words.top() - 5
+        foot = footing_text(suggestion) if room >= line + small_line else ""
+        room -= small_line if foot else 0
+        weak = room >= 2 * line + 2
+        most = max(1, min(4, int((room - (line if weak else 0)) // line)))
+        words.setTop(write(painter, words, suggestion.reasons[0].text, plain, colour("text"),
+                           most))
+        for reason in suggestion.reasons[1:3]:  # more of them on tall cards
+            left = box.bottom() - words.top() - small_line - 3 * line
+            if reason.points > 0 and left >= line:
+                words.setTop(write(painter, words, reason.text, plain, colour("text"),
+                                   max(1, min(2, int(left // line)))))
+        if weak:
+            left = box.bottom() - 5 - (small_line if foot else 0) - words.top()
+            icons.draw(painter, "report", QRectF(words.left(), words.top() + 1, line - 3, line - 3),
+                       colour("accent"), 2)
+            write(painter, words.adjusted(line + 2, 0, 0, 0), suggestion.risks[0].text, plain,
+                  colour("muted"), max(1, min(3, int(left // line))))
+        if foot:
+            write(painter, QRectF(words.left(), box.bottom() - small_line - 4, words.width(), 0),
+                  foot, small, colour("muted"))
+
+
+class Reader(QTextBrowser):
+    """Text with small faces, made from advice. Nothing in it opens a web page."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(objectName="heroText")
+        self.setOpenLinks(False)
+        self.setAccessibleName(name)
+        self.setMinimumSize(0, 0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, 60)
+
+
+class AdvicePanel(QFrame):
+    """Cards on top or at the side, and one text that answers the question chosen above it."""
+
+    wanted = Signal(str)  # enter this hero
+    answered = Signal(str, bool)  # a hero, and whether the suggestion was helpful
+    go = Signal(object)  # a Go: the player wants to do something about a note
+    group_chosen = Signal(object)  # whose statistics: None follows the league
+    opened = Signal(bool)  # in a strip: the text needs the room of the hero list
+    folded = Signal(bool)
+
+    def __init__(self, pictures: HeroPictures, hero: Callable[[str], Hero | None],
+                 name: Callable[[str], str], parent=None) -> None:
+        super().__init__(parent, objectName="advice")
+        self._pictures, self._hero, self._name = pictures, hero, name
+        self.advice: Advice | None = None
+        self.view: View | None = None  # None: closed, in a strip only
+        self.form = Form.STRIP
+        self.is_folded = False
+        self._chosen: str | None = None  # the suggestion that is explained
+        self._about: tuple[Suggestion, str] | None = None  # any other hero that was marked
+        self._feedback: Mapping[str, bool] = {}
+        self._turned = False  # the review was opened by itself at the end of the draft
+        self._card_height = 104
+
+        self.title = FadeLabel(12)
+        self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.buttons: dict[View, Button] = {}
+        self._head = QHBoxLayout()
+        self._head.setSpacing(6)
+        self._head.addWidget(self.title, 1)
+        for view in View:
+            word, emblem, tip = view.value
+            button = Button(icon(emblem), word, checkable=True, toolTip=tip)
+            button.setAccessibleName(word)
+            button.clicked.connect(lambda _=False, v=view: self._press(v))
+            self.buttons[view] = button
+        self.fold_button = Button(icon("close"), "", objectName="tool")
+        self.fold_button.clicked.connect(lambda: self.fold(not self.is_folded))
+        for button in (*self.buttons.values(), self.fold_button):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # typing stays with the search field
+            button.setMinimumWidth(34)
+            self._head.addWidget(button)
+
+        self.message = QLabel(objectName="muted")
+        self.message.setTextFormat(Qt.TextFormat.RichText)
+        self.message.setWordWrap(True)
+        self.message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+        self.message.linkActivated.connect(self._follow)
+        self.cards = [AdviceCard(pictures, number) for number in range(1, MOST + 1)]
+        self._cards = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._cards.setSpacing(6)
+        for card in self.cards:
+            card.clicked.connect(lambda _=False, c=card: self._press_card(c))
+            self._cards.addWidget(card)
+        self._cards_box = QWidget()
+        self._cards_box.setLayout(self._cards)
+        self._cards.setContentsMargins(0, 0, 0, 0)
+
+        self.reader = Reader("Advice in words")
+        self.reader.anchorClicked.connect(lambda url: self._follow(url.toString()))
+        self.second = Reader("The opponent and your team")
+        self.second.anchorClicked.connect(lambda url: self._follow(url.toString()))
+        self.take_button = Button(icon("done"), "Enter this hero", objectName="primary")
+        self.take_button.clicked.connect(self._take)
+        self.helpful = {
+            True: Button(icon("done"), "Helpful", checkable=True),
+            False: Button(icon("close"), "Not helpful", checkable=True)}
+        for value, button in self.helpful.items():
+            button.setToolTip("Kept with this draft on this PC. Nothing learns from it yet.")
+            button.clicked.connect(lambda _=False, v=value: self._answer(v))
+        self.group = QComboBox()
+        self.group.setAccessibleName("Whose statistics")
+        self.group.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.group.setMinimumContentsLength(8)
+        self.group.activated.connect(lambda _: self.group_chosen.emit(self.group.currentData()))
+        self._foot = QWidget()
+        foot = QHBoxLayout(self._foot)
+        foot.setContentsMargins(0, 0, 0, 0)
+        foot.setSpacing(6)
+        for button in (self.take_button, *self.helpful.values()):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            button.setMinimumWidth(34)
+            button.setAccessibleName(button.text())
+            foot.addWidget(button)
+        self._group_word = QLabel("Statistics of", objectName="muted")
+        self._group_word.setMinimumWidth(0)
+        foot.addWidget(self._group_word)
+        foot.addWidget(self.group)
+        foot.addStretch()
+        self._words = {button: button.text() for button in (
+            *self.buttons.values(), self.take_button, *self.helpful.values())}
+
+        self._text = QWidget()
+        text = QVBoxLayout(self._text)
+        text.setContentsMargins(0, 0, 0, 0)
+        text.setSpacing(6)
+        text.addWidget(self.reader, 1)
+        text.addWidget(self._foot)
+        self._body = QBoxLayout(QBoxLayout.Direction.TopToBottom)
+        self._body.setSpacing(8)
+        self._body.addWidget(self._cards_box)
+        self._body.addWidget(self._text, 1)
+        self._body.addWidget(self.second, 1)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(6)
+        self._layout.addLayout(self._head)
+        self._layout.addWidget(self.message)
+        self._layout.addLayout(self._body, 1)
+        self._place()
+
+    # Shape
+
+    def set_form(self, form: Form, card_height: int) -> None:
+        if (form, card_height) == (self.form, self._card_height):
+            return
+        moved = form is not self.form
+        self.form, self._card_height = form, card_height
+        if moved:
+            if form is Form.STRIP:
+                self.view = None
+            elif self.view is None or form is Form.BROAD:
+                self._turned = self.advice is not None and self.advice.target is None
+                self.view = View.TEAM if self._turned else View.WHY
+        self._place()
+
+    @property
+    def is_open(self) -> bool:
+        """In a strip: whether the text is shown in place of the hero list."""
+        return self.form is Form.STRIP and self.view is not None and not self.is_folded
+
+    def _place(self) -> None:
+        strip, broad = self.form is Form.STRIP, self.form is Form.BROAD
+        column = self.form in (Form.COLUMN, Form.BROAD)
+        framed = column or self.form is Form.ROW
+        self.setObjectName("panel" if framed else "advice")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        edge = (14, 10, 14, 10) if framed else (0, 6, 0, 0)
+        self._layout.setContentsMargins(*edge)
+        self._cards.setDirection(QBoxLayout.Direction.TopToBottom if column
+                                 else QBoxLayout.Direction.LeftToRight)
+        self._body.setDirection(QBoxLayout.Direction.LeftToRight if broad
+                                else QBoxLayout.Direction.TopToBottom)
+        self._body.setSpacing(GAP if broad else 8)
+        for place, share in ((0, 4 if broad else 0), (1, 5 if broad else 1), (2, 4)):
+            self._body.setStretch(place, share)
+        for card in self.cards:
+            card.setFixedHeight(self._card_height)
+        self._cards_box.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Preferred if broad else QSizePolicy.Policy.Maximum)
+        self._body.setAlignment(
+            self._cards_box, Qt.AlignmentFlag.AlignTop if broad else Qt.AlignmentFlag(0))
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum if (
+            strip and self.view is None or self.is_folded) else QSizePolicy.Policy.Expanding)
+        self._show()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """As many cards as can be read, and words on buttons where there is room."""
+        margins = self._layout.contentsMargins()
+        width = self.width() - margins.left() - margins.right()
+        count = len(self.advice.suggestions) if self.advice else 0
+        if self.form in (Form.STRIP, Form.ROW):
+            count = min(count, max(2, (width + 6) // (LEAST_CARD + 6)))
+        for place, card in enumerate(self.cards):
+            card.setVisible(place < count)
+        if self.advice:
+            every = len(self.advice.suggestions)
+            self.title.setText(self.advice.title + (
+                f" · {count}/{every}" if 0 < count < every and not self.is_folded else ""))
+        metrics = QFontMetricsF(self.font())
+
+        def fits(buttons, room: float) -> bool:
+            return sum(metrics.horizontalAdvance(self._words[b]) + 58 for b in buttons) <= room
+        for group, room in ((tuple(self.buttons.values()), width - 190),
+                            ((self.take_button, *self.helpful.values()), self._text.width())):
+            words = fits(group, room)
+            for button in group:
+                button.setText(self._words[button] if words else "")
+        self._group_word.setVisible(self.view is View.BASIS and width > 330)
+
+    # What is shown
+
+    def show_advice(self, advice: Advice, feedback: Mapping[str, bool]) -> None:
+        kept = self.advice is not None and advice.target == self.advice.target
+        self.advice, self._feedback, self._about = advice, feedback, None
+        suggested = [suggestion.hero for suggestion in advice.suggestions]
+        if not kept or self._chosen not in suggested:
+            self._chosen = suggested[0] if suggested else None
+        for card, suggestion in zip(self.cards, advice.suggestions, strict=False):
+            card.show_suggestion(suggestion, self._hero(suggestion.hero),
+                                 self._name(suggestion.hero))
+        finished = advice.target is None
+        if finished and self.view is View.WHY:
+            self.view, self._turned = View.TEAM, True
+        elif not finished and self._turned:
+            self.view, self._turned = View.WHY if self.view else None, False
+        self.title.setToolTip(f"{advice.title}. Ctrl+1 to Ctrl+5 explain the suggestions, also "
+                              "those there is no room for.")
+        self._show()
+
+    def show_feedback(self, feedback: Mapping[str, bool]) -> None:
+        self._feedback = feedback
+        self._show()
+
+    def show_about(self, about: tuple[Suggestion, str] | None) -> None:
+        """Why a hero the player marked in the list does or does not suit."""
+        if about != self._about:
+            self._about = about
+            self._show()
+
+    def fill_groups(self, entries: list[tuple[str, object]], chosen: object) -> None:
+        self.group.clear()
+        for text, value in entries:
+            self.group.addItem(text, value)
+        self.group.setCurrentIndex(max(0, self.group.findData(chosen)))
+
+    def choose(self, number: int) -> None:
+        """Explain this suggestion; the same one again closes the text."""
+        if self.advice and number < len(self.advice.suggestions):
+            self._press_card(self.cards[number])
+
+    def close_text(self) -> None:
+        if self.is_open:
+            self.view = None
+            self._place()
+            self.opened.emit(False)
+
+    def fold(self, folded: bool) -> None:
+        was_open = self.is_open
+        self.is_folded = folded
+        self._place()
+        if was_open != self.is_open:
+            self.opened.emit(self.is_open)
+        self.folded.emit(folded)
+
+    def _press(self, view: View) -> None:
+        was_open, self._turned = self.is_open, False
+        if self.is_folded:
+            self.is_folded = False
+            self.view = view
+            self.folded.emit(False)
+        else:
+            self.view = None if self.form is Form.STRIP and self.view is view else view
+        self._place()
+        if self.is_open != was_open:
+            self.opened.emit(self.is_open)
+
+    def _press_card(self, card: AdviceCard) -> None:
+        again = (self.view is View.WHY and self._about is None
+                 and card.suggestion.hero == self._chosen)
+        self._chosen, self._about = card.suggestion.hero, None
+        if self.form is Form.STRIP and again:
+            self.close_text()
+        elif self.view is View.WHY:
+            self._show()
+        else:
+            self._press(View.WHY)
+        self._show()
+
+    def _explained(self) -> Suggestion | None:
+        if self._about is not None:
+            return self._about[0]
+        return next((s for s in self.advice.suggestions if s.hero == self._chosen), None)
+
+    def _show(self) -> None:
+        advice, folded = self.advice, self.is_folded
+        self.fold_button.setIcon(icon("add" if folded else "close"))
+        tip = "Show the advice" if folded else "Fold the advice away"
+        self.fold_button.setToolTip(tip)
+        self.fold_button.setAccessibleName(tip)
+        for view, button in self.buttons.items():
+            button.setChecked(view is self.view and not folded)
+        if advice is None:
+            for part in (self.message, self._cards_box, self._text, self.second):
+                part.hide()
+            return
+        finished = advice.target is None
+        team = self.buttons[View.TEAM]
+        self._words[team] = "Review" if finished else View.TEAM.value[0]
+        team.setAccessibleName(self._words[team])
+        team.setToolTip("What fitted and what stayed open" if finished else View.TEAM.value[2])
+        said = self._message()
+        self.message.setText(said)
+        self.message.setVisible(bool(said) and not folded and not (
+            self.is_open and self._card_height < LOW_CARD))
+        # In a low window the open text needs the height; it links to every suggestion itself.
+        crowded = self.is_open and self._card_height < LOW_CARD
+        self._cards_box.setVisible(bool(advice.suggestions) and not folded and not crowded)
+        text = self.view is not None and not folded
+        self._text.setVisible(text)
+        self.second.setVisible(self.form is Form.BROAD and not folded)
+        explained = self._explained()
+        for card in self.cards:
+            card.setChecked(self.view is View.WHY and explained is not None
+                            and card.suggestion is explained)
+        if text:
+            self._fill_text(explained)
+        if self.form is Form.BROAD and not folded:
+            self._write(self.second, self._enemy() + (
+                "" if self.view is View.TEAM else self._team()))
+        self._fit()
+
+    def _message(self) -> str:
+        """What to say where there are no cards."""
+        advice = self.advice
+        if advice.nothing is not None:
+            return self._note(advice.nothing)
+        if advice.review:
+            good = sum(line.good is True for line in advice.review)
+            bad = sum(line.good is False for line in advice.review)
+            return escape(f"{good} {'thing' if good == 1 else 'things'} fitted, {bad} worked "
+                          "against you. Open Review to read which.")
+        if not advice.suggestions and advice.target is not None:
+            if advice.target.place is not None:
+                return "Suggestions come back after the correction."
+            if advice.likely:
+                return escape("Likely: " + ", ".join(
+                    self._name(likely.hero) for likely in advice.likely[:4]) + ".")
+            return "Nothing points to what the opponent will do."
+        return ""
+
+    def _fill_text(self, explained: Suggestion | None) -> None:
+        advice, view = self.advice, self.view
+        why = view is View.WHY and explained is not None
+        suggested = why and explained in advice.suggestions
+        self.take_button.setVisible(suggested and not advice.ahead)
+        for value, button in self.helpful.items():
+            button.setVisible(suggested)
+            button.setChecked(suggested and self._feedback.get(explained.hero) is value)
+        self.group.setVisible(view is View.BASIS and self.group.count() > 0)
+        self._foot.setVisible(suggested or view is View.BASIS and self.group.count() > 0)
+        content = {View.WHY: self._why, View.ENEMY: self._enemy, View.TEAM: self._team,
+                   View.BASIS: self._basis}[view]
+        self._write(self.reader, content())
+
+    def _write(self, reader: Reader, content: str) -> None:
+        document = reader.document()
+        for hero_id in self._faces:
+            hero = self._hero(hero_id)
+            if hero is not None:
+                document.addResource(QTextDocument.ResourceType.ImageResource,
+                                     QUrl(f"face:{hero_id}"),
+                                     self._pictures.icon(hero).pixmap(QSize(64, 64)))
+        self._faces = {}
+        reader.setHtml(f"<div style='line-height: 118%'>{content}</div>")
+
+    _faces: dict[str, None] = {}
+
+    # The texts
+
+    def _face(self, hero: str, size: int = 30) -> str:
+        if self._hero(hero) is None:
+            return ""
+        self._faces = {**self._faces, hero: None}
+        return f"<img src='face:{escape(hero)}' width='{size}' height='{size}'>&nbsp;"
+
+    def _title(self, hero: str, more: str = "") -> str:
+        return (f"<p style='margin: 10px 0 2px 0'>{self._face(hero)}"
+                f"<span style='font-size: large; font-weight: 700'>{escape(self._name(hero))}"
+                f"</span> {more}</p>")
+
+    @staticmethod
+    def _caption(text: str) -> str:
+        return (f"<p style='margin: 12px 0 2px 0; color: {COLOURS['accent']}; "
+                f"font-weight: 700'>{escape(text)}</p>")
+
+    @staticmethod
+    def _quiet(text: str) -> str:
+        return f"<span style='color: {COLOURS['muted']}'>{escape(text)}</span>"
+
+    def _line(self, content: str, colour_name: str = "text") -> str:
+        return (f"<p style='margin: 3px 0 3px 10px; color: {COLOURS[colour_name]}'>"
+                f"{content}</p>")
+
+    def _note(self, note: Note) -> str:
+        words = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster",
+                 Go.STATISTICS: "Open Statistics"}
+        link = (f" <a style='color: {COLOURS['accent']}' href='go:{note.go.value}'>"
+                f"{words[note.go]}</a>" if note.go else "")
+        return escape(note.text) + link
+
+    def _reason(self, reason: Reason, limits: bool = True) -> str:
+        """A reason with its kind, its weight, what it rests on, and how it works."""
+        sign = f"{reason.points:+d}".replace("-", "−") if reason.points else "0"
+        facts = [reason.basis.value.capitalize(), f"counts {sign}"]
+        if reason.confidence:
+            facts.append(CONFIDENCE[reason.confidence].lower())
+        if reason.source:
+            facts.append(reason.source)
+        if reason.basis is Basis.OBSERVED:
+            facts.append(f"{reason.sample:,} matches" if reason.sample
+                         else "number of battles unknown")
+        if reason.day:
+            facts.append(f"{'until' if reason.basis is Basis.OBSERVED else 'reviewed'} "
+                         f"{reason.day}")
+        text = f"<b>{escape(reason.text)}</b><br>{self._quiet(' · '.join(facts))}"
+        if reason.why:
+            text += f"<br>{escape(reason.why)}"
+        if limits and reason.watch:
+            text += f"<br>{self._quiet('Watch for: ' + ' '.join(reason.watch))}"
+        if reason.check_again:
+            text += (f"<br><span style='color: {COLOURS['accent']}'>To check again: the game "
+                     "changed after this was reviewed.</span>")
+        return self._line(text)
+
+    def _why(self) -> str:
+        advice, shown = self.advice, self._explained()
+        parts = []
+        if shown is None:
+            if advice.nothing:
+                parts.append(self._line(self._note(advice.nothing)))
+            parts.append(self._proposals())
+            if advice.target is not None and not advice.nothing:
+                parts.append(self._enemy())
+            return "".join(parts) or self._line("The draft is finished. See the review.")
+        links = []
+        for number, suggestion in enumerate(advice.suggestions, 1):
+            name = f"{number} {escape(self._name(suggestion.hero))}"
+            links.append(f"<b>{name}</b>" if suggestion is shown else
+                         f"<a style='color: {COLOURS['opponent']}' href='why:{number}'>{name}</a>")
+        parts.append(f"<p style='margin: 0'>{' &nbsp; '.join(links)}</p>")
+        contributions = points_text(shown)
+        parts.append(self._title(shown.hero, self._quiet(contributions)))
+        if self._about is not None and self._about[1]:
+            parts.append(self._line(escape(self._about[1]), "accent"))
+        parts.append(self._line(self._quiet(footing_text(shown))))
+        if advice.ahead and self._about is None:
+            parts.append(self._line(self._quiet(
+                "Looking ahead: it can only be entered on your turn, if it is still free.")))
+        parts.append(self._caption("For it"))
+        parts += [self._reason(reason) for reason in shown.reasons] or [
+            self._line(self._quiet("Nothing on record."))]
+        parts.append(self._caption("Weaknesses and risks"))
+        parts += [self._reason(risk, limits=False) for risk in shown.risks]
+        if shown.unknown:
+            parts.append(self._caption("Not known"))
+            parts += [self._line(self._quiet(line)) for line in shown.unknown]
+        if shown.alternatives:
+            parts.append(self._caption("Alternatives"))
+            parts.append(self._line(" &nbsp; ".join(
+                f"{self._face(hero, 24)}{escape(self._name(hero))}"
+                for hero in shown.alternatives)))
+        if shown.not_reviewed:
+            parts.append(self._caption("Not reviewed, and not counted"))
+            parts += [self._line(self._quiet(claim)) for claim in shown.not_reviewed]
+        elif self._about is None:
+            parts.append(self._proposals())
+        return "".join(parts)
+
+    def _proposals(self) -> str:
+        if not self.advice.not_reviewed:
+            return ""
+        return self._caption("Not reviewed, and not counted") + "".join(
+            self._line(self._quiet(claim)) for claim in self.advice.not_reviewed)
+
+    def _enemy(self) -> str:
+        advice = self.advice
+        parts = [self._caption("The opponent's heroes")] if advice.threats else []
+        parts += [self._threat(threat) for threat in advice.threats]
+        if advice.likely:
+            parts.append(self._caption("What may come next"))
+            parts += [self._likely(likely) for likely in advice.likely]
+        return "".join(parts) or self._line(self._quiet(
+            "The opponent has no hero yet, and nothing points to what comes next."))
+
+    def _threat(self, threat: Threat) -> str:
+        parts = [self._title(threat.hero)]
+        parts += [self._line(escape(reason.text) + "<br>" + self._quiet(
+            f"{reason.basis.value.capitalize()}" + (f". {reason.why}" if reason.why else "")))
+            for reason in threat.against_you]
+        for answer in threat.answers[:3]:
+            state = "in your team" if answer.picked else "ready and still free"
+            who = ", ".join(self._face(hero, 24) + escape(self._name(hero))
+                            for hero in answer.heroes)
+            parts.append(self._line(f"Answer, {state}: {who}<br>"
+                                    f"{self._quiet(answer.reason.why)}"))
+        if threat.known and not threat.answers:
+            parts.append(self._line(self._quiet(
+                "No reviewed answer is within reach." if threat.out_of_reach
+                else "No answer is reviewed yet.")))
+        parts += [self._line(self._quiet(line)) for line in threat.watch]
+        return "".join(parts)
+
+    def _likely(self, likely: Likely) -> str:
+        mine = self._quiet("You have it ready.") if likely.ready else ""
+        return self._title(likely.hero, mine) + "".join(
+            self._line(f"{escape(reason.text)}<br>"
+                       f"{self._quiet(reason.basis.value.capitalize())}")
+            for reason in likely.reasons[:2])
+
+    def _team(self) -> str:
+        advice, parts = self.advice, []
+        if advice.review:
+            parts.append(self._caption("How the draft went"))
+            for line in advice.review:
+                word, ink = {True: ("Good", "accent"), False: ("Against you", "danger"),
+                             None: ("Open", "muted")}[line.good]
+                parts.append(self._line(
+                    f"<span style='color: {COLOURS[ink]}'>{word}:</span> "
+                    f"<b>{escape(line.title)}</b><br>{escape(line.text)}"))
+        for gap in advice.gaps:
+            parts.append(self._caption(f"Your team lacks {gap.name}"))
+            who = " &nbsp; ".join(f"{self._face(hero, 24)}{escape(self._name(hero))}"
+                                  for hero in gap.heroes[:6])
+            more = f" and {len(gap.heroes) - 6} more" if len(gap.heroes) > 6 else ""
+            parts.append(self._line(
+                f"{who}{more}<br>" + self._quiet(
+                    "Ready heroes whose skills or stats fit. Facts about them, no suggestions.")
+                if gap.heroes else self._quiet("None of your free heroes is known to bring it.")))
+        if advice.roster:
+            parts.append(self._caption("Your roster"))
+            parts += [self._line(escape(line)) for line in advice.roster]
+        return "".join(parts) or self._line(self._quiet(
+            "No gap is known, in your team or among your ready heroes."))
+
+    def _basis(self) -> str:
+        table = ("How it counts: a reviewed entry adds 1 to 3 by its confidence, or takes them "
+                 "away. Clear results of counted matches add or take 1 each, 2 at most. A gap in "
+                 "your team, your playstyle and the protected place add 1 each, 2 at most for "
+                 "playstyles. Only the first two can support a suggestion.")
+        return "".join([self._caption("What the advice rests on"),
+                        *(self._line(self._note(note)) for note in self.advice.notes),
+                        self._caption("Points"), self._line(self._quiet(table))])
+
+    # What the player does
+
+    def _take(self) -> None:
+        shown = self._explained()
+        if shown is not None:
+            self.wanted.emit(shown.hero)
+
+    def _answer(self, helpful: bool) -> None:
+        shown = self._explained()
+        if shown is not None:
+            self.answered.emit(shown.hero, helpful)
+
+    def _follow(self, link: str) -> None:
+        kind, _, value = link.partition(":")
+        if kind == "go":
+            self.go.emit(Go(value))
+        elif kind == "why" and value.isdigit():
+            self._chosen = self.advice.suggestions[int(value) - 1].hero
+            self._about = None
+            self._show()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self.form is Form.STRIP:  # a thin line towards the hero list, no frame of its own
+            painter = QPainter(self)
+            ink = QLinearGradient(QPointF(0, 0), QPointF(self.width(), 0))
+            for place, alpha in ((0, 0), (0.5, 150), (1, 0)):
+                ink.setColorAt(place, colour("accent", alpha))
+            painter.fillRect(QRectF(0, 0, self.width(), 1), ink)

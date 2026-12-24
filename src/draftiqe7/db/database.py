@@ -17,6 +17,10 @@ MIGRATIONS = (_FOLDER / "schema.sql", _FOLDER / "schema_v2.sql", _FOLDER / "sche
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
+class BackupError(RuntimeError):
+    """No copy could be made, so the upgrade was not begun."""
+
+
 class DatabaseTooNewError(RuntimeError):
     """The database was written by a newer version of the app."""
 
@@ -54,8 +58,8 @@ def _statements(script: str):
 def _back_up(path: Path | str, version: int) -> None:
     """Keep the data as it was before an upgrade, beside the database.
 
-    A backup that is already there is never replaced, whatever it is. The upgrade is safe
-    without a new one, so a copy that cannot be made is noted and does not stop the start.
+    A backup that is already there is never replaced, whatever it is. Without a checked copy
+    there is no upgrade: the owner's data comes first (owner, 2026-12-24).
     """
     if str(path) == ":memory:":
         return
@@ -80,8 +84,11 @@ def _back_up(path: Path | str, version: int) -> None:
             if kept.is_file() and filecmp.cmp(copy, kept, shallow=False):
                 return  # an upgrade that failed before left this very copy
             number += 1
-    except (sqlite3.Error, OSError):
-        log.warning("No copy could be made before the upgrade", exc_info=True)
+    except (sqlite3.Error, OSError) as error:
+        raise BackupError(
+            "Your saved data has to be upgraded for this version, but no safety copy of it "
+            "could be made first. Nothing was changed. Make sure that the disk has free space, "
+            f"then start the app again. ({error})") from error
     finally:
         if copy is not None:
             try:

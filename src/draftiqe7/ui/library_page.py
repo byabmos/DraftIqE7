@@ -799,6 +799,23 @@ class LibraryPage(QWidget):
         else:
             open_link(address)
 
+    @property
+    def reviewing(self) -> bool:
+        """The review is on the screen, perhaps with a note being written."""
+        return self.review.isVisible()
+
+    # New hero data: the window builds the page again
+    def state(self) -> dict:
+        view = next(name for name, button in self.view_buttons.items() if button.isChecked())
+        return {"search": self.search.text(), "hero": self.hero_id, "opened": self.opened,
+                "view": view}
+
+    def restore(self, state: dict) -> None:
+        self.search.setText(state["search"])
+        if state["hero"] is not None and state["opened"]:
+            self.open_hero(state["hero"])
+        self.open_view(state["view"])
+
     def private(self) -> list[QWidget]:
         """Everything that may show the owner's own words, to be hidden in a problem report."""
         found = [self.review.note]

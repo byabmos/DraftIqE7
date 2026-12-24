@@ -29,6 +29,9 @@ _KNOWN_KEYS = (
     re.compile(r"(?<![A-Za-z0-9])AIza[\w-]{30,}"),  # Google
     re.compile(r"(?<![A-Za-z0-9])xox[abeoprs]-[\w-]{10,}"),  # Slack
     re.compile(r"(?<![\w-])eyJ[\w-]*+\.[\w-]++\.[\w-]++"),  # JSON web token
+    re.compile(r"(?<![A-Za-z0-9])DE7K1\.[\w-]++(?:\.[\w-]++)?"),  # our access keys hold a name
+    # Installation codes. Hexadecimal groups of four would match too, which does no harm.
+    re.compile(r"(?<![\w-])[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){4}(?![\w-])"),
 )
 # user:password@host inside a web address
 _URL_LOGIN = re.compile(r"(?<=://)[^/\s\"'@<>]++(?=@)")

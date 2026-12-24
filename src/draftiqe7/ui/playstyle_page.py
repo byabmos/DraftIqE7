@@ -87,8 +87,8 @@ class PlaystylePage(QWidget):
         scroll.setWidget(body)
 
         note = QLabel(
-            "Choose any number. Hover over a style to learn about it. Once "
-            "recommendations exist, your choices will change their priorities. They "
+            "Choose any number. Hover over a style to learn about it. Your "
+            "choices change the order of the suggestions in a draft. They "
             "never hide heroes. The descriptions are general guidance, not verified "
             "game data.",
             objectName="muted",

@@ -103,7 +103,8 @@ agreement. Two formats are never assumed to be alike.
 
 **Database format 4** adds six tables and changes none. The upgrade first copies the old file
 to `user.db.v3.bak`, or to `user.db.v3.2.bak` and so on if that name is taken: a backup is never
-replaced. The upgrade is one transaction, so it goes on if no copy can be made. Imported gear and builds are stored as read and
+replaced, and without a checked copy there is no upgrade: the app says so and changes nothing. The
+upgrade is one transaction. Imported gear and builds are stored as read and
 never edited; builds that the player or the app tries out must get tables of their own. The last
 two imports of a profile are kept, so that undoing one brings the one before it back. Every
 roster row an import changed is stored with its values before and after.

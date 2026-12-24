@@ -197,10 +197,12 @@ def test_without_installed_data_there_are_no_heroes(tmp_path):
 
 def test_the_app_neither_contains_nor_shows_sample_heroes(tmp_path):
     package = Path(hero_data.__file__).parent.parent
-    # The draft rules and the knowledge texts are our own work and the only data shipped.
-    rules = package / "draft" / "draft_rules.json"
-    assert set(package.rglob("*.json")) == {rules, ENTRIES_FILE}
-    # Hero facts have no place in either: rules name no heroes, and knowledge names them by
+    # The draft rules and the knowledge texts are our own work. Beside them only the owner's
+    # public keys and the numbers of revoked keys are shipped.
+    rules, access = package / "draft" / "draft_rules.json", package / "access"
+    assert set(package.rglob("*.json")) == {
+        rules, ENTRIES_FILE, access / "public_keys.json", access / "revoked_keys.json"}
+    # Hero facts have no place in the first two: rules name no heroes, and knowledge names them by
     # ID only, in a format that refuses any other field.
     raw = json.loads(ENTRIES_FILE.read_text(encoding="utf-8"))
     assert raw.keys() == {"schema_version", "entries"}

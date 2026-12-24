@@ -154,6 +154,14 @@ class NavBar(QTabBar):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.currentChanged.connect(self._travel)
 
+    def set_tight(self, tight: bool) -> None:
+        """Less room around the words, so that all pages stay in view in a small window."""
+        if bool(self.property("tight")) != tight:
+            self.setProperty("tight", tight)
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.updateGeometry()
+
     def _travel(self, index: int) -> None:
         self._from = self._line()
         self._to = QRectF(self.tabRect(index))

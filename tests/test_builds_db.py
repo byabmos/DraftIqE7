@@ -187,7 +187,7 @@ def make_format_3(path):
         patch.setattr(database, "MIGRATIONS", database.MIGRATIONS[:3])
         patch.setattr(database, "SCHEMA_VERSION", 3)
         with closing(open_database(path)) as old:
-            profiles, drafts = ProfileRepository(old), DraftRepository(old)
+            profiles = ProfileRepository(old)
             chance = random.Random(3)
             for name in ("Åsa ✦", "Two"):
                 one = profiles.create(name).id
@@ -196,15 +196,23 @@ def make_format_3(path):
                     profiles.set_unavailable(one, f"h{number}", chance.random() < 0.2)
                     profiles.set_speed(one, f"h{number}", chance.choice([None, 1, 211, 999]))
                 profiles.set_playstyles(one, {Playstyle.CONTROL, Playstyle.STANDARD})
-                for number in range(5):
-                    drafts.keep(one, f'{{"n": {number}}}', chance.choice([None, "won", "lost"]),
-                                "a note; with 'signs' –")
-                    drafts.end(one)
-                drafts.keep(one, '{"running": true}')
+                for number in range(6):  # by hand: today's code writes the new format
+                    old.execute(
+                        "INSERT INTO drafts (profile_id, started, ended, record, result, note) "
+                        "VALUES (?, '2026-12-23 20:15', ?, ?, ?, ?)",
+                        (one, number < 5, f'{{"n": {number}}}',
+                         chance.choice([None, "won", "lost"]), "a note; with 'signs' –"))
+                old.commit()
             profiles.set_include_built(one, True)
-            drafts.set_may_learn(one, True)
+            DraftRepository(old).set_may_learn(one, True)
             AppSettings(old).set("last_profile_id", str(one))
             return contents(old), schema(old)
+
+
+def without_feedback(after):
+    """What was there before: the drafts have one new column, which starts empty."""
+    assert all(row[-1] == "" for row in after["drafts"])
+    return {**after, "drafts": [row[:-1] for row in after["drafts"]]}
 
 
 def schema(connection):
@@ -215,9 +223,9 @@ def test_format_3_is_upgraded_without_touching_one_stored_value(tmp_path):
     path = tmp_path / "user.db"
     before, tables = make_format_3(path)
     with closing(open_database(path)) as new:
-        after = contents(new)
+        after = without_feedback(contents(new))
         assert {name: after[name] for name in before} == before
-        assert tables <= schema(new)
+        assert {entry for entry in tables if entry[1] != "drafts"} <= schema(new)
         assert set(after) - set(before) == NEW_TABLES
         assert not any(after[name] for name in NEW_TABLES)
         assert new.execute("PRAGMA user_version").fetchone() == (4,)
@@ -242,7 +250,7 @@ def test_an_upgrade_that_fails_half_way_leaves_format_3_as_it_was(tmp_path, monk
             open_database(path)
     assert path.read_bytes() == raw
     with closing(open_database(path)) as again:  # and the next start completes it
-        after = contents(again)
+        after = without_feedback(contents(again))
         assert {name: after[name] for name in before} == before
 
 
@@ -264,7 +272,7 @@ database.open_database({str(path)!r})
 """
     assert subprocess.run([sys.executable, "-c", script], timeout=60).returncode == 9
     with closing(open_database(path)) as again:
-        after = contents(again)
+        after = without_feedback(contents(again))
         assert {name: after[name] for name in before} == before
         assert again.execute("PRAGMA user_version").fetchone() == (4,)
 
@@ -300,7 +308,7 @@ def test_repeated_failures_leave_one_backup(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("step", ["mkstemp", "rename"])
-def test_a_backup_that_cannot_be_made_does_not_stop_the_start(tmp_path, monkeypatch, step):
+def test_without_a_backup_nothing_is_upgraded(tmp_path, monkeypatch, step):
     path = tmp_path / "user.db"
     before, _ = make_format_3(path)
 
@@ -308,7 +316,12 @@ def test_a_backup_that_cannot_be_made_does_not_stop_the_start(tmp_path, monkeypa
         raise PermissionError("planned")
 
     monkeypatch.setattr(database.tempfile if step == "mkstemp" else database.os, step, refused)
-    with closing(open_database(path)) as new:
-        after = contents(new)
-        assert {name: after[name] for name in before} == before
+    with pytest.raises(database.BackupError, match="Nothing was changed"):
+        open_database(path)
+    monkeypatch.undo()
+    with closing(sqlite3.connect(path)) as old:
+        assert old.execute("PRAGMA user_version").fetchone() == (3,)
+        assert contents(old) == before
     assert not list(tmp_path.glob("user.db.*"))
+    open_database(path).close()  # and once a copy can be made, it goes on
+    assert (tmp_path / "user.db.v3.bak").exists()

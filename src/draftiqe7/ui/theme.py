@@ -82,6 +82,7 @@ QTabBar::tab:hover { color: $text; }
 QTabBar::tab:selected { color: $accent; }
 QTabBar::tab:selected:focus { color: $accent_hover; }
 QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: 12px 20px; }
+QTabWidget#pages > QTabBar[tight="true"]::tab { padding: 12px 9px; margin-right: 0; }
 
 QTableWidget {
     background: $surface; alternate-background-color: $alternate; color: $text;

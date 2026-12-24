@@ -138,7 +138,8 @@ copy fails, the app says so and does not start with an empty roster. If you set
 can delete the old program and folder.
 
 Before upgrading an older database the app saves a copy beside it, for example
-`user.db.v1.bak`.
+`user.db.v3.bak`. Backups are never replaced: a second one gets a number. If no copy can be made,
+the app says so, changes nothing and does not start.
 
 When running from source, Python installed from the Microsoft Store may redirect
 this folder elsewhere, so the source and EXE versions could see different data.

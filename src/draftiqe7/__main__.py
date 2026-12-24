@@ -19,6 +19,7 @@ from draftiqe7.logging_setup import setup_logging
 from draftiqe7.models.hero import load_hero_database
 from draftiqe7.migration import migrate_legacy_data
 from draftiqe7.paths import data_dir, legacy_data_dir
+from draftiqe7.ui.access_dialog import allow_access
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.theme import apply_theme
@@ -100,6 +101,9 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
                 log.info("Copied saved data from the previous app name")
             catalog, data_problem = load_hero_database(directory)
             connection = open_database(directory / "user.db")
+            if not allow_access(directory, connection, catalog, capture.previous_session_crashed):
+                finished_normally = True
+                return 0
             window = MainWindow(
                 connection, catalog, directory, capture.previous_session_crashed, data_problem
             )

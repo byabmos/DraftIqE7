@@ -7,12 +7,21 @@ import pytest  # noqa: E402
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from draftiqe7.access import public_keys  # noqa: E402
 from draftiqe7.ui import motion  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
 def qt_app():
     yield QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def no_access_keys_set_up(monkeypatch, tmp_path_factory):
+    """Once the owner has put a public key into the app, the tests must not be asked for a key."""
+    empty = tmp_path_factory.mktemp("access") / "public_keys.json"
+    empty.write_text('{"format": 1, "keys": []}', encoding="ascii")
+    monkeypatch.setattr(public_keys, "FILE", empty)
 
 
 @pytest.fixture(autouse=True)

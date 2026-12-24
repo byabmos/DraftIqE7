@@ -14,9 +14,10 @@ class StoredDraft:
     record: str  # the draft as JSON; see Draft.to_dict
     result: str | None  # WON, LOST or not recorded
     note: str
+    feedback: str = ""  # about suggestions, as JSON; see coach/feedback.py
 
 
-_COLUMNS = "id, started, record, result, note"
+_COLUMNS = "id, started, record, result, note, feedback"
 
 
 class DraftRepository:
@@ -30,17 +31,19 @@ class DraftRepository:
         return StoredDraft(*row) if row else None
 
     def keep(self, profile_id: int, record: str, result: str | None = None,
-             note: str = "") -> None:
-        """Store the draft in progress as it is now."""
+             note: str = "", feedback: str | None = None) -> None:
+        """Store the draft in progress as it is now. Without feedback, what is there stays."""
         with self._db:
             changed = self._db.execute(
-                "UPDATE drafts SET record = ?, result = ?, note = ? "
-                "WHERE profile_id = ? AND ended = 0", (record, result, note, profile_id))
+                "UPDATE drafts SET record = ?, result = ?, note = ?, "
+                "feedback = COALESCE(?, feedback) WHERE profile_id = ? AND ended = 0",
+                (record, result, note, feedback, profile_id))
             if changed.rowcount == 0:
                 self._db.execute(
-                    "INSERT INTO drafts (profile_id, started, record, result, note) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (profile_id, f"{datetime.now():%Y-%m-%d %H:%M}", record, result, note))
+                    "INSERT INTO drafts (profile_id, started, record, result, note, feedback) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (profile_id, f"{datetime.now():%Y-%m-%d %H:%M}", record, result, note,
+                     feedback or ""))
 
     def end(self, profile_id: int) -> None:
         """Move the draft in progress to the history."""

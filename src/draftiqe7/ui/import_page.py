@@ -450,6 +450,11 @@ class ImportPage(QWidget):
         if name:
             self.open(Path(name))
 
+    @property
+    def checking(self) -> bool:
+        """A file is being looked at and nothing is decided yet."""
+        return self.views.currentWidget() is self._check
+
     def open(self, path: Path) -> None:
         """Read a file in the background, so that the window stays usable."""
         self.problem.hide()
