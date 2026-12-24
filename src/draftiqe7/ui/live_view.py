@@ -310,12 +310,11 @@ class LiveView(QWidget):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click leaves the keys alone
             if not button.accessibleName():
                 button.setAccessibleName(button.text())
-        # The rest of a double click must not reach what has come under the mouse meanwhile.
+        # The rest of a double click must not reach what has come under the mouse meanwhile;
+        # the page sees to that.
         self.tappable = (*self.board.cards, *(card.why for card in self.board.cards),
                          *self.first.values(), *self.results.values(), self.enter_button,
                          self.next_button, self.new_button, *self.answers.values())
-        for part in self.tappable:
-            part.installEventFilter(page)
 
     def _make_end(self) -> None:
         page = self._page
@@ -764,7 +763,8 @@ class LiveView(QWidget):
 
     def steer(self) -> bool:
         """An arrow key in the empty search field: on to the pictures, if there are any."""
-        if self._page.search.text().strip() or self.board.isHidden():
+        if (self._page.search.text().strip() or self.board.isHidden()
+                or not self.board.options):
             return False
         self.board.step(1)
         return True

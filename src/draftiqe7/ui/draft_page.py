@@ -292,7 +292,6 @@ class DraftPage(QWidget):
         for league in self._rules.leagues:
             self.league.addItem(league.capitalize(), league)
         self.league.currentIndexChanged.connect(self._set_league)
-        self.league.installEventFilter(self)
         self.step = FadeLabel(15)
         self.step.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.track = TurnTrack()
@@ -374,13 +373,11 @@ class DraftPage(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName("Hero name")
         self.search.textChanged.connect(self._show_choices)
-        self.search.installEventFilter(self)
         self.element_filter = _Filter("Element", "All elements", catalog.elements)
         self.class_filter = _Filter("Class", "All classes", catalog.classes)
         for box in (self.element_filter, self.class_filter):
             box.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             box.activated.connect(self._filtered)
-            box.installEventFilter(self)
         self.show_all_button = Button(icon("close"), "", toolTip="Show all heroes again")
         self.show_all_button.setAccessibleName("Show all heroes again")
         self.show_all_button.clicked.connect(self.clear_filters)
@@ -389,7 +386,6 @@ class DraftPage(QWidget):
         self.grid = HeroGrid(pictures, art)
         self.grid.setAccessibleName("Heroes to choose from")
         self.grid.setModel(self.model)
-        self.grid.installEventFilter(self)
         # A right click, or the menu key, asks about a hero without entering it.
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._ask_at)
@@ -423,7 +419,6 @@ class DraftPage(QWidget):
         self._entered_at: QPoint | None = QPoint()  # None: by a button, so anywhere counts
         self._since_entry = QElapsedTimer()
         self._swallow = False
-        self.grid.viewport().installEventFilter(self)
         self.message = NoticeArea()
         self.message.hide()
         self.panel = AdvicePanel(pictures, self._heroes.get, self._name)
@@ -534,6 +529,10 @@ class DraftPage(QWidget):
         either.setContentsMargins(0, 0, 0, 0)
         either.addWidget(self._details)
         either.addWidget(self.live)
+        # Only now: an event that came while the page was being made found parts missing.
+        for part in (self.league, self.search, self.element_filter, self.class_filter, self.grid,
+                     self.grid.viewport(), *self.live.tappable):
+            part.installEventFilter(self)
 
         for keys, action in ((QKeySequence.StandardKey.Undo, self.undo),
                              (QKeySequence.StandardKey.Redo, self.redo)):

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from coach_world import CATALOG, MINE, THEIRS, drafted, matches
 from draftiqe7.coach.model import Basis, Plan, Reason
+from draftiqe7.db.database import open_database
+from draftiqe7.draft.choices import Target, next_target
 from draftiqe7.draft.outcome import ANSWERS, answers_in, in_words, usable
 from draftiqe7.draft.state import Draft, Kind
 from draftiqe7.roster import Playstyle
@@ -512,14 +514,32 @@ def test_the_line_below_says_when_the_figures_are_old(screen, tmp_path):
         assert ("overdue" in page.live.foot.text()) is (days == 6)
 
 
-def test_the_playstyle_is_in_view_and_changed_from_here(tmp_path):
-    from draftiqe7.db.database import open_database
+@pytest.fixture
+def window(tmp_path):
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
     window.resize(1080, 1880)
     window.tabs.setCurrentWidget(window.draft_page)
     window.show()
     QApplication.processEvents()
+    yield window
+    window.close()
+    window.deleteLater()
+    connection.close()
+
+
+def test_the_picture_for_a_report_hides_the_note(window):
+    page = window.draft_page
+    begin(page, drafted(MINE, picks=range(1, 11), final=((MINE, 2), (THEIRS, 1))))
+    page._set_result("won")
+    page.note.setText("planted secret")
+    settle(page)
+    assert page.note.isVisible()
+    spot = page.note.mapTo(window, page.note.rect().center())
+    assert window.screenshot().toImage().pixelColor(spot).name() == "#808080"
+
+
+def test_the_playstyle_is_in_view_and_changed_from_here(window):
     page = window.draft_page
     assert page.live.style_button.text() == "Choose a playstyle"
     menu = page.live.style_menu()
@@ -527,9 +547,6 @@ def test_the_playstyle_is_in_view_and_changed_from_here(tmp_path):
     assert page.live.style_button.text() == "Playstyle: Control"
     assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
     assert window._repo.playstyles(window.current_profile_id()) == {Playstyle.CONTROL}
-    window.close()
-    window.deleteLater()
-    connection.close()
 
 
 def test_movement_is_short_and_stops_when_switched_off(screen, monkeypatch):
@@ -549,7 +566,6 @@ def test_movement_is_short_and_stops_when_switched_off(screen, monkeypatch):
 
 def test_the_words_for_a_step_need_no_screen():
     draft = drafted(MINE, picks=(1, 2, 3))
-    from draftiqe7.draft.choices import Target, next_target
     step = step_of(draft, next_target(draft), str, plan=Plan(fixed=("a", "b")))
     assert (step.title, step.side) == ("YOU PICK 2", MINE)
     assert "third pick" in step.note  # what to tap now comes before what cannot be banned
