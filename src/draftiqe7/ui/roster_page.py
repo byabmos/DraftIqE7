@@ -74,7 +74,7 @@ NARROWEST_PANEL = 340  # in a standard window with large text, before columns gi
 # What gives way, least important first, where the list is too narrow for all columns: only
 # columns that are read, never one with a control, which would then be out of reach.
 FOLDING = ((ELEMENT, HERO_CLASS), (ELIGIBLE,))
-NARROW_PAGE, NARROWEST_NAMES = 849, 170  # a window narrower than 861
+NARROW_WINDOW, NARROWEST_NAMES = 861, 170
 
 
 class _SteadyComboBox(QComboBox):
@@ -509,7 +509,8 @@ class RosterPage(QWidget):
             shown -= {ELEMENT, HERO_CLASS}
         # In a narrow window long names take a second line before columns give way.
         names = self._asked.get(NAME, 0)
-        if self.width() < NARROW_PAGE and self._needed(shown) > width:
+        narrow = self.window().width() < NARROW_WINDOW
+        if narrow and self._needed(shown) > width:
             shown -= {ELEMENT, HERO_CLASS}
             names = max(NARROWEST_NAMES, names - (self._needed(shown) - width))
         self.table.setColumnWidth(NAME, min(names, self._asked.get(NAME, 0)))
@@ -520,7 +521,7 @@ class RosterPage(QWidget):
             shown -= set(group)
         for column in range(len(HEADERS)):
             self.table.setColumnHidden(column, column not in shown)
-        if self.width() < NARROW_PAGE and ELIGIBLE not in shown:  # else Speed is stretched
+        if narrow and ELIGIBLE not in shown:  # else Speed is stretched
             used = self._needed(shown) - self._asked.get(NAME, 0)
             self.table.setColumnWidth(NAME, max(names, width - used))
 

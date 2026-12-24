@@ -91,13 +91,14 @@ TEAM_WIDTH = (224, 380)  # least and most
 WIDER_TEAM = 480  # the most where the advice has a column of its own
 SPOTLIGHT_FROM = 820  # width of the middle at which one hero is shown in full
 TOGETHER = 3700  # on very wide windows the draft stays together in the middle
-# Below this width of the page, windows narrower than 861, things move to second lines.
-NARROW_BELOW = 849
+# In windows narrower than this things move to second lines. The window's width decides and
+# not the page's: a page not in view may still have the size it was made with.
+NARROW_BELOW = 861
 NARROW_TEAM = (150, 200)  # least and most width of a team there
 LEAST_WIDTH = 600  # the least the page asks for, with text of the usual size
 # The most height it asks for: enough for every arrangement with text of the usual size, and
 # a page not in view, still arranged for another shape, never keeps the window high.
-LEAST_HEIGHT = 500
+LEAST_HEIGHT = 460
 LARGE = QSize(2900, 1500)  # from here on text and cards take a step up
 _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if not the league's
@@ -340,14 +341,14 @@ class DraftPage(QWidget):
         self.why_button.setFixedHeight(self.where.minimumHeight())
         top = QHBoxLayout()
         top.addWidget(self.where, 1)
-        self._actions = QWidget()  # under the title where the middle is narrow
-        actions = QHBoxLayout(self._actions)
-        actions.setContentsMargins(0, 0, 0, 0)
+        # Beside the title, or under it where the middle is narrow. A layout and not a widget
+        # of its own: then the list below stands in its new place at once.
+        self._actions = actions = QHBoxLayout()
         for button in (self.why_button, self.typed_button, self.skip_button, self.remove_button,
                        self.cancel_button, self.leave_button):
             actions.addWidget(button)
             button.hide()
-        top.addWidget(self._actions)
+        top.addLayout(actions)
         self._top = top
         self.search = QLineEdit(
             placeholderText="Type a hero name, press Enter", objectName="search")
@@ -574,7 +575,7 @@ class DraftPage(QWidget):
     def _narrow_parts(self) -> None:
         """In a narrow window the turn has a line of its own, and in the three columns,
         which keep both teams in view even when it is high, parts stand under each other."""
-        narrow = self.width() < NARROW_BELOW
+        narrow = self.window().width() < NARROW_BELOW
         if narrow == self._narrow:
             return
         self._narrow = narrow
@@ -582,12 +583,17 @@ class DraftPage(QWidget):
         if narrow:
             self._bar.insertStretch(4, 1)  # the buttons stay at the right
             self._above.addWidget(self._turn)
-            middle.insertWidget(1, self._actions, 0, Qt.AlignmentFlag.AlignRight)
+            self._top.removeItem(self._actions)
+            self._actions.setParent(None)
+            middle.insertLayout(1, self._actions)
+            middle.setAlignment(self._actions, Qt.AlignmentFlag.AlignRight)
             middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
         else:
             self._bar.takeAt(4)
             self._bar.insertWidget(4, self._turn, 1)
-            self._top.addWidget(self._actions)
+            middle.removeItem(self._actions)
+            self._actions.setParent(None)
+            self._top.addLayout(self._actions)
             self._looking.addWidget(self._filter_row)
         for panel in self._panels.values():
             column = panel.findChild(QScrollArea).widget().layout()

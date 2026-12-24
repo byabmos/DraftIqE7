@@ -74,7 +74,7 @@ OLD_DAYS = 14  # from this age on the player is asked whether the file is still 
 NAMES_SHOWN = 8
 READING, TEXT = 760, 1900  # widest useful width of text, and of the preview
 WIDE = 1500
-NARROW = 700  # below this the columns stand one above the other
+NARROW = 861  # in windows narrower than this the columns stand one above the other
 
 
 @dataclass(frozen=True)
@@ -386,7 +386,7 @@ class ImportPage(QWidget):
 
     def _arrange(self) -> None:
         """Three columns in wide windows, two in most, one above the other in portrait."""
-        portrait = self.height() > self.width() or self.width() < NARROW
+        portrait = self.height() > self.width() or self.window().width() < NARROW
         wide = not portrait and self.width() >= WIDE
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
         self._order.setDirection(down if portrait else across)

@@ -342,7 +342,7 @@ class ReviewView(QWidget):
     def resizeEvent(self, event) -> None:
         """In a narrow window the count is read whole: the export button goes under it."""
         super().resizeEvent(event)
-        under = self.width() < 700
+        under = self.window().width() < 861
         if under == (self._top.indexOf(self.export_button) < 0):
             return
         if under:
