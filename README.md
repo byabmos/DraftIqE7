@@ -50,12 +50,12 @@ app knows whose turn it is.
 | Take a step back or forward | Ctrl+Z, Ctrl+Y |
 | Change an earlier step | Click its place in the team, then enter the right hero. Naming another pick of that team swaps the two |
 | Leave out pre-bans | **Go to the picks** |
-| Enter something out of turn | Click the empty place first |
+| Enter their pre-bans first | Click the empty place first |
 | Leave a change | Esc |
 
-For your own picks, ready heroes come first; the others say why they do not. The
-[rules](docs/draft_rules.md) are not confirmed in the game yet, so a step against them is
-marked but not refused.
+For your own picks, ready heroes come first; the others say why they do not. A step against a
+[rule](docs/draft_rules.md) confirmed in the game is refused, with the reason. Rules that are not
+confirmed only give a warning. A draft keeps the rules it was begun with.
 
 Every step is saved at once. **End draft** moves it to **My drafts**, where you can set the
 result, write a note or delete it. Drafts stay on your PC, and nothing learns from them.

@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from draftiqe7.draft.rules import FIRST, Rule, RuleSet
+from draftiqe7.draft.rules import FIRST, Rule, RuleSet, Trust
 
 SCHEMA_VERSION = 1
 
@@ -161,7 +161,9 @@ class Draft:
     @staticmethod
     def _broken(rule: Rule, message: str) -> Problem:
         severity = Severity.BLOCKED if rule.enforced else Severity.WARNING
-        if not rule.enforced:
+        if rule.trust is Trust.OFFICIAL:
+            message += " This rule is official but not checked in the game yet."
+        elif not rule.enforced:
             message += " This rule is not confirmed yet."
         return Problem(severity, message, rule.name)
 

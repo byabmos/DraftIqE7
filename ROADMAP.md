@@ -9,9 +9,9 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-23)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 598 automated tests, one of them only for Windows, run by Claude on Linux with
-  Python 3.11 and 3.13, and with the Windows version of Python 3.13.17 under Wine; all
-  passed.
+- **Tests**: 727 automated tests, one of them only for Windows. Run by Claude on the owner's
+  Windows 11 PC with Python 3.13.17, where all passed, and on Linux with Python 3.11 and 3.13,
+  where all others passed.
 - **Package**: a PyInstaller build with the draft screen started on Linux. A Windows
   executable was also built and started under Wine, which stands in for Windows but is no
   check on it.
@@ -25,11 +25,11 @@ Three kinds of evidence, kept apart:
 | M4R Rebrand | Implemented and verified | Tests; Owner: all Windows checks |
 | M5 Hero database | Implemented and verified, with [known data gaps](docs/data_sources.md) | Tests; Package; Owner: Windows executable launched, hero data reviewed, checks finished (reported 2026-12-23; the build and heroes checked were not named) |
 | R2 Data sources | Done for private use; permission to publish: none | [Register](docs/data_sources.md) |
-| R1 Draft rules | In progress: evidence collected, **the owner's check in the game is missing** | [Register](docs/draft_rules.md) |
+| R1 Draft rules | Core rules done, not accepted yet: official evidence for all eight, and all confirmed by the owner (2026-12-24). Heroes banned for a season stay unknown | [Register](docs/draft_rules.md) |
 | R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
 | R3 Knowledge base | Planned | None collected |
 | M6 Updates | Planned; parts exist in the importer | Validation, last good release, offline cache, loss check: Tests |
-| M7 Draft rules engine | Built, not accepted: its rules wait for R1. Until then it warns and does not forbid | Tests, both pick sides and all leagues |
+| M7 Draft rules engine | Built, not accepted. New drafts refuse steps against the confirmed rules, older ones keep their rules and warn. **Waits for the owner's review** | Tests, both pick sides and all leagues; Owner: recording and statement |
 | M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
 | M9 to M11, M13A | Planned | No code |
 | M12 Statistics | Planned; format and one reader exist | Tests; one real season read once; not used by the app |
@@ -84,9 +84,10 @@ Goal: the owner never types in heroes or updates statistics by hand.
 ## Standing rules
 
 - Hero facts, meta statistics, draft rules and strategy knowledge stay separate.
-- Every item is labelled **Verified** (official or checked in game),
+- Every item is labelled **Verified**, **Official** (the publisher's own text),
   **Community-sourced**, **Uncertain** or **Unknown**. Strategy entries also get
-  High, Medium or Low confidence.
+  High, Medium or Low confidence. A draft rule is verified only after the owner's check in
+  the game; an official text alone is not enough ([labels](docs/draft_rules.md#what-the-labels-mean)).
 - Nothing is invented. Pick or win rates alone never prove a counter.
 - Collecting and passing on data follow the [data policy](docs/data_sources.md). Nothing
   from others is redistributed without permission. Unavailable data is shown as
@@ -319,7 +320,7 @@ place. Rules and strategy reviewed by the owner come with the app or as a signed
 
 | Blocker | Affects |
 |---|---|
-| Draft rules agree across several sources but are not yet confirmed in the game by the owner ([register](docs/draft_rules.md)) | Enforcing them in M7; accepting M8, M11 |
+| Heroes banned for a season are unknown ([register](docs/draft_rules.md)) | Naming them in M7; advice in M11 |
 | No reviewed counters or synergies, and no source chosen | M9, M10, M11 |
 | No current Fribbels export to test with | M15, so Fribbels import in v1.0; M16 |
 | No Aria export to study | Aria support, after v1.0 unless agreed |

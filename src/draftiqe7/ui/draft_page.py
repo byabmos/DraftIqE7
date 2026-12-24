@@ -566,11 +566,15 @@ class DraftPage(QWidget):
                 for side in Side))
         self._show_track()
         self.result_row.setVisible(draft.finished)
-        unconfirmed = [r for r in draft.rules.rules.values() if not r.enforced]
+        confirmed = {rule.enforced for rule in draft.rules.rules.values()
+                     if rule.value is not None}
         self.rules_line.setText(
             f"Draft rules of {draft.rules.version}. "
-            + ("Not confirmed in the game yet: a step against them is marked, not refused."
-               if unconfirmed else "Confirmed in the game."))
+            + ("Confirmed in the game: a step against them is refused." if confirmed == {True}
+               else "Not confirmed in the game yet: a step against them is marked, not refused."
+               if confirmed == {False}
+               else "A step against a rule confirmed in the game is refused; "
+                    "against the others it is only marked."))
         self._show_choices()
 
     def _step_text(self) -> str:

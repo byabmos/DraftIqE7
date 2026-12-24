@@ -1,7 +1,9 @@
 """The draft screen, used as a player would: mostly from the keyboard."""
 
+import json
 import sqlite3
 import zipfile
+from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
@@ -10,11 +12,13 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
 from draftiqe7.db.database import open_database
-from draftiqe7.draft.state import Kind, Side
+from draftiqe7.draft.rules import current_rules, load_rules
+from draftiqe7.draft.state import Draft, Kind, Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness
 from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import dataset, hero
+from illegal_drafts import ALL, HEROES, steps
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 CATALOG = parse_catalog(
@@ -161,6 +165,8 @@ def test_pre_ban_that_never_happened_can_be_removed_or_skipped(page):
 
 
 def test_step_against_an_unconfirmed_rule_is_entered_and_marked(page):
+    page.draft = Draft(load_rules()["2026-12-23.2"], MINE)  # begun before any was confirmed
+    page.refresh()
     assert "marked, not refused" in page.rules_line.text()
     type_heroes(page, 1, 2, 3, 4, 1)
     assert page.draft.picks(MINE) == (name(1),)
@@ -168,6 +174,51 @@ def test_step_against_an_unconfirmed_rule_is_entered_and_marked(page):
     page.slots[Kind.PICK, MINE, 0].click()
     type_heroes(page, 9)
     assert page.message.isHidden()
+
+
+def refused(page, hero_id):
+    """Neither typing nor any other way enters this hero. Gives the reason."""
+    before = page.draft
+    page.search.setText(page._name(hero_id))
+    QTest.keyClick(page.search, Qt.Key.Key_Return)
+    assert not page.enter(hero_id) and page.draft == before
+    page.search.clear()
+    page.enter(hero_id)
+    return page.message.text()
+
+
+def test_confirmed_rules_refuse_and_the_others_still_mark(page):
+    assert "a step against them is refused" in page.rules_line.text()
+    type_heroes(page, 1, 2, 3, 4)
+    assert refused(page, name(1)) == "That hero was pre-banned."
+    type_heroes(page, 5)
+    assert refused(page, name(5)) == "The other side has picked that hero."
+    page.draft = replace(page.draft, rules=load_rules()["2026-12-24"])  # official only, then
+    page.refresh()
+    assert "is refused; against the others it is only marked" in page.rules_line.text()
+    type_heroes(page, 5)
+    assert page.draft.picks(THEIRS) == (name(5),)
+    assert "official but not checked" in page.message.text()
+
+
+@pytest.mark.parametrize("number", ALL)
+def test_the_ten_illegal_drafts_under_the_confirmed_rules(start, number):
+    """Every one of the illegal steps is refused, with the reason."""
+    page = start(parse_catalog(dataset(*(
+        hero(n, name=f"Sample Hero {n:02}") for n in range(1, HEROES + 1))),
+        approved=frozenset())).draft_page
+    first, actions = steps(number)
+    loose = Draft(load_rules()["2026-12-23"], first)
+    for action in actions:
+        broken = [problem.message.split(".")[0] for problem in loose.check(action)]
+        page.draft = Draft.from_dict(
+            {**loose.to_dict(), "rules": current_rules().version}, load_rules())
+        page.refresh()
+        if broken:
+            assert broken[0] in refused(page, action.hero)
+        else:
+            assert page.enter(action.hero)
+        loose = loose.add(action)
 
 
 def test_impossible_step_is_refused_with_a_reason(page):
@@ -211,6 +262,25 @@ def test_draft_survives_a_restart_and_stays_with_its_profile(start):
     window.close()
     again = start().draft_page
     assert again.draft.picks(MINE) == (name(5),)
+
+
+def test_draft_from_before_a_rules_change_goes_on_under_its_own_rules(start, answers):
+    answers(QMessageBox.StandardButton.Yes)
+    window = start()
+    old = Draft(load_rules()["2026-12-23"], MINE, "gold")
+    window.draft_page._drafts.keep(window.current_profile_id(), json.dumps(old.to_dict()))
+    window.close()
+    page = start().draft_page
+    assert page.draft == old and "2026-12-23." in page.rules_line.text()
+    type_heroes(page, *range(1, 8))
+    assert page.draft.rules.version == "2026-12-23"
+    assert json.loads(page._drafts.running(page._profile_id).record)["rules"] == "2026-12-23"
+    page.end_draft()
+    assert page.draft.rules.version == current_rules().version
+    (entry,) = page._drafts.history(page._profile_id)
+    kept = Draft.from_dict(json.loads(entry.record), load_rules())
+    assert kept.rules.version == "2026-12-23" and len(kept.actions) == 7
+    assert len(page.history_dialog().entries) == 1
 
 
 def test_ending_an_unfinished_draft_asks_first(page, answers):

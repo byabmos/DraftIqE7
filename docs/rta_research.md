@@ -17,7 +17,8 @@ is M12, after the rules (M7) and draft screen (M8).
 - The service behind the page is undocumented and may change. Smilegate's terms limit
   automated collection, so the plan is one small daily request, never bulk collection.
 - Draft order seen in e7meta: two pre-bans each, picks 1-2-2-2-2-1, then one ban. This
-  is a **community** lead for R1, not verified. It does not mention pick protection.
+  agrees with the official rules in the [register](draft_rules.md). It does not mention pick
+  protection.
 
 ### Coverage by question
 

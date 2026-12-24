@@ -211,6 +211,1587 @@
      "confirmed": null
     }
    }
+  },
+  {
+   "version": "2026-12-23.2",
+   "leagues": [
+    "legend",
+    "emperor",
+    "warlord",
+    "champion",
+    "challenger",
+    "master",
+    "gold",
+    "silver",
+    "bronze"
+   ],
+   "rules": {
+    "pre_bans_champion_up": {
+     "value": 2,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_below_champion": {
+     "value": 2,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_may_match": {
+     "value": true,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_banned_unavailable": {
+     "value": true,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pick_order": {
+     "value": [
+      [
+       "first",
+       1
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       1
+      ]
+     ],
+     "trust": "official",
+     "sources": [
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "same_hero_both_sides": {
+     "value": false,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "final_bans": {
+     "value": 1,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "protected_picks": {
+     "value": [
+      3
+     ],
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Update notice that introduced Ban Protection, copied by Epic7DB",
+       "url": "https://epic7db.com/news/59-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2024-05-08"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "season_banned_heroes": {
+     "value": null,
+     "trust": "unknown",
+     "sources": [
+      {
+       "name": "Update notice with a hero banned for the Fall 2026 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/1029-thu-version-87-1st-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-10-28"
+      },
+      {
+       "name": "Update notice for the Spring 2027 season on Steam, names no banned hero",
+       "url": "https://store.steampowered.com/news/app/5019180/view/703287371091673110",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-12-09"
+      }
+     ],
+     "confirmed": null
+    }
+   }
+  },
+  {
+   "version": "2026-12-24",
+   "leagues": [
+    "legend",
+    "emperor",
+    "warlord",
+    "champion",
+    "challenger",
+    "master",
+    "gold",
+    "silver",
+    "bronze"
+   ],
+   "rules": {
+    "pre_bans_champion_up": {
+     "value": 2,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_below_champion": {
+     "value": 2,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the pre-ban window counts 2 of 2 heroes, and four pre-ban icons follow."
+      }
+     ]
+    },
+    "pre_bans_may_match": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "If both sides pre-ban the same hero, both choices count and the hero appears twice among the four icons."
+      }
+     ]
+    },
+    "pre_banned_unavailable": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "A hero pre-banned by both sides cannot be picked by either."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: a pre-banned hero is greyed out as Banned Hero in the list of picks."
+      }
+     ]
+    },
+    "pick_order": {
+     "value": [
+      [
+       "first",
+       1
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       1
+      ]
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the opponent picks 1, then the turns are 2, 2, 2, 2 and 1."
+      }
+     ]
+    },
+    "same_hero_both_sides": {
+     "value": false,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "final_bans": {
+     "value": 1,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the game asks for one of the opponent's heroes and waits after one was confirmed."
+      }
+     ]
+    },
+    "protected_picks": {
+     "value": [
+      3
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice that introduced Ban Protection, copied by Epic7DB",
+       "url": "https://epic7db.com/news/59-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2024-05-08"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "Protected third picks must not be final-banned."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: both third places read Ban Protection and are greyed out with a shield during the final ban."
+      }
+     ]
+    },
+    "season_banned_heroes": {
+     "value": null,
+     "trust": "unknown",
+     "sources": [
+      {
+       "name": "Update notice with a hero banned for the Fall 2026 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/1029-thu-version-87-1st-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-10-28"
+      },
+      {
+       "name": "Update notice for the Spring 2027 season on Steam, names no banned hero",
+       "url": "https://store.steampowered.com/news/app/5019180/view/703287371091673110",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-12-09"
+      }
+     ],
+     "confirmed": null
+    }
+   }
+  },
+  {
+   "version": "2026-12-24.2",
+   "leagues": [
+    "legend",
+    "emperor",
+    "warlord",
+    "champion",
+    "challenger",
+    "master",
+    "gold",
+    "silver",
+    "bronze"
+   ],
+   "rules": {
+    "pre_bans_champion_up": {
+     "value": 2,
+     "trust": "official",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": null
+    },
+    "pre_bans_below_champion": {
+     "value": 2,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the pre-ban window counts 2 of 2 heroes, and four pre-ban icons follow."
+      }
+     ]
+    },
+    "pre_bans_may_match": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "If both sides pre-ban the same hero, both choices count and the hero appears twice among the four icons."
+      }
+     ]
+    },
+    "pre_banned_unavailable": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "A hero pre-banned by both sides cannot be picked by either."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: a pre-banned hero is greyed out as Banned Hero in the list of picks."
+      }
+     ]
+    },
+    "pick_order": {
+     "value": [
+      [
+       "first",
+       1
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       1
+      ]
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the opponent picks 1, then the turns are 2, 2, 2, 2 and 1."
+      }
+     ]
+    },
+    "same_hero_both_sides": {
+     "value": false,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: after the opponent picks Estelle, she is greyed out as Selected in the owner's own roster, although the owner never picked her."
+      }
+     ]
+    },
+    "final_bans": {
+     "value": 1,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the game asks for one of the opponent's heroes and waits after one was confirmed."
+      }
+     ]
+    },
+    "protected_picks": {
+     "value": [
+      3
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice that introduced Ban Protection, copied by Epic7DB",
+       "url": "https://epic7db.com/news/59-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2024-05-08"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "Protected third picks must not be final-banned."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: both third places read Ban Protection and are greyed out with a shield during the final ban."
+      }
+     ]
+    },
+    "season_banned_heroes": {
+     "value": null,
+     "trust": "unknown",
+     "sources": [
+      {
+       "name": "Update notice with a hero banned for the Fall 2026 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/1029-thu-version-87-1st-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-10-28"
+      },
+      {
+       "name": "Update notice for the Spring 2027 season on Steam, names no banned hero",
+       "url": "https://store.steampowered.com/news/app/5019180/view/703287371091673110",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-12-09"
+      }
+     ],
+     "confirmed": null
+    }
+   }
+  },
+  {
+   "version": "2026-12-24.3",
+   "leagues": [
+    "legend",
+    "emperor",
+    "warlord",
+    "champion",
+    "challenger",
+    "master",
+    "gold",
+    "silver",
+    "bronze"
+   ],
+   "rules": {
+    "pre_bans_champion_up": {
+     "value": 2,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "Two pre-bans per player and the same ban rules apply at higher ranks too, Champion and above included."
+      }
+     ]
+    },
+    "pre_bans_below_champion": {
+     "value": 2,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice for the Fall 2025 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/828-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2025-08-27"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the pre-ban window counts 2 of 2 heroes, and four pre-ban icons follow."
+      }
+     ]
+    },
+    "pre_bans_may_match": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "If both sides pre-ban the same hero, both choices count and the hero appears twice among the four icons."
+      }
+     ]
+    },
+    "pre_banned_unavailable": {
+     "value": true,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Korean notice for the first regular season, copied by Hungry App",
+       "url": "https://m.hungryapp.co.kr/bbs/bbs_view.php?pid=103237&bcode=epicseven",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2020-04-16"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "A hero pre-banned by both sides cannot be picked by either."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: a pre-banned hero is greyed out as Banned Hero in the list of picks."
+      }
+     ]
+    },
+    "pick_order": {
+     "value": [
+      [
+       "first",
+       1
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       2
+      ],
+      [
+       "first",
+       2
+      ],
+      [
+       "second",
+       1
+      ]
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the opponent picks 1, then the turns are 2, 2, 2, 2 and 1."
+      }
+     ]
+    },
+    "same_hero_both_sides": {
+     "value": false,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: after the opponent picks Estelle, she is greyed out as Selected in the owner's own roster, although the owner never picked her."
+      }
+     ]
+    },
+    "final_bans": {
+     "value": 1,
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "In-game Help, copied by Hideout Gacha",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/game-help",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "First World Arena notice, copied by Epic7x",
+       "url": "https://epic7x.com/12-26-patch-real-time-arena-rta-ml-romann-and-hero-buffs/",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2019-12-25"
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "e7meta: 165,540 top-player battles, 2026-12-12 to 2026-12-22",
+       "url": "https://github.com/Joordy18/e7meta",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: the game asks for one of the opponent's heroes and waits after one was confirmed."
+      }
+     ]
+    },
+    "protected_picks": {
+     "value": [
+      3
+     ],
+     "trust": "verified",
+     "sources": [
+      {
+       "name": "Update notice that introduced Ban Protection, copied by Epic7DB",
+       "url": "https://epic7db.com/news/59-thu-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2024-05-08"
+      },
+      {
+       "name": "In-game Help, copied by gacha.gg",
+       "url": "https://www.gacha.gg/epic-seven/modes",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": null
+      },
+      {
+       "name": "Hideout Gacha draft simulator",
+       "url": "https://www.hideoutgacha.com/games/epic-seven/rta-live",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      },
+      {
+       "name": "Arkysuite Draft Helper, reads drafts from the game screen",
+       "url": "https://github.com/maiduchung2004/arkysuite",
+       "seen": "2026-12-23",
+       "official": false,
+       "published": null
+      }
+     ],
+     "confirmed": "2026-12-24",
+     "checks": [
+      {
+       "by": "statement",
+       "day": "2026-12-24",
+       "shows": "Protected third picks must not be final-banned."
+      },
+      {
+       "by": "recording",
+       "day": "2026-12-24",
+       "shows": "Ranked match in Master league, Spring 2027 season, opponent first: both third places read Ban Protection and are greyed out with a shield during the final ban."
+      }
+     ]
+    },
+    "season_banned_heroes": {
+     "value": null,
+     "trust": "unknown",
+     "sources": [
+      {
+       "name": "Update notice with a hero banned for the Fall 2026 season, copied by Epic7DB",
+       "url": "https://epic7db.com/news/1029-thu-version-87-1st-update-content",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-10-28"
+      },
+      {
+       "name": "Update notice for the Spring 2027 season on Steam, names no banned hero",
+       "url": "https://store.steampowered.com/news/app/5019180/view/703287371091673110",
+       "seen": "2026-12-23",
+       "official": true,
+       "published": "2026-12-09"
+      }
+     ],
+     "confirmed": null
+    }
+   }
   }
  ]
 }

@@ -85,10 +85,9 @@ RTA dataset for every rank.**
 - e7meta covers top players only and must not stand in for lower leagues.
 - Points needed per league: not found. A copy of the help text says 2% of points are
   lost after 7 days without a match in Gold, 3 days from Master up.
-- Pre-bans: two each from Champion up and one below, says a
-  [fan simulator](https://www.hideoutgacha.com/games/epic-seven/rta-live); another page
-  says two for all. It also says each side's third pick cannot be banned and gives the
-  order 1-2-2-2-2-1. **Unverified; leads for R1 and R5.**
+- Pre-bans: two each in every league since the Fall 2025 season, says an official notice. This
+  and the other draft rules, with their evidence: [draft rules](draft_rules.md). Confirmed by the
+  owner for every league.
 
 ## C. Fribbels and Aria importing (M15)
 

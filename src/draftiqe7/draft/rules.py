@@ -1,9 +1,14 @@
 """Versioned draft rules, each with its evidence.
 
 A rule is enforced only once it is verified, which needs the owner's check in the
-game. Until then breaking it gives a warning, so a real draft can always be entered.
+game. The publisher's own text makes a rule official, not verified. Until it is
+verified, breaking it gives a warning, so a real draft can always be entered.
+
+A released rule set is never edited, because saved drafts name the one they used.
+Corrections are added to the file as a new version.
 """
 
+import copy
 import json
 from dataclasses import dataclass, replace
 from datetime import date
@@ -13,6 +18,7 @@ from pathlib import Path
 RULES_FILE = Path(__file__).resolve().parent / "draft_rules.json"
 SCHEMA_VERSION = 1
 FIRST, SECOND = "first", "second"
+CHECKED_BY = ("recording", "statement")  # of a match in the game, or the owner's own words
 
 
 class RulesError(ValueError):
@@ -20,7 +26,10 @@ class RulesError(ValueError):
 
 
 class Trust(StrEnum):
-    VERIFIED = "verified"
+    """Most certain first."""
+
+    VERIFIED = "verified"  # the owner checked it in the game
+    OFFICIAL = "official"  # stated by the publisher, not yet checked in the game
     COMMUNITY = "community"  # several outside sources agree
     UNCERTAIN = "uncertain"  # sources disagree, or there is only one
     UNKNOWN = "unknown"
@@ -31,6 +40,17 @@ class Evidence:
     name: str
     url: str
     seen: date
+    official: bool = False  # the publisher's own words, even if read in a copy
+    published: date | None = None  # None if the source gives no date
+
+
+@dataclass(frozen=True)
+class Check:
+    """How the owner confirmed a rule in the game. Kept apart from the sources."""
+
+    by: str  # one of CHECKED_BY
+    day: date
+    shows: str
 
 
 @dataclass(frozen=True)
@@ -40,6 +60,7 @@ class Rule:
     trust: Trust
     sources: tuple[Evidence, ...]
     confirmed: date | None = None  # when the owner checked it in the game
+    checks: tuple[Check, ...] = ()  # and how
 
     @property
     def enforced(self) -> bool:
@@ -125,7 +146,9 @@ def _day(value: object, what: str) -> date:
 
 
 def _rule(name: str, raw: object) -> Rule:
-    if not isinstance(raw, dict) or raw.keys() != {"value", "trust", "sources", "confirmed"}:
+    if not isinstance(raw, dict) or raw.keys() - {"checks"} != {
+        "value", "trust", "sources", "confirmed"
+    }:
         raise RulesError(f"Rule {name} has the wrong fields")
     try:
         trust = Trust(raw["trust"])
@@ -143,17 +166,37 @@ def _rule(name: str, raw: object) -> Rule:
     for item in raw["sources"]:
         if not isinstance(item, dict):
             raise RulesError(f"Rule {name} has a damaged source")
+        official, published = item.get("official", False), item.get("published")
+        if type(official) is not bool:
+            raise RulesError(f"Rule {name} does not say whether a source is official")
         sources.append(Evidence(
             _text(item.get("name"), f"A source name of {name}"),
             _text(item.get("url"), f"A source address of {name}"),
-            _day(item.get("seen"), f"A source date of {name}")))
+            _day(item.get("seen"), f"A source date of {name}"),
+            official,
+            None if published is None else _day(published, f"A publishing date of {name}")))
+    if trust is Trust.OFFICIAL and not any(source.official for source in sources):
+        raise RulesError(f"Rule {name} is called official without an official source")
     confirmed = None
     if raw["confirmed"] is not None:
         confirmed = _day(raw["confirmed"], f"The check of {name}")
+    checks = _checks(name, raw.get("checks", []))
     # Being verified and having been checked by the owner are the same thing.
-    if (trust is Trust.VERIFIED) != (confirmed is not None):
+    if not (trust is Trust.VERIFIED) == (confirmed is not None) == bool(checks):
         raise RulesError(f"Rule {name} is verified without the owner's check, or the reverse")
-    return Rule(name, value, trust, tuple(sources), confirmed)
+    return Rule(name, value, trust, tuple(sources), confirmed, checks)
+
+
+def _checks(name: str, raw: object) -> tuple[Check, ...]:
+    if not isinstance(raw, list):
+        raise RulesError(f"The checks of {name} are damaged")
+    found = []
+    for item in raw:
+        if not isinstance(item, dict) or item.get("by") not in CHECKED_BY:
+            raise RulesError(f"A check of {name} does not say how it was made")
+        found.append(Check(item["by"], _day(item.get("day"), f"The day of a check of {name}"),
+                           _text(item.get("shows"), f"What a check of {name} shows")))
+    return tuple(found)
 
 
 def parse_rules(raw: object) -> dict[str, RuleSet]:
@@ -182,6 +225,32 @@ def parse_rules(raw: object) -> dict[str, RuleSet]:
             version, tuple(_text(league, "A league") for league in leagues),
             {name: _rule(name, rule) for name, rule in entry["rules"].items()})
     return found
+
+
+def with_confirmed(raw: dict, checks: dict[str, list[dict]], version: str) -> dict:
+    """The rules file with a new version in which the owner has confirmed these rules.
+
+    `checks` says for each rule how: see Check. Every other rule keeps its trust.
+
+    Confirmed rules are enforced for every draft begun afterwards. The versions already
+    there stay as they are, and so do the drafts that name them. This writes nothing:
+    the result is reviewed and released like any other change to the rules.
+    """
+    known = parse_rules(raw)
+    if version in known:
+        raise RulesError(f"Rules version {version} exists already and is never edited")
+    result = copy.deepcopy(raw)
+    entry = copy.deepcopy(result["rulesets"][-1])
+    entry["version"] = version
+    if not checks or not checks.keys() <= entry["rules"].keys() or not all(checks.values()):
+        raise RulesError("Name the rules that were confirmed, and how")
+    for name, made in checks.items():
+        entry["rules"][name].update(
+            trust=Trust.VERIFIED.value, confirmed=max(check["day"] for check in made),
+            checks=copy.deepcopy(made))
+    result["rulesets"].append(entry)
+    parse_rules(result)  # refuses, for example, confirming a rule whose value is unknown
+    return result
 
 
 def load_rules(path: Path = RULES_FILE) -> dict[str, RuleSet]:

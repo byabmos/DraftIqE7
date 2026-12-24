@@ -4,7 +4,7 @@ from dataclasses import replace
 from draftiqe7.catalog import HeroIndex
 from draftiqe7.draft.choices import Target, choices, next_target
 from draftiqe7.draft.report import describe
-from draftiqe7.draft.rules import current_rules
+from draftiqe7.draft.rules import load_rules
 from draftiqe7.draft.state import Action, Draft, Kind, Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness, RosterEntry
@@ -18,7 +18,7 @@ CATALOG = replace(CATALOG, heroes=tuple(
     replace(h, name=NAMES[int(h.id.removeprefix("sample:"))]) for h in CATALOG.heroes))
 INDEX = HeroIndex(CATALOG)
 IDS = {h.name: h.id for h in CATALOG.heroes}
-RULES = current_rules()
+RULES = load_rules()["2026-12-23.2"]  # official, but none confirmed: everything can be entered
 
 
 def shown(draft, target, text="", roster=None, built=False):

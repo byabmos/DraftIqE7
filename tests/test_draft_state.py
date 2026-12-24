@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from draftiqe7.draft.rules import RulesError, Trust, current_rules
+from draftiqe7.draft.rules import RulesError, Trust, load_rules
 from draftiqe7.draft.state import (
     Action,
     Draft,
@@ -18,7 +18,7 @@ from draftiqe7.draft.state import (
     Side,
 )
 
-RULES = current_rules()
+RULES = load_rules()["2026-12-23.2"]  # official, but none confirmed: see also verified()
 MINE, THEIRS = Side.MINE, Side.THEIRS
 POOL = [f"h{n}" for n in range(30)]
 both_sides = pytest.mark.parametrize("first", list(Side))
@@ -136,6 +136,47 @@ def test_broken_rule_warns_until_checked_then_blocks(first):
                 assert name in {p.rule for _, p in draft.add(Action(kind, side, hero)).problems()}
 
 
+@both_sides
+def test_official_rule_warns_and_says_it_was_not_checked(first):
+    start = pre_banned(Draft(RULES, first))
+    for rules, words in (
+        (RULES, "official but not checked in the game"),
+        (load_rules()["2026-12-23"], "not confirmed yet"),
+    ):
+        (problem,) = replace(start, rules=rules).check(Action(Kind.PICK, first, "pre-mine-0"))
+        assert problem.severity is Severity.WARNING and words in problem.message
+    (problem,) = replace(start, rules=verified()).check(Action(Kind.PICK, first, "pre-mine-0"))
+    assert problem.severity is Severity.BLOCKED
+    assert problem.message == "That hero was pre-banned."
+
+
+@pytest.mark.parametrize("league", [None, *RULES.leagues])
+def test_each_side_has_two_pre_bans_in_every_league(league):
+    draft = Draft(RULES, MINE, league)
+    assert draft.turn().left == 4
+    draft = pre_banned(draft)
+    assert draft.turn().kind is Kind.PICK
+    for side in Side:
+        (problem,) = draft.check(Action(Kind.PRE_BAN, side, "third"))
+        assert problem.severity is Severity.WARNING and "2 pre-bans" in problem.message
+
+
+@both_sides
+def test_overlapping_pre_bans_remove_one_hero_for_both(first):
+    draft = Draft(RULES, first)
+    for side, hero in ((MINE, "same"), (MINE, "a"), (THEIRS, "same"), (THEIRS, "b")):
+        draft = draft.add(Action(Kind.PRE_BAN, side, hero))
+    assert not draft.problems() and draft.turn().kind is Kind.PICK
+    assert draft.pre_banned() == {"same", "a", "b"}
+    for side in Side:
+        assert not draft.legal(Kind.PICK, side, ["same"])
+
+
+def test_unknown_season_bans_restrict_and_claim_nothing():
+    for kind in (Kind.PRE_BAN, Kind.PICK):
+        assert not Draft(verified(), MINE).check(Action(kind, MINE, "maybe banned"))
+
+
 def test_both_sides_may_pre_ban_the_same_hero():
     draft = Draft(RULES, MINE).add(Action(Kind.PRE_BAN, MINE, "a"))
     assert not draft.check(Action(Kind.PRE_BAN, THEIRS, "a"))
@@ -209,6 +250,16 @@ def test_saved_draft_comes_back_the_same(first):
     draft = picked(Draft(RULES, first, "champion"))
     saved = json.loads(json.dumps(draft.to_dict()))
     assert Draft.from_dict(saved, {RULES.version: RULES}) == draft
+
+
+@both_sides
+def test_draft_saved_under_older_rules_keeps_them(first):
+    known = load_rules()
+    old = picked(Draft(known["2026-12-23"], first, "gold"))
+    saved = json.loads(json.dumps(old.to_dict()))
+    again = Draft.from_dict(saved, known)
+    assert again == old and again.rules.version == "2026-12-23" != RULES.version
+    assert again.to_dict() == saved
 
 
 def test_running_draft_keeps_its_rules():
