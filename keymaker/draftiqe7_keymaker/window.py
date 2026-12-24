@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
+    QScrollArea,
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -56,9 +57,9 @@ def _secret(name: str) -> QLineEdit:
     return field
 
 
-def _page(*parts: QWidget | QHBoxLayout | None) -> QWidget:
-    """Parts below each other; None is where the free space goes."""
-    page = QWidget()
+def _page(*parts: QWidget | QHBoxLayout | None) -> QScrollArea:
+    """Parts below each other; None is where the free space goes. Scrolls on a small screen."""
+    page = QWidget(objectName="scrollBody")
     layout = QVBoxLayout(page)
     layout.setContentsMargins(16, 14, 16, 14)
     layout.setSpacing(10)
@@ -69,7 +70,11 @@ def _page(*parts: QWidget | QHBoxLayout | None) -> QWidget:
             layout.addWidget(part)
         else:
             layout.addLayout(part)
-    return page
+    area = QScrollArea(widgetResizable=True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    area.setWidget(page)
+    return area
 
 
 def _row(*parts: QWidget) -> QHBoxLayout:
@@ -161,6 +166,7 @@ class KeyMakerWindow(QMainWindow):
         make.clicked.connect(self.make_key)
         self.result = QPlainTextEdit(readOnly=True, placeholderText="The key appears here")
         self.result.setAccessibleName("The new key")
+        self.result.setFixedHeight(120)
         self.copy = Button("Copy")
         self.copy.clicked.connect(self._copy_result)
         self.save = Button("Save as a file…")
@@ -172,12 +178,13 @@ class KeyMakerWindow(QMainWindow):
             _row(self.ends, self.until), _row(make), _caption("KEY"), self.result,
             _row(self.copy, self.save),
             _text("The key fits this one installation only, so it can be sent by e-mail or "
-                  "chat. The name can be read in the key."))
+                  "chat. The name can be read in the key."), None)
 
     def _list(self) -> QWidget:
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["Name", "Installation", "Made", "Ends", "Status"])
         self.table.setAccessibleName("Keys made")
+        self.table.setMinimumHeight(160)
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
