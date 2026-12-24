@@ -1,4 +1,6 @@
-"""All movement in the app. Short, never in the way, and off when Windows asks for that.
+"""All movement in the app. Short, never in the way, and off when the player or Windows asks.
+
+The player chooses in Settings: follow Windows (the start), always move, or never move.
 
 An animation only changes how something is drawn. The app's state changes at once, so
 typing, clicking and undo never wait for a movement to end.
@@ -8,6 +10,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from enum import StrEnum
 
 from PySide6.QtCore import QEasingCurve, QPoint, QRect, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QPainter, QPixmap
@@ -18,6 +21,25 @@ from draftiqe7.ui.theme import COLOURS
 QUICK, NORMAL, SLOW = 120, 200, 420  # milliseconds; nothing takes longer than SLOW
 REDUCED = "DRAFTIQE7_REDUCED_MOTION"  # set to 1 to switch all movement off
 _checked: tuple[float, bool] = (-10.0, True)
+
+
+class Mode(StrEnum):
+    SYSTEM = "system"  # follows Windows, so reduced motion there means reduced here
+    ON = "on"
+    OFF = "off"
+
+
+_mode = Mode.SYSTEM
+
+
+def mode() -> Mode:
+    return _mode
+
+
+def set_mode(chosen: Mode) -> None:
+    """The player's choice. It counts from the next movement; no restart is needed."""
+    global _mode
+    _mode = Mode(chosen)
 
 
 def _system_allows() -> bool:
@@ -34,10 +56,17 @@ def _system_allows() -> bool:
 
 
 def enabled() -> bool:
-    """Whether to move at all. Asked again now and then, so a change needs no restart."""
+    """Whether to move at all.
+
+    The variable REDUCED switches movement off whatever is chosen. Else the player's choice
+    counts; with "system" Windows is asked again now and then, so a change there needs no
+    restart either.
+    """
     global _checked
-    if os.environ.get(REDUCED) == "1":
+    if os.environ.get(REDUCED) == "1" or _mode is Mode.OFF:
         return False
+    if _mode is Mode.ON:
+        return True
     now = time.monotonic()
     if now - _checked[0] > 3:
         try:

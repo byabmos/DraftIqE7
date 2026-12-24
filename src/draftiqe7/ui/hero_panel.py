@@ -3,10 +3,11 @@
 from html import escape
 from itertools import groupby
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBitmap,
     QColor,
+    QFontMetricsF,
     QImage,
     QLinearGradient,
     QPainter,
@@ -28,11 +29,12 @@ from draftiqe7.ui.art import Artwork, cutout, element_colour, fade
 from draftiqe7.ui.controls import Button, NavBar, rounded
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import NORMAL, Layers, mix, reveal
-from draftiqe7.ui.theme import COLOURS
+from draftiqe7.ui.theme import COLOURS, OWN_DENSITY, pick, title_font
 
 UNKNOWN = "Unknown"
 WIDTH = 400
 BANNER_HEIGHT, ART_WIDTH = 156, 210  # the same for every hero
+LOWEST_BANNER = 132  # in the Compact density
 
 
 def _html(text: str | None) -> str:
@@ -238,6 +240,7 @@ class _Banner(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setFixedHeight(BANNER_HEIGHT)
+        self.setProperty(OWN_DENSITY, True)  # its words stay clear of the hero's face
         self._artwork: Artwork | None = None
         self._element: str | None = None
         self._layers = Layers(self, ms=NORMAL + 60)
@@ -282,7 +285,11 @@ class _Banner(QWidget):
 
 
 class HeroPanel(QFrame):
-    """Stays in the window. Choosing another hero changes its content, never its shape."""
+    """Stays in the window. Choosing another hero changes its content, never its shape.
+
+    The screen it is on decides its width, and on very wide windows gives the Build page a
+    column of its own beside the others.
+    """
 
     closed = Signal()
 
@@ -300,7 +307,6 @@ class HeroPanel(QFrame):
         self.facts.setTextFormat(Qt.TextFormat.RichText)
         self.close_button = Button(icon("close"), "", objectName="tool")
         self.close_button.setToolTip("Close (Esc)")
-        self.close_button.setFixedSize(28, 28)
         self.close_button.setAccessibleName("Close hero details")
         self.close_button.clicked.connect(self.closed)
 
@@ -333,11 +339,62 @@ class HeroPanel(QFrame):
         self.tabs.currentChanged.connect(
             lambda _: reveal(self.tabs.currentWidget(), slide=4))
 
+        # The second column, for very wide windows.
+        self.second = QWidget()
+        side = QVBoxLayout(self.second)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(6)
+        side.addWidget(QLabel("BUILD", objectName="caption"))
+        self.second.hide()
+        self._two = False
+        columns = QHBoxLayout()
+        columns.setSpacing(12)
+        columns.addWidget(self.tabs, 1)
+        columns.addWidget(self.second, 1)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(6)
         layout.addWidget(self.banner)
-        layout.addWidget(self.tabs, 1)
+        layout.addLayout(columns, 1)
+        self._fit()
+
+    def set_width(self, width: int | None) -> None:
+        """A width of its own beside the list, or None: whatever its place gives it."""
+        if width is None:
+            self.setMinimumWidth(min(WIDTH, pick(360, 340)))
+            self.setMaximumWidth(16_777_215)
+        else:
+            self.setFixedWidth(width)
+
+    def set_columns(self, two: bool) -> None:
+        if two == self._two:
+            return
+        self._two = two
+        build = self.pages["Build"]
+        if two:
+            self.tabs.removeTab(self.tabs.indexOf(build))
+            self.second.layout().addWidget(build)
+            build.show()
+        else:
+            self.second.layout().removeWidget(build)
+            self.tabs.insertTab(1, build, "Build")
+        self.second.setVisible(two)
+
+    def _fit(self) -> None:
+        """Sizes that follow the density and the size of the text, the same for every hero."""
+        small = pick(28, 26)
+        self.close_button.setFixedSize(small, small)
+        # two lines of name and five of facts, whatever the hero has
+        words = (2 * QFontMetricsF(title_font(16)).lineSpacing()
+                 + 5 * QFontMetricsF(self.facts.font()).lineSpacing() + 18)
+        self.banner.setFixedHeight(max(pick(BANNER_HEIGHT, LOWEST_BANNER), round(words)))
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(
+                self, "_two"):
+            self._fit()
 
     def show_hero(self, hero: Hero, portrait: QImage | None) -> None:
         """Fill the panel. The tab in use stays, so heroes can be compared."""

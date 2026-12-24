@@ -1,5 +1,11 @@
-"""Ownership, readiness, temporary unavailability and speed for one profile."""
+"""Ownership, readiness, temporary unavailability and speed for one profile.
 
+The list can be narrowed by name, element, class, readiness, rarity and ownership. All but
+the typed name is remembered for each profile. The list and the hero details are laid out
+for the shape of the window.
+"""
+
+import json
 import logging
 import sqlite3
 from datetime import date
@@ -8,6 +14,7 @@ from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QBoxLayout,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -22,17 +29,19 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.catalog import ANY, HeroIndex
-from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
-from draftiqe7.ui.controls import Empty, WrapRow
+from draftiqe7.ui.controls import Button, Empty
+from draftiqe7.ui.hero_panel import WIDTH as PANEL_WIDTH
 from draftiqe7.ui.hero_panel import HeroPanel
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.library_parts import Form, form_of, row_of
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import COLOURS, GAP, PAGE
+from draftiqe7.ui.saving import save, save_quietly
+from draftiqe7.ui.theme import COLOURS, GAP, LARGE_TEXT, PAGE, is_large, pick
 
 READINESS_LABELS = {
     Readiness.READY: "Ready",
@@ -43,7 +52,19 @@ READINESS_LABELS = {
 NOT_OWNED = "Not owned"
 HEADERS = ["Hero", "Element", "Class", "Readiness", "Unavailable", "Speed", "Recommend?"]
 NAME, ELEMENT, HERO_CLASS, READINESS, UNAVAILABLE, SPEED, ELIGIBLE = range(len(HEADERS))
-PORTRAIT_SIZE = 40
+PORTRAIT_SIZE = 40  # comfortable; smaller when compact, larger on very large screens
+FILTERS = "roster_filters_{}"  # the setting that holds the filters of one profile
+RECOMMENDABLE, UNAVAILABLE_NOW, NOT_OWNED_ONLY = "recommendable", "unavailable", "not_owned"
+READINESS_FILTERS = {
+    RECOMMENDABLE: "Can be recommended",
+    **{level.value: label for level, label in READINESS_LABELS.items()},
+    UNAVAILABLE_NOW: "Unavailable",
+    NOT_OWNED_ONLY: NOT_OWNED,
+}
+UNKNOWN_RARITY = "unknown"
+# The widest the list gets before the page is centred, and the details beside it.
+LIST_WIDEST = {Form.WIDE: 1400, Form.VERY_WIDE: 1500}
+PANEL_WIDTHS = {Form.STANDARD: PANEL_WIDTH, Form.WIDE: 480, Form.VERY_WIDE: 900}
 
 
 class _SteadyComboBox(QComboBox):
@@ -101,15 +122,28 @@ def _padded(control: QWidget) -> QWidget:
     return holder
 
 
-def _filter_box(label: str, values: tuple[str, ...], unknown: bool) -> QComboBox:
+def _box(label: str, lines: list[tuple[str, object]]) -> QComboBox:
     box = _SteadyComboBox()
     box.setAccessibleName(f"Filter by {label}")
+    box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
     box.addItem(f"Any {label}", ANY)
-    for value in values:
-        box.addItem(value, value)
-    if unknown:
-        box.addItem(f"Unknown {label}", None)
+    for text, value in lines:
+        box.addItem(text, value)
     return box
+
+
+def _filter_box(label: str, values: tuple[str, ...], unknown: bool) -> QComboBox:
+    lines = [(value, value) for value in values]
+    return _box(label, lines + ([(f"Unknown {label}", None)] if unknown else []))
+
+
+def _choose(box: QComboBox, value: object) -> None:
+    """The line that stands for this value; the first one, "any", if there is none."""
+    place = next((n for n in range(box.count()) if value is not ANY and type(
+        box.itemData(n)) is type(value) and box.itemData(n) == value), 0)
+    box.blockSignals(True)
+    box.setCurrentIndex(place)
+    box.blockSignals(False)
 
 
 class RosterPage(QWidget):
@@ -121,8 +155,13 @@ class RosterPage(QWidget):
         catalog: HeroCatalog,
         portraits: PortraitStore | None = None,
         parent=None,
+        *,
+        settings: AppSettings | None = None,
     ):
         super().__init__(parent)
+        self._settings = settings
+        self._edited: set[str] = set()  # changed since the filters were: they stay in view
+        self.form = Form.STANDARD
         self._portraits = portraits or PortraitStore(None)
         self.pictures = HeroPictures(self._portraits)
         self._index = HeroIndex(catalog)
@@ -135,9 +174,9 @@ class RosterPage(QWidget):
         self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
-        self.search.textChanged.connect(self._apply_filter)
+        self.search.textChanged.connect(self._searched)
         self.owned_only = QCheckBox("Owned only")
-        self.owned_only.toggled.connect(self._apply_filter)
+        self.owned_only.toggled.connect(self._filters_changed)
         self.include_built = QCheckBox("Also recommend Built heroes")
         self.include_built.toggled.connect(self._set_include_built)
         heroes = catalog.heroes
@@ -145,8 +184,17 @@ class RosterPage(QWidget):
             "element", catalog.elements, any(h.element is None for h in heroes))
         self.class_filter = _filter_box(
             "class", catalog.classes, any(h.hero_class is None for h in heroes))
-        for box in (self.element_filter, self.class_filter):
-            box.currentIndexChanged.connect(self._apply_filter)
+        self.readiness_filter = _box(
+            "readiness", [(text, value) for value, text in READINESS_FILTERS.items()])
+        stars = sorted({h.rarity for h in heroes if h.rarity}, reverse=True)
+        self.rarity_filter = _box("rarity", [(f"{n}\u2605", n) for n in stars] + (
+            [("Unknown rarity", UNKNOWN_RARITY)] if any(not h.rarity for h in heroes) else []))
+        for box in (self.element_filter, self.class_filter, self.readiness_filter,
+                    self.rarity_filter):
+            box.currentIndexChanged.connect(self._filters_changed)
+        self.clear_button = Button(icon("close"), "Clear filters")
+        self.clear_button.clicked.connect(self.clear_filters)
+        self.clear_button.hide()
         self.summary = QLabel(objectName="muted")
         self.credit = QLabel(_credit(catalog), objectName="muted")
         self.credit.setWordWrap(True)
@@ -159,8 +207,6 @@ class RosterPage(QWidget):
         self.table = QTableWidget(len(catalog.heroes), len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(50)
-        self.table.setIconSize(QSize(PORTRAIT_SIZE, PORTRAIT_SIZE))
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
         self.table.setAlternatingRowColors(True)
@@ -174,12 +220,12 @@ class RosterPage(QWidget):
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
 
         # Fixed widths: automatic sizing does not allow for controls inside cells.
-        for column, width in ((READINESS, 155), (UNAVAILABLE, 100), (SPEED, 85)):
+        for column in (READINESS, UNAVAILABLE, SPEED):
             self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-            self.table.setColumnWidth(column, width)
 
         self._rows = {hero.id: row for row, hero in enumerate(catalog.heroes)}
         self._shown = None
+        self._counts = ""
         self.readiness: dict[str, QComboBox] = _RowControls(self._build_controls)
         self.unavailable: dict[str, QCheckBox] = _RowControls(self._build_controls)
         self.speed: dict[str, QSpinBox] = _RowControls(self._build_controls)
@@ -198,23 +244,39 @@ class RosterPage(QWidget):
         for row, hero in enumerate(catalog.heroes):
             self._build_row(row, hero)
 
-        filters = WrapRow([self.search, self.element_filter, self.class_filter],
-                          [self.owned_only, self.include_built])
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(*PAGE)
+        self.search.setMinimumWidth(220)
+        filters = row_of(self.search, self.element_filter, self.class_filter,
+                         self.readiness_filter, self.rarity_filter, self.owned_only,
+                         self.clear_button, self.include_built)
+        self.content = QWidget()
+        layout = QVBoxLayout(self.content)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP)
         layout.addWidget(filters)
-        body = QHBoxLayout()
-        body.setSpacing(GAP)
+        self._body = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._body.setSpacing(GAP)
         self.empty = Empty("search")
-        self.empty.say("No hero fits these filters", "Change the name or the filters above.")
+        self.empty.say("No hero fits these filters",
+                       "Change the name or the filters above, or clear them.")
         self.empty.hide()
-        body.addWidget(self.table, 1)
-        body.addWidget(self.empty, 1)
-        body.addWidget(self.panel)
-        layout.addLayout(body, 1)
+        self.list = QWidget()
+        listed = QVBoxLayout(self.list)
+        listed.setContentsMargins(0, 0, 0, 0)
+        listed.addWidget(self.table, 1)
+        listed.addWidget(self.empty, 1)
+        self._body.addWidget(self.list, 1)
+        self._body.addWidget(self.panel)
+        layout.addLayout(self._body, 1)
         layout.addWidget(self.summary)
         layout.addWidget(self.credit)
+        self.summary.setWordWrap(True)
+        outer = QHBoxLayout(self)  # keeps the page together in the middle of a wide window
+        outer.setContentsMargins(*PAGE)
+        outer.addStretch(1)
+        outer.addWidget(self.content, 1000)
+        outer.addStretch(1)
+        self._fit_table()
+        self._arrange()
         if self.missing_portraits:
             logging.getLogger("draftiqe7").info(
                 "%d of %d heroes have no portrait", len(self.missing_portraits), len(heroes))
@@ -283,6 +345,82 @@ class RosterPage(QWidget):
                     QWidget.setTabOrder(previous, control[hero.id])
                 previous = control[hero.id]
 
+    # Shape and sizes
+
+    def _fit_table(self) -> None:
+        """Rows, faces and columns in the size that the density, text and screen ask for."""
+        large = bool(self.styleSheet())
+        face = 56 if large else pick(PORTRAIT_SIZE, 32)
+        self.table.setIconSize(QSize(face, face))
+        font = self.table.fontMetrics()
+        combo, spin = _SteadyComboBox(self.table), _SteadySpinBox(self.table)
+        combo.addItems(READINESS_LABELS.values())
+        combo.ensurePolished()
+        spin.setRange(0, 999)
+        spin.ensurePolished()
+        pad = pick(6, 4)
+        height = max(face + pick(10, 8), combo.sizeHint().height() + 2 * pad,
+                     spin.sizeHint().height() + 2 * pad, font.height() + 2 * pad)
+        self.table.verticalHeader().setDefaultSectionSize(max(height, 70 if large else 0))
+        header = self.table.horizontalHeader()
+        for column, control, least in (
+                (READINESS, combo, pick(155, 145)), (UNAVAILABLE, None, pick(100, 92)),
+                (SPEED, spin, pick(85, 78))):
+            # room for the heading, and for the control beside the sides of its cell
+            words = header.fontMetrics().horizontalAdvance(HEADERS[column]) + 28
+            control_width = control.sizeHint().width() + 24 if control else 0
+            self.table.setColumnWidth(column, max(least, words, control_width))
+        combo.deleteLater()
+        spin.deleteLater()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(
+                self, "content"):
+            self._fit_table()
+            self._arrange()
+
+    def minimumSizeHint(self) -> QSize:
+        """What the smallest arrangement needs; that of now must not keep the window wide."""
+        return super().minimumSizeHint().boundedTo(QSize(600, 470))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        large = is_large(self.width(), self.height())
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE_TEXT if large else "")  # changeEvent does the rest
+        self.form = form_of(self.width(), self.height())
+        self._arrange()
+
+    def _arrange(self) -> None:
+        """Every shape has a layout made for it.
+
+        Standard and wide: list and details side by side. Very wide: the details in two
+        columns, all kept together in the middle. Portrait: details below the list. Small:
+        details in place of the list, with a way back.
+        """
+        form, shown = self.form, not self.panel.isHidden()
+        scale = 1.25 if self.styleSheet() else 1
+        below = form is Form.PORTRAIT
+        self._body.setDirection(QBoxLayout.Direction.TopToBottom if below
+                                else QBoxLayout.Direction.LeftToRight)
+        self.list.setVisible(not (form is Form.SMALL and shown))
+        self.panel.set_columns(form is Form.VERY_WIDE)
+        width = PANEL_WIDTHS.get(form)
+        if width is not None:
+            width = round((pick(width, width - 20) if form is Form.STANDARD else width) * scale)
+        self.panel.set_width(width)
+        self._body.setStretch(0, 9 if below else 1)
+        self._body.setStretch(1, 11 if below and shown else 1 if form is Form.SMALL else 0)
+        widest = LIST_WIDEST.get(form)
+        if widest is not None:
+            widest = round(widest * scale) + (width + GAP if shown else 0)
+        self.content.setMaximumWidth(widest or 16_777_215)
+        # Columns that the panel repeats give way where the list needs their room.
+        fold = shown and (form is Form.STANDARD or below and self.width() < 900)
+        for column in (ELEMENT, HERO_CLASS):
+            self.table.setColumnHidden(column, fold)
+
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.Resize:
             self._build_visible()
@@ -298,12 +436,15 @@ class RosterPage(QWidget):
     def close_details(self) -> None:
         self._open_panel(False)
         self.table.setFocus()
+        if self.table.currentRow() >= 0:  # in a small window the list comes back into view
+            self.table.scrollToItem(self.table.item(self.table.currentRow(), NAME))
 
     def _open_panel(self, shown: bool) -> None:
         opening = shown and self.panel.isHidden()
         self.panel.setVisible(shown)
-        for column in (ELEMENT, HERO_CLASS):  # the panel says these; the list needs the room
-            self.table.setColumnHidden(column, shown)
+        self._arrange()
+        if opening and self.form is Form.SMALL and self.isVisible():
+            self.panel.close_button.setFocus()  # the list is out of view
         if opening:
             self.layout().activate()
             reveal(self.panel)
@@ -323,7 +464,59 @@ class RosterPage(QWidget):
     def show_profile(self, profile_id: int, loaded=None) -> None:
         self._shown = loaded or self.load(profile_id)
         self._profile_id = profile_id
+        self._edited.clear()
+        self._load_filters()
         self.refresh()
+
+    # Filters
+
+    def _load_filters(self) -> None:
+        """What was chosen for this profile. Anything unreadable filters nothing."""
+        if self._settings is None:
+            return
+        try:
+            stored = json.loads(self._settings.get(FILTERS.format(self._profile_id)) or "{}")
+        except (sqlite3.Error, ValueError, RecursionError):
+            stored = {}
+        if not isinstance(stored, dict):
+            stored = {}
+        for box, key in self._filter_boxes():
+            _choose(box, stored.get(key, ANY))
+        self._set_silently(self.owned_only, lambda w: w.setChecked(stored.get("owned") is True))
+
+    def _filter_boxes(self) -> tuple[tuple[QComboBox, str], ...]:
+        return ((self.element_filter, "element"), (self.class_filter, "class"),
+                (self.readiness_filter, "readiness"), (self.rarity_filter, "rarity"))
+
+    def _filters_changed(self) -> None:
+        if self._settings is not None and self._profile_id is not None:
+            chosen = {key: box.currentData() for box, key in self._filter_boxes()
+                      if box.currentIndex() > 0}
+            if self.owned_only.isChecked():
+                chosen["owned"] = True
+            save_quietly(lambda: self._settings.set(
+                FILTERS.format(self._profile_id), json.dumps(chosen)))
+        self._edited.clear()
+        self._apply_filter()
+
+    def _searched(self) -> None:
+        self._edited.clear()
+        self._apply_filter()
+
+    def _filtered(self) -> bool:
+        return (self.owned_only.isChecked() or bool(self.search.text().strip())
+                or any(box.currentIndex() > 0 for box, _ in self._filter_boxes()))
+
+    def clear_filters(self) -> None:
+        """One step back to the whole list, the typed name included."""
+        for box, _ in self._filter_boxes():
+            _choose(box, ANY)
+        self._set_silently(self.owned_only, lambda w: w.setChecked(False))
+        self.search.blockSignals(True)
+        self.search.clear()
+        self.search.blockSignals(False)
+        self._filters_changed()
+        self.search.setFocus()
 
     def refresh(self) -> None:
         """Make every control match what was last read, without writing anything."""
@@ -347,7 +540,7 @@ class RosterPage(QWidget):
             item = self.table.item(row, ELIGIBLE)
             item.setText(status)
             item.setForeground(QColor(COLOURS["accent" if status == "Yes" else "muted"]))
-        self.summary.setText(
+        self._counts = (
             f"Owned: {len(roster.keys() & self._catalog.ids())}   "
             f"Can be recommended: {len(eligible)}   "
             f"Without portrait: {len(self.missing_portraits)}"
@@ -379,16 +572,43 @@ class RosterPage(QWidget):
                 hero_class=self.class_filter.currentData(),
             )
         }
-        if self.owned_only.isChecked() and self._shown is not None:
-            matches &= self._shown[1].keys()
+        rarity = self.rarity_filter.currentData()
+        if self.rarity_filter.currentIndex() > 0:
+            matches &= {hero.id for hero in self._catalog.heroes
+                        if (hero.rarity or UNKNOWN_RARITY) == rarity}
+        if self._shown is not None:
+            mine = {hero_id for hero_id in matches if self._roster_fits(hero_id)}
+            matches = mine | (matches & self._edited)  # a row never vanishes under the hand
         for row, hero in enumerate(self._catalog.heroes):
             self.table.setRowHidden(row, hero.id not in matches)
         nothing = not matches and bool(self._catalog.heroes)
         self.table.setVisible(not nothing)
         self.empty.setVisible(nothing)
+        filtered = self._filtered()
+        self.clear_button.setVisible(filtered)
+        shown = f"Filtered: showing {len(matches)} of {len(self._catalog.heroes)}.   "
+        self.summary.setText((shown if filtered else "") + self._counts)
         self._build_visible()
 
+    def _roster_fits(self, hero_id: str) -> bool:
+        """The filters that ask what the player has said about a hero."""
+        profile, roster = self._shown
+        entry = roster.get(hero_id)
+        if self.owned_only.isChecked() and entry is None:
+            return False
+        if self.readiness_filter.currentIndex() <= 0:
+            return True
+        wanted = self.readiness_filter.currentData()
+        if entry is None:
+            return wanted == NOT_OWNED_ONLY
+        if wanted == RECOMMENDABLE:
+            return is_eligible(entry, include_built=profile.include_built)
+        if wanted == UNAVAILABLE_NOW:
+            return entry.unavailable
+        return entry.readiness.value == wanted
+
     def _set_readiness(self, hero_id):
+        self._edited.add(hero_id)
         value = self.readiness[hero_id].currentData()
         if value is None:
             self._store(lambda: self._repo.remove_hero(self._profile_id, hero_id))
@@ -398,6 +618,7 @@ class RosterPage(QWidget):
             )
 
     def _set_unavailable(self, hero_id, value):
+        self._edited.add(hero_id)
         self._store(lambda: self._repo.set_unavailable(self._profile_id, hero_id, value))
 
     def _set_speed(self, hero_id, value):

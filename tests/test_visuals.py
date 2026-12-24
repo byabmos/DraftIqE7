@@ -212,13 +212,18 @@ def test_smallest_width_does_not_depend_on_how_wide_the_window_was(open_window):
 def test_roster_filters_wrap_only_when_they_must(open_window):
     window = open_window()
     window.tabs.setCurrentWidget(window.roster_page)
-    row = window.roster_page.search.parentWidget().parentWidget()
-    order = []
-    for width in (2000, row.minimumSizeHint().width() + 60, 2000):
+    page = window.roster_page
+    row = page.search.parentWidget()
+    controls = (page.search, page.element_filter, page.class_filter, page.readiness_filter,
+                page.rarity_filter, page.owned_only, page.include_built)
+    lines = []
+    for width in (3000, row.minimumSizeHint().width() + 60, 3000):
         row.setFixedWidth(width)
         QApplication.processEvents()
-        order.append(row.wrapped)
-    assert order == [False, True, False]
+        middles = [c.geometry().center().y() for c in controls]
+        lines.append(1 if max(middles) - min(middles) <= 2 else 2)
+        assert all(c.geometry().right() < width for c in controls)
+    assert lines[0] == lines[2] == 1 and lines[1] > 1
 
 
 def test_finished_draft_shows_the_line_ups(open_window):
