@@ -442,7 +442,7 @@ class PickJudge:
         fits = [text for style in Playstyle if style in self.styles
                 and (text := fitting(style, frozenset(findings), self.lacking))]
         return found + [Reason(Basis.STYLE, text, 0 if loses else points,
-                               plain="Fits your playstyle")
+                               plain=found[0].plain if filled else "Fits your playstyle")
                         for text, points in zip_longest(fits, STYLE[:len(fits)], fillvalue=0)]
 
     def _speed(self, hero: str) -> list[Reason]:
@@ -463,6 +463,8 @@ class PickJudge:
             found.append(f"How it does against {listed(map(self.name, silent))}.")
         if not self.roles.of(hero):
             found.append("Its role in a team.")
+        if self.seen.pairings and not self.seen.record(hero):
+            found.append(f"Its overall results: too few matches among {self.seen.players.lower()}.")
         entry = self.table.situation.roster.get(hero)
         if entry is None or entry.speed is None:
             found.append("Your Speed on it: you have not entered it.")

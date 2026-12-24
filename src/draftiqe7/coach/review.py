@@ -92,8 +92,7 @@ def _final_ban(enemies: Enemies, bans: BanJudge) -> list[Line]:
         return []
     for_it = [reason.text for reason in bans.final_ban(chosen[0], MINE).reasons
               if reason.points > 0 and reason.basis in EVIDENCE]
-    return [Line(f"Your final ban: {enemies.name(chosen[0])}", for_it[0] if for_it else
-                 "Nothing on record speaks for this choice.", True if for_it else None)]
+    return [Line(f"Your final ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
 
 
 def _speeds(enemies: Enemies) -> list[Line]:
