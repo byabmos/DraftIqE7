@@ -31,7 +31,7 @@ KEPT_FILE = Path("hero_data") / "heroes.kept.json"
 # of each are recorded in docs/data_sources.md. Data naming any other is refused.
 APPROVED_SOURCES: frozenset[str] = frozenset({
     "smilegate", "fribbels", "e7meta", "epicsevenbuilds", "excoff", "sidekick",
-    "ceciliabot", "meowtoko", "draftiqe7",
+    "ceciliabot", "meowtoko", "steamnews", "e7baron", "draftiqe7",
 })
 
 MAX_BYTES = 20 * 1024 * 1024
