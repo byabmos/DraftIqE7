@@ -49,6 +49,20 @@ average is no reason to pick a hero, and worse than expected but still mostly wo
 avoid one. A hero who clearly loses to an enemy loses 1 point, even if that was to be expected. If
 the hero of a reviewed counter clearly loses to that enemy all the same, the entry counts 1.
 
+**For the whole team.** A pick is not an answer to one hero but what the team still needs. For each
+enemy the coach looks at how my present team stands (`coach/cover.py`): each of my heroes by the
+better of the reviewed and the observed answer, half of it if another enemy clearly beats that hero.
+
+| My team against this enemy | What an answer counts |
+|---|---|
+| Nobody answers yet | All of it, and 2 more if that enemy clearly beats at least two of mine |
+| One hero does | What is better about the new answer, and half of the rest, since one of my five will be banned |
+| That one is my only answer to several enemies | The same with three quarters |
+| That one is my protected third pick, or two answer already | The same with a quarter |
+
+A hero who answers one enemy and is clearly beaten by two others gets nothing for that answer. The
+first line of a suggestion says what the hero does for the team; the single matchups follow.
+
 **My own team.** Pairs with my picks count in both directions. A reviewed counter between the hero
 and one of my picks is a warning ("may also hit"). It counts against the hero if the entry's own
 words say that both sides are hit, or if the counted pair clearly did worse.
@@ -133,7 +147,7 @@ likes three roles or more. These are general drafting ideas, not verified knowle
 
 ## Does it help to win?
 
-**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 1000` holds the first suggestion,
+**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 1500` holds the first suggestion,
 made from statistics alone, against the most picked and a random eligible hero in the same
 simulated situations. Choosing and judging by the same figures would only show that the coach can
 read. So it chooses by one kind (matchups or teammates) and is judged by the other. Result with the
@@ -141,8 +155,8 @@ top players' figures until 2026-12-22 (165,540 battles), average win rate agains
 
 | Chosen by, judged by | Against the most picked | Against a random one |
 |---|---|---|
-| Matchups, teammates | +0.7 ± 0.3 points | +3.6 ± 0.4 points |
-| Teammates, matchups | −1.0 ± 0.4 points | +3.6 ± 0.5 points |
+| Matchups, teammates | +0.8 ± 0.2 points | +3.7 ± 0.3 points |
+| Teammates, matchups | −1.0 ± 0.3 points | +3.6 ± 0.4 points |
 
 So a hero who fits my team is not thereby a better answer to the other one, and the most picked
 hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
@@ -150,6 +164,20 @@ either on the other half of the evidence, and worse than the most picked in the 
 halves were counted in the same matches, and no simulated draft was played. A real test needs
 matches played after the suggestion was made: two collections of statistics some weeks apart, or
 the player's own recorded drafts. For that the first statistics of each month are kept whole.
+
+**Whole teams.** The same tool puts teams of five together in 500 simulated drafts, chosen and judged by
+the same figures. So this shows how a team is built, not that it wins:
+
+| Picks by | Of their five, answered | Beat most of mine | Lose to most of mine | Matchups clearly won / lost |
+|---|---|---|---|---|
+| The coach, before it looked at the whole team | 3.72 | 0.05 | 0.65 | 6.6 / 2.0 |
+| The coach now | 3.85 | 0.04 | 0.35 | 6.0 / 2.0 |
+| Most picked | 3.35 | 0.19 | 0.26 | 5.0 / 3.7 |
+| Random | 1.20 | 0.05 | 0.01 | 1.3 / 2.0 |
+
+More enemies are answered, but fewer matchups are won in all, because a third answer is no longer
+sought. The parts one half, three quarters and one quarter were kept after a stricter set (a third,
+a half, nothing) had won fewer matchups without answering more.
 
 ## What it does not know
 
@@ -196,5 +224,5 @@ coach.use_book(book); coach.use_statistics(stats)    # after a review or an upda
 `review` and `notes`. The same situation always gives the same advice.
 
 **Speed**, measured with 394 real heroes, all marked ready, 91 entries and the counted season, on the
-development machine: 1 to 41 ms for each step of a draft, about 15 ms with drawing the text for 200
+development machine: 1 to 62 ms for each step of a draft, about 15 ms with drawing the text for 200
 ready heroes. Advice is worked out after the entered hero is on the screen.

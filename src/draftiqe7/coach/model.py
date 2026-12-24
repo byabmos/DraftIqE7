@@ -42,6 +42,7 @@ class Reason:
     check_again: bool = False  # the game changed since it was reviewed
     effect: float = 0.0  # of an observation: points beyond chance, below 0 against the hero
     brief: str = ""  # the text in a few words, for a card; empty if it is short already
+    leads: bool = False  # what the hero does for the whole team; shown first
     cites: str = ""  # the sources of an entry, to see whether it rests on the same matches
     subject: str = ""  # what a limit of this entry is about, for example "Against Zio"
 
