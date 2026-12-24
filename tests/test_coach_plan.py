@@ -52,7 +52,7 @@ def entered(first, *picks, final=()):
 # Always five heroes
 
 def test_without_evidence_general_choices_follow_and_the_better_results_come_first(tmp_path):
-    """The case of the owner's sixth draft: an empty list on the player's turn."""
+    """F40: the list was empty on the player's turn."""
     coach = Coach(CATALOG, None, matches(tmp_path, winners=(33,)))
     advice = ask(coach, drafted(THEIRS, picks=(2,)), group="top")
     assert len(advice.suggestions) == 5 and not evident(advice) and advice.nothing is None
