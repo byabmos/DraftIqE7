@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 MAX_FIELD = 300  # characters; longer texts are hard to review and tempt to copy
-SHARED_WORDS = 8  # so many words in a row with a skill text count as copied
+SHARED_WORDS = 8  # so many words in a row with a skill or effect text count as copied
 SKILL_SOURCE = "Current skill text of "
 PUBLISHER = ("onstove.com", "smilegate.com")
 
@@ -26,6 +26,9 @@ FIELDS = {"id", "kind", "heroes", "against", "claim", "why", "limits", "roles", 
           "trust", "status", "reviewed_on", "season", "checked_on", "sources", "rests_on",
           "history"}
 SOURCE_FIELDS = {"name", "url", "seen", "published", "says"}
+ROLES = {"opener", "damage dealer", "bruiser", "tank", "support", "debuffer", "crowd control"}
+BASES = ({"hero", "skill", "fingerprint"}, {"effect", "fingerprint"})
+ONLY_RESULTS = "e7meta"  # its name begins a source of match results
 FEWEST = {"counter": 1, "synergy": 2, "composition": 3}
 POPULARITY = re.compile(
     r"\b(popular\w*|meta|(?:pick|win|ban|usage|pre-?ban)[ -]?rates?|tier[ -]?lists?|"
@@ -43,15 +46,17 @@ def _runs(text: str) -> set[tuple[str, ...]]:
 
 
 class Heroes:
-    """What the checks need from the hero data: names, skill texts and their word runs."""
+    """What the checks need from the hero data: names, skill and effect texts, word runs."""
 
     def __init__(self, raw: dict) -> None:
         self.names = {hero["id"]: hero["name"] for hero in raw["heroes"]}
         self.texts = {(hero["id"], skill["slot"]): skill["description"]
                       for hero in raw["heroes"] for skill in hero.get("skills") or ()
                       if skill.get("description")}
+        self.effects = {effect["name"]: effect["description"]
+                        for effect in raw.get("effects") or () if effect.get("description")}
         self.runs: set[tuple[str, ...]] = set()
-        for text in self.texts.values():
+        for text in (*self.texts.values(), *self.effects.values()):
             self.runs |= _runs(text)
 
 
@@ -67,7 +72,6 @@ def _texts(entry: dict) -> Iterator[tuple[str, object]]:
     yield "claim", entry["claim"]
     yield "why", entry["why"]
     yield from (("a limit", limit) for limit in entry["limits"])
-    yield from (("a role", role) for role in entry["roles"].values())
     for source in entry["sources"]:
         yield "a source name", source["name"]
         yield "what a source says", source["says"]
@@ -79,8 +83,13 @@ def _from_publisher(url: str) -> bool:
     return any(host == name or host.endswith("." + name) for name in PUBLISHER)
 
 
+def _skills(entry: dict) -> list[dict]:
+    """What it rests on, without the definitions of effects."""
+    return [basis for basis in entry["rests_on"] if "effect" not in basis]
+
+
 def _evidence(entry: dict) -> Iterator[str]:
-    sources, rests_on = entry["sources"], entry["rests_on"]
+    sources, rests_on = entry["sources"], _skills(entry)
     outside = [s for s in sources if not s["name"].startswith(SKILL_SOURCE)]
     if not rests_on:
         yield "names no skill it rests on, so the mechanism is missing"
@@ -88,8 +97,11 @@ def _evidence(entry: dict) -> Iterator[str]:
         yield "does not cite the skill text of every hero it rests on"
     if not entry["limits"]:
         yield "names no limit"
-    if entry["trust"] == "community" and not outside:
-        yield "is called community without outside support"
+    written = [s for s in outside if not s["name"].startswith(ONLY_RESULTS)]
+    if entry["trust"] == "community" and not written:
+        yield "is called community without a guide, note or analysis"
+    if not written and entry["confidence"] != "low":
+        yield "rests on match results or skill texts alone, so its confidence must be low"
     if entry["trust"] == "official" and not any(_from_publisher(s["url"]) for s in outside):
         yield "is called official without a page of the publisher"
     if entry["trust"] == "uncertain" and entry["confidence"] == "high":
@@ -118,7 +130,14 @@ def _form(entry: dict) -> Iterator[str]:
         yield "has an unknown confidence"
     if entry["trust"] not in ("official", "community", "uncertain"):
         yield "has an unknown trust label"
-    if not {b["hero"] for b in entry["rests_on"]} | set(entry["roles"]) <= {*heroes, *against}:
+    for basis in entry["rests_on"]:
+        if set(basis) not in BASES:
+            yield "rests on something that is neither a skill nor an effect"
+    for roles in entry["roles"].values():
+        if not isinstance(roles, list) or not roles or len(set(roles)) != len(roles) \
+                or not set(roles) <= ROLES:
+            yield "gives a role that is not one of the seven agreed"
+    if not {b["hero"] for b in _skills(entry)} | set(entry["roles"]) <= {*heroes, *against}:
         yield "rests on, or gives a role to, a hero it does not name"
     if not _is_day(entry["checked_on"]):
         yield "has no valid day it was checked on"
@@ -152,6 +171,13 @@ def _against_data(entry: dict, heroes: Heroes) -> Iterator[str]:
             yield f"names an unknown hero: {hero}"
     named = {source["name"] for source in entry["sources"]}
     for basis in entry["rests_on"]:
+        if "effect" in basis:
+            text = heroes.effects.get(basis["effect"])
+            if text is None:
+                yield f"rests on an unknown effect: {basis['effect']}"
+            elif fingerprint(text) != basis["fingerprint"]:
+                yield f"has a wrong fingerprint: effect {basis['effect']}"
+            continue
         text = heroes.texts.get((basis["hero"], basis["skill"]))
         if text is None:
             yield f"rests on an unknown skill: {basis['hero']} skill {basis['skill']}"
@@ -162,7 +188,7 @@ def _against_data(entry: dict, heroes: Heroes) -> Iterator[str]:
             yield f"does not cite the skill text of {name}"
     for what, text in _texts(entry):
         if isinstance(text, str) and _runs(text) & heroes.runs:
-            yield f"repeats {SHARED_WORDS} or more words of a skill text: {what}"
+            yield f"repeats {SHARED_WORDS} or more words of a game text: {what}"
 
 
 def problems(raw: object, heroes: Heroes | None = None) -> list[str]:
