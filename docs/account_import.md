@@ -13,21 +13,57 @@ rules, but nobody has tried one. The file itself does not name its version.
 1. In the optimizer, bring heroes and gear up to date. It saves by itself.
 2. In the app, open **Import**, press **Choose file…** and pick `autosave.json`. It is usually
    in `Documents\FribbelsOptimizerSaves`; the app never looks for it itself.
-3. Check what was found. Nothing has been stored yet.
-4. Tick the heroes you own, choose their readiness, and press **Import**. Nothing is ticked for
-   you, because the file does not prove ownership. **Tick all new heroes** ticks all at once.
-5. **Show the gear** lists what an imported hero wears, to compare with the optimizer.
-6. **Undo this import…** takes the last import back in one step.
+3. The app asks **Take these heroes?** and says how ready they are by their gear and how many
+   speeds it fills in. Heroes are grouped into **Used in RTA now** and **Others**, each with who
+   is geared and who is not. Nothing has been stored yet.
+4. Press **Yes, take them**. To look closer or change something first, press **Change details**:
+   all ticks, one readiness for all or for a single hero, speeds, and notes about the file.
+5. **Undo this import…** takes the last import back in one step. **Show the gear** lists what an
+   imported hero wears.
 
-| Choice | Preset | Effect |
+| Choice under Change details | Preset | Effect |
 |---|---|---|
-| Tick on a new hero | Off | Adds the hero with the chosen readiness |
-| Tick on a hero you own | Off | Replaces your readiness with the chosen one |
-| Ticked heroes are | In progress | No file says how ready a hero is, so you decide |
-| Speeds, for all heroes in the file | Take no speeds | May instead fill in gaps, or replace yours too. Ticks do not matter here |
+| Tick on a new hero | On | Adds the hero. Untick any you do not own: the file does not prove it |
+| Tick on a hero you own | On, off if you set its readiness yourself | Readiness follows the gear |
+| Ticked heroes are | As their gear says | Or one readiness for all of them |
+| Readiness of one hero | As the gear says | Yours then: no later import changes it by itself |
+| Speeds, for all heroes in the file | Fill in my gaps | May instead replace yours too, or take none |
 
-"Unavailable" is never changed. Every import belongs to the profile it was made in. If you
-edited an imported hero afterwards, undoing asks whether those edits stay.
+A hero set aside ("I can't use this hero right now", in its details on the Roster page) stays
+set aside. Every import belongs to the profile it was made in. If you edited an imported hero
+afterwards, undoing asks whether those edits stay.
+
+## Readiness from the gear
+One table (`account/readiness.py`). A hero who is in the file more than once counts with the
+copy that is furthest.
+
+| Worn pieces | Proposed |
+|---|---|
+| None | Planned: never suggested |
+| 6, at least four of them +15 and none below +12 | Ready |
+| 6, none below +9, but not the row above | Built |
+| 6 with one below +9, or 1 to 5 pieces | In progress |
+
+- The reason is shown with it, for example "6 pieces, all +15" or "No gear".
+- The optimizer's importer leaves out gear below +6 by default, so "No gear" can mean that.
+- **What you set by hand is never changed by gear.** On the Roster page the hero's details say
+  what the gear suggests and offer to take it. The app notes per profile who set what; where it
+  cannot tell, it counts as yours.
+- Without gear and without a speed of your own, the Roster shows the base speed of the hero
+  data as "107 no gear". Nothing of that is stored, and nothing is added for artifact,
+  imprint or exclusive equipment.
+- "Used in RTA now" is the fewest heroes who together make up nine of ten picks in your league,
+  by the statistics on this PC; without figures for it, the top players'. It says how often a
+  hero is picked, not how good it is.
+
+## Accounts imported with 0.9
+There the gear is stored, but no speed reached the roster and readiness was chosen for all at
+once. After the update a strip above the pages asks once: **Set your heroes from their gear?**
+**Show** lists what would change. **Yes, do it** first writes a checked safety copy (without one
+nothing changes), then sets readiness from the gear and fills empty speeds. Speeds you entered
+stay. Readiness you changed yourself after the import stays unless you tick
+**Also change the … I set myself**. **Undo** takes it all back in one step; it is also on the
+Import page, until the next import. What you edit after the repair survives the undo.
 
 ## What the file holds
 Read on 2026-12-24 in the program's repository, whose code calls itself 1.10.0.
@@ -50,7 +86,7 @@ Three consequences:
   does not know. These are listed by name.
 - Heroes in it are those entered in the optimizer, which does not prove they are owned.
 - Its speeds count full awakening and, by default, reforged level 85 gear. They can differ
-  from the game, so none is taken unasked.
+  from the game. They fill empty speeds only, unless you choose otherwise.
 
 ## What is checked
 - Refused whole, with the reason: no text, cut off, damaged, empty, another program's file,
@@ -95,7 +131,12 @@ itself never enters the repository.
 | `account/reading.py` | Safe opening, limits, and `Reader`: what a format must provide |
 | `account/fribbels.py` | The one reader |
 | `account/preview.py` | What an import would do, and `after`, the one rule for a hero |
+| `account/readiness.py` | The table of readiness from gear |
+| `account/groups.py` | Who is used in RTA now |
 | `db/builds.py` | Storing, reading and undoing imports |
+| `db/repair.py` | The one-time repair and its undo |
+| `db/gear_state.py` | Who set each readiness, in the setting `gear:<profile>` |
+| `ui/gear_repair.py` | The offer above the pages |
 | `ui/import_page.py`, `ui/gear_view.py` | The page, and the gear of one imported hero |
 
 Another format needs its own reader in `READERS`, a real file, a passed test and the owner's
@@ -108,3 +149,6 @@ upgrade is one transaction. Imported gear and builds are stored as read and
 never edited; builds that the player or the app tries out must get tables of their own. The last
 two imports of a profile are kept, so that undoing one brings the one before it back. Every
 roster row an import changed is stored with its values before and after.
+The repair and the notes of who set what need no new format: they are one entry per profile in
+`app_settings`, carried by backups. A database of 0.9 has no such entry; there the record each
+import keeps for its undo tells what the app set.
