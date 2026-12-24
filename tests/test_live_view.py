@@ -3,6 +3,7 @@
 import json
 import re
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 from PySide6.QtCore import Qt
@@ -19,7 +20,7 @@ from draftiqe7.ui import motion
 from draftiqe7.ui.live_parts import STEP_MS, THIRD
 from draftiqe7.ui.live_view import CLOSE, GENERAL, Stage, in_order, step_of
 from draftiqe7.ui.main_window import MainWindow
-from stats_samples import sid
+from stats_samples import TODAY, sid
 from test_advice_panel import Screen
 from test_advice_panel import begin as begin_with
 
@@ -501,6 +502,14 @@ def test_the_top_players_matches_are_used_by_themselves(screen, tmp_path):
     page._choose_group("top")
     page.advice_changed()
     assert page.group == "top"
+
+
+def test_the_line_below_says_when_the_figures_are_old(screen, tmp_path):
+    for days, said in ((0, "until"), (6, "Update overdue"), (300, "not used")):
+        stats = matches(tmp_path, today=TODAY + timedelta(days=days))
+        page = screen(stats=stats).show(1080, 1880)
+        assert said in page.live.foot.text(), days
+        assert ("overdue" in page.live.foot.text()) is (days == 6)
 
 
 def test_the_playstyle_is_in_view_and_changed_from_here(tmp_path):

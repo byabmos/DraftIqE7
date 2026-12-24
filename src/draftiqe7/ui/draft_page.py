@@ -60,7 +60,7 @@ from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
 from draftiqe7.roster import Playstyle
-from draftiqe7.stats.book import Measure, Scope, StatsBook, group_name
+from draftiqe7.stats.book import Age, Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
 from draftiqe7.ui.art import ArtLoader
@@ -648,11 +648,14 @@ class DraftPage(QWidget):
         origin = self._stats.origin(Scope(group)) if group else None
         if origin is None:
             return "No statistics on this PC yet. See Statistics."
-        if not self._stats.freshness(Scope(group)).usable:
-            return f"The statistics end on {origin.until}. They are too old and not used."
+        fresh = self._stats.freshness(Scope(group))
+        if not fresh.usable:
+            return f"The statistics are not used. {fresh.text}."
         who = "the top players" if group == TOP else group_name(group)
-        return (f"From {origin.battles:,} counted matches of {who}, until {origin.until}."
-                if origin.battles is not None else f"From the figures of {who}, until {origin.until}.")
+        rests = (f"From {origin.battles:,} counted matches of {who}, until {origin.until}."
+                 if origin.battles is not None else
+                 f"From the figures of {who}, until {origin.until}.")
+        return rests if fresh.age is Age.CURRENT else f"{rests} {fresh.text}."
 
     def _team(self, side: Side) -> QFrame:
         frame = QFrame(objectName=side.value)
@@ -1146,8 +1149,8 @@ class DraftPage(QWidget):
 
     def _fill_groups(self) -> None:
         league = self._rank.bracket
-        self._counted = (league if self._counts_matches(league) or not self._counts_matches(TOP)
-                         else TOP)
+        stays = self._counts_matches(league) or league and not self._counts_matches(TOP)
+        self._counted = league if stays else TOP if self._stats is not None else None
         entries = [(f"My league: {group_name(league)}" if league else "My league (not chosen)",
                     None)]
         if self._stats is not None and TOP in self._stats.groups():
