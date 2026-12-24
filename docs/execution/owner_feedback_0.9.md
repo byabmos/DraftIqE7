@@ -48,6 +48,7 @@ After three games: one won, two lost. First one: won, "a very good pick"; one he
 | F41 | Not clear what the order of the suggestions means | "1 Best choice", then "2 if it is taken or you do not want it", in words on the screen | Collected, with F31 |
 | F42 | A folder for bug reports | Made on the owner's PC: `build\bug reports`, ignored by Git. "Report a Bug" should offer it, or a folder of its own, by itself | Folder made; the offer is collected |
 | F43 | First bug report from the app itself (game 6), with a picture of the real screen, 1080x1920 | It is F40, confirmed on the owner's PC; draft, version and picture arrived whole and the profile name was covered. Also seen: the lower third of the screen stays empty, the hero list stands in alphabetical order and not by fit, and heroes without gear are still in it | Report works; the rest goes to F1, F31 and F40 |
+| F44 | What "best hero" has to mean | First only heroes the player owns and has geared. Then in this order: good against the opponent's whole team and not one hero of it, also against what is likely still to come; good for the own team (what is missing, who works together, what is left after one ban); fits the playstyle. In 0.9.0 the first two are there in part, pick by pick, and the playstyle hardly counts (F37) | Defines F37; highest priority |
 
 ## Research for F1, F4, F5, F11, F17, F18, F20 (2026-12-24, reported by one specialist, not yet tried in the app)
 
