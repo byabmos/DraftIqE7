@@ -170,10 +170,17 @@ def test_the_window_and_icons_carry_the_new_brand(tmp_path):
     assert (reserved, kind) == (0, 1) and count >= 4
 
 
+CREDIT = "Created and developed by Abmos."
+
+
 def test_the_old_name_remains_only_where_compatibility_needs_it():
     allowed = {"branding.py", "migration.py", "paths.py", "privacy.py"}
     for path in (ROOT / "src" / "draftiqe7").rglob("*"):
         if path.suffix in {".py", ".json", ".sql", ".svg"} and path.name not in allowed:
-            assert "abmos" not in path.read_text(encoding="utf-8").lower(), path
+            text = path.read_text(encoding="utf-8")
+            if path.name == "about_section.py":  # the developer's name, wished by the owner
+                assert text.count(CREDIT) == 1
+                text = text.replace(CREDIT, "")
+            assert "abmos" not in text.lower(), path
     for name in ("build_windows.bat", "pyproject.toml"):
         assert "abmos" not in (ROOT / name).read_text(encoding="utf-8").lower()
