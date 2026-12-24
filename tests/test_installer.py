@@ -5,6 +5,7 @@ that can be read from its script.
 """
 
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -140,6 +141,20 @@ def test_the_self_check_notices_an_error_in_qt_code(tmp_path, monkeypatch):
     assert __main__.self_check(tmp_path / "report.txt") == 1
     assert "Sample failure" in (tmp_path / "report.txt").read_text(encoding="utf-8")
     assert sys.excepthook is hook
+
+
+# Measuring
+
+
+def test_the_measurement_runs_and_can_be_repeated_in_a_kept_folder(tmp_path):
+    command = [sys.executable, str(ROOT / "tools" / "measure.py"), "--heroes", "12",
+               "--keep", str(tmp_path / "data")]
+    for _ in range(2):  # the second run starts without the first one's draft
+        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=90)
+        assert done.returncode == 0, done.stderr
+        assert "Start to first screen" in done.stdout
+        assert re.search(r"Whole draft of [1-9]\d* entries", done.stdout), done.stdout
 
 
 # Unused parts of Qt
