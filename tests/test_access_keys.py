@@ -3,6 +3,7 @@
 import json
 import logging
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -406,7 +407,9 @@ def test_a_damaged_or_missing_public_key_file_opens_nothing(tmp_path, monkeypatc
 
 def test_the_shipped_files_are_usable():
     """Not that they are empty: the owner fills them in and then runs these tests."""
-    keys = public_keys.load_public_keys()
+    # Not public_keys.FILE, which the other tests replace by an empty one.
+    path = Path(public_keys.__file__).with_name("public_keys.json")
+    keys = public_keys.load_public_keys(path)
     shipped = checking.SHIPPED_LIST.read_bytes()
     if shipped.strip() != b"{}":
         assert checking.read_signed(shipped, REVOKED, keys=keys)
