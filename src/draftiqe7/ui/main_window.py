@@ -1,7 +1,13 @@
-"""Main window: profile selection and the setup screens."""
+"""Main window: profile selection, the screens, and new hero data while it is open.
+
+To add a screen, write one line where the others are added in `_add_pages`; `add_page`
+says what a screen may offer.
+"""
 
 import logging
 import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPoint, QRect, Qt
@@ -9,7 +15,6 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -21,12 +26,12 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.branding import ICON, PRODUCT
-from draftiqe7.data_pack import install_pack
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
+from draftiqe7.draft.rules import current_rules
 from draftiqe7.logging_setup import LOGGER_NAME
-from draftiqe7.models.hero import CatalogError, HeroCatalog
+from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.ui.art import ArtLoader
@@ -34,15 +39,31 @@ from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import apply_system_effects, reveal
+from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
+from draftiqe7.ui.renewal import restore, state_of
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
 from draftiqe7.ui.saving import save, save_quietly
+from draftiqe7.ui.settings_page import SettingsPage
 from draftiqe7.ui.theme import apply_theme
+from draftiqe7.ui.updates_section import UpdatesSection
+from draftiqe7.updates.channel import Channel, Included, Release
+from draftiqe7.updates.fingerprint import fingerprint
+from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
+from draftiqe7.updates.service import Updates
 
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
 FIRST_PROFILE_NAME = "My profile"
+
+
+@dataclass
+class _Page:
+    name: str
+    build: Callable[[], QWidget]
+    renew: Callable[[QWidget], object] | None
+    widget: QWidget
 
 
 class MainWindow(QMainWindow):
@@ -53,16 +74,21 @@ class MainWindow(QMainWindow):
         directory: Path | None = None,
         previous_session_crashed: bool = False,
         data_problem: str | None = None,
+        make_updates: Callable[..., Updates] = Updates,
     ):
         super().__init__()
-        self._catalog = catalog
+        # What the screens are made from. The first three are new after an update.
+        self.catalog = catalog
+        self.pictures: HeroPictures | None = None  # small faces, shared by all screens
+        self.art: ArtLoader | None = None
         self._directory = directory
         self._previous_session_crashed = previous_session_crashed
         self.setWindowTitle(PRODUCT)
         self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1260, 760)
         self._repo = ProfileRepository(connection)
-        self._settings = AppSettings(connection)
+        self.settings = AppSettings(connection)
+        self._connection = connection
         self._shown_profile: int | None = None
 
         apply_theme(QApplication.instance())
@@ -96,11 +122,9 @@ class MainWindow(QMainWindow):
         marks.addWidget(mark)
         marks.addWidget(QLabel(PRODUCT, objectName="appTitle"))
 
-        self.import_button = Button(icon("import"), "")
-        self.import_button.clicked.connect(self._ask_import)
         self.report_button = Button(icon("report"), "")
         self.report_button.clicked.connect(self.open_report)
-        self._labelled = {self.import_button: "Import hero data", self.report_button: "Report a Bug"}
+        self._labelled = {self.report_button: "Report a Bug"}
         for button, text in self._labelled.items():
             button.setToolTip(text)
             button.setAccessibleName(text)
@@ -117,46 +141,41 @@ class MainWindow(QMainWindow):
         for button in self._labelled:
             bar.addWidget(button)
 
-        notices = []
-        if not catalog.heroes:
-            notices.append(
-                "No hero data is installed yet. Use Import hero data to add a data pack. "
-                "Your saved choices are kept."
-            )
-        elif not catalog.data_ready:
-            notices.append(
-                "Hero data is not ready. These are invented sample heroes for testing, "
-                "not Epic Seven data."
-            )
-        if data_problem:
-            notices.append(
-                "The newest hero data was refused"
-                + (f", so {catalog.data_version} is in use" if catalog.heroes else "")
-                + f". Reason: {data_problem}."
-            )
-        self.data_notice = Notice(" ".join(notices), "warning" if data_problem else "info")
-        self.data_notice.setVisible(bool(notices))
+        self.data_notice = Notice()
+        self.collect_button = Button(
+            icon("import"), f"Collect hero data ({FIRST_SIZE})", objectName="primary")
+        self.collect_button.clicked.connect(self._collect)
+        self.pack_button = Button("Import a data pack…")
+        self.pack_button.clicked.connect(self._ask_pack)
+        self.offer = QWidget()  # what to do when there is no hero data yet
+        choices = QHBoxLayout(self.offer)
+        choices.setContentsMargins(0, 0, 0, 0)
+        for button in (self.collect_button, self.pack_button):
+            choices.addWidget(button)
+        choices.addStretch()
 
         self.crash_notice = Notice(
             "The app did not close normally last time. You can use Report a Bug to "
             "save the details.", "warning")
         self.crash_notice.setVisible(previous_session_crashed)
 
-        portraits = PortraitStore(directory / PORTRAIT_FOLDER if directory else None)
-        self._art = ArtLoader(portraits, self)
-        self.roster_page = RosterPage(self._repo, catalog, portraits)
-        self.playstyle_page = PlaystylePage(self._repo)
-        self.draft_page = DraftPage(
-            self._repo, DraftRepository(connection), catalog, self.roster_page.pictures,
-            self._art)
-        self.roster_page.changed.connect(self.draft_page.roster_changed)
+        self.portraits = PortraitStore(directory / PORTRAIT_FOLDER if directory else None)
+        self.art = ArtLoader(self.portraits, self)
         self.tabs = tabs = QTabWidget(objectName="pages")
         tabs.setTabBar(NavBar())
         tabs.setCornerWidget(brand, Qt.Corner.TopLeftCorner)
         tabs.setCornerWidget(tools, Qt.Corner.TopRightCorner)
-        tabs.addTab(self.draft_page, "Draft")
-        tabs.addTab(self.roster_page, "Roster")
-        tabs.addTab(self.playstyle_page, "Playstyle")
+        self._pages: list[_Page] = []
+        self.updates: Updates | None = None
+        if directory is not None:
+            self.updates = make_updates(
+                directory, self._channels(directory), self.settings, busy=self._busy,
+                fingerprint=lambda: fingerprint(connection), use=self._use, parent=self)
+        self._brand, self._tools = brand, tools
+        self._word = brand.findChild(QLabel, "appTitle")
+        self.toast = Toast(self)
+        self._add_pages()
+        self._say_data(data_problem)
 
         central = QWidget(objectName="root")
         central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -164,22 +183,190 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(6, 10, 6, 12)
         layout.setSpacing(10)
         layout.addWidget(self.data_notice)
+        layout.addWidget(self.offer)
         layout.addWidget(self.crash_notice)
         layout.addWidget(tabs)
         self.setCentralWidget(central)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
-        self.toast = Toast(self)
-        self.draft_page.kept.connect(self.toast.say)
+        if self.updates is not None:
+            self.updates.said.connect(self.toast.say)
+            self.updates.changed.connect(self._show_attention)
+            self._show_attention()
 
         if not self._repo.list():
             self._repo.create(FIRST_PROFILE_NAME)
-        last = self._settings.get(LAST_PROFILE)
+        last = self.settings.get(LAST_PROFILE)
         self._reload_profiles(int(last) if last and last.isdigit() else None)
         # Someone without heroes starts by entering them.
-        tabs.setCurrentWidget(self.draft_page if self._repo.roster(self.current_profile_id()) else self.roster_page)
-        geometry = self._settings.get(GEOMETRY)
+        tabs.setCurrentWidget(self.draft_page if self._repo.roster(self.current_profile_id())
+                              else self.roster_page)
+        geometry = self.settings.get(GEOMETRY)
         if geometry:
             self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
+
+    # Screens
+
+    def _add_pages(self) -> None:
+        """One line for each screen, in the order of the tabs. Settings stay last."""
+        self.add_page("Roster", self._roster_page)  # first: it makes the faces all share
+        self.add_page("Draft", self._draft_page, place=0)
+        self.playstyle_page = self.add_page(
+            "Playstyle", lambda: PlaystylePage(self._repo), renew=lambda page: None)
+        if self.updates is not None:
+            self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
+            self.updates_section = UpdatesSection(self.updates)
+            self.settings_page.add_section("Updates", self.updates_section)
+
+    def add_page(self, name: str, build: Callable[[], QWidget],
+                 renew: Callable[[QWidget], object] | None = None,
+                 place: int = -1) -> QWidget:
+        """Add a screen behind a new tab.
+
+        build makes it from `self.catalog`, `self.pictures`, `self.art` and so on, read at that
+        moment: after an update of the hero data it is called again, and the new screen takes
+        the place of the old one. A screen that can take new data itself, or needs none, is
+        given with renew instead, which is called with the screen.
+
+        A screen that shows something of the profile has `load(profile_id)`, which only
+        reads, and `show_profile(profile_id, loaded)`. One that is built again may have
+        `state()` and `restore(state)` for what the player has typed.
+        """
+        widget = build()
+        self._pages.append(_Page(name, build, renew, widget))
+        self.tabs.insertTab(place, widget, name)
+        return widget
+
+    def _roster_page(self) -> RosterPage:
+        page = RosterPage(self._repo, self.catalog, self.portraits)
+        self.pictures = page.pictures
+        page.changed.connect(lambda: self.draft_page.roster_changed())
+        self.roster_page = page
+        return page
+
+    def _draft_page(self) -> DraftPage:
+        page = DraftPage(
+            self._repo, DraftRepository(self._connection), self.catalog, self.pictures, self.art)
+        page.kept.connect(self.toast.say)
+        self.draft_page = page
+        return page
+
+    # Updates
+
+    def _channels(self, directory: Path) -> list[Channel]:
+        """The four kinds of game data. Statistics (M12) and signed files take the place of
+        their `Included` once they can be updated."""
+        rules = current_rules()
+        self.hero_channel = HeroChannel(directory, self.catalog)
+        return [
+            self.hero_channel,
+            Included("statistics", "RTA statistics", None,
+                     "Not part of this version yet"),
+            Included("rules", "Draft rules", Release(
+                rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
+                "Comes with the app. Changes need the owner's review"),
+            Included("knowledge", "Counters and synergies", None,
+                     "Not part of this version yet. Changes need the owner's review"),
+        ]
+
+    def start_updates(self) -> None:
+        """Begin checking by itself. Not done by the constructor, so that no test and no
+        failed start ever uses the network."""
+        if self.updates is not None:
+            self.updates.start()
+
+    def _busy(self) -> bool:
+        """New data must not come into a draft, nor under an open question or list."""
+        return bool(self.draft_page.draft.actions or QApplication.activeModalWidget()
+                    or QApplication.activePopupWidget())
+
+    def _use(self, channel: Channel) -> None:
+        if channel is self.hero_channel:
+            self.use_catalog(channel.catalog)
+
+    def use_catalog(self, catalog: HeroCatalog) -> None:
+        """Show new hero data everywhere, without a restart and without writing anything."""
+        self.catalog = catalog
+        old_art, self.art = self.art, ArtLoader(self.portraits, self)
+        chosen, focus = self.tabs.currentIndex(), QApplication.focusWidget()
+        focus_on_tabs = focus is self.tabs.tabBar()
+        self.tabs.blockSignals(True)
+        self.tabs.setUpdatesEnabled(False)
+        try:
+            for page in self._pages:
+                if page.renew is not None:
+                    page.renew(page.widget)
+                else:
+                    self._rebuild(page)
+            self.tabs.setCurrentIndex(chosen)
+        finally:
+            self.tabs.setUpdatesEnabled(True)
+            self.tabs.blockSignals(False)
+        if focus_on_tabs:
+            self.tabs.tabBar().setFocus()
+        old_art.finish()
+        old_art.deleteLater()
+        self._say_data(None)
+
+    def _rebuild(self, page: _Page) -> None:
+        old, place = page.widget, self.tabs.indexOf(page.widget)
+        state = state_of(old)
+        page.widget = page.build()
+        if hasattr(page.widget, "show_profile") and self._shown_profile is not None:
+            page.widget.show_profile(self._shown_profile, page.widget.load(self._shown_profile))
+        shown = self.tabs.currentWidget() is old
+        self.tabs.removeTab(place)
+        self.tabs.insertTab(place, page.widget, page.name)
+        if shown:
+            self.tabs.setCurrentIndex(place)
+        restore(page.widget, state)
+        old.deleteLater()
+
+    def _say_data(self, problem: str | None) -> None:
+        catalog, notices = self.catalog, []
+        if not catalog.heroes:
+            notices.append(
+                f"No hero data is installed yet. The app can collect it now: {FIRST_SIZE}, once. "
+                "On another PC of your household it can also come from a data pack. "
+                "Your saved choices are kept.")
+        elif not catalog.data_ready:
+            notices.append(
+                "Hero data is not ready. These are invented sample heroes for testing, "
+                "not Epic Seven data.")
+        if problem:
+            notices.append(
+                "The newest hero data was refused"
+                + (f", so {catalog.data_version} is in use" if catalog.heroes else "")
+                + f". Reason: {problem}.")
+        if notices:
+            self.data_notice.say(" ".join(notices), "warning" if problem else "info")
+        self.data_notice.setVisible(bool(notices))
+        self.offer.setVisible(not catalog.heroes and self.updates is not None)
+
+    def _show_attention(self) -> None:
+        """A mark on the settings while an update has a problem, wherever the player is."""
+        place = self.tabs.indexOf(self.settings_page)
+        failing = [channel.name for channel in self.updates.channels
+                   if self.updates.of(channel).problem]
+        self.tabs.setTabIcon(place, icon("report", "accent") if failing else QIcon())
+        self.tabs.setTabToolTip(
+            place, f"Not updated: {', '.join(failing)}. See Settings." if failing else "")
+        self.collect_button.setEnabled(self.updates.running is None)
+        self.pack_button.setEnabled(self.updates.running is None)
+        self._fit_header()
+
+    def show_updates(self) -> None:
+        self.tabs.setCurrentWidget(self.settings_page)
+        self.settings_page.show_section("Updates")
+
+    def _collect(self) -> None:
+        self.show_updates()  # it shows how far the work is, and how to stop it
+        self.updates_section.collect()
+
+    def _ask_pack(self) -> None:
+        self.show_updates()
+        self.updates_section.ask_pack()
+
+    # Problem reports
 
     def screenshot(self) -> QPixmap:
         """A picture of this window only, with the player's own words painted over."""
@@ -199,7 +386,7 @@ class MainWindow(QMainWindow):
         except sqlite3.Error:
             names = [self.profiles.itemText(i) for i in range(self.profiles.count())]
         report = Report(
-            self._directory, self._catalog, names, self._previous_session_crashed,
+            self._directory, self.catalog, names, self._previous_session_crashed,
             draft=self.draft_page.report_text(),
         )
         return ReportDialog(report, picture, self)
@@ -213,28 +400,7 @@ class MainWindow(QMainWindow):
                 self, self.windowTitle(), f"The report could not be made ({type(error).__name__})."
             )
 
-    def _ask_import(self) -> None:
-        name, _ = QFileDialog.getOpenFileName(
-            self, "Import hero data", "", "Hero data pack (*.zip)")
-        if name:
-            self.import_pack(Path(name))
-
-    def import_pack(self, path: Path) -> None:
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            catalog = install_pack(self._directory, path)
-        except CatalogError as error:
-            QApplication.restoreOverrideCursor()
-            QMessageBox.warning(
-                self, self.windowTitle(),
-                f"The hero data in use was not changed.\n\n{error}")
-            return
-        QApplication.restoreOverrideCursor()
-        logging.getLogger(LOGGER_NAME).info("Imported hero data %s", catalog.data_version)
-        QMessageBox.information(
-            self, self.windowTitle(),
-            f"{len(catalog.heroes)} heroes are installed. Close and reopen the app to see "
-            "them. Your profiles and choices were not changed.")
+    # Profiles
 
     def current_profile_id(self) -> int:
         return self.profiles.currentData()
@@ -252,10 +418,9 @@ class MainWindow(QMainWindow):
     def _show_selected(self) -> None:
         profile_id = self.current_profile_id()
         try:
-            # Read all screens before changing either, so they never disagree.
-            roster = self.roster_page.load(profile_id)
-            playstyles = self.playstyle_page.load(profile_id)
-            draft = self.draft_page.load(profile_id)
+            # Read all screens before changing any, so they never disagree.
+            loaded = [(page.widget, page.widget.load(profile_id)) for page in self._pages
+                      if hasattr(page.widget, "show_profile")]
         except sqlite3.Error as error:
             if self._shown_profile is None:
                 raise  # still starting up: the startup message handles it
@@ -264,11 +429,10 @@ class MainWindow(QMainWindow):
             self.profiles.blockSignals(False)
             QMessageBox.warning(self, self.windowTitle(), f"Could not open that profile.\n\n{error}")
             return
-        self.roster_page.show_profile(profile_id, roster)
-        self.playstyle_page.show_profile(profile_id, playstyles)
-        self.draft_page.show_profile(profile_id, draft)
+        for screen, content in loaded:
+            screen.show_profile(profile_id, content)
         self._shown_profile = profile_id
-        save_quietly(lambda: self._settings.set(LAST_PROFILE, str(profile_id)))
+        save_quietly(lambda: self.settings.set(LAST_PROFILE, str(profile_id)))
 
     def create_profile(self, name: str) -> None:
         self._reload_profiles(self._repo.create(name).id)
@@ -315,9 +479,19 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         for button, text in self._labelled.items():  # words where there is room for them
             button.setText(text if self.width() >= 1240 else "")
+        self._fit_header()
+
+    def _fit_header(self) -> None:
+        """The product's name gives way first when the tabs need the room."""
+        self._word.show()
+        needed = (self._brand.sizeHint().width() + self._tools.sizeHint().width()
+                  + self.tabs.tabBar().sizeHint().width())
+        self._word.setVisible(needed <= self.width() - 12)
 
     def closeEvent(self, event):
-        self._art.finish()
+        if self.updates is not None:
+            self.updates.close()
+        self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
-        save_quietly(lambda: self._settings.set(GEOMETRY, geometry))
+        save_quietly(lambda: self.settings.set(GEOMETRY, geometry))
         super().closeEvent(event)

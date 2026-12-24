@@ -118,6 +118,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
         result = 0
         if run_event_loop:
             capture.on_error = on_error
+            window.start_updates()
             mode = os.environ.get(FORCE_CRASH)
             if mode:
                 QTimer.singleShot(500, lambda: force_crash(mode))
