@@ -29,6 +29,7 @@ class Choice:
     hero: Hero
     remark: str = ""  # why it comes later in the list, or is left out of it
     fit: int = 0  # how well the typed name fits: 0 is best
+    note: str = ""  # something worth knowing that holds nothing against the hero
 
 
 def next_target(draft: Draft) -> Target | None:

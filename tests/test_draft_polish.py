@@ -13,9 +13,12 @@ from draftiqe7.backup import checking
 from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import parse_catalog
+from draftiqe7.stats.rank import RankChoice, save_rank
+from draftiqe7.ui.draft_page import MET_FIRST
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.theme import apply_theme
 from hero_datasets import dataset, hero
+from coach_world import matches
 from test_advice_panel import Screen, begin, drafted, shown
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -244,3 +247,45 @@ def test_alt_enters_nothing_when_it_is_not_the_players_turn(advised):
     assert page.advice.ahead
     alt(page, 1)
     assert page.draft.picks(MINE) == ("sample:20",)
+
+
+# The opponent's list begins with the heroes met often
+
+
+def listed(page, most=4):
+    return [(choice.hero.id, choice.note) for choice in page.model.items[:most]]
+
+
+def test_the_opponents_list_begins_with_heroes_often_picked(advised, tmp_path):
+    one = advised(stats=matches(tmp_path))  # hero 1 is picked most, then 2, 3 and so on
+    save_rank(one.settings, one.me, RankChoice(chosen="gold", comparison=None))
+    page = one.show()
+    begin(page, drafted(THEIRS, picks=()))
+    assert listed(page, 1)[0][1] == ""  # no figures for Gold here: the order stays
+    page._choose_group("top")
+    begin(page, drafted(THEIRS, picks=()))
+    assert page.where.text() == "Opponent's pick 1"
+    assert listed(page) == [(f"sample:{n}", "Often picked") for n in (1, 2, 3, 4)]
+    assert page.model.items[MET_FIRST].note == ""
+    tip = page.model.index(0).data(Qt.ItemDataRole.ToolTipRole)
+    assert "Often picked: Top players" in tip and "strong" not in tip.lower()
+
+
+def test_the_players_own_picks_and_a_typed_name_keep_their_order(advised, tmp_path):
+    one = advised(stats=matches(tmp_path), ready=("sample:30",))
+    page = one.show()
+    page._choose_group("top")
+    begin(page, drafted(MINE, picks=()))
+    assert page.model.items[0].hero.id == "sample:30" and not page.model.items[0].note
+    begin(page, drafted(THEIRS, picks=()))
+    page.search.setText("2")
+    assert all(not choice.note for choice in page.model.items)
+
+
+def test_often_pre_banned_heroes_lead_the_opponents_pre_bans(advised, tmp_path):
+    one = advised(stats=matches(tmp_path))
+    page = one.show()
+    page._choose_group("top")
+    begin(page, drafted(MINE, bans=(37, 38), picks=()))
+    assert page.where.text() == "Opponent's pre-ban"
+    assert listed(page, 1) == [("sample:40", "Often pre-banned")]  # pre-banned most

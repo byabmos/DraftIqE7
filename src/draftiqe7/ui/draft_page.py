@@ -57,7 +57,7 @@ from draftiqe7.draft.unlisted import name_without_data, unlisted_id
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
-from draftiqe7.stats.book import StatsBook, group_name
+from draftiqe7.stats.book import Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
 from draftiqe7.ui.art import ArtLoader
@@ -85,6 +85,7 @@ LARGE = QSize(2900, 1500)  # from here on text and cards take a step up
 _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if not the league's
 FOLDED = "advice_folded"
+MET_FIRST = 20  # how many of the heroes met most lead the opponent's list
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
 MOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick,
          QEvent.Type.MouseButtonRelease)
@@ -155,6 +156,7 @@ class _ChoiceModel(QAbstractListModel):
     def __init__(self) -> None:
         super().__init__()
         self.items: list[Choice] = []
+        self.counted_by = ""  # whose matches a note rests on
 
     def show(self, items: list[Choice]) -> None:
         self.beginResetModel()
@@ -172,10 +174,14 @@ class _ChoiceModel(QAbstractListModel):
             return choice.hero
         if role == HeroTile.REMARK:
             return choice.remark
+        if role == HeroTile.NOTE:
+            return choice.note
         if role == Qt.ItemDataRole.DisplayRole:
             return choice.hero.name
+        if role == Qt.ItemDataRole.ToolTipRole and choice.note:
+            return f"{choice.hero.name}. {choice.note}: {self.counted_by}"
         if role in (Qt.ItemDataRole.ToolTipRole, Qt.ItemDataRole.AccessibleTextRole):
-            return ". ".join(filter(None, (choice.hero.name, choice.remark)))
+            return ". ".join(filter(None, (choice.hero.name, choice.remark, choice.note)))
         return None
 
 
@@ -1298,6 +1304,8 @@ class DraftPage(QWidget):
         if filtered and not typed:
             found = [choice for choice in found if element in (ANY, choice.hero.element)
                      and hero_class in (ANY, choice.hero.hero_class)]
+        if not typed:
+            found = self._met_first(found)
         self.model.show(found)
         if typed:
             self.panel.close_text()  # the list is needed now
@@ -1346,6 +1354,31 @@ class DraftPage(QWidget):
             self.grid.setCurrentIndex(self.model.index(0))
         self.grid.scrollToTop()
         self._pause.start()
+
+    def _met_first(self, found: list[Choice]) -> list[Choice]:
+        """For the opponent's picks and pre-bans, the heroes met most often lead the list.
+
+        It says how often they are met, never how strong they are. The figures are those of
+        the group the advice uses; without usable ones the order stays as it is.
+        """
+        target, group = self.target, self._group or self._rank.bracket
+        if (self._stats is None or group is None or target is None or target.place is not None
+                or target.side is not Side.THEIRS or target.kind is Kind.FINAL_BAN):
+            return found
+        scope = Scope(group)
+        if not self._stats.freshness(scope).usable:
+            return found
+        ranking, note = None, "Often pre-banned"
+        if target.kind is Kind.PRE_BAN:
+            ranking = self._stats.ranking(Measure.PREBAN, scope)
+        if not ranking:  # most leagues publish no pre-bans; how often one is picked remains
+            ranking, note = self._stats.ranking(Measure.PICK, scope), "Often picked"
+        places = {share.hero: place for place, share in enumerate((ranking or ())[:MET_FIRST])}
+        self.model.counted_by = (
+            f"{group_name(group)}, until {self._stats.origin(scope).until}")
+        often = sorted((c for c in found if c.hero.id in places), key=lambda c: places[c.hero.id])
+        return ([replace(c, note=note) for c in often]
+                + [c for c in found if c.hero.id not in places])
 
     @staticmethod
     def _why(refused: list[Choice], most: int) -> str:

@@ -474,6 +474,7 @@ class HeroTile(QStyledItemDelegate):
     """A hero in the grid. The model gives the hero and a remark through HERO and REMARK."""
 
     HERO, REMARK = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
+    NOTE = Qt.ItemDataRole.UserRole + 2  # said below the name, without dimming the hero
     FACE = 72  # the pictures are 112 pixels, so this stays sharp up to 150% scaling
 
     def __init__(self, pictures: HeroPictures, art: ArtLoader, grid: HeroGrid) -> None:
@@ -503,7 +504,8 @@ class HeroTile(QStyledItemDelegate):
         if self._grid.large:
             self._paint_large(painter, box, shape, hero, remark, dim, option.font)
         else:
-            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font)
+            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font,
+                              index.data(self.NOTE))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if chosen:
             for step in (1, 2, 3):
@@ -515,7 +517,7 @@ class HeroTile(QStyledItemDelegate):
         painter.restore()
 
     def _paint_small(self, painter: QPainter, box: QRectF, hero: Hero, remark: str, dim: float,
-                     lift: float, base: QFont) -> None:
+                     lift: float, base: QFont, note: str = "") -> None:
         face = QRectF(box.center().x() - self.FACE / 2, box.top() + 6, self.FACE, self.FACE)
         painter.save()
         painter.translate(0, -lift)
@@ -531,9 +533,9 @@ class HeroTile(QStyledItemDelegate):
         words.setTop(write(painter, words, hero.name, sized(base, -0.5, True),
                            colour("muted" if remark else "text"), 2,
                            Qt.AlignmentFlag.AlignHCenter))
-        if remark:
-            write(painter, words, remark, sized(base, -1), colour("muted"), 1,
-                  Qt.AlignmentFlag.AlignHCenter)
+        if remark or note:
+            write(painter, words, remark or note, sized(base, -1),
+                  colour("muted" if remark else "opponent"), 1, Qt.AlignmentFlag.AlignHCenter)
 
     def _paint_large(self, painter: QPainter, box: QRectF, shape, hero: Hero, remark: str,
                      dim: float, base: QFont) -> None:
