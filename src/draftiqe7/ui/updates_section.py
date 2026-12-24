@@ -284,6 +284,7 @@ class UpdatesSection(QWidget):
         self._cards.setSpacing(GAP)
         column.addLayout(self._cards)
         column.addStretch()
+        self._column = column
 
         self.side = QWidget()
         column = QVBoxLayout(self.side)
@@ -301,6 +302,10 @@ class UpdatesSection(QWidget):
         updates.changed.connect(self.refresh)
         updates.progress.connect(self._show_progress)
         self.refresh()
+
+    def add(self, panel: QWidget) -> None:
+        """Below the game data, for what else is kept up to date."""
+        self._column.insertWidget(self._column.count() - 1, panel)
 
     def _trial_panel(self) -> QFrame:
         panel = QFrame(objectName="panel")

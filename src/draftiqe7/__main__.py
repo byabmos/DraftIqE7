@@ -16,6 +16,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 # Absolute imports so that PyInstaller can use this file as its entry script.
 from draftiqe7 import __version__
 from draftiqe7.access.checking import Access
+from draftiqe7.app_update.files import Ready
+from draftiqe7.app_update.notice import UpdateProblem
 from draftiqe7.backup import finish_interrupted_restore
 from draftiqe7.branding import ICON, PRODUCT, SLUG, TECHNICAL
 from draftiqe7.db.database import open_database
@@ -37,11 +39,30 @@ SELF_CHECK = "--self-check"  # followed, if wanted, by a file for the outcome
 PICTURE_FORMATS = {"png", "jpeg", "webp", "ico"}  # hero pictures and our own icon
 
 
-def _announce_running() -> None:
+def _announce_running() -> int | None:
     """Lets the installer and uninstaller see that the app is open. Windows frees it at exit."""
     if sys.platform == "win32":
         import ctypes
-        ctypes.windll.kernel32.CreateMutexW(None, False, "DraftIqE7.Running")
+        return ctypes.windll.kernel32.CreateMutexW(None, False, "DraftIqE7.Running")
+    return None
+
+
+def _start_installer(installer: Ready, mark: int | None, run_event_loop: bool) -> int:
+    """The very last thing: the data is closed, and the app no longer counts as running.
+
+    If the installer cannot be started, nothing has changed and the app opens again.
+    """
+    if mark:
+        import ctypes
+        ctypes.windll.kernel32.CloseHandle(mark)
+    try:
+        installer.start()
+        return 0
+    except UpdateProblem as problem:
+        QMessageBox.warning(
+            None, TITLE, f"The update was not installed. {problem}.\n\nVersion {__version__} goes "
+            "on working and opens again now. Your data is as it was.")
+        return main(run_event_loop)
 
 
 def _cannot_start(error: Exception, directory: Path | None = None) -> int:
@@ -91,19 +112,23 @@ def main(run_event_loop: bool = True) -> int:
             QMessageBox.information(None, TITLE, f"{PRODUCT} is already open.")
             return 1
         return _cannot_start(OSError(f"Cannot write to {directory}"))
-    _announce_running()
+    mark = _announce_running()
+    installer: list[Ready] = []
     try:
         try:
             legacy = legacy_data_dir()
             copied = legacy is not None and migrate_legacy_data(legacy, directory)
         except Exception as error:  # never carry on with an empty roster instead
             return _cannot_start(error)
-        return _run(app, directory, run_event_loop, copied)
+        result = _run(app, directory, run_event_loop, copied, installer)
     finally:
         lock.unlock()
+    return _start_installer(installer[0], mark, run_event_loop) if installer else result
 
 
-def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool = False) -> int:
+def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
+         installer: list[Ready]) -> int:
+    """`installer` receives a new version that is to be started once everything is closed."""
     connection = None
     capture = None
     finished_normally = False
@@ -148,6 +173,9 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
             if mode:
                 QTimer.singleShot(500, lambda: force_crash(mode))
             result = app.exec()
+            if window.app_update is not None and window.app_update.ready:
+                installer.append(window.app_update.ready)
+                window.deleteLater()  # should the app have to open again in this process
         finished_normally = True
         return result
     finally:

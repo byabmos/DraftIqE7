@@ -4,9 +4,11 @@ Its folder holds two files: the encrypted private key, and a register of the key
 the numbers of signed files. Both belong in every backup.
 """
 
+import hashlib
 import json
 import os
 import secrets
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime
@@ -26,6 +28,18 @@ from draftiqe7.access.keys import (
 )
 from draftiqe7.access.public_keys import FORMAT, parse_public_keys
 from draftiqe7.access.signed import SignedFile, envelope, read_signed, signed_message
+from draftiqe7.app_update.notice import (
+    CHANNEL,
+    MAX_CHANGES,
+    MAX_INSTALLER,
+    NOTICE,
+    Notice,
+    UpdateProblem,
+    installer_name,
+    read_notice,
+    to_content,
+    version_of,
+)
 from draftiqe7_keymaker import vault
 from draftiqe7_keymaker.vault import KeyMakerError
 
@@ -240,6 +254,8 @@ class KeyMaker:
         """For rules or knowledge the owner has reviewed. Each signing gets a higher number."""
         if channel == REVOKED:
             raise KeyMakerError("The list of revoked keys is made from the keys themselves")
+        if channel == CHANNEL:
+            raise KeyMakerError("A new version of the app is signed with Prepare an update")
         self._seal(b"")
         try:
             number = self._next_number(channel)
@@ -248,6 +264,60 @@ class KeyMaker:
             raise KeyMakerError(str(error)) from None
         self._save()
         return data
+
+    # ---------------------------------------------------------------- a new version
+
+    def prepare_update(self, installer: Path, changes: str, target: Path) -> Notice:
+        """Copy the installer into the update folder, with a signed notice beside it.
+
+        The notice comes last: until then the folder still announces what it did before.
+        """
+        self._seal(b"")
+        version = version_of(installer.name)
+        if version is None:
+            raise KeyMakerError("Choose the installer under the name it was built with, "
+                                f"{installer_name('1.2.3')} for example")
+        changes = "\n".join(" ".join(line.split()) for line in changes.strip().splitlines())
+        if not changes or len(changes) > MAX_CHANGES:
+            raise KeyMakerError(f"Write what changed, in up to {MAX_CHANGES} characters")
+        size, checksum = self._copy_installer(installer, target)
+        today = self._now().date()
+        notice = Notice(version, today, size, checksum, changes)
+        number = self._next_number(CHANNEL)
+        data = self._signed(SignedFile(CHANNEL, number, today, to_content(notice)))
+        # The same reading as in the app, before anything is announced.
+        try:
+            read_notice(data, self._public_keys(old=False))
+        except UpdateProblem as problem:
+            raise KeyMakerError(str(problem)) from None
+        self._save()
+        write_safely(target / NOTICE, data)
+        return notice
+
+    @staticmethod
+    def _copy_installer(installer: Path, target: Path) -> tuple[int, str]:
+        """Size and checksum of what was copied. It gets its name when it is complete."""
+        checksum, size = hashlib.sha256(), 0
+        handle, name = tempfile.mkstemp(".part", "update-", target)
+        try:
+            with os.fdopen(handle, "wb") as copy, installer.open("rb") as source:
+                while block := source.read(1024 * 1024):
+                    if not size and not block.startswith(b"MZ"):  # as every Windows program
+                        raise KeyMakerError("This file is not a Windows program")
+                    size += len(block)
+                    if size > MAX_INSTALLER:
+                        raise KeyMakerError("This file is too large for an installer")
+                    checksum.update(block)
+                    copy.write(block)
+                copy.flush()
+                os.fsync(copy.fileno())
+            if not size:
+                raise KeyMakerError("This file is empty")
+            os.replace(name, target / installer.name)  # may be the chosen file itself
+        except BaseException:
+            Path(name).unlink(missing_ok=True)
+            raise
+        return size, checksum.hexdigest()
 
     # ---------------------------------------------------------------- the app
 

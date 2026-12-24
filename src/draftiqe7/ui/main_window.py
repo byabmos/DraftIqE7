@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.access.checking import Access, State
+from draftiqe7.app_update.service import AppUpdate
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
 from draftiqe7.db.builds import ImportRepository
@@ -42,6 +43,7 @@ from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.stats import StatsBook, StatsStore
 from draftiqe7.ui.access_dialog import AccessDialog
+from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
@@ -204,6 +206,7 @@ class MainWindow(QMainWindow):
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
         self.care: Care | None = None  # first steps, backup and the like
+        self.app_update: AppUpdate | None = None  # new versions of the app itself
         self._add_pages()
 
         central = QWidget(objectName="root")
@@ -214,6 +217,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.data_notice)
         layout.addWidget(self.offer)
         layout.addWidget(self.crash_notice)
+        if self.app_update is not None:
+            layout.addWidget(AppUpdateStrip(self.app_update))
         if self.care is not None:
             layout.addWidget(self.care.guide)
         layout.addWidget(tabs)
@@ -263,6 +268,12 @@ class MainWindow(QMainWindow):
             self.settings_page.add_section(
                 "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()))
             self.care = Care(self)
+            self.app_update = AppUpdate(
+                self._directory, self._connection, self.settings, parent=self,
+                in_draft=lambda: bool(self.draft_page.draft.actions),
+                prepare=lambda: self.care.prepare())
+            self.app_update.leave.connect(self.close)
+            self.updates_section.add(AppUpdatePanel(self.app_update))
 
     def add_page(self, name: str, build: Callable[[], QWidget],
                  renew: Callable[[QWidget], object] | None = None,
@@ -395,6 +406,8 @@ class MainWindow(QMainWindow):
         failed start ever uses the network."""
         if self.updates is not None:
             self.updates.start()
+        if self.app_update is not None:
+            self.app_update.start()
 
     def _busy(self) -> bool:
         """New data must not come into a draft, nor under an open question or list."""
@@ -632,6 +645,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if self.updates is not None:
             self.updates.close()
+        if self.app_update is not None:
+            self.app_update.close()
         self.import_page.finish()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")

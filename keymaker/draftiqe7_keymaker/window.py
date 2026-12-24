@@ -219,6 +219,10 @@ class KeyMakerWindow(QMainWindow):
             _text("Put the public key and the list of revoked keys into the project folder, then "
                   "build the app. From then on it asks for a key."),
             self.keep_old, button("Put into the project folder…", self._ask_project),
+            _caption("NEW VERSION OF THE APP"),
+            _text("Puts the installer and a signed notice into the update folder. Every app that "
+                  "has this public key and looks in that folder then offers the version."),
+            button("Prepare an update…", self._ask_update),
             _caption("BACKUP"),
             button("Save a backup…", self._ask_backup),
             _caption("SIGN A FILE"),
@@ -387,6 +391,22 @@ class KeyMakerWindow(QMainWindow):
             old = self._maker.has_old_public and self.keep_old.isChecked()
             self.attempt(lambda: self._maker.write_into_app(Path(folder), old),
                          "Done. Now run build_windows.bat. The new version asks for a key.")
+
+    def _ask_update(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(
+            self, "The new installer", "", "Installer (DraftIqE7-Setup-*.exe)")
+        if not name:
+            return
+        changes, accepted = QInputDialog.getMultiLineText(
+            self, TITLE, "What changed? The players read this:")
+        if not accepted:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "The update folder")
+        if folder:
+            self.attempt(
+                lambda: self._maker.prepare_update(Path(name), changes, Path(folder)),
+                "Both files are in the folder. If it is synchronised, let that finish before "
+                "you switch this PC off.")
 
     def _ask_backup(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Where to save the backup")
