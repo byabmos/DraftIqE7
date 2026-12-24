@@ -15,7 +15,7 @@
 ; The app holds this mutex while it runs, once __main__.py creates it.
 #define Running "DraftIqE7.Running"
 
-#if GetVersionNumbersString(Built + "\" + Program + ".exe") != AppNumbers
+#if GetVersionNumbersString(SourcePath + Built + "\" + Program + ".exe") != AppNumbers
   #error The built program has another version. Run build_windows.bat again.
 #endif
 
