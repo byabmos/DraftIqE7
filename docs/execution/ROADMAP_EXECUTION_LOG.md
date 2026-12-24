@@ -42,6 +42,7 @@ Awaiting Abmos, Blocked, Accepted.
 | T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | Waits for T10 |
 | T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
 | T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | Waits for T15 |
+| T18 | [Draft screen improvements](assignments/polish.md) from the research | Sonnet | Collecting; waits for T10, T13a |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
 | T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
