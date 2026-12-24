@@ -61,7 +61,8 @@ Without these it says so. It does not guess.
 
 A profile holds one player's heroes, playstyles and drafts. Use the box at the top to change
 profile. The buttons beside it add, rename and delete one. Deleting a profile deletes its roster
-and drafts for good. Save a backup first if you may want them back.
+and drafts for good. Save a backup first if you may want them back. Backups and safety copies
+made earlier still hold that profile.
 
 ## 4. The screens
 
