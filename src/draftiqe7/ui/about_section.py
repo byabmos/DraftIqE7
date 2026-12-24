@@ -156,7 +156,8 @@ class AboutSection(QWidget):
         self.blocks["Known gaps"].show_lines(tuple(f"• {line}" for line in gaps()))
 
     def _arrange(self) -> None:
-        columns = 2 if self.width() >= 120 * QFontMetricsF(self.font()).horizontalAdvance("0") else 1
+        em = QFontMetricsF(self.font()).horizontalAdvance("0")
+        columns = 2 if self.width() >= 120 * em else 1
         if columns == self._columns:
             return
         self._columns = columns
