@@ -33,6 +33,7 @@ CLEARER = 1.5
 # beyond the 95% range. Smaller ones are shown and count nothing, however many matches.
 STEPS = ((6.0, 6), (3.0, 4), (1.0, 2))
 MOST_OBSERVED = 8  # points all observations can add, and take away
+FIELD = 20  # how many of the most picked heroes count as those one is likely to meet
 OFTEN = 0.10  # share of matches from which a habit is worth telling
 # Sentences of an entry which say that the effect does not spare one's own side.
 _OWN_SIDE = re.compile(
@@ -106,7 +107,8 @@ def reviewed(item: Item, text: str, points: int, heroes: Iterable[str],
     return Reason(
         Basis.REVIEWED, text, points, tuple(heroes), entry.why, entry.limits, item.confidence,
         day=item.reviewed_on, source=f"{item.trust.value.capitalize()}, {entry.season}",
-        check_again=item.check_again, subject=subject, brief=brief)
+        check_again=item.check_again, subject=subject, brief=brief,
+        cites=" ".join(f"{source.name} {source.url}" for source in entry.sources).casefold())
 
 
 class Observations:
@@ -121,6 +123,7 @@ class Observations:
         self.fresh = stats.freshness(self.scope) if stats and self.scope else None
         self._stats = stats if self.origin and self.fresh.usable else None
         self._partners: dict[str, tuple[PairStats, ...]] = {}
+        self._feared: dict[str, tuple[PairStats, ...]] = {}
 
     @property
     def usable(self) -> bool:
@@ -209,6 +212,14 @@ class Observations:
         return found if (found and found.win.sample >= MIN_BATTLES and self.average is not None
                          and found.win.interval[1] < self.average) else None
 
+    def feared(self, hero: str) -> tuple[PairStats, ...]:
+        """Of the heroes one is likely to meet, those it loses to by the largest step."""
+        if hero not in self._feared:
+            pairs = (self.matchup(hero, enemy) for enemy in self.popular(FIELD) if enemy != hero)
+            self._feared[hero] = tuple(
+                pair for pair in pairs if pair and self.effect(pair) <= -STEPS[0][0])
+        return self._feared[hero]
+
     def reason(self, pair: PairStats, text: str) -> Reason:
         """A clear result with what it counts."""
         effect = self.effect(pair)
@@ -294,3 +305,27 @@ def split(found: Iterable[Reason]) -> tuple[list[Reason], list[Reason]]:
     """What speaks for the hero and what speaks against it, each within the limit."""
     found = list(found)
     return (capped(r for r in found if r.effect > 0), capped(r for r in found if r.effect < 0))
+
+
+def once(reasons: list[Reason], seen: "Observations") -> list[Reason]:
+    """The same matches are not counted twice.
+
+    Where an entry rests on the statistics in use and they say the same about the same heroes,
+    the larger of the two counts in full and the other half.
+    """
+    result = list(reasons)
+    for place, entry in enumerate(result):
+        if not entry.points or not seen.usable or seen.origin.source not in entry.cites:
+            continue
+        also = [n for n, r in enumerate(result) if r.effect and r.points * entry.points > 0
+                and r.heroes and set(r.heroes) <= set(entry.heroes)]
+        if abs(sum(result[n].points for n in also)) >= abs(entry.points):
+            result[place] = replace(entry, points=_half(entry.points))
+        else:
+            for n in also:
+                result[n] = replace(result[n], points=_half(result[n].points))
+    return result
+
+
+def _half(points: int) -> int:
+    return points // 2 if points > 0 else -(-points // 2)

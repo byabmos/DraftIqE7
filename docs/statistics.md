@@ -64,8 +64,8 @@ unknown, it is dated in the future, or it suddenly has half the heroes or fewer 
 also refused if the source seems to **count differently**: e7meta's picks, teams and wins must
 add up to 10, 8 and 4 per match (5% off at most) and its pairings must agree with the heroes' own
 win rates; a league's picks must add up to 200 to 1,000%, its bans to 8 to 40% of them.
-History: every day for two weeks, then one day a week. Only the two newest keep pairings and
-equipment.
+History: every day for two weeks, then one day a week. Only the two newest and the
+first of each month keep pairings and equipment; the latter for a test of advice on later matches.
 
 **Trends** compare snapshots of the same source, group and season with the same first day. Each
 point counts from the start of the season to its day. More than 8 days of silence, or a day

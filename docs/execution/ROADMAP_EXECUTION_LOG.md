@@ -138,3 +138,9 @@ and did not survive the pause: the machine starts afresh. After a limit one word
 - **2026-12-24** `tools/check_advice.py`, 1,000 simulated drafts: against random heroes the first suggestion is
   clearly better, against the most picked hero **no gain is shown yet**. The expert found why: heroes
   suggested first who are only good as late answers. Being repaired.
+- **2026-12-24** Openers and pre-bans repaired (`3124895`). In 60 rosters each, a hero hardly ever opened was the first
+  suggestion 50 and 60 times before, now never. Against the most picked hero there is still no proven gain.
+- **2026-12-24** T20, the fair test: advice made from the figures up to 22 December is judged on the matches
+  counted after that day (newer figures minus those). The daily update of the app delivers them; no other
+  access is needed. Attaching the source's project to look into its history was refused, and is not needed.
+- **2026-12-24** 53 heroes had skill texts from before a patch (T19). Repair in progress, before 0.9.
