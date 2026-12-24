@@ -6,8 +6,9 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
 from draftiqe7.account.model import Account, AccountHero, Choices, GearPiece, Speeds
+from draftiqe7.account.readiness import Proposal, best
 from draftiqe7.models.hero import HeroCatalog
-from draftiqe7.roster import RosterEntry
+from draftiqe7.roster import Readiness, RosterEntry
 
 
 def key(name: str) -> str:
@@ -27,7 +28,8 @@ class HeroLine:
     hero_id: str
     name: str
     copies: tuple[AccountHero, ...]
-    entry: RosterEntry | None  # what the player has chosen by hand so far
+    entry: RosterEntry | None  # what the roster holds so far
+    proposal: Proposal  # what the gear says
 
     @property
     def is_new(self) -> bool:
@@ -94,27 +96,33 @@ def make_preview(account: Account, catalog: HeroCatalog,
     artifacts = _Finder((item.id, item.name) for item in catalog.artifacts or ())
     strange = {hero.artifact: None for hero in account.heroes
                if hero.artifact and not artifacts.find(hero.artifact)}
+    worn: dict[int, list[GearPiece]] = {}
+    for piece in account.gear:  # once: asking hero by hero goes through all gear each time
+        if piece.worn_by is not None:
+            worn.setdefault(piece.worn_by, []).append(piece)
     return Preview(
         account,
-        tuple(HeroLine(hero.id, hero.name, tuple(copies[hero.id]), roster.get(hero.id))
+        tuple(HeroLine(hero.id, hero.name, tuple(copies[hero.id]), roster.get(hero.id),
+                       best(worn.get(copy.place, ()) for copy in copies[hero.id]))
               for hero in catalog.heroes if hero.id in copies),
         tuple(unmatched), tuple(ambiguous),
         tuple(strange) if catalog.artifacts else (), bool(catalog.artifacts))
 
 
-def after(entry: RosterEntry | None, hero_id: str, speed: int | None,
-          choices: Choices) -> RosterEntry | None:
-    """The one rule for what an import does to a hero.
+def after(entry: RosterEntry | None, hero_id: str, speed: int | None, choices: Choices,
+          proposed: Readiness = Readiness.IN_PROGRESS) -> RosterEntry | None:
+    """The one rule for what an import does to a hero. `proposed` is what the gear says.
 
     A hero the player owns keeps everything the player has not released. "Unavailable" is
     never touched: no file knows of it.
     """
+    wanted = choices.chosen.get(hero_id) or choices.readiness or proposed
     if entry is None:
         if hero_id not in choices.add:
             return None
         taken = speed if choices.speeds is not Speeds.LEAVE else None
-        return RosterEntry(hero_id, choices.readiness, speed=taken)
-    readiness = choices.readiness if hero_id in choices.replace_readiness else entry.readiness
+        return RosterEntry(hero_id, wanted, speed=taken)
+    readiness = wanted if hero_id in choices.replace_readiness else entry.readiness
     replace = choices.speeds is Speeds.REPLACE or (
         choices.speeds is Speeds.FILL_GAPS and entry.speed is None)
     return RosterEntry(hero_id, readiness, entry.unavailable,

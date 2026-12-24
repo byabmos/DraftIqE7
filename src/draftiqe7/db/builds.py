@@ -17,6 +17,8 @@ from draftiqe7.account.model import (
     Substat,
 )
 from draftiqe7.account.preview import Preview, after
+from draftiqe7.account.readiness import Proposal, best
+from draftiqe7.db import gear_state
 from draftiqe7.roster import Readiness, RosterEntry
 
 KEPT = 2  # the import in use, and the one before it, which an undo brings back
@@ -112,6 +114,11 @@ class ImportRepository:
         """
         added, changed = [], []
         with self._writing():
+            # Read before an old import goes: it may be the only note of what the app set.
+            state = gear_state.read(self._db, profile_id)
+            previous = gear_state.raw(self._db, profile_id)
+            set_by_app = gear_state.set_by_app(self._db, profile_id)
+            by_hand = set(state.get("hand", ()))
             self._db.execute(
                 "DELETE FROM imports WHERE profile_id = ? AND id NOT IN (SELECT id FROM imports "
                 "WHERE profile_id = ? ORDER BY id DESC LIMIT ?)",
@@ -124,7 +131,7 @@ class ImportRepository:
             roster = self._roster(profile_id)
             for line in preview.lines:
                 old = roster.get(line.hero_id)
-                new = after(old, line.hero_id, line.speed, choices)
+                new = after(old, line.hero_id, line.speed, choices, line.proposal.readiness)
                 if new is None or new == old:
                     continue
                 self._write_entry(profile_id, line.hero_id, new)
@@ -135,6 +142,19 @@ class ImportRepository:
                     (import_id, line.hero_id, *before, new.readiness.value,
                      int(new.unavailable), new.speed))
                 (added if old is None else changed).append(line.hero_id)
+                if old is None or old.readiness is not new.readiness:
+                    if line.hero_id in choices.chosen:  # picked for this hero by the player
+                        by_hand.add(line.hero_id)
+                        set_by_app.pop(line.hero_id, None)
+                    else:
+                        by_hand.discard(line.hero_id)
+                        set_by_app[line.hero_id] = new.readiness.value
+            # Its gear has been used: nothing is left to offer, and an older repair is over.
+            gear_state.write(self._db, profile_id, {
+                "app": set_by_app, "hand": sorted(by_hand), "asked": True,
+                "previous": gear_state.without_previous(previous),
+                "written_hand": sorted(by_hand),
+            })
         return ImportResult(tuple(added), tuple(changed))
 
     def _store(self, import_id: int, account: Account, hero_ids: Mapping[int, str]) -> None:
@@ -199,6 +219,35 @@ class ImportRepository:
         return StoredImport(import_id, imported, Account(file_format, tuple(heroes), pieces),
                             hero_ids)
 
+    def proposals(self, profile_id: int) -> dict[str, Proposal]:
+        """What the gear of the import in use says, for each hero recognised in it."""
+        latest = self._latest(profile_id)
+        if latest is None:
+            return {}
+        stored = self.latest(profile_id)
+        worn: dict[int, list[GearPiece]] = {}
+        for piece in stored.account.gear:
+            if piece.worn_by is not None:
+                worn.setdefault(piece.worn_by, []).append(piece)
+        places: dict[str, list[int]] = {}
+        for place, hero_id in stored.hero_ids.items():
+            places.setdefault(hero_id, []).append(place)
+        return {hero_id: best(worn.get(place, ()) for place in found)
+                for hero_id, found in places.items()}
+
+    def speeds(self, profile_id: int) -> dict[str, int]:
+        """The speed the import in use gives a hero, unless two copies disagree."""
+        latest = self._latest(profile_id)
+        if latest is None:
+            return {}
+        found: dict[str, set[int | None]] = {}
+        for hero_id, speed in self._db.execute(
+                "SELECT hero_id, speed FROM imported_heroes WHERE import_id = ? "
+                "AND hero_id IS NOT NULL", (latest[0],)):
+            found.setdefault(hero_id, set()).add(speed)
+        return {hero_id: next(iter(values)) for hero_id, values in found.items()
+                if len(values) == 1 and None not in values}
+
     def _latest(self, profile_id: int) -> tuple[int, str, str] | None:
         return self._db.execute(
             "SELECT id, imported, format FROM imports WHERE profile_id = ? "
@@ -251,6 +300,7 @@ class ImportRepository:
                     continue
                 self._write_entry(profile_id, hero_id, old)
                 restored.append(hero_id)
+            gear_state.go_back(self._db, profile_id, restored)
             self._db.execute("DELETE FROM imports WHERE id = ? AND profile_id = ?",
                              (latest[0], profile_id))
         return tuple(restored)
