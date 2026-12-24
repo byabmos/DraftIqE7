@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt, QUrl
-from PySide6.QtGui import QFont, QFontMetricsF
+from PySide6.QtGui import QFont, QFontMetricsF, QShortcut
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -26,7 +26,7 @@ from draftiqe7.knowledge.reviews import REVIEWS_FILE, Reviews, Verdict
 from draftiqe7.models.hero import NO_DATA, parse_catalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness
-from draftiqe7.ui import library_page
+from draftiqe7.ui import library_page, library_parts, library_review
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.library_page import Form, LibraryPage, Section, form_of
 from draftiqe7.ui.pictures import HeroPictures
@@ -49,7 +49,8 @@ def heroes(count=30):
 
 def entries():
     return [
-        reviewed(claim=LONG, roles={"sample:1": "opener"}, trust="verified", confidence="high"),
+        reviewed(claim=LONG, roles={"sample:1": ["opener", "debuffer"]}, trust="verified",
+                 confidence="high"),
         reviewed("counter-b", (3, 4), limits=["Both must act before him."]),
         reviewed("counter-c", (5,), (2, 6), trust="uncertain", sources=[source()]),
         reviewed("counter-d", (7,), rests_on=[basis(7, text="An older text.")]),
@@ -130,7 +131,7 @@ def test_typing_a_name_shows_its_counters_with_labels(library):
         "Verified in the game", "High confidence", "Reviewed 2027-01-05"]
     assert last.tags[0].text == "Check again: the game has changed"
     [chip] = first.chips
-    assert (chip.state, chip.usable) == ("opener · Ready", True)
+    assert (chip.state, chip.usable) == ("opener, debuffer · Ready", True)
     assert "Sample Hero 1" in chip.accessibleName()
 
 
@@ -209,14 +210,14 @@ def test_heroes_named_in_an_entry_lead_on_and_back(library):
 
 def test_evidence_opens_and_only_https_links_do(library, monkeypatch):
     opened = []
-    monkeypatch.setattr(library_page.QDesktopServices, "openUrl", opened.append)
+    monkeypatch.setattr(library_parts.QDesktopServices, "openUrl", opened.append)
     page = library()
     page.open_hero("sample:2")
     card = page.sections[Section.COUNTERS].cards[0]
     assert card.evidence is None
     card.button.click()
     text = card.evidence.text()
-    for part in ("removes the buff", "Needs to act first", "Skill 1 of Sample Hero 1",
+    for part in ("removes the buff", "Needs to act first", "Sample Hero 1, skill 1: Sample Skill 1",
                  "Sample guide 2", "Read on 2027-01-02", "First version."):
         assert part in text
     card.evidence.linkActivated.emit("https://example.invalid/1")
@@ -402,10 +403,49 @@ def test_the_owners_words_can_be_hidden_in_a_report(library):
         assert widget in hidden
 
 
+def test_a_changed_proposal_is_not_shown_as_approved(library):
+    page = library(raw=[entry()])
+    page.open_view("review")
+    page.review.decide(Verdict.APPROVED)
+    assert "Claim of counter-a" in page.changes.toPlainText()
+    for raw, told in ((entry(claim="A new claim."), False), (reviewed(claim="A new claim."), True)):
+        page.set_data(heroes(), KnowledgeBook(parse_entries(file(raw)), heroes(),
+                                              page.book.reviews, DAY))
+        page.open_hero("sample:2")
+        page.tabs.setCurrentIndex(list(Section).index(Section.HISTORY))
+        for view in (page.changes, page.history):
+            text = view.toPlainText()
+            assert ("Approved by you: an earlier version of an entry" in text) is told
+            assert "Approved by you: A new claim" not in text
+            assert ("A new claim" in text) is told
+
+
+def test_an_earlier_decision_can_be_changed(library):
+    page = library()
+    page.open_hero("sample:2")
+    page.sections[Section.COUNTERS].cards[0].again.click()
+    review = page.review
+    assert review.item.id == "counter-a"
+    assert "Approved 2027-01-05" in [tag.text for tag in review.findChildren(library_parts.Tag)]
+    review.later.click()  # only looked at: nothing is recorded, and the queue goes on
+    assert page.book.reviews.decisions == [] and review.item.id == "counter-d"
+    page.review_again("counter-a")
+    review.reject.click()
+    page.open_view("heroes")
+    assert "counter-a" not in shown(page)
+    page.changes.anchorClicked.emit(QUrl("review:counter-a"))
+    assert review.item.id == "counter-a" and review.item.status is Status.WITHDRAWN
+    review.approve.click()
+    assert page.book.get("counter-a").usable
+    page.changes.anchorClicked.emit(QUrl("review:counter-g"))  # withdrawn in the file itself
+    review.approve.click()
+    assert page.book.get("counter-g").usable
+
+
 def test_a_held_key_decides_only_once(library):
     page = library()
     page.open_view("review")
-    shortcuts = [s for s in page.review.findChildren(library_page.QShortcut)
+    shortcuts = [s for s in page.review.findChildren(QShortcut)
                  if s.parent() is page.review]
     assert shortcuts and not any(s.autoRepeat() for s in shortcuts)
 
@@ -514,7 +554,7 @@ def test_nothing_overlaps_or_is_cut_off_in_any_shape(library, request, form, tex
         # No card is wider than its column: there is no scrolling sideways.
         assert widget.area.widget().width() <= widget.area.viewport().width()
         for card in widget.cards:
-            for child in (*card.chips, card.button, *card.tags):
+            for child in (*card.chips, card.button, card.again, *card.tags):
                 assert card.rect().contains(where(child, card)), child
     if form is Form.VERY_WIDE:
         assert all(widget.isVisible() for widget in page.sections.values())
@@ -588,4 +628,5 @@ def test_arrow_keys_move_in_the_list_from_the_search_field(library):
 
 
 def test_no_colours_of_its_own():
-    assert '"#' not in Path(library_page.__file__).read_text(encoding="utf-8")
+    for module in (library_page, library_parts, library_review):
+        assert '"#' not in Path(module.__file__).read_text(encoding="utf-8")

@@ -3,7 +3,9 @@
 import copy
 import hashlib
 import json
+import tomllib
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -21,16 +23,18 @@ from draftiqe7.knowledge.editing import (
 from draftiqe7.knowledge.entries import (
     KnowledgeError,
     Status,
+    UnreadableError,
     fingerprint,
     load_entries,
     only_popularity,
     parse_entries,
 )
 from draftiqe7.knowledge.filters import Filters, Ready, split
+from draftiqe7.knowledge import reviews as reviews_module
 from draftiqe7.knowledge.reviews import REVIEWS_FILE, Decision, Reviews, Verdict
 from draftiqe7.models.hero import Skill, parse_catalog
 from draftiqe7.roster import Readiness, RosterEntry
-from hero_datasets import dataset, hero
+from hero_datasets import dataset, effect, hero
 
 DAY = date(2027, 2, 1)
 
@@ -39,12 +43,13 @@ def text_of(number, slot=1):
     return f"Sample text {slot} of hero {number}, which removes one invented buff from the target."
 
 
-def catalog(count=8, **changed_texts):
+def catalog(count=8, shield_text=None, **changed_texts):
     """Invented heroes with skills. changed_texts: h1="Sample other text" for skill 1."""
+    effects = {} if shield_text is None else {"effects": [effect(description=shield_text)]}
     return parse_catalog(dataset(*(hero(n, skills=[
         {"slot": slot, "name": f"Sample Skill {slot}",
          "description": changed_texts.get(f"h{n}", text_of(n)) if slot == 1 else text_of(n, slot)}
-        for slot in (1, 2)]) for n in range(1, count + 1))), approved=frozenset())
+        for slot in (1, 2)]) for n in range(1, count + 1)), **effects), approved=frozenset())
 
 
 def source(number=1, **changes):
@@ -55,6 +60,13 @@ def source(number=1, **changes):
 def basis(number, slot=1, text=None):
     return {"hero": f"sample:{number}", "skill": slot, "fingerprint": hashlib.sha256(
         (text or text_of(number, slot)).encode()).hexdigest()}
+
+
+SHIELD = "Sample text: absorbs one invented hit."
+
+
+def shield(text=SHIELD):
+    return {"effect": "Sample Shield", "fingerprint": hashlib.sha256(text.encode()).hexdigest()}
 
 
 def entry(name="counter-a", heroes=(1,), against=(2,), **changes):
@@ -101,16 +113,16 @@ def test_the_shipped_file_is_valid_and_reviewed_by_nobody_but_the_owner():
 
 
 def test_a_whole_entry_is_read():
-    [item] = parse_entries(file(entry(roles={"sample:1": "opener"})))
+    [item] = parse_entries(file(entry(roles={"sample:1": ["tank", "opener"]})))
     assert item.heroes == ("sample:1",) and item.against == ("sample:2",)
-    assert item.roles == (("sample:1", "opener"),)
+    assert item.roles == (("sample:1", ("opener", "tank")),)
     assert item.sources[0].published is None and item.history[0].note == "First version."
 
 
 @pytest.mark.parametrize(("changes", "reason"), [
     ({"sources": []}, "names no source"),
     ({"why": " "}, "reason \\(why\\) is missing"),
-    ({"why": "He is picked often. His win rate is high!"}, "popularity is its only reason"),
+    ({"why": "He is picked often. His win rate is high!"}, "popularity or a win rate is its"),
     ({"limits": []}, "names no limit"),
     ({"kind": "tier"}, "kind must be one of: counter, synergy, composition"),
     ({"status": "reviewed"}, "without the day of the owner's review"),
@@ -121,14 +133,23 @@ def test_a_whole_entry_is_read():
     ({"sources": [source()]}, "one source alone is uncertain"),
     ({"rests_on": []}, "a balance change could not be noticed"),
     ({"rests_on": [basis(7)]}, "a hero it does not name"),
-    ({"rests_on": [basis(1), basis(1)]}, "same skill twice"),
+    ({"rests_on": [basis(1), basis(1)]}, "same skill or effect twice"),
     ({"rests_on": [basis(1) | {"fingerprint": "abc"}]}, "not a SHA-256"),
     ({"rests_on": [basis(1) | {"skill": True}]}, "number from 1 to 9"),
     ({"heroes": ["Sample Hero 1"]}, "hero IDs"),
     ({"heroes": ["sample:1", "sample:1"]}, "names a hero twice"),
     ({"heroes": []}, "needs 1 to 5 heroes"),
     ({"against": []}, "says against whom"),
-    ({"roles": {"sample:5": "opener"}}, "roles must belong"),
+    ({"roles": {"sample:5": ["opener"]}}, "roles must belong"),
+    ({"roles": {"sample:1": "opener"}}, "must be a list"),
+    ({"roles": {"sample:1": []}}, "list of different roles"),
+    ({"roles": {"sample:1": ["tank", "tank"]}}, "list of different roles"),
+    ({"roles": {"sample:1": ["healer"]}}, "a role must be one of: opener, damage dealer"),
+    ({"roles": {"sample:1": [["tank"]]}}, "a role must be one of"),
+    ({"why": "Wins 60% of battles against her."}, "win rate is its only reason"),
+    ({"rests_on": [{"effect": "Sample Shield"}]}, "missing: fingerprint"),
+    ({"rests_on": [shield() | {"hero": "sample:1"}]}, "unknown fields: hero"),
+    ({"rests_on": [shield(), shield()]}, "same skill or effect twice"),
     ({"history": []}, "no history"),
     ({"history": [{"day": "2027-01-02", "change": "corrected", "note": "x"}]}, "begin with being"),
     ({"status": "withdrawn"}, "do not agree"),
@@ -181,6 +202,14 @@ def test_every_problem_is_named_and_one_refuses_the_whole_file():
     ("Very popular in the meta.", True),
     ("Her pick rate rose\nShe is often picked with him.", True),
     ("Popular. Her second skill strips all buffs.", False),
+    ("Wins 60% of battles against her.", True),
+    ("She has 61.5 % against him", True),
+    ("In 40 of 60 matches she won.", True),
+    ("Their win rate together is high.", True),
+    ("She usually wins this. She won most fights.", True),
+    ("Her first skill gives 30% Combat Readiness after each attack.", False),
+    ("At the start of the battle he gains 50% Speed.", False),
+    ("Deals 20% more damage against her.", False),
 ])
 def test_popularity_is_told_from_a_mechanism(why, only):
     assert only_popularity(why) is only
@@ -381,7 +410,7 @@ def test_exported_decisions_are_merged_into_the_file(tmp_path):
         .get("counter-a").check_again
     assert (b.status, d.status) == (Status.PROPOSED, Status.PROPOSED)
     assert c.status is Status.WITHDRAWN and "She resists it." in c.history[-1].note
-    check_follows(raw, done)
+    check_follows(raw, done, reviews.decisions)
     # The PC that made the decisions shows the same with the new file.
     assert book(*done["entries"], heroes=heroes, reviews=reviews).get("counter-a").usable
 
@@ -548,3 +577,162 @@ def test_a_clock_that_is_behind_does_not_lose_a_decision():
     library = book(reviewed(), heroes=catalog(h1="Sample new text"), reviews=Reviews())
     library = library.decide(library.items[0], Verdict.REJECTED, date(2027, 1, 1))
     assert library.items[0].status is Status.WITHDRAWN
+
+
+def test_a_changed_effect_flags_the_entry_until_it_is_approved_again():
+    raw = reviewed(rests_on=[basis(1), shield()])
+    assert not book(raw, heroes=catalog(shield_text=SHIELD)).items[0].check_again
+    changed = catalog(shield_text="Sample text: absorbs two invented hits.")
+    library = book(raw, heroes=changed, reviews=Reviews())
+    [reason] = library.items[0].to_check
+    assert "effect Sample Shield is not the one" in reason
+    assert "cannot be compared" in book(raw).items[0].to_check[0]
+    library = library.decide(library.items[0], Verdict.APPROVED, DAY)
+    assert not library.items[0].check_again
+    result, left = merged(file(raw), library.reviews.decisions)
+    assert not left and not book(*result["entries"], heroes=changed).items[0].check_again
+    assert copied_texts(file(entry(why=SHIELD * 2 + " So it holds.")),
+                        catalog(shield_text=SHIELD * 2), words=4)
+
+
+def test_an_unreviewed_claim_never_looks_approved():
+    """The owner approved something. A later version says something else."""
+    library = book(entry(), reviews=Reviews())
+    library = library.decide(library.items[0], Verdict.APPROVED, DAY)
+    later = book(entry(claim="A new claim."), reviews=library.reviews)
+    assert later.changes() == []  # it waits in the review, and only there
+    again = book(reviewed(claim="A new claim."), reviews=library.reviews)
+    assert [(line.what, line.same) for line in again.changes()] == [
+        ("Approved by you", False), ("Added", True)]
+
+
+def test_a_decision_can_be_changed_later():
+    library = book(entry(), reviews=Reviews())
+    for verdict, status in ((Verdict.REJECTED, Status.WITHDRAWN),
+                            (Verdict.APPROVED, Status.REVIEWED),
+                            (Verdict.REJECTED, Status.WITHDRAWN)):
+        library = library.decide(library.items[0], verdict, DAY)
+        assert library.items[0].status is status
+
+
+def test_a_withdrawn_entry_comes_back_only_by_a_newer_decision():
+    first = book(entry(), reviews=Reviews())
+    first = first.decide(first.items[0], Verdict.APPROVED, date(2027, 3, 1))
+    raw = gone(entry())
+    library = book(raw, reviews=first.reviews)
+    assert library.items[0].status is Status.WITHDRAWN  # the approval did not know of it
+    assert merged(file(raw), first.reviews.decisions)[1] == ["counter-a: it is already withdrawn"]
+    library = library.decide(library.items[0], Verdict.APPROVED, date(2027, 1, 1))
+    assert library.items[0].usable
+    result, left = merged(file(raw), library.reviews.decisions)
+    [item] = parse_entries(result)
+    assert not left and item.status is Status.REVIEWED
+    assert "Approved again" in item.history[-1].note
+    check_follows(file(raw), result, library.reviews.decisions)
+
+
+def test_nobody_reviews_by_editing_the_file(tmp_path, capsys):
+    raw = file(entry())
+    by_hand = file(reviewed())
+    with pytest.raises(KnowledgeError, match="only the owner's decision"):
+        check_follows(raw, by_hand)
+    with pytest.raises(KnowledgeError, match="only the owner's decision"):
+        check_follows(file(), by_hand)  # nor by adding it as reviewed
+    with pytest.raises(KnowledgeError, match="only the owner's decision"):
+        check_follows(file(reviewed()), file(reviewed() | {"reviewed_on": "2027-01-06"}))
+    library = book(entry(), reviews=Reviews())
+    decisions = library.decide(library.items[0], Verdict.APPROVED, DAY).reviews
+    result = merged(raw, decisions.decisions)[0]
+    check_follows(raw, result, decisions.decisions)
+    with pytest.raises(KnowledgeError, match="only the owner's decision"):
+        check_follows(raw, result)
+    paths = [tmp_path / name for name in ("new.json", "old.json", "decisions.json")]
+    for path, content in zip(paths, (result, raw), strict=False):
+        path.write_text(json.dumps(content), encoding="utf-8")
+    decisions.export(paths[2])
+    assert main(["follows", *map(str, paths)]) == 0
+    assert main(["follows", *map(str, paths[:2])]) == 2
+    assert "only the owner's decision" in capsys.readouterr().err
+
+
+@pytest.fixture
+def locked(monkeypatch):
+    """Files that cannot be opened at the moment, as when another program holds them."""
+    names, real = set(), reviews_module.read_json
+
+    def reading(path, what):
+        if path.name in names:
+            raise UnreadableError(f"{what} could not be opened") from PermissionError(13, "in use")
+        return real(path, what)
+    monkeypatch.setattr(reviews_module, "read_json", reading)
+    monkeypatch.setattr(reviews_module, "_PAUSE", 0)
+    return names
+
+
+def two_decisions(folder):
+    library = book(entry(), entry("counter-b"), reviews=Reviews(folder))
+    for item in library.items:
+        library = library.decide(library.get(item.id), Verdict.APPROVED, DAY)
+    return folder / REVIEWS_FILE
+
+
+def test_a_file_in_use_loses_nothing(tmp_path, locked):
+    path = two_decisions(tmp_path)
+    before = path.read_bytes()
+    locked.add(path.name)
+    reviews = Reviews(tmp_path)
+    assert len(reviews.decisions) == 1 and "newest ones could be lost" in reviews.problem
+    library = book(entry(), entry("counter-b"), entry("counter-c"), reviews=reviews)
+    for change in (lambda: library.decide(library.items[2], Verdict.REJECTED, DAY),
+                   lambda: reviews.set_note("counter-a", "x"), reviews.undo,
+                   lambda: reviews.export(tmp_path / "out.json")):
+        with pytest.raises(KnowledgeError, match="nothing is saved"):
+            change()
+    assert path.read_bytes() == before and len(list(path.parent.iterdir())) == 2
+    locked.clear()  # and once it is free, the newest decisions are there again
+    library = library.decide(library.items[2], Verdict.REJECTED, DAY)
+    assert len(Reviews(tmp_path).decisions) == 3 and reviews.problem is None
+
+
+def test_a_file_that_is_free_again_in_a_moment_is_simply_read(tmp_path, monkeypatch):
+    two_decisions(tmp_path)
+    real, calls = reviews_module.read_json, []
+
+    def busy_twice(path, what):
+        calls.append(path)
+        if len(calls) < 3:
+            raise UnreadableError("in use") from PermissionError(13, "in use")
+        return real(path, what)
+    monkeypatch.setattr(reviews_module, "read_json", busy_twice)
+    monkeypatch.setattr(reviews_module, "_PAUSE", 0)
+    reviews = Reviews(tmp_path)
+    assert len(reviews.decisions) == 2 and reviews.problem is None and not reviews.unreadable
+
+
+def test_the_copy_before_may_be_in_use_too(tmp_path, locked):
+    path = two_decisions(tmp_path)
+    path.write_text("{damaged", encoding="utf-8")
+    locked.add("reviews.previous.json")
+    reviews = Reviews(tmp_path)
+    with pytest.raises(KnowledgeError, match="nothing is saved"):
+        reviews.set_note("counter-a", "x")
+    assert path.read_text(encoding="utf-8") == "{damaged"
+
+
+def test_two_damaged_files_are_both_kept(tmp_path):
+    path = two_decisions(tmp_path)
+    previous = path.with_name("reviews.previous.json")
+    path.write_text("{one", encoding="utf-8")
+    previous.write_text("{two", encoding="utf-8")
+    reviews = Reviews(tmp_path)
+    assert reviews.decisions == [] and "may be missing" in reviews.problem
+    reviews.set_note("counter-a", "x")
+    reviews.set_note("counter-a", "y")
+    kept = {file.read_text(encoding="utf-8") for file in path.parent.glob("reviews.damaged-*")}
+    assert kept == {"{one", "{two"} and Reviews(tmp_path).notes == {"counter-a": "y"}
+
+
+def test_the_knowledge_file_belongs_to_the_installed_package():
+    project = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text(
+        encoding="utf-8"))
+    assert "knowledge/*.json" in project["tool"]["setuptools"]["package-data"]["draftiqe7"]
