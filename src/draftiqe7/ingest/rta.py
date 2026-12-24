@@ -1,26 +1,184 @@
-"""Turns outside RTA statistics into the app's own format. Not used by the app yet (M12)."""
+"""Turns outside RTA statistics into the app's own snapshots. See docs/statistics.md.
 
+Two sources, kept apart: e7meta counts the matches of top players; Smilegate publishes
+rates for each league without saying how many matches they rest on.
+"""
+
+import urllib.request
+from collections.abc import Callable, Iterable
 from datetime import date
 
+from draftiqe7.ingest import fetch as _fetch
 from draftiqe7.ingest.adapters import ALIASES
-from draftiqe7.ingest.fetch import Fetcher
+from draftiqe7.ingest.fetch import Fetcher, FetchError
 from draftiqe7.ingest.merge import hero_id
-from draftiqe7.models.rta_stats import HeroRecord, StatsSnapshot, check
+from draftiqe7.models.hero import CatalogError
+from draftiqe7.models.rta_stats import (
+    LEAGUES,
+    HeroRates,
+    HeroRecord,
+    Meeting,
+    Named,
+    StatsSnapshot,
+    Worn,
+    check,
+)
 
-E7META_URL = ("https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/stats.json")
+_E7META = "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta"
+E7META_URL = f"{_E7META}/stats.json"
+E7META_TABLE = f"{_E7META}/table.json"
+E7META_BUILDS = f"{_E7META}/builds.json"
+
+# The address behind the public page https://epic7.onstove.com/en/gg/herorecord. Only these
+# two are used: which seasons there are, and one list per league. The page's lists of single
+# players are never asked for.
+OFFICIAL = "https://e7api.onstove.com/gameApi"
+SEASONS_URL = f"{OFFICIAL}/getSeasonList?lang=en"
+PAUSE = 3  # seconds between two requests to the official server
+
+MOST_UNKNOWN = 0.1  # more unknown heroes than this means the format has changed
+# What a source of another shape, or with something missing, leads to.
+_BROKEN = (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError)
+
+
+def league_url(season_code: str, league: str) -> str:
+    return f"{OFFICIAL}/getPopularHero?season_code={season_code}&grade_code={league}&lang=en"
+
+
+def download(url: str) -> bytes:
+    """For Fetcher(download=...): the official server answers only POST, as its page sends."""
+    if not url.startswith(OFFICIAL):
+        return _fetch._download(url)
+    request = urllib.request.Request(
+        url, data=b"", headers={"User-Agent": "hero-data-importer/1"})
+    with urllib.request.urlopen(request, timeout=60) as answer:  # certificates are checked
+        content = answer.read(_fetch.MAX_BYTES + 1)
+    if len(content) > _fetch.MAX_BYTES:
+        raise FetchError(f"Too large: {url}")
+    return content
+
+
+def _hero(code: str) -> str | None:
+    """The hero ID, or None for a monster that some players field."""
+    return None if code.startswith("m") else hero_id(ALIASES.get(code, code))
+
+
+def _refuse_strangers(found: Iterable[str], known: frozenset[str]) -> None:
+    found = set(found)
+    strangers = found - known
+    if len(strangers) > MOST_UNKNOWN * len(found):
+        raise CatalogError(
+            f"{len(strangers)} of {len(found)} heroes in the statistics are unknown, "
+            f"such as {', '.join(sorted(strangers)[:3])}")
+
+
+def _table(raw: dict, side: str) -> dict[str, dict[str, Meeting]]:
+    result: dict[str, dict[str, Meeting]] = {}
+    for code, sides in raw.items():
+        if (hero := _hero(code)) is None:
+            continue
+        row = result.setdefault(hero, {})
+        for other, games, win, gap, _ in sides[side]:
+            partner = _hero(other)
+            # Two codes of one hero: the one with more matches says more.
+            if partner and partner != hero and (partner not in row
+                                                or row[partner].games < games):
+                row[partner] = Meeting(games, round(win / 100, 5), round(gap / 100, 5))
+    return result
+
+
+def _worn(entry: dict, choices: str, codes: Callable[[dict], list[str]]) -> Worn:
+    return Worn(entry["n"], tuple((tuple(codes(c)), c["n"]) for c in entry[choices]))
 
 
 def e7meta_stats(fetch: Fetcher, hero_ids: frozenset[str]) -> StatsSnapshot:
-    raw = fetch.json(E7META_URL)
-    return check(StatsSnapshot(
-        source="e7meta", season=raw["season"],
-        players=f"{raw['players']} top-ranked players and their opponents",
-        since=date.fromisoformat(raw["since"]), until=date.fromisoformat(raw["until"]),
-        battles=raw["battles"],
-        heroes={
-            hero_id(ALIASES.get(code, code)): HeroRecord(
-                h["pick"], h["played"], h["win"], h["ban"], h["preban"], h["first"])
-            for code, h in raw["heroes"].items()
-            if not code.startswith("m")  # monsters some players field; not heroes
-        },
-    ), hero_ids)
+    """Counts of the matches of top players, from three files published together."""
+    raw, table, builds = map(fetch.json, (E7META_URL, E7META_TABLE, E7META_BUILDS))
+    try:
+        states = {(part["code"], part["updated"]) for part in (raw, table, builds)}
+        if len(states) != 1 or table["battles"] != raw["battles"]:
+            raise CatalogError("The files of e7meta are from different days; try again later")
+        heroes: dict[str, HeroRecord] = {}
+        for code, h in raw["heroes"].items():
+            if (hero := _hero(code)) is None:
+                continue
+            record = HeroRecord(h["pick"], h["played"], h["win"], h["ban"], h["preban"],
+                                h["first"])
+            if hero in heroes:  # one hero under two codes
+                record = HeroRecord(*(a + b for a, b in zip(heroes[hero], record, strict=True)))
+            heroes[hero] = record
+        worn = {hero: entry for code, entry in builds["heroes"].items()
+                if (hero := _hero(code))}
+        snapshot = StatsSnapshot(
+            source="e7meta", season=raw["season"], season_code=raw["code"],
+            players=f"{raw['players']:,} top players of all servers and their opponents",
+            since=date.fromisoformat(raw["since"]), until=date.fromisoformat(raw["until"]),
+            battles=raw["battles"], heroes=heroes,
+            partners=_table(table["heroes"], "with"), enemies=_table(table["heroes"], "versus"),
+            sets={hero: _worn(entry["sets"], "combos", lambda c: c["sets"])
+                  for hero, entry in worn.items()},
+            artifacts={hero: _worn(entry["artifacts"], "top", lambda c: [c["code"]])
+                       for hero, entry in worn.items()},
+            names=builds["setNames"] | builds["artifactNames"],
+        )
+        check(snapshot)
+    except CatalogError:
+        raise
+    except _BROKEN as error:
+        raise CatalogError(f"e7meta has changed its format ({type(error).__name__})") from error
+    _refuse_strangers(heroes, hero_ids)
+    return snapshot
+
+
+def official_season(fetch: Fetcher) -> tuple[str, str, date]:
+    """Code, name and first day of the current season."""
+    try:
+        seasons = fetch.json(SEASONS_URL)["value"]["result_body"]
+        now = next((s for s in seasons if s["is_now_season"] == 1),
+                   max(seasons, key=lambda s: s["startDate"]))
+        code, name = now["season_code"], now["name"]
+        if not code.replace("_", "").isalnum():  # it becomes part of an address
+            raise ValueError
+        return code, name, date.fromisoformat(now["startDate"][:10])
+    except _BROKEN as error:
+        raise CatalogError("Smilegate's list of seasons has changed its format") from error
+
+
+def league_stats(fetch: Fetcher, season: tuple[str, str, date], league: str,
+                 hero_ids: frozenset[str]) -> StatsSnapshot:
+    """The published rates of one league. The page gives no number of matches."""
+    if league not in LEAGUES:
+        raise ValueError(league)
+    code, name, since = season
+    try:
+        answer = fetch.json(league_url(code, league))
+        entries = answer["value"]["result_body"]
+        if not entries:
+            raise CatalogError(f"Smilegate has no figures for {league.title()} yet")
+        heroes: dict[str, HeroRates] = {}
+        named: dict[str, Named] = {}
+        for entry in entries:
+            if (entry["seasonCode"], entry["seasonTierCode"]) != (code, league):
+                raise CatalogError("Smilegate answered for another season or league")
+            hero, pick = _hero(entry["hero_code"]), entry["pick_rate"] / 100
+            # The page leaves out heroes whose share rounds to nothing. Of one hero under two
+            # codes, the entry with more picks counts: without numbers they cannot be joined.
+            if hero is None or pick <= 0 or hero in heroes and heroes[hero].pick >= pick:
+                continue
+            heroes[hero] = HeroRates(*(round(share, 6) for share in (
+                pick, entry["win_rate"] / 100, entry["ban_rate"] / 100)))
+            named[hero] = Named(*(
+                tuple(h for other in entry[side] if (h := _hero(other)))
+                for side in ("with_heroes", "hard_heroes")))
+        snapshot = check(StatsSnapshot(
+            source="smilegate", season=name, season_code=code, group=league,
+            players=f"Players in {league.title()} league", since=since,
+            until=max(date.fromisoformat(entry["regDate"][:10]) for entry in entries),
+            battles=None, heroes=heroes, named=named))
+    except CatalogError:
+        raise
+    except _BROKEN as error:
+        raise CatalogError(
+            f"Smilegate's figures have changed their format ({type(error).__name__})") from error
+    _refuse_strangers(heroes, hero_ids)
+    return snapshot
