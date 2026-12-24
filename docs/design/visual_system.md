@@ -93,11 +93,12 @@ Rules for new movement:
 - The state changes at once; only the drawing glides (`Blend`). Typing never waits.
 - Nothing lasts longer than 420 ms, repeats or flashes. A test checks that everything ends.
 - Only what moves is redrawn: two tiles, one card, the edge of a panel.
-- `motion.enabled()` decides. It follows Windows (Settings, Accessibility, Visual effects,
-  Animation effects). The variable `DRAFTIQE7_REDUCED_MOTION=1` switches everything off too.
+- `motion.enabled()` decides. In Settings, Display, the player chooses: follow Windows (the
+  start; Settings, Accessibility, Visual effects, Animation effects), on, or off. The variable
+  `DRAFTIQE7_REDUCED_MOTION=1` switches movement off whatever is chosen.
+- Without movement every sign stays. A test compares the draft screen's states with and
+  without it.
 - Dialog windows open with Windows' own effect.
-- Planned for M13: a choice of System, On or Off in the app. It will act through the same
-  `motion.enabled()`. Off must keep every sign of a state.
 
 ## Later screens
 Recorded here, not built in M8. Each comes with the milestone that brings its content, so no
@@ -118,14 +119,31 @@ All pages share one window, so the page that needs the most width sets the limit
 while it is hidden. Rows of controls therefore wrap, and extras such as the preview ask for no
 width of their own. Tests check this with enlarged text too.
 
-Today the layout has two steps: words become icons in narrow windows, and the preview appears
-in wide ones. Ultrawide, 4K and portrait windows work but are not rearranged. What is wanted, and
-when: [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
+The shape is found from the page, not chosen by the player.
+
+| Screen | Small | Standard | Wide | Very wide | Portrait |
+|---|---|---|---|---|---|
+| Roster and details | Details in place of the list | Side by side | Wider details | Details in two columns, page centred | Details below the list |
+| Playstyle | One card to a row | Two | Three, limited width | As wide | One |
+| My drafts | A card for each draft | Rows | Rows and the chosen draft | Its teams side by side | A card for each draft |
+
+Where the roster list is too narrow, columns that are only read give way (element and class,
+then "Recommend?"), never one with a control. On very large displays the text and cards of
+these screens take a step up (`theme.is_large`, `theme.LARGE_TEXT`). The draft screen, the
+library, statistics, import and settings have their own arrangements; see
+[part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
 
 ## Density
-Today there is one density, which becomes Comfortable. Compact is planned with the settings. For
-that, sizes and gaps must come from `theme.py` instead of being written in each part; new screens
-should do so from the start.
+Comfortable is the app as designed; Compact is chosen in Settings, Display. It puts less room
+between and inside things and never makes text smaller. No text the app draws is below 8 pt.
+
+- Room inside standard controls: `theme._ROOM`. Gaps and margins of layouts are tightened in
+  one place (`theme.tighten`); hairlines and anything over 24 stay.
+- A size of a part's own: `theme.pick(comfortable, compact)`, applied again in a method
+  `fit_density`, which `theme.set_density` calls.
+- A part made later calls `theme.retidy(itself)` once it is complete. Do not do this with an
+  event filter on the application or a style override: PySide crashed with both.
+- A new density waits while a draft is on the screen, so that nothing moves there.
 
 ## Known unevenness
 - The roster stays a table: it edits many heroes quickly, but shows less artwork than the draft.
