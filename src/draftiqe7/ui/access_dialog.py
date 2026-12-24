@@ -224,7 +224,8 @@ def _ask_copy(connection: sqlite3.Connection, parent: QWidget) -> None:
         copy_profiles(connection, Path(chosen))
     except (OSError, sqlite3.Error) as error:
         log.error("The profiles could not be copied: %s", type(error).__name__)
-        QMessageBox.warning(parent, TITLE, f"The copy was not saved. Try another folder.\n\n{error}")
+        QMessageBox.warning(
+            parent, TITLE, f"The copy was not saved. Try another folder.\n\n{error}")
         return
     QMessageBox.information(
         parent, TITLE, "A copy of all profiles, rosters and drafts was saved. The originals "

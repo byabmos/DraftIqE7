@@ -78,7 +78,7 @@ def test_this_test_would_notice(tmp_path):
         "a.py": b"from draftiqe7_keymaker import maker",
         "b.py": b"key.sign(b'x')",
         "c.py": b"from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
-        "d.txt": b"-----BEGIN PRIVATE KEY-----\nMC4CAQAw",
+        "d.txt": b"-----BEGIN " + b"PRIVATE KEY-----\nnot a real one",
         "e.json": b'{"kind": "draftiqe7-private-key"}',
         "f.key": b"",
     }

@@ -101,7 +101,8 @@ def test_every_single_typing_mistake_in_a_code_is_noticed_almost_always():
     assert accepted <= 1  # one in a million by chance
 
 
-@pytest.mark.parametrize("text", ["", "ABCD", "x" * 5000, "ÄÖÜß-" * 5, "0000-0000-0000-0000-0000"])
+@pytest.mark.parametrize("text", [
+    "", "ABCD", "x" * 5000, "ÄÖÜß-" * 5, "0000-0000-0000-0000-0000"])
 def test_what_is_no_code_is_refused(text):
     with pytest.raises(ValueError):
         read_code(text)
