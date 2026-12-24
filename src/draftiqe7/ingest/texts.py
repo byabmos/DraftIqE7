@@ -33,7 +33,9 @@ def stem(word: str) -> str:
 
 
 def likeness(a: set[str], b: set[str]) -> float:
-    return len(a & b) / len(a | b) if a | b else 0.0
+    both = len(a & b)
+    every = len(a) + len(b) - both
+    return both / every if every else 0.0
 
 
 def says_the_same(a: list[str], b: list[str]) -> bool:
@@ -94,8 +96,11 @@ def refresh(
     old = {where: words(text) for where, text in skills.items()}
     waiting, claimed = [], set()
     for where, mine in old.items():
-        exact = [n for n, (_, theirs, _) in enumerate(fresh)
-                 if says_the_same(mine, theirs) and likeness(set(mine), set(theirs)) >= SURE]
+        used = set(mine)
+        # The quick comparison first: it rules out nearly all of over a million pairs.
+        exact = [n for n, (his, theirs, _) in enumerate(fresh)
+                 if len(used) >= SURE * len(his) and len(his) >= SURE * len(used)
+                 and likeness(used, his) >= SURE and says_the_same(mine, theirs)]
         if exact:
             report.confirmed += 1
             claimed.update(exact)

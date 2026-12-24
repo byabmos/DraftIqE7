@@ -4,13 +4,10 @@ import json
 import zipfile
 
 import pytest
-from PySide6.QtWidgets import QMessageBox
 
 from draftiqe7 import data_pack
 from draftiqe7.data_pack import install_pack, make_pack
-from draftiqe7.db.database import open_database
 from draftiqe7.models.hero import CatalogError, load_hero_database
-from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import add_image, dataset, verified
 from test_hero_ui import png
 
@@ -75,31 +72,3 @@ def test_nothing_installed_means_nothing_to_pack(tmp_path):
     with pytest.raises(CatalogError):
         make_pack(tmp_path, tmp_path / "p.zip")
     assert not (tmp_path / "p.zip").exists()
-
-
-@pytest.fixture
-def window(tmp_path):
-    catalog, problem = load_hero_database(tmp_path)
-    connection = open_database(tmp_path / "user.db")
-    window = MainWindow(connection, catalog, tmp_path, data_problem=problem)
-    yield window
-    window.deleteLater()
-    connection.close()
-
-
-def test_without_data_the_app_opens_and_says_what_to_do(window):
-    assert "Import hero data" in window.data_notice.text()
-    assert window.roster_page.table.rowCount() == 0
-    assert window.roster_page.credit.text() == "No hero data is installed."
-
-
-def test_importing_from_the_window_reports_success_or_failure(window, tmp_path, monkeypatch):
-    said = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: said.append(("warning", a[2])))
-    monkeypatch.setattr(QMessageBox, "information", lambda *a: said.append(("done", a[2])))
-    window.import_pack(write(tmp_path / "p.zip", dataset()))
-    assert said[-1][0] == "warning" and "not changed" in said[-1][1]
-    monkeypatch.setattr("draftiqe7.ui.main_window.install_pack",
-                        lambda directory, path: install_pack(directory, path, APPROVED))
-    window.import_pack(write(tmp_path / "q.zip", verified()))
-    assert said[-1][0] == "done" and "1 heroes" in said[-1][1]

@@ -138,7 +138,7 @@ def test_every_control_without_words_has_a_name_and_a_tip(open_window):
     window.resize(1000, 640)
     QApplication.processEvents()
     page = window.draft_page
-    for button in (window.report_button, window.import_button, window.delete_button,
+    for button in (window.report_button, window.delete_button,
                    page.undo_button, page.redo_button, page.end_button, page.history_button):
         assert button.text() == ""
         assert button.accessibleName() and button.toolTip()

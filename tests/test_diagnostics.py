@@ -111,15 +111,18 @@ def test_making_a_report_opens_no_connection(tmp_path, monkeypatch):
     planted(tmp_path).export(tmp_path / "r.zip", "steps")
 
 
-def test_the_app_imports_no_network_module():
-    """Only the importer, which the user runs by hand, may use the internet."""
+def test_only_the_game_data_updates_can_use_the_network():
+    """The internet is touched in ingest/ alone, and only the updates may call that. Nothing
+    else, such as a problem report, can reach it."""
     banned = ("import socket", "import urllib", "from urllib", "import http", "from http",
               "import requests", "QtNetwork", "smtplib", "ftplib")
     for path in (SRC / "draftiqe7").rglob("*.py"):
         if path.parent.name == "ingest":
             continue
         text = path.read_text(encoding="utf-8")
-        assert not [word for word in (*banned, "draftiqe7.ingest") if word in text], path
+        assert not [word for word in banned if word in text], path
+        if path.parent.name not in ("updates", "stats"):
+            assert "draftiqe7.ingest" not in text, path
 
 
 def test_capture_records_errors_threads_and_qt_warnings(tmp_path):
