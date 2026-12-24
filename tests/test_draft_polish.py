@@ -264,6 +264,7 @@ def test_the_opponents_list_begins_with_heroes_often_picked(advised, tmp_path):
     one = advised(stats=matches(tmp_path))  # hero 1 is picked most, then 2, 3 and so on
     save_rank(one.settings, one.me, RankChoice(chosen="gold", comparison=None))
     page = one.show()
+    page._choose_group(None)  # the league's alone
     begin(page, drafted(THEIRS, picks=()))
     assert listed(page, 1)[0][1] == ""  # no figures for Gold here: the order stays
     page._choose_group("top")
@@ -302,10 +303,11 @@ def test_one_button_uses_the_top_players_counted_matches(advised, tmp_path):
     stats = matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)})
     one = advised(entries=(), stats=stats)
     page = one.show(1000, 620)
+    page._choose_group(None)  # by themselves the top players' would be used already
     begin(page, drafted(THEIRS, picks=(2,)))
     button = page.panel.top_button
     assert button.isVisible() and button.accessibleName() == "Use top players' counted matches"
-    assert not page.advice.suggestions  # nothing is switched on by itself
+    assert not page.advice.suggestions  # the player chose the league
     button.click()
     assert [s.hero for s in page.advice.suggestions] == ["sample:20"]
     QApplication.processEvents()

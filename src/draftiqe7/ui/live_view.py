@@ -13,6 +13,7 @@ from html import escape
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QFontMetricsF
 from PySide6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QGridLayout,
     QHBoxLayout,
@@ -42,6 +43,7 @@ GENERAL = "General choice"
 MINE, THEIRS = Side.MINE, Side.THEIRS
 DO = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster", Go.STATISTICS: "Open Statistics",
       Go.TOP_PLAYERS: "Use the top players' matches", Go.DATA: "Get hero data"}
+LOWEST = 520  # below this height only what is needed for the step itself is shown
 LEAST_BOARD = 330  # below this height the suggestions have no room for a list under them
 
 
@@ -109,14 +111,20 @@ def _pick_step(draft: Draft, target: Target, done: int, name, plan) -> Step:
     if mine:
         third = plan.third if plan and plan.third and plan.third not in draft.picks(MINE) else None
         if protected_place(draft, done + 1):
-            note = "Your third pick: nobody can ban it." + (
-                f" Best here: {name(third)}." if third else "")
+            note = "This is your third pick: nobody can ban it."
         elif left > 1 and protected_place(draft, done + 2):
-            note = (f"Keep {name(third)} for your next tap: nobody can ban the third pick."
+            note = (f"Take {name(third)} with your next tap: nobody can ban the third pick."
                     if third else "The next one is your third pick: nobody can ban it.")
         elif plan and plan.fixed:
             note = "They cannot lose this one any more: " + ", ".join(map(name, plan.fixed)) + "."
     return Step(title, hint, target.side, note)
+
+
+def third_due(draft: Draft) -> bool:
+    """Whether the protected place is filled in this very turn."""
+    place, turn = len(draft.picks(MINE)) + 1, draft.turn()
+    return protected_place(draft, place) or (
+        turn is not None and turn.left > 1 and protected_place(draft, place + 1))
 
 
 def in_order(advice: Advice, draft: Draft) -> tuple[Suggestion, ...]:
@@ -125,23 +133,22 @@ def in_order(advice: Advice, draft: Draft) -> tuple[Suggestion, ...]:
     found = advice.suggestions
     third = advice.plan.third if advice.plan else None
     keep = next((s for s in found if s.hero == third), None)
-    if keep is None or advice.target is None or advice.target.kind is not Kind.PICK:
+    if (keep is None or advice.target is None or advice.target.kind is not Kind.PICK
+            or not third_due(draft)):
         return found
-    place, turn = len(draft.picks(MINE)) + 1, draft.turn()
     others = [s for s in found if s is not keep]
-    if protected_place(draft, place):
+    if protected_place(draft, len(draft.picks(MINE)) + 1):
         return (keep, *others)
-    if (found[0] is keep and others and turn is not None and turn.left > 1
-            and protected_place(draft, place + 1)):
-        return (others[0], keep, *others[1:])
-    return found
+    return (others[0], keep, *others[1:]) if found[0] is keep and others else found
 
 
-def option_of(number: int, suggestion: Suggestion, advice: Advice, hero, name) -> Option:
+def option_of(number: int, suggestion: Suggestion, advice: Advice, draft: Draft, hero, name
+              ) -> Option:
     """A suggestion as a card: who, one reason, and at most a word of warning."""
     kind = advice.target.kind
     marks = [mark for on, mark in (
-        (advice.plan is not None and advice.plan.third == suggestion.hero, THIRD),
+        (kind is Kind.PICK and advice.plan is not None and third_due(draft)
+         and advice.plan.third == suggestion.hero, THIRD),
         (number == 1 and (advice.close or kind is Kind.FINAL_BAN and advice.caution), CLOSE),
         (suggestion.general, GENERAL)) if on]
     words = suggestion.headline or (brief(suggestion.reasons[0]) if suggestion.reasons else "")
@@ -160,6 +167,7 @@ class LiveView(QWidget):
         self.step = Step("", "", None)
         self.reading: tuple[Suggestion, str] | None = None  # whose reasons are open
         self._board_was = 640  # its height before the next suggestions are there
+        self._last = Stage.CHOOSE
         self._shown: tuple[Suggestion, ...] = ()
         self.borrowing = False
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
@@ -323,7 +331,7 @@ class LiveView(QWidget):
         results.setSpacing(12)
         for value, button in self.results.items():
             button.clicked.connect(
-                lambda checked, v=value: page._set_result(v if checked else None))
+                lambda checked, v=value: self._say_result(v if checked else None))
             results.addWidget(button, 1)
         end.addLayout(results)
         self.after = QWidget()  # comes once the result is there
@@ -361,7 +369,7 @@ class LiveView(QWidget):
         self._layout.insertWidget(self._notice_at, page.message)
         self._noting.addWidget(page.note)
         page.search.setPlaceholderText("Type a name, press Enter")
-        page.grid.set_enlarged(1.25)
+        page.empty.setMaximumHeight(240)  # what can be done about it stands right below
         self._dress()
 
     def give_back(self) -> None:
@@ -371,6 +379,7 @@ class LiveView(QWidget):
         page.search.setStyleSheet("")
         page.note.setStyleSheet("")
         page.grid.set_enlarged(1.0)
+        page.empty.setMaximumHeight(16_777_215)
 
     # Showing it
 
@@ -417,9 +426,17 @@ class LiveView(QWidget):
         self.foot.setText(page.whose_figures())
         self.foot.setToolTip(self.foot.text())
         self._say(None)
-        if self.stage is not Stage.CHOOSE and page.search.hasFocus():
-            self.setFocus()  # before the field goes, or the keys would go to some button
+        stage, self._last = self._last, self.stage
+        if self.stage is not stage:
+            self.take_keys()
         self.list_changed()
+
+    def take_keys(self) -> None:
+        """Where there is no search field, this view takes the keys itself: M or O, W or L.
+        Otherwise they would go to whichever button comes next."""
+        used = QApplication.focusWidget()
+        if self.stage is not Stage.CHOOSE and (used is None or self._page.isAncestorOf(used)):
+            self.setFocus()
 
     def _say(self, plan) -> None:
         page = self._page
@@ -460,7 +477,7 @@ class LiveView(QWidget):
         else:
             self._shown = in_order(advice, page.draft)
         self._say(advice.plan)
-        self._options(option_of(n, s, advice, page._heroes.get, page._name)
+        self._options(option_of(n, s, advice, page.draft, page._heroes.get, page._name)
                       for n, s in enumerate(self._shown, 1))
         said = advice.nothing if not self._shown and not self._few else None
         self.nothing.setVisible(said is not None)
@@ -470,7 +487,7 @@ class LiveView(QWidget):
             self.nothing_button.setObjectName(
                 "primary" if said.go in (Go.ROSTER, Go.DATA) else "")
             self.nothing_button.setText(DO.get(said.go, ""))
-        self.fit()
+        self.list_changed()
 
     def _options(self, suggested) -> None:
         found = list(suggested)
@@ -500,8 +517,9 @@ class LiveView(QWidget):
         if typed or target is None:
             said = ""
         elif target.side is MINE:
-            said = ("Or another of your ready heroes" if target.kind is Kind.PICK and
-                    page.only_ready else "Or any other hero")
+            beside = self.advising and bool(self.board.options)
+            said = (("Or another of your ready heroes" if beside else "Your ready heroes")
+                    if target.kind is Kind.PICK else "Or any other hero" if beside else "")
         else:
             said = "Met most often first" if any(
                 choice.note for choice in page.model.items[:1]) else ""
@@ -522,7 +540,7 @@ class LiveView(QWidget):
     def _dress(self) -> None:
         """Sizes of letters and rows for this window."""
         wide, high = self.width(), self.height()
-        low, narrow = high < 760, wide < 700
+        low, narrow, lowest = high < 760, wide < 700, high < LOWEST
         large = min(wide, high) >= 1300
         step = 1.3 if large else 1.0
         base = self.font().pointSizeF()
@@ -551,15 +569,17 @@ class LiveView(QWidget):
         self._teams.setDirection(QBoxLayout.Direction.LeftToRight if beside
                                  else QBoxLayout.Direction.TopToBottom)
         self._teams.setSpacing(24 if beside else 6)
-        row = 52 if low else 64 if narrow else 82
+        row = 40 if lowest else 52 if low else 64 if narrow else 82
         for team in self.teams.values():
             team.setFixedHeight(round((row if not beside or not low else 60) * step))
         if self.borrowing:
+            self._page.grid.set_enlarged(1.0 if lowest else 1.25)
             points = round((12 if low else 15) * step)
             for field in (self._page.search, self._page.note):
                 field.setStyleSheet(f"font-size: {points}pt; padding: {5 if low else 9}px 10px;")
         page = self._page
         for original, also in self._also.items():
+            also.setFont(sized(self.font(), (base + (1 if low else 2)) * step - base))
             also.setText({page.skip_button: "Skip the pre-bans"}.get(original, original.text()))
         self.style_button.setMaximumWidth(max(120, wide - (260 if not narrow else 250)))
         self._fit_title()
@@ -604,10 +624,11 @@ class LiveView(QWidget):
         self.board.setFixedHeight(max(0, height))
         if self.borrowing:
             page.finding.setVisible(finding)
-        self.above_list.setVisible(finding and bool(self.above_list.text()))
+        self.above_list.setVisible(finding and bool(self.above_list.text())
+                                   and self.height() >= LOWEST)
         if self.stage is Stage.END:
             self.lineup.setVisible(self.height() >= (820 if page._result() else 560))
-        self.foot.setVisible(choosing and self.height() >= 520)
+        self.foot.setVisible(choosing and self.height() >= LOWEST)
 
     def _room(self) -> int:
         """What is left between the search field and the foot."""
@@ -689,6 +710,11 @@ class LiveView(QWidget):
         if self.advising and number < len(self._shown):
             self._page.enter_suggested(self._shown[number].hero)
 
+    def _say_result(self, result: str | None) -> None:
+        self._page._set_result(result)
+        if result is not None:
+            self._page.note.setFocus()  # a few words can be typed at once
+
     def _answer_first(self, side: Side) -> None:
         self._page.answer_first(side)
 
@@ -726,8 +752,13 @@ class LiveView(QWidget):
         if plain and self.stage is Stage.FIRST and key in (Qt.Key.Key_M, Qt.Key.Key_O):
             self._answer_first(MINE if key == Qt.Key.Key_M else THEIRS)
         elif plain and self.stage is Stage.END and key in (Qt.Key.Key_W, Qt.Key.Key_L):
-            self._page._set_result(WON if key == Qt.Key.Key_W else LOST)
-            self._page.note.setFocus()
+            self._say_result(WON if key == Qt.Key.Key_W else LOST)
+        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.isAutoRepeat():
+            used = QApplication.focusWidget()
+            if used is self._page.note:  # written; once more starts the next draft
+                self.next_button.setFocus()
+            elif isinstance(used, Button) and self.isAncestorOf(used):
+                used.click()
         elif key == Qt.Key.Key_Escape and self.reading is not None:
             self.close_reasons()
         elif key == Qt.Key.Key_Escape and self.stage is Stage.CHOOSE:

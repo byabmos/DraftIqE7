@@ -485,6 +485,7 @@ class DraftPage(QWidget):
         finding.addWidget(self.empty, 1)
         finding.addWidget(self.unlisted_button, 0, Qt.AlignmentFlag.AlignHCenter)
         finding.addWidget(self.nickname_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        finding.addStretch(0)  # used only where nothing above it takes the height
         self._choosing = choosing
         choosing.addWidget(self.finding, 1)
         choosing.addWidget(self.spotlight)
@@ -1035,6 +1036,7 @@ class DraftPage(QWidget):
                 self._keep()
             self.refresh()
         self._ask.start()
+        self.live.refresh()
 
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""
@@ -1878,3 +1880,5 @@ class DraftPage(QWidget):
         super().showEvent(event)
         self.advice_changed()  # the player may have been on the other pages
         self.search.setFocus()
+        if self._live_on:
+            self.live.take_keys()

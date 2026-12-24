@@ -130,7 +130,9 @@ class Face(QAbstractButton):
                 pictured = self._hero.id not in self._pictures.missing
             painter.setOpacity(1)
             ink = colour("muted" if self.banned else "text")
-            if named:
+            if self._hero is None:  # not in the hero data: the name is all there is
+                self._write_name(painter, box.adjusted(6, 2, -6, -2), ink)
+            elif named:
                 self._write_name(painter, QRectF(face.right() + 5, box.top(), beside,
                                                  box.height()), ink)
             elif not pictured:  # without a picture the name has to say who it is
@@ -152,7 +154,7 @@ class Face(QAbstractButton):
             painter.drawLine(cut.bottomLeft(), cut.topRight())
         if self.protected and self.kind is Kind.PICK:
             size = max(13.0, min(20.0, side * 0.28))
-            spot = QRectF((face.right() if self.name else box.right()) - size - 2, box.top() + 2,
+            spot = QRectF((face.right() if self._hero is not None else box.right()) - size - 2, box.top() + 2,
                           size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour("window", 210))

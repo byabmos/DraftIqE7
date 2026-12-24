@@ -231,11 +231,15 @@ def test_every_kind_of_change_reaches_the_advice(screen):
     assert not page.advice.suggestions
 
 
-def test_statistics_follow_the_league_until_the_player_says_otherwise(screen, tmp_path):
+def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
+    """Without a choice, a league that publishes no counted matches gives way to the top
+    players, whose matches are counted (the owner's finding F10)."""
     stats = matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)})
     one = screen(entries=(), stats=stats)
     page = one.show()
     begin(page, drafted(THEIRS, picks=(2,)))
+    assert [s.hero for s in page.advice.suggestions] == [sid(20)]  # by themselves
+    page._choose_group(None)  # the league's alone
     assert not page.advice.suggestions
     assert any("no league is chosen" in note.text for note in page.advice.notes)
     save_rank(one.settings, one.me, RankChoice(chosen="gold"))
@@ -553,6 +557,7 @@ def test_ahead_enter_enters_nobody(screen):
 def test_the_link_switches_the_top_players_statistics_on(screen, tmp_path):
     one = screen(entries=(), stats=matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)}))
     page = one.show()
+    page._choose_group(None)  # only after the player asked for the league's alone
     begin(page, drafted(THEIRS, picks=(2,)))
     assert page.panel.top_button.isVisible()
     assert "top players" in page.panel.top_button.text().lower()
