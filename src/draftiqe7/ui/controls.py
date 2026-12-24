@@ -160,6 +160,7 @@ class NavBar(QTabBar):
             self.setProperty("tight", tight)
             self.style().unpolish(self)
             self.style().polish(self)
+            self.setElideMode(self.elideMode())  # Qt keeps the old widths of the tabs otherwise
             self.updateGeometry()
 
     def _travel(self, index: int) -> None:

@@ -318,7 +318,7 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | Personal pick, ban and win rates; analytics with six named charts | M12A | [H](product_vision.md#h-performance-analytics-m12-m12a) |
 | Rank found by itself; own results against the league | M12A | [B](product_vision.md#b-rank-aware-rta-intelligence) |
 | Meta trends | v1.0 in M12 for one season; more later in M12 | [H](product_vision.md#h-performance-analytics-m12-m12a) |
-| Learning from own drafts; judging past suggestions | **v1.0** since the owner's decision of 12-24 ([task](execution/assignments/learning.md)); larger models later | [Learning](learning.md) |
+| Learning from own drafts; judging past suggestions | **v1.2**, wished by the owner on 12-24 ([task](execution/assignments/learning.md)); larger models later | [Learning](learning.md) |
 | More from the Fribbels file: gear and account analysis | M16, on M15 | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Aria and other files | Rest of M15, each with a real file and the owner's agreement | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Account optimisation, gear competition between heroes, regear lists | M16 | [D](product_vision.md#d-whole-roster-gear-optimiser-m16) |
@@ -333,19 +333,19 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 
 ### 4.1 Ideas from comparing with E7 RTA Bot (12-24)
 Seen on its public pages at the owner's wish ([comparison](rta_research.md#benchmark-e7-rta-bot)). **The owner
-decided on 2026-12-24: implement most of them, and be clearly better.** Q1, Q2, Q4, Q5 and Q6 therefore
-belong to v1.0, as an addition to M10 ([task](execution/assignments/planner.md)). The match history (M12A)
-and the gear optimiser (M16) stay the next steps after v1.0, because each is a milestone of its own.
+decided on 2026-12-24: implement most of them, and be clearly better.** Later the same day the owner left
+the order to the Director, so that v1.0 does not become a mess. They come in **v1.1**, after the owner has
+used the app ([task](execution/assignments/planner.md), [releases](release_plan.md#releases)).
 
 | ID | Idea | Home |
 |---|---|---|
-| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | **v1.0**, with M10 |
-| Q2 | Which owned hero to gear next, and which gap of the roster that closes | **v1.0**, with M10, without gear data; the full form in M16 |
+| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | **v1.1** |
+| Q2 | Which owned hero to gear next, and which gap of the roster that closes | **v1.1**, without gear data; the full form in M16 |
 | Q3 | Where to place each hero after the bans | Idea, not in v1.0: no evidence about positions yet |
-| Q4 | What a hero the player does not own would bring to this roster | **v1.0**, with M10. Never advice to spend |
-| Q5 | Favourite heroes | **v1.0**, with M10 |
-| Q6 | What a suggestion would lead to in the next turn | **v1.0**, with M10 |
-| Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.0**, with the planner; the linked account data (M12A) makes it better |
+| Q4 | What a hero the player does not own would bring to this roster | **v1.1**. Never advice to spend |
+| Q5 | Favourite heroes | **v1.1** |
+| Q6 | What a suggestion would lead to in the next turn | **v1.1** |
+| Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.1**, with the planner; the linked account data (M12A) makes it better |
 
 ## 5. What needs the owner
 

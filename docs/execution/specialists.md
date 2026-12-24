@@ -4,6 +4,8 @@ The shared context for everyone who works on DRAFTIQᴱ⁷, and how work is hand
 the work is on the [dashboard](ROADMAP_EXECUTION_LOG.md); each task is in [assignments](assignments/).
 
 ## Who decides
+**The owner gives ideas; the Director thinks them through.** Not every idea belongs into the next version,
+and not every wish needs a new specialist. Say so, place the idea, and keep it (owner, 2026-12-24).
 **Abmos owns the product and decides.** The Engineering Director is the main Claude session: it
 assigns, reviews, integrates and reports. Specialists are temporary helpers of that session; they
 end with it, so only what is committed lasts. They report to the Director, never to the owner.

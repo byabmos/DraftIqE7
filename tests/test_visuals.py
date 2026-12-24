@@ -240,3 +240,15 @@ def test_every_icon_can_be_drawn():
         drawn = icons.icon(name).pixmap(24, 24).toImage()
         assert any(drawn.pixelColor(x, y).alpha() for x in range(drawn.width())
                    for y in range(drawn.height())), name
+
+
+def test_the_names_of_the_pages_are_whole_after_a_change_of_size(open_window):
+    """Qt kept the narrow tabs when the window grew, which cut the names."""
+    window = open_window()
+    bar = window.tabs.tabBar()
+    for width in (1000, 1600, 1000, 1300):
+        window.resize(width, 700)
+        QApplication.processEvents()
+        for place in range(window.tabs.count()):
+            needed = bar.fontMetrics().horizontalAdvance(window.tabs.tabText(place))
+            assert bar.tabRect(place).width() >= needed + 12, (width, window.tabs.tabText(place))

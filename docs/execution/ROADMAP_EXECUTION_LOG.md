@@ -39,9 +39,9 @@ Awaiting Abmos, Blocked, Accepted.
 | T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Working |
 | T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
 | T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
-| T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | Waits for T10 |
+| T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | v1.1 |
 | T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
-| T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | Waits for T15 |
+| T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | v1.2 |
 | T18 | [Draft screen improvements](assignments/polish.md) from the research | Sonnet | Collecting; waits for T10, T13a |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
@@ -132,3 +132,9 @@ and did not survive the pause: the machine starts afresh. After a limit one word
 - **2026-12-24** The owner added features to v1.0 after the comparison with E7 RTA Bot (T15). No milestone was
   renumbered and no criterion changed.
 - **2026-12-24** The owner added learning from own drafts to v1.0 (T17).
+- **2026-12-24** The owner: the Director decides the order and the number of specialists, and does not say yes
+  to everything. Decided: a version **0.9 to try** comes first, with nothing new added. T15 goes to v1.1
+  and T17 to v1.2. No new specialists until the owner has tried the app; those at work finish.
+- **2026-12-24** `tools/check_advice.py`, 1,000 simulated drafts: against random heroes the first suggestion is
+  clearly better, against the most picked hero **no gain is shown yet**. The expert found why: heroes
+  suggested first who are only good as late answers. Being repaired.

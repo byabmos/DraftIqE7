@@ -35,12 +35,15 @@ from draftiqe7.diagnostics import Report
 from draftiqe7.draft.rules import current_rules
 from draftiqe7.knowledge.book import open_book
 from draftiqe7.logging_setup import LOGGER_NAME
+from draftiqe7 import signed_knowledge
 from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.own_pictures import OwnPictureStore
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.stats import StatsBook, StatsStore
 from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
@@ -180,7 +183,8 @@ class MainWindow(QMainWindow):
             "save the details.", "warning")
         self.crash_notice.setVisible(previous_session_crashed)
 
-        self.portraits = PortraitStore(directory / PORTRAIT_FOLDER if directory else None)
+        self.portraits = (OwnPictureStore(directory, directory / PORTRAIT_FOLDER) if directory
+                          else PortraitStore(None))
         self.art = ArtLoader(self.portraits, self)
         self.tabs = tabs = QTabWidget(objectName="pages")
         tabs.setTabBar(NavBar())
@@ -197,6 +201,7 @@ class MainWindow(QMainWindow):
         self._brand, self._tools = brand, tools
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
+        self.care: Care | None = None  # first steps, backup and the like
         self._add_pages()
 
         central = QWidget(objectName="root")
@@ -207,6 +212,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.data_notice)
         layout.addWidget(self.offer)
         layout.addWidget(self.crash_notice)
+        if self.care is not None:
+            layout.addWidget(self.care.guide)
         layout.addWidget(tabs)
         self.setCentralWidget(central)
         self._say_data(data_problem)
@@ -243,6 +250,7 @@ class MainWindow(QMainWindow):
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
             self.updates_section = UpdatesSection(self.updates)
             self.settings_page.add_section("Updates", self.updates_section)
+            self.care = Care(self)
 
     def add_page(self, name: str, build: Callable[[], QWidget],
                  renew: Callable[[QWidget], object] | None = None,
@@ -289,8 +297,14 @@ class MainWindow(QMainWindow):
         return page
 
     def _open_book(self) -> None:
-        """The counters and synergies, checked against the hero data in use."""
-        self.book, self._book_problem = open_book(self.catalog, self._directory)
+        """The counters and synergies, checked against the hero data in use. A file the
+        owner has signed takes the place of the app's own while it is the newer one."""
+        signed, problem = (signed_knowledge.in_use(self._directory) if self._directory
+                           else (None, None))
+        newer = {"path": signed.path} if signed else {}
+        self.book, self._book_problem = open_book(self.catalog, self._directory, **newer)
+        if problem:
+            self._book_problem = " ".join(filter(None, (self._book_problem, problem)))
 
     def _library_page(self) -> LibraryPage:
         page = LibraryPage(self._repo, self.catalog, self.pictures, self.art, self.book,
