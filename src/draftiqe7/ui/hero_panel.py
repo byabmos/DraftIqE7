@@ -37,6 +37,7 @@ BANNER_HEIGHT, ART_WIDTH = 156, 210  # the same for every hero
 LOWEST_BANNER = 132  # in the Compact density
 # The words beside the hero's face: as wide as that allows, wider where the panel is.
 HEADING, WIDE_HEADING = 230, 420
+WIDE_FROM = 600  # a panel this wide has room for the wider heading
 
 
 def _html(text: str | None) -> str:
@@ -387,11 +388,17 @@ class HeroPanel(QFrame):
         """Sizes that follow the density and the size of the text, the same for every hero."""
         small = pick(28, 26)
         self.close_button.setFixedSize(small, small)
-        self.heading.setFixedWidth(WIDE_HEADING if self._two else HEADING)
-        # two lines of name and seven of facts, whatever the hero has
-        words = (2 * QFontMetricsF(title_font(16)).lineSpacing()
-                 + (5 if self._two else 7) * QFontMetricsF(self.facts.font()).lineSpacing() + 18)
+        wide = self.width() >= WIDE_FROM
+        self.heading.setFixedWidth(WIDE_HEADING if wide else HEADING)
+        # lines for the name and the facts, more where the heading is narrow and they wrap
+        words = ((1 if wide else 2) * QFontMetricsF(title_font(16)).lineSpacing()
+                 + (5 if wide else 7) * QFontMetricsF(self.facts.font()).lineSpacing() + 18)
         self.banner.setFixedHeight(max(pick(BANNER_HEIGHT, LOWEST_BANNER), round(words)))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if (event.size().width() >= WIDE_FROM) != (self.heading.width() == WIDE_HEADING):
+            self._fit()
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

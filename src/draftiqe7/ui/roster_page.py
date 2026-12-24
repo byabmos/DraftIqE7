@@ -65,6 +65,10 @@ UNKNOWN_RARITY = "unknown"
 # The widest the list gets before the page is centred, and the details beside it.
 LIST_WIDEST = {Form.WIDE: 1400, Form.VERY_WIDE: 1500}
 PANEL_WIDTHS = {Form.STANDARD: PANEL_WIDTH, Form.WIDE: 480, Form.VERY_WIDE: 900}
+NARROWEST_PANEL = 340  # in a standard window with large text, before columns give way
+# What gives way, least important first, where the list is too narrow for all columns: only
+# columns that are read, never one with a control, which would then be out of reach.
+FOLDING = ((ELEMENT, HERO_CLASS), (ELIGIBLE,))
 
 
 class _SteadyComboBox(QComboBox):
@@ -409,6 +413,10 @@ class RosterPage(QWidget):
         width = PANEL_WIDTHS.get(form)
         if width is not None:
             width = round((pick(width, width - 20) if form is Form.STANDARD else width) * scale)
+        if form is Form.STANDARD and shown:  # it gives the list what that needs, if it can
+            spare = self._room() - GAP - self._needed(
+                set(range(len(HEADERS))) - {ELEMENT, HERO_CLASS})
+            width = max(NARROWEST_PANEL, min(width, spare))
         self.panel.set_width(width)
         self._body.setStretch(0, 9 if below else 1)
         self._body.setStretch(1, 11 if below and shown else 1 if form is Form.SMALL else 0)
@@ -416,10 +424,35 @@ class RosterPage(QWidget):
         if widest is not None:
             widest = round(widest * scale) + (width + GAP if shown else 0)
         self.content.setMaximumWidth(widest or 16_777_215)
-        # Columns that the panel repeats give way where the list needs their room.
-        fold = shown and (form is Form.STANDARD or below and self.width() < 900)
-        for column in (ELEMENT, HERO_CLASS):
-            self.table.setColumnHidden(column, fold)
+        beside = shown and form not in (Form.SMALL, Form.PORTRAIT)
+        content = min(self._room(), self.content.maximumWidth())
+        self._fold_columns(content - (width + GAP if beside else 0),
+                           shown and form is Form.STANDARD)
+
+    def _room(self) -> int:
+        return self.width() - PAGE[0] - PAGE[2]
+
+    def _needed(self, columns: set[int]) -> int:
+        """The width these columns ask for, with the list's frame and scroll bar."""
+        header = self.table.horizontalHeader()
+        total = self.table.verticalScrollBar().sizeHint().width() + 4
+        for column in columns:
+            if column in (READINESS, UNAVAILABLE, SPEED):
+                total += self.table.columnWidth(column)
+            else:
+                total += max(header.sectionSizeHint(column), self.table.sizeHintForColumn(column))
+        return total
+
+    def _fold_columns(self, width: int, beside_details: bool) -> None:
+        shown = set(range(len(HEADERS)))
+        if beside_details:  # the panel says them, and the list needs the room
+            shown -= {ELEMENT, HERO_CLASS}
+        for group in FOLDING:
+            if self._needed(shown) <= width:
+                break
+            shown -= set(group)
+        for column in range(len(HEADERS)):
+            self.table.setColumnHidden(column, column not in shown)
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.Resize:

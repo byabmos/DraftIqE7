@@ -507,7 +507,9 @@ class HeroTile(QStyledItemDelegate):
 
     def cell(self, font: QFont) -> QSize:
         small = QFontMetricsF(sized(font, -1)).height()
-        return QSize(pick(112, 96), round(
+        # wider with large text, so that a long name of one word is not cut off
+        longest = QFontMetricsF(sized(font, -0.5, True)).horizontalAdvance("ae-NINGNING")
+        return QSize(max(pick(112, 96), round(longest) + 20), round(
             self.face + 2 * QFontMetricsF(sized(font, -0.5)).height() + small + pick(24, 18)))
 
     def paint(self, painter: QPainter, option, index) -> None:
