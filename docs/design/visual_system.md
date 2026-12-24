@@ -132,4 +132,3 @@ should do so from the start.
 - An unselected playstyle card shows only its name; the explanation appears on hover or when
   chosen, as decided in M2.
 - Windows draws the frame of dialogs and the file chooser itself.
-- Importing hero data shows a waiting cursor, no progress (M6).

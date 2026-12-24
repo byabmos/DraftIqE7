@@ -112,6 +112,10 @@ class MainWindow(QMainWindow):
             button.setToolTip(tip)
             button.setAccessibleName(tip)
 
+        # A click here leaves the keys where they were, for example in a name being typed.
+        for control in (self.profiles, new, rename, self.delete_button):
+            control.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
         brand = QWidget()
         marks = QHBoxLayout(brand)
         marks.setContentsMargins(12, 0, 18, 4)
@@ -130,6 +134,7 @@ class MainWindow(QMainWindow):
             button.setAccessibleName(text)
             button.setMinimumWidth(38)
             button.setVisible(directory is not None)
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         tools = QWidget()
         bar = QHBoxLayout(tools)
         bar.setContentsMargins(0, 0, 12, 4)
@@ -418,8 +423,17 @@ class MainWindow(QMainWindow):
         self.delete_button.setEnabled(self.profiles.count() > 1)
         self._show_selected()
 
+    def _go_back_to_shown(self) -> None:
+        self.profiles.blockSignals(True)
+        self.profiles.setCurrentIndex(self.profiles.findData(self._shown_profile))
+        self.profiles.blockSignals(False)
+
     def _show_selected(self) -> None:
         profile_id = self.current_profile_id()
+        if (self.profiles.findData(self._shown_profile) >= 0
+                and profile_id != self._shown_profile and not self.draft_page.ready_to_leave()):
+            self._go_back_to_shown()
+            return
         try:
             # Read all screens before changing any, so they never disagree.
             loaded = [(page.widget, page.widget.load(profile_id)) for page in self._pages
@@ -427,9 +441,7 @@ class MainWindow(QMainWindow):
         except sqlite3.Error as error:
             if self._shown_profile is None:
                 raise  # still starting up: the startup message handles it
-            self.profiles.blockSignals(True)
-            self.profiles.setCurrentIndex(self.profiles.findData(self._shown_profile))
-            self.profiles.blockSignals(False)
+            self._go_back_to_shown()
             QMessageBox.warning(self, self.windowTitle(), f"Could not open that profile.\n\n{error}")
             return
         for screen, content in loaded:

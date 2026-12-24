@@ -44,12 +44,14 @@ class DraftHistory(QDialog):
         parent=None,
         hero: Callable[[str], Hero | None] = lambda _: None,
         pictures: HeroPictures | None = None,
+        free: Callable[[], bool] = lambda: True,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("My drafts")
         self.resize(1080, 520)
         self._drafts, self._profile_id = drafts, profile_id
         self._rules, self._name, self._hero = rules, name, hero
+        self._free = free  # whether no draft is on the screen, saved or not
 
         self.summary = QLabel(objectName="muted")
         self.empty = Empty("history")
@@ -191,10 +193,10 @@ class DraftHistory(QDialog):
     def _reopen(self) -> None:
         entry = self._selected()
         done = []
-        if entry is None or not save(self, lambda: done.append(
-                self._drafts.reopen(self._profile_id, entry.id))):
+        if entry is None or (self._free() and not save(self, lambda: done.append(
+                self._drafts.reopen(self._profile_id, entry.id)))):
             return
-        if not done[0]:
+        if done != [True]:
             QMessageBox.information(
                 self, self.windowTitle(),
                 "Another draft is still in progress. End it first, then open this one again.")

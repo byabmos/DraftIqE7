@@ -52,6 +52,15 @@ def start(tmp_path):
         connection.close()
 
 
+@pytest.fixture(autouse=True)
+def no_open_question(monkeypatch):
+    """A question nobody expects fails the test instead of waiting for an answer."""
+    def ask(*args, **kwargs):
+        raise AssertionError(f"Unexpected question: {args[2]}")
+    for kind in ("question", "warning", "information"):
+        monkeypatch.setattr(QMessageBox, kind, ask)
+
+
 @pytest.fixture
 def page(start):
     return start().draft_page
@@ -343,15 +352,138 @@ def test_only_one_draft_is_open_at_a_time(page, monkeypatch):
     assert heroes(page) == [5] and len(page._drafts.history(page._profile_id)) == 1
 
 
-def test_undoing_an_opened_draft_never_deletes_it(start):
-    page = start().draft_page
-    finish(page, 1, 2, 3, 4, *range(10, 20), 11, 10)
-    record = page._drafts.history(page._profile_id)[0].record
-    page._drafts.reopen(page._profile_id, page._drafts.history(page._profile_id)[0].id)
+def reopened(page):
+    """A draft that ended with a win and a note, opened again to correct it."""
+    type_heroes(page, 1, 2, 3, 4, *range(10, 20), 11, 10)
+    page.note.setText("mine")
+    page.results["won"].click()
+    page.end_draft()
+    stored = page._drafts.history(page._profile_id)[0]
+    page._drafts.reopen(page._profile_id, stored.id)
     page.show_reopened()
-    page.show_profile(page._profile_id)  # as after a restart or another profile
+    return stored
+
+
+@pytest.mark.parametrize("again", [False, True])  # as after a restart or another profile
+def test_undoing_an_opened_draft_leaves_it_as_it_was(page, again, monkeypatch):
+    stored = reopened(page)
+    if again:
+        page.show_profile(page._profile_id)
+    page.slots[Kind.PICK, MINE, 0].click()
+    type_heroes(page, 25)
     while page.draft.actions:
         page.undo()
-    stored = page._drafts.running(page._profile_id)
-    assert stored is not None and stored.result == "won"
-    assert len(json.loads(stored.record)["actions"]) >= 1 and len(record) >= len(stored.record)
+    assert page._drafts.history(page._profile_id) == [stored]
+    type_heroes(page, 5)  # the next match is a new draft
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    page.end_draft()
+    assert [d.id == stored.id for d in page._drafts.history(page._profile_id)] == [False, True]
+    assert page._drafts.history(page._profile_id)[1] == stored
+
+
+def test_an_opened_draft_can_be_left_unchanged(page):
+    stored = reopened(page)
+    assert page.leave_button.isVisibleTo(page)
+    page.slots[Kind.PICK, MINE, 0].click()
+    type_heroes(page, 25)
+    click(page.leave_button)
+    assert page._drafts.history(page._profile_id) == [stored]
+    assert not page.draft.actions and page.leave_button.isHidden()
+
+
+def test_redo_does_not_bring_back_an_abandoned_correction(page):
+    type_heroes(page, 1, 2, 3, 4, 10, 11)
+    page.slots[Kind.PICK, MINE, 0].click()
+    type_heroes(page, 30)
+    page.undo()
+    type_heroes(page, 12)
+    page.undo()
+    page.redo()
+    assert heroes(page) == [1, 2, 3, 4, 10, 11, 12]
+
+
+def test_several_corrections_are_undone_and_redone_in_order(page):
+    type_heroes(page, 1, 2, 3)
+    states = [heroes(page)]
+    for number in (20, 21, 22):
+        page.slots[Kind.PRE_BAN, MINE, 0].click()
+        type_heroes(page, number)
+        states.append(heroes(page))
+    for state in reversed(states[:-1]):
+        page.undo()
+        assert heroes(page) == state
+    for state in states[1:]:
+        page.redo()
+        assert heroes(page) == state
+
+
+def test_a_correction_can_be_undone_after_changing_who_is_first(page):
+    type_heroes(page, 1, 2, 3, 4, 10, 11)
+    page.slots[Kind.PICK, MINE, 0].click()
+    type_heroes(page, 30)
+    page.set_first(THEIRS)
+    page.undo()
+    assert heroes(page) == [1, 2, 3, 4, 10, 11] and page.draft.first is THEIRS
+
+
+def test_the_same_hero_again_is_no_correction(page):
+    type_heroes(page, 1, 2)
+    page.slots[Kind.PRE_BAN, MINE, 0].click()
+    type_heroes(page, 1)
+    page.undo()
+    assert heroes(page) == [1]
+
+
+def test_removing_the_last_pick_says_that_the_bans_are_gone(page):
+    said = []
+    page.kept.connect(said.append)
+    type_heroes(page, 1, 2, 3, 4, *range(10, 20), 11, 10)
+    last = max(n for kind, side, n in page.slots
+               if kind is Kind.PICK and side is THEIRS)
+    page.slots[Kind.PICK, THEIRS, last].click()
+    page.remove_button.click()
+    assert said[-1] == "Enter the final bans again."
+
+
+def test_the_windows_own_controls_do_not_take_the_keys(start):
+    window = start()
+    page = window.draft_page
+    type_heroes(page, 1, 2, 3)
+    for control in (window.profiles, window.report_button):
+        assert not control.focusPolicy() & Qt.FocusPolicy.ClickFocus
+        control.setFocus()
+        click(page.undo_button)
+        assert window.focusWidget() is page.search
+
+
+def test_a_new_name_inside_a_known_one_can_be_entered(page):
+    QTest.keyClicks(page.search, "Hero")
+    assert page.model.items and page.typed_button.isVisible()
+    click(page.typed_button)
+    assert page.draft.actions[0].hero == "unlisted:Hero"
+    QTest.keyClicks(page.search, "Sample Hero 01")
+    assert page.typed_button.isHidden()  # that is somebody's whole name
+
+
+def test_an_unsaved_draft_is_not_lost_by_changing_the_profile(start, monkeypatch):
+    window = start()
+    page, asked, answer = window.draft_page, [], [QMessageBox.StandardButton.No]
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: asked.append(a[2]) or answer[0])
+    first = window.current_profile_id()
+    second = window._repo.create("Second").id
+    window._reload_profiles(first)
+
+    def fail(*args, **kwargs):
+        raise sqlite3.OperationalError("disk full")
+    with monkeypatch.context() as patch:
+        patch.setattr(DraftRepository, "keep", fail)
+        type_heroes(page, 1, 2)
+        window.profiles.setCurrentIndex(window.profiles.findData(second))
+        assert "could not be saved" in asked[0] and window.current_profile_id() == first
+        assert heroes(page) == [1, 2]
+        dialog = page.history_dialog()
+        assert not dialog._free()
+    window.profiles.setCurrentIndex(window.profiles.findData(second))  # saved on the way out
+    assert len(asked) == 1 and window.current_profile_id() == second
+    window.profiles.setCurrentIndex(window.profiles.findData(first))
+    assert heroes(page) == [1, 2]

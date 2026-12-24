@@ -66,12 +66,13 @@ def _is_typing(event) -> bool:
             and not event.modifiers() & held)
 
 
-def _was_reopened(record: str) -> bool:
-    """Whether this draft had ended before and was taken back to correct it."""
+def _before_reopening(record: str) -> dict | None:
+    """What an ended draft was before it was taken back to correct it."""
     try:
-        return json.loads(record).get("reopened") is True
-    except (ValueError, AttributeError, RecursionError):
-        return False
+        before = json.loads(record).get("before")
+        return before if isinstance(before["record"], dict) else None
+    except (ValueError, AttributeError, KeyError, TypeError, RecursionError):
+        return None
 
 
 class _ChoiceModel(QAbstractListModel):
@@ -129,9 +130,10 @@ class DraftPage(QWidget):
         self.draft = Draft(self._rules, Side.MINE)
         # Corrections as (before, after), so that Undo takes back the correction itself.
         self._corrections: list[tuple[Draft, Draft]] = []
-        self._uncorrected: tuple[Draft, Draft] | None = None  # for Redo
+        self._uncorrected: list[tuple[Draft, Draft]] = []  # those taken back, for Redo
         self._unsaved = False
-        self._reopened = False  # an earlier draft, never deleted by undoing it
+        self._not_listed = False  # the typed name is no hero's whole name
+        self._before: dict | None = None  # an ended draft being corrected, as it was
 
         # Top bar
         self.first = {side: Button(text, checkable=True)
@@ -190,10 +192,19 @@ class DraftPage(QWidget):
         self.cancel_button.clicked.connect(self.follow_rules)
         self.skip_button = Button("Go to the picks")
         self.skip_button.clicked.connect(self.skip_pre_bans)
+        self.typed_button = Button("Enter as typed")
+        self.typed_button.setToolTip(
+            "For a hero who is not in the list, for example a new one (Ctrl+Enter)")
+        self.typed_button.clicked.connect(self.enter_unlisted)
+        self.leave_button = Button("Leave unchanged")
+        self.leave_button.setToolTip("Put this earlier draft back as it was")
+        self.leave_button.clicked.connect(self.leave_unchanged)
         top = QHBoxLayout()
         top.addWidget(self.where, 1)
-        for button in (self.skip_button, self.remove_button, self.cancel_button):
+        for button in (self.typed_button, self.skip_button, self.remove_button,
+                       self.cancel_button, self.leave_button):
             top.addWidget(button)
+            button.hide()
         self.search = QLineEdit(
             placeholderText="Type a hero name, press Enter", objectName="search")
         self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
@@ -274,6 +285,7 @@ class DraftPage(QWidget):
         for button in (*self.first.values(), self.undo_button, self.redo_button,
                        self.end_button, self.history_button, self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
+                       self.typed_button, self.leave_button,
                        *self.results.values()):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
@@ -383,7 +395,7 @@ class DraftPage(QWidget):
         self._chosen = None
         self._forget_corrections()
         self._unsaved = False
-        self._reopened = running is not None and _was_reopened(running.record)
+        self._before = _before_reopening(running.record) if running is not None else None
         self.draft = self._open(running)
         self._show_result(running.result if running else None, running.note if running else "")
         self.search.clear()
@@ -425,6 +437,11 @@ class DraftPage(QWidget):
         return self._chosen or next_target(self.draft)
 
     def _change(self, draft: Draft) -> None:
+        if self._before is not None and not draft.actions:
+            # Nothing of the earlier draft is left on the screen, so it is left alone. What
+            # comes next is a new draft and must not take its place.
+            self.leave_unchanged()
+            return
         self.draft = draft
         self._chosen = None
         self.search.clear()
@@ -438,6 +455,7 @@ class DraftPage(QWidget):
         except (IllegalAction, DraftError) as error:
             self.message.say(str(error), "error")
             return False
+        self._uncorrected = []  # something else was done, so there is nothing to redo
         self._change(draft)
         return True
 
@@ -454,7 +472,7 @@ class DraftPage(QWidget):
         """A hero the data does not have, by the name typed."""
         used = [action.hero for action in self.draft.actions]
         hero_id = unlisted_id(self.search.text(), used)
-        if hero_id is not None and self.unlisted_button.isVisible():
+        if hero_id is not None and self._not_listed:
             self.enter(hero_id)
             self.search.setFocus()
 
@@ -462,16 +480,17 @@ class DraftPage(QWidget):
         before = self.draft
         if not self._attempt(change):
             return False
-        self._corrections.append((before, self.draft))
-        self._uncorrected = None
+        if not self._same(before, self.draft):  # the same hero again changes nothing
+            self._corrections.append((before, self.draft))
         return True
 
     def _forget_corrections(self) -> None:
-        self._corrections, self._uncorrected = [], None
+        self._corrections, self._uncorrected = [], []
 
     def _back_to_search(self) -> None:
         """Typing goes on there, unless a button is being used with the keyboard."""
-        if not isinstance(QApplication.focusWidget(), Button):
+        used = QApplication.focusWidget()
+        if not (isinstance(used, Button) and self.isAncestorOf(used)):
             self.search.setFocus()
 
     def _enter_index(self, index: QModelIndex) -> None:
@@ -491,38 +510,44 @@ class DraftPage(QWidget):
     def undo(self) -> None:
         """The last thing done: a correction, or else the newest step."""
         if self._corrections and self._same(self._corrections[-1][1], self.draft):
-            self._uncorrected = self._corrections.pop()
-            self._change(replace(self._uncorrected[0], league=self.draft.league))
+            self._uncorrected.append(self._corrections.pop())
+            self._change(replace(self._uncorrected[-1][0], league=self.draft.league))
         else:
             self._change(self.draft.undo())
         self._back_to_search()
 
     def redo(self) -> None:
         if self._can_correct_again():
-            self._corrections.append(self._uncorrected)
-            self._uncorrected = None
+            self._corrections.append(self._uncorrected.pop())
             self._change(replace(self._corrections[-1][1], league=self.draft.league))
         else:
             self._change(self.draft.redo())
         self._back_to_search()
 
     def _can_correct_again(self) -> bool:
-        return self._uncorrected is not None and self._same(self._uncorrected[0], self.draft)
+        return bool(self._uncorrected) and self._same(self._uncorrected[-1][0], self.draft)
 
     def remove_step(self) -> None:
         if self._chosen is None or self._chosen.place is None:
             return
         place = self._chosen.place
-        later = [a for a in self.draft.actions[place + 1:] if a.kind is not Kind.PRE_BAN]
-        moved = bool(later) and self.draft.actions[place].kind is Kind.PICK
-        sides = [a.side for a in self.draft.actions if a.kind is Kind.PICK]
-        if self._correct(lambda: self.draft.remove(place)) and moved and sides != [
-                a.side for a in self.draft.actions if a.kind is Kind.PICK]:
-            self.kept.emit("The later picks moved up by one. Check the teams.")
+        sides = {a.hero: a.side for a in self.draft.actions if a.kind is Kind.PICK}
+        had_bans = any(a.kind is Kind.FINAL_BAN for a in self.draft.actions)
+        if self._correct(lambda: self.draft.remove(place)):
+            said = []
+            if any(sides[a.hero] is not a.side
+                   for a in self.draft.actions if a.kind is Kind.PICK):
+                said.append("The later picks moved up by one. Check the teams.")
+            if had_bans and not any(a.kind is Kind.FINAL_BAN for a in self.draft.actions):
+                said.append("Enter the final bans again.")
+            if said:
+                self.kept.emit(" ".join(said))
         self._back_to_search()
 
     def set_first(self, side: Side) -> None:
         if side is not self.draft.first:
+            for made in (self._corrections, self._uncorrected):
+                made[:] = [(old.swap_first(), new.swap_first()) for old, new in made]
             self._change(self.draft.swap_first())
         self._back_to_search()
 
@@ -566,13 +591,11 @@ class DraftPage(QWidget):
         if self._profile_id is None:
             return
         if self.draft.actions:
-            # The mark survives a restart. It goes when the draft is ended again.
-            mark = {"reopened": True} if self._reopened else {}
-            record = json.dumps(self.draft.to_dict() | mark)
+            # What it was before stays with it until it is ended again, also after a restart.
+            before = {"before": self._before} if self._before is not None else {}
+            record = json.dumps(self.draft.to_dict() | before)
             saved = save_quietly(lambda: self._drafts.keep(
                 self._profile_id, record, self._result(), self.note.text().strip()))
-        elif self._reopened:  # it stays as it was last stored until something is entered
-            return
         else:
             self._show_result(None, "")
             saved = save_quietly(lambda: self._drafts.discard(self._profile_id))
@@ -585,7 +608,7 @@ class DraftPage(QWidget):
             answer = QMessageBox.question(
                 self, "End draft",
                 "This draft is not finished. End it and start a new one?\n\n"
-                "It stays in My drafts, but cannot be continued.",
+                "It stays in My drafts, where you can open it again.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
@@ -602,10 +625,39 @@ class DraftPage(QWidget):
                 return  # nothing is lost: it is still on the screen
             self.kept.emit("Draft kept in My drafts")
         self._show_result(None, "")
+        self._begin_anew()
+
+    def _begin_anew(self) -> None:
         self._forget_corrections()
-        self._reopened = False
+        self._before = None
         self._change(self._new_draft())
         self.search.setFocus()
+
+    def leave_unchanged(self) -> None:
+        """Put an ended draft that was opened again back exactly as it was."""
+        before = self._before
+        if before is None:
+            return
+
+        def store() -> None:
+            self._drafts.keep(self._profile_id, json.dumps(before["record"]),
+                              before.get("result"), before.get("note") or "")
+            self._drafts.end(self._profile_id)
+
+        if save(self, store):
+            self.kept.emit("The earlier draft is back in My drafts, as it was")
+            self._show_result(None, "")
+            self._begin_anew()
+
+    def ready_to_leave(self) -> bool:
+        """Before this draft is replaced on the screen: whether nothing would be lost."""
+        if self._unsaved:
+            self._keep()
+        return not self._unsaved or QMessageBox.question(
+            self, "Draft not saved",
+            "The draft on the screen could not be saved. Go on and lose it?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
     def open_history(self) -> None:
         dialog = self.history_dialog()
@@ -615,13 +667,17 @@ class DraftPage(QWidget):
 
     def history_dialog(self) -> DraftHistory:
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
-                            self._heroes.get, self._pictures)
+                            self._heroes.get, self._pictures,
+                            free=lambda: not self.draft.actions)
 
     def show_reopened(self) -> None:
         """An ended draft that was taken back from the history to correct it."""
         self.show_profile(self._profile_id)
-        self._reopened = True
-        self._keep()
+        if self.draft.actions:
+            self._before = {"record": self.draft.to_dict(), "result": self._result(),
+                            "note": self.note.text()}
+            self._keep()
+            self.refresh()
         self.search.setFocus()
 
     def report_text(self) -> str:
@@ -666,6 +722,7 @@ class DraftPage(QWidget):
         correcting = self._chosen is not None and self._chosen.place is not None
         self.remove_button.setVisible(correcting)
         self.cancel_button.setVisible(self._chosen is not None)
+        self.leave_button.setVisible(self._before is not None and self._chosen is None)
         self.skip_button.setVisible(
             self._chosen is None and turn is not None and turn.kind is Kind.PRE_BAN)
         self.where.setText(self._where_text(target))
@@ -799,11 +856,15 @@ class DraftPage(QWidget):
         elif typed:
             self.empty.say(f"No hero fits “{typed}”", "Check the spelling, or press Esc to clear it.")
         else:
-            self.empty.say("No heroes to choose from", "Use Import hero data to add them.")
+            self.empty.say("No heroes to choose from", "Open Settings to collect them.")
         self.grid.setVisible(choosing and some)
         self.empty.setVisible(choosing and not some)
-        unknown = (choosing and not some and not refused and len(typed) > 1
-                   and self.target.kind is not Kind.FINAL_BAN and bool(unlisted_id(typed)))
+        listed = [choice.fit for choice in (*self.model.items, *refused)]
+        self._not_listed = (choosing and len(typed) > 1 and 0 not in listed
+                            and self.target.kind is not Kind.FINAL_BAN
+                            and bool(unlisted_id(typed)))
+        self.typed_button.setVisible(self._not_listed and bool(listed))
+        unknown = self._not_listed and not listed
         if unknown:
             shown = typed if len(typed) <= 24 else f"{typed[:23]}…"
             self.unlisted_button.setText(f"Enter “{shown}” without hero data")

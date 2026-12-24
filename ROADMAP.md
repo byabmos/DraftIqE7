@@ -28,7 +28,7 @@ Three kinds of evidence, kept apart:
 | R1 Draft rules | Core rules done, not accepted yet: official evidence for all eight, and all confirmed by the owner (2026-12-24). Heroes banned for a season stay unknown | [Register](docs/draft_rules.md) |
 | R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
 | R3 Knowledge base | In progress, not integrated | 91 proposals on a separate branch, none reviewed by the owner |
-| M6 Updates | In progress, not integrated | Validation, last good release, offline cache, loss check: Tests |
+| M6 Updates | Built for hero data, not accepted. Missing: a run on Windows, the 14-day trial, signed files for rules and strategy (publishing is parked) | [Guide](docs/updates.md); Tests; real sources read twice; 394 heroes with 788 pictures collected |
 | M7 Draft rules engine | Built, not accepted. New drafts refuse steps against the confirmed rules, older ones keep their rules and warn. **Waits for the owner's review** | Tests, both pick sides and all leagues; Owner: recording and statement |
 | M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. The independent check of 2026-12-24 found ten more faults, now [repaired](docs/requirements.md#3-defects-and-corrections). Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
 | M9, M13A, M15 | In progress, not integrated | Code on separate branches |
@@ -45,9 +45,6 @@ Three kinds of evidence, kept apart:
 - A draft can be entered, checked and kept, but there are no suggestions, counters or ban
   advice yet. "Recommend?" in the roster only says whether a hero is eligible.
 - Permission to learn from own drafts can be given in My drafts, but nothing learns yet.
-- The packaged app cannot collect hero data itself. That needs the source folder and
-  Python, or a data pack from another PC in the household. M6 solves this.
-- New hero data shows only after a restart.
 - There is no installer, no first-start guidance and no export or restore of profiles.
   A database copy is made only before an upgrade.
 

@@ -34,12 +34,14 @@ In place:
 - **real hero data**, imported by you: see below. The app itself contains none
 
 ## Hero data
-After building, run `.\import_hero_data.bat` once, then reopen the app. It collects
-394 heroes and their pictures from [public sources](docs/data_sources.md) onto your PC,
-for private use only. This needs the source folder and Python; the packaged app
-can only open a data pack made that way. Data packs are for PCs in your own household
-([data policy](docs/data_sources.md)). Details, and using your own
-pictures: [docs/hero_import.md](docs/hero_import.md).
+On the first start press **Collect hero data** (about 140 MB). The app collects the heroes and
+their pictures from [public sources](docs/data_sources.md) onto your PC, for private use only,
+and then keeps them current by itself. **Settings, Updates** shows how current each kind of data
+is, and has the off switch and the way back to the version before: [docs/updates.md](docs/updates.md).
+
+A data pack brings the same data to another PC in your own household
+([data policy](docs/data_sources.md)). Making one, and using your own pictures:
+[docs/hero_import.md](docs/hero_import.md).
 
 ## Entering a draft
 Open **Draft** and choose who picks first. Type part of a hero's name and press Enter; the
@@ -49,7 +51,9 @@ app knows whose turn it is.
 |---|---|
 | Choose another match | Arrow keys, or click a hero |
 | Take a step back or forward | Ctrl+Z, Ctrl+Y |
-| Change an earlier step | Click its place in the team, then enter the right hero. Naming another pick of that team swaps the two |
+| Change an earlier step | Click its place in the team, then enter the right hero. Naming a hero who is already picked swaps the two |
+| Enter a hero who is not in the list | Type the whole name, then **Enter as typed** or Ctrl+Enter |
+| Correct a finished draft | **My drafts**, choose it, **Correct selected**. **Leave unchanged** puts it back as it was |
 | Leave out pre-bans | **Go to the picks** |
 | Enter their pre-bans first | Click the empty place first |
 | Leave a change | Esc |
