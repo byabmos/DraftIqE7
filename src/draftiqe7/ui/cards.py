@@ -713,7 +713,8 @@ class HeroTile(QStyledItemDelegate):
         def draw(paint: QPainter) -> None:
             # The same stretch of the ground as behind it, then the hero and the words.
             box = QRectF(-8, -self.ABOVE, across + 16, high - 8)
-            paint.fillRect(QRectF(0, 0, across, tall), self._ground(box, 0, 0))
+            # past the edges too: at 125% scaling the picture ends within a pixel
+            paint.fillRect(QRectF(0, 0, across + 2, tall + 2), self._ground(box, 0, 0))
             self._paint_small(paint, across / 2, box.top(), across, hero, remark, lines,
                               below, 0.45 if remark else 1.0, 0.0, type_)
 
