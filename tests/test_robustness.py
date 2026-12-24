@@ -180,12 +180,13 @@ def test_every_profile_choice_stays_with_its_profile_after_restart(tmp_path):
     page = window.roster_page
     page.readiness["sample:1"].setCurrentIndex(1)
     page.speed["sample:1"].setValue(150)
-    page.unavailable["sample:1"].setChecked(True)
+    page.show_hero("sample:1")
+    page.set_aside.setChecked(True)
     page.include_built.setChecked(True)
     window.create_profile("Second")
     assert not page.include_built.isChecked()
     assert page.speed["sample:1"].value() == 0
-    assert not page.unavailable["sample:1"].isChecked()
+    assert not page.set_aside.isChecked()
     page.readiness["sample:1"].setCurrentIndex(2)
     page.speed["sample:1"].setValue(99)
     window.close()

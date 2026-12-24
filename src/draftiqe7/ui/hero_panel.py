@@ -366,6 +366,10 @@ class HeroPanel(QFrame):
         self._two = False
         self.fit_density()
 
+    def set_footer(self, widget: QWidget) -> None:
+        """What the screen beside it lets the player do with this hero, under the details."""
+        self.layout().addWidget(widget)
+
     def set_width(self, width: int | None) -> None:
         """A width of its own beside the list, or None: whatever its place gives it."""
         if width is None:

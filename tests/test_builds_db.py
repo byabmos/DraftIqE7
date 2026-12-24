@@ -69,12 +69,13 @@ def test_an_import_is_stored_exactly_as_read(two):
             summary.saved_builds) == (3, 2, 14, 12, 2)
 
 
-def test_without_any_tick_only_the_gear_is_stored(two):
+def test_without_any_tick_only_the_gear_is_stored_and_empty_speeds_filled(two):
     imports, profiles, one, _ = two
-    profiles.set_readiness(one, "sample:1", Readiness.READY)
-    before = profiles.roster(one)
+    profiles.set_readiness(one, "sample:1", Readiness.PLANNED)
     result = imports.apply(one, preview(profiles, one), Choices())
-    assert profiles.roster(one) == before and result.added == result.changed == ()
+    assert profiles.roster(one) == {
+        "sample:1": RosterEntry("sample:1", Readiness.PLANNED, speed=231)}
+    assert result.added == () and result.changed == ("sample:1",)
 
 
 def test_choices_made_by_hand_survive_an_import_that_adds_everyone(two):
@@ -85,7 +86,7 @@ def test_choices_made_by_hand_survive_an_import_that_adds_everyone(two):
     mine = profiles.roster(one)["sample:1"]
     result = imports.apply(one, preview(profiles, one), Choices(add=ALL, speeds=Speeds.FILL_GAPS))
     assert profiles.roster(one) == {
-        "sample:1": mine, "sample:2": RosterEntry("sample:2", Readiness.IN_PROGRESS, speed=180)}
+        "sample:1": mine, "sample:2": RosterEntry("sample:2", Readiness.READY, speed=180)}
     assert result.added == ("sample:2",) and result.changed == ()
     assert profiles.roster(other) == {} and imports.latest(other) is None
 
@@ -170,7 +171,7 @@ def test_undoing_brings_the_import_before_it_back(two):
 def test_edits_after_the_import_are_named_and_kept_unless_given_up(two, keep):
     imports, profiles, one, _ = two
     imports.apply(one, preview(profiles, one), Choices(add=ALL))
-    profiles.set_readiness(one, "sample:1", Readiness.READY)
+    profiles.set_readiness(one, "sample:1", Readiness.BUILT)
     profiles.set_readiness(one, "sample:3", Readiness.READY)  # nothing to do with the import
     plan = imports.undo_plan(one)
     assert set(plan.heroes) == ALL and plan.changed_since == ("sample:1",)

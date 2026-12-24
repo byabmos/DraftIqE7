@@ -17,6 +17,8 @@ In place:
 - a window with independent player profiles
 - roster screen: ownership, readiness, temporary unavailability, optional speed,
   name search, element and class filters, and whether each hero can be recommended
+- [account import](docs/account_import.md): heroes, gear, speeds and readiness from the
+  Fribbels Optimizer's save file, with one question and undo
 - a validated [hero data format](docs/hero_data_format.md) with skills,
   awakenings, sources and portraits, and the data's version, date and credit
   shown on the roster screen

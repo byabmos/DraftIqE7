@@ -30,6 +30,7 @@ from draftiqe7.app_update.service import AppUpdate
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
 from draftiqe7.db.builds import ImportRepository
+from draftiqe7.db.repair import Repair
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileError, ProfileRepository
 from draftiqe7.diagnostics import Report
@@ -50,6 +51,7 @@ from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.display_section import DisplaySection, apply_display, load_display
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.gear_repair import RepairStrip
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import reveal
@@ -223,6 +225,11 @@ class MainWindow(QMainWindow):
             layout.addWidget(AppUpdateStrip(self.app_update))
         if self.care is not None:
             layout.addWidget(self.care.guide)
+        self.repair_strip: RepairStrip | None = None  # offered once after an update
+        if directory is not None:
+            self.repair_strip = RepairStrip(connection, directory, lambda: self.catalog)
+            self.repair_strip.changed.connect(self._show_selected)
+            layout.addWidget(self.repair_strip)
         layout.addWidget(tabs)
         self._layout = layout
         self.setCentralWidget(central)
@@ -306,7 +313,8 @@ class MainWindow(QMainWindow):
                 page.show_profile(self._shown_profile, page.load(self._shown_profile))
 
     def _roster_page(self) -> RosterPage:
-        page = RosterPage(self._repo, self.catalog, self.portraits, settings=self.settings)
+        page = RosterPage(self._repo, self.catalog, self.portraits, settings=self.settings,
+                          imports=ImportRepository(self._connection), stats=self.stats_book)
         self.pictures = page.pictures
         page.changed.connect(lambda: self.draft_page.roster_changed())
         page.changed.connect(lambda: self.library_page.roster_changed())
@@ -363,7 +371,9 @@ class MainWindow(QMainWindow):
         self.draft_page.use_book(book)
 
     def _import_page(self) -> ImportPage:
-        page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog)
+        page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog,
+                          stats=self.stats_book, settings=self.settings,
+                          repair=Repair(self._connection))
         page.kept.connect(self.toast.say)
         page.changed.connect(self._show_selected)
         self.import_page = page
@@ -593,6 +603,8 @@ class MainWindow(QMainWindow):
         for screen, content in loaded:
             screen.show_profile(profile_id, content)
         self._shown_profile = profile_id
+        if self.repair_strip is not None:
+            self.repair_strip.show_profile(profile_id)
         save_quietly(lambda: self.settings.set(LAST_PROFILE, str(profile_id)))
 
     def create_profile(self, name: str) -> None:

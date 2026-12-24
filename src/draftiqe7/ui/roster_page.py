@@ -4,6 +4,9 @@ The list can be narrowed by name, element, class, readiness, rarity and ownershi
 the typed name is remembered for each profile. The list and the hero details are laid out
 for the shape of the window.
 
+Where an import knows a hero's gear, the details say what it suggests. A hero without gear
+shows the base speed of the hero data, marked as such; nothing of that is stored.
+
 A roster can be entered by keyboard alone: type a name, press Enter, choose the readiness
 with its first letter, and type the next name.
 """
@@ -33,11 +36,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7.account.groups import InUse, in_use
 from draftiqe7.catalog import ANY, HeroIndex
+from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness, eligible_hero_ids, is_eligible
+from draftiqe7.stats.book import StatsBook
+from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui.controls import Button, Empty
 from draftiqe7.ui.hero_panel import WIDTH as PANEL_WIDTH
 from draftiqe7.ui.hero_panel import HeroPanel
@@ -55,15 +62,17 @@ READINESS_LABELS = {
     Readiness.PLANNED: "Planned",
 }
 NOT_OWNED = "Not owned"
-HEADERS = ["Hero", "Element", "Class", "Readiness", "Unavailable", "Speed", "Recommend?"]
-NAME, ELEMENT, HERO_CLASS, READINESS, UNAVAILABLE, SPEED, ELIGIBLE = range(len(HEADERS))
+HEADERS = ["Hero", "Element", "Class", "Readiness", "Speed", "Recommend?"]
+NAME, ELEMENT, HERO_CLASS, READINESS, SPEED, ELIGIBLE = range(len(HEADERS))
+SET_ASIDE = "I can't use this hero right now"
+NO_GEAR = "no gear"
 PORTRAIT_SIZE = 40  # comfortable; smaller when compact, larger on very large screens
 FILTERS = "roster_filters_{}"  # the setting that holds the filters of one profile
 RECOMMENDABLE, UNAVAILABLE_NOW, NOT_OWNED_ONLY = "recommendable", "unavailable", "not_owned"
 READINESS_FILTERS = {
     RECOMMENDABLE: "Can be recommended",
     **{level.value: label for level, label in READINESS_LABELS.items()},
-    UNAVAILABLE_NOW: "Unavailable",
+    UNAVAILABLE_NOW: "Set aside for now",
     NOT_OWNED_ONLY: NOT_OWNED,
 }
 UNKNOWN_RARITY = "unknown"
@@ -168,9 +177,12 @@ class RosterPage(QWidget):
         parent=None,
         *,
         settings: AppSettings | None = None,
+        imports: ImportRepository | None = None,
+        stats: StatsBook | None = None,
     ):
         super().__init__(parent)
-        self._settings = settings
+        self._settings, self._imports, self._stats = settings, imports, stats
+        self._in_use: InUse | None = None
         self._edited: set[str] = set()  # changed since the filters were: they stay in view
         self.form = Form.STANDARD
         self._portraits = portraits or PortraitStore(None)
@@ -203,8 +215,9 @@ class RosterPage(QWidget):
         stars = sorted({h.rarity for h in heroes if h.rarity}, reverse=True)
         self.rarity_filter = _box("rarity", [(f"{n}\u2605", n) for n in stars] + (
             [("Unknown rarity", UNKNOWN_RARITY)] if any(not h.rarity for h in heroes) else []))
+        self.use_filter = _box("RTA use", [("Used in RTA now", True), ("Not used much", False)])
         for box in (self.element_filter, self.class_filter, self.readiness_filter,
-                    self.rarity_filter):
+                    self.rarity_filter, self.use_filter):
             box.currentIndexChanged.connect(self._filters_changed)
         self.clear_button = Button(icon("close"), "Clear filters")
         self.clear_button.clicked.connect(self.clear_filters)
@@ -241,7 +254,6 @@ class RosterPage(QWidget):
         self._shown = None
         self._counts = ""
         self.readiness: dict[str, QComboBox] = _RowControls(self._build_controls)
-        self.unavailable: dict[str, QCheckBox] = _RowControls(self._build_controls)
         self.speed: dict[str, QSpinBox] = _RowControls(self._build_controls)
         self.table.verticalScrollBar().valueChanged.connect(self._build_visible)
         # Rows just out of view get their controls while nothing else is going on.
@@ -250,6 +262,7 @@ class RosterPage(QWidget):
         self.panel = HeroPanel(catalog)
         self.panel.hide()
         self.panel.closed.connect(self.close_details)
+        self.panel.set_footer(self._footer())
         # A click or Enter opens the panel. While it is open it follows the arrow keys.
         self.table.currentCellChanged.connect(self._follow_row)
         self.table.cellClicked.connect(self._show_row)
@@ -263,7 +276,8 @@ class RosterPage(QWidget):
 
         self.search.setMinimumWidth(220)
         filters = row_of(self.search, self.element_filter, self.class_filter,
-                         self.readiness_filter, self.rarity_filter, self.owned_only,
+                         self.readiness_filter, self.rarity_filter,
+                         *([self.use_filter] if stats else []), self.owned_only,
                          self.clear_button, self.include_built)
         self.content = QWidget()
         layout = QVBoxLayout(self.content)
@@ -298,6 +312,55 @@ class RosterPage(QWidget):
             logging.getLogger("draftiqe7").info(
                 "%d of %d heroes have no portrait", len(self.missing_portraits), len(heroes))
 
+    def _footer(self) -> QWidget:
+        """Under the details: what the gear says, and setting the hero aside."""
+        self.gear_words = QLabel(objectName="muted")
+        self.gear_words.setWordWrap(True)
+        self.gear_words.setTextFormat(Qt.TextFormat.PlainText)
+        self.use_gear = Button()
+        self.use_gear.clicked.connect(self._follow_gear)
+        self.set_aside = QCheckBox(SET_ASIDE)
+        self.set_aside.toggled.connect(self._set_aside)
+        footer = QWidget()
+        layout = QVBoxLayout(footer)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        layout.addWidget(self.gear_words)
+        layout.addWidget(self.use_gear, 0, Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self.set_aside)
+        return footer
+
+    def _show_footer(self) -> None:
+        hero_id = self.panel.hero_id
+        if hero_id is None or self._shown is None:
+            return
+        entry, proposal = self._shown[1].get(hero_id), self._shown[2].get(hero_id)
+        differs = bool(entry and proposal and entry.readiness is not proposal.readiness)
+        self.gear_words.setVisible(proposal is not None)
+        if proposal is not None:
+            words = f"Gear: {proposal.reason}." if proposal.geared else "No gear."
+            if differs:
+                words += f" It suggests {READINESS_LABELS[proposal.readiness]}."
+            self.gear_words.setText(words)
+        self.use_gear.setVisible(differs)
+        if differs:
+            self.use_gear.setText(f"Set {READINESS_LABELS[proposal.readiness]}")
+        self._set_silently(self.set_aside, lambda w: w.setChecked(
+            bool(entry and entry.unavailable)))
+        self.set_aside.setEnabled(entry is not None)
+
+    def _follow_gear(self) -> None:
+        hero_id = self.panel.hero_id
+        self._edited.add(hero_id)
+        level = self._shown[2][hero_id].readiness
+        self._store(lambda: self._repo.set_readiness(self._profile_id, hero_id, level))
+        self.panel.close_button.setFocus()
+
+    def _set_aside(self, value: bool) -> None:
+        hero_id = self.panel.hero_id
+        self._edited.add(hero_id)
+        self._store(lambda: self._repo.set_unavailable(self._profile_id, hero_id, value))
+
     def _build_row(self, row, hero):
         texts = {NAME: hero.name, ELEMENT: hero.element or "Unknown",
                  HERO_CLASS: hero.hero_class or "Unknown", ELIGIBLE: ""}
@@ -323,10 +386,6 @@ class RosterPage(QWidget):
         combo.currentIndexChanged.connect(lambda _, h=hero.id: self._set_readiness(h))
         combo.activated.connect(lambda _, c=combo: self._chosen_in(c))
 
-        box = QCheckBox()
-        box.setAccessibleName(f"{hero.name} temporarily unavailable")
-        box.toggled.connect(lambda value, h=hero.id: self._set_unavailable(h, value))
-
         spin = _SteadySpinBox()
         spin.setRange(0, 999)
         spin.setSpecialValueText("-")  # 0 means not recorded
@@ -337,10 +396,8 @@ class RosterPage(QWidget):
 
         # Recorded first, so that nothing below can start building this row again.
         self.readiness[hero.id] = combo
-        self.unavailable[hero.id] = box
         self.speed[hero.id] = spin
         self.table.setCellWidget(row, READINESS, _padded(combo))
-        self.table.setCellWidget(row, UNAVAILABLE, _padded(box))
         self.table.setCellWidget(row, SPEED, _padded(spin))
         if self._shown is not None:
             self._show_entry(hero_id)
@@ -387,7 +444,7 @@ class RosterPage(QWidget):
             if not dict.__contains__(self.readiness, hero_id):
                 previous = None
                 continue
-            for control in (self.readiness, self.unavailable, self.speed):
+            for control in (self.readiness, self.speed):
                 if previous is not None:
                     QWidget.setTabOrder(previous, control[hero_id])
                 previous = control[hero_id]
@@ -404,6 +461,7 @@ class RosterPage(QWidget):
         combo.addItems(READINESS_LABELS.values())
         combo.ensurePolished()
         spin.setRange(0, 999)
+        spin.setSpecialValueText(f"999 {NO_GEAR}")  # the longest the box has to show
         spin.ensurePolished()
         pad = pick(6, 4)
         height = max(face + pick(10, 8), combo.sizeHint().height() + 2 * pad,
@@ -411,11 +469,10 @@ class RosterPage(QWidget):
         self.table.verticalHeader().setDefaultSectionSize(max(height, 70 if large else 0))
         header = self.table.horizontalHeader()
         for column, control, least in (
-                (READINESS, combo, pick(155, 145)), (UNAVAILABLE, None, pick(100, 92)),
-                (SPEED, spin, pick(85, 78))):
+                (READINESS, combo, pick(155, 145)), (SPEED, spin, pick(85, 78))):
             # room for the heading, and for the control beside the sides of its cell
             words = header.fontMetrics().horizontalAdvance(HEADERS[column]) + 28
-            control_width = control.sizeHint().width() + 24 if control else 0
+            control_width = control.sizeHint().width() + 24
             self.table.setColumnWidth(column, max(least, words, control_width))
         combo.deleteLater()
         spin.deleteLater()
@@ -497,7 +554,7 @@ class RosterPage(QWidget):
         """The width these columns ask for, with the list's frame and scroll bar."""
         total = self.table.verticalScrollBar().sizeHint().width() + 4
         for column in columns:
-            if column in (READINESS, UNAVAILABLE, SPEED):
+            if column in (READINESS, SPEED):
                 total += self.table.columnWidth(column)
             else:
                 total += self._asked.get(column, 0)
@@ -595,6 +652,7 @@ class RosterPage(QWidget):
         hero = self._catalog.heroes[self._rows[hero_id]]
         if self.panel.hero_id != hero_id:
             self.panel.show_hero(hero, self._portraits.load(hero))
+        self._show_footer()
         self._open_panel(True)
 
     def close_details(self) -> None:
@@ -623,11 +681,22 @@ class RosterPage(QWidget):
 
     def load(self, profile_id: int):
         """Read everything this screen shows for a profile."""
-        return self._repo.get(profile_id), self._repo.roster(profile_id)
+        gear = self._imports.proposals(profile_id) if self._imports else {}
+        return self._repo.get(profile_id), self._repo.roster(profile_id), gear
 
     def show_profile(self, profile_id: int, loaded=None) -> None:
         self._shown = loaded or self.load(profile_id)
         self._profile_id = profile_id
+        league = None
+        if self._settings is not None:
+            try:
+                league = load_rank(self._settings, profile_id).bracket
+            except sqlite3.Error:
+                pass  # the top players' figures then, and the box says whose
+        self._in_use = in_use(self._stats, league)
+        self.use_filter.setVisible(self._in_use is not None)  # without figures: no box
+        if self._in_use:
+            self.use_filter.setToolTip(f"{self._in_use.source} Popular does not mean good.")
         self._edited.clear()
         self._load_filters()
         self.refresh()
@@ -650,7 +719,8 @@ class RosterPage(QWidget):
 
     def _filter_boxes(self) -> tuple[tuple[QComboBox, str], ...]:
         return ((self.element_filter, "element"), (self.class_filter, "class"),
-                (self.readiness_filter, "readiness"), (self.rarity_filter, "rarity"))
+                (self.readiness_filter, "readiness"), (self.rarity_filter, "rarity"),
+                (self.use_filter, "use"))
 
     def _filters_changed(self) -> None:
         if self._settings is not None and self._profile_id is not None:
@@ -684,7 +754,7 @@ class RosterPage(QWidget):
 
     def refresh(self) -> None:
         """Make every control match what was last read, without writing anything."""
-        profile, roster = self._shown
+        profile, roster, _ = self._shown
         eligible = eligible_hero_ids(
             roster, self._catalog.ids(), include_built=profile.include_built)
 
@@ -698,7 +768,7 @@ class RosterPage(QWidget):
             elif is_eligible(entry, include_built=profile.include_built):
                 status = "Yes"
             elif entry.unavailable:
-                status = "No: unavailable"
+                status = "No: set aside"
             else:
                 status = f"No: {READINESS_LABELS[entry.readiness].lower()}"
             item = self.table.item(row, ELIGIBLE)
@@ -709,16 +779,25 @@ class RosterPage(QWidget):
             f"Can be recommended: {len(eligible)}   "
             f"Without portrait: {len(self.missing_portraits)}"
         )
+        self._show_footer()
         self._apply_filter()
 
     def _show_entry(self, hero_id: str) -> None:
         entry = self._shown[1].get(hero_id)
-        combo, box, spin = self.readiness[hero_id], self.unavailable[hero_id], self.speed[hero_id]
+        combo, spin = self.readiness[hero_id], self.speed[hero_id]
         index = combo.findData(entry.readiness.value) if entry else 0
         self._set_silently(combo, lambda w: w.setCurrentIndex(index))
-        self._set_silently(box, lambda w: w.setChecked(bool(entry and entry.unavailable)))
-        self._set_silently(spin, lambda w: w.setValue((entry.speed or 0) if entry else 0))
-        box.setEnabled(entry is not None)
+        proposal = self._shown[2].get(hero_id)
+        base = None
+        if entry and entry.speed is None and proposal and not proposal.geared:
+            stats = self._catalog.heroes[self._rows[hero_id]].stats
+            base = dict(stats or ()).get("Speed")
+        said = "-" if base is None else f"{base:.0f} {NO_GEAR}"
+        self._set_silently(spin, lambda w: (
+            w.setSpecialValueText(said), w.setValue((entry.speed or 0) if entry else 0)))
+        spin.setAccessibleDescription(
+            "" if base is None else "The base speed of the hero data; it wears no gear")
+        combo.setToolTip("" if proposal is None else proposal.reason)
         spin.setEnabled(entry is not None)
 
     @staticmethod
@@ -740,6 +819,10 @@ class RosterPage(QWidget):
         if self.rarity_filter.currentIndex() > 0:
             matches &= {hero.id for hero in self._catalog.heroes
                         if (hero.rarity or UNKNOWN_RARITY) == rarity}
+        wanted_use = self.use_filter.currentData()
+        if self.use_filter.currentIndex() > 0 and self._in_use is not None:
+            matches = {hero_id for hero_id in matches
+                       if (hero_id in self._in_use.heroes) is bool(wanted_use)}
         if self._shown is not None:
             mine = {hero_id for hero_id in matches if self._roster_fits(hero_id)}
             matches = mine | (matches & self._edited)  # a row never vanishes under the hand
@@ -757,7 +840,7 @@ class RosterPage(QWidget):
 
     def _roster_fits(self, hero_id: str) -> bool:
         """The filters that ask what the player has said about a hero."""
-        profile, roster = self._shown
+        profile, roster, _ = self._shown
         entry = roster.get(hero_id)
         if self.owned_only.isChecked() and entry is None:
             return False
@@ -781,10 +864,6 @@ class RosterPage(QWidget):
             self._store(
                 lambda: self._repo.set_readiness(self._profile_id, hero_id, Readiness(value))
             )
-
-    def _set_unavailable(self, hero_id, value):
-        self._edited.add(hero_id)
-        self._store(lambda: self._repo.set_unavailable(self._profile_id, hero_id, value))
 
     def _set_speed(self, hero_id, value):
         self._store(lambda: self._repo.set_speed(self._profile_id, hero_id, value or None))

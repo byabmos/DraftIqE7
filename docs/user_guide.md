@@ -81,8 +81,11 @@ Every hero, with search by name and filters for element and class. **Owned only*
 | Planned | Not geared yet | No |
 | Not owned | You do not have it | No |
 
-**Unavailable** switches a hero off for now. Switching it on again brings back its readiness.
-**Speed** is optional. It is shown to you and does not change the order of suggestions.
+In a hero's details, **I can't use this hero right now** switches it off for a while.
+Switching it back brings back its readiness. After an import the details also say what the gear
+suggests.
+**Speed** is optional. It is shown to you and does not change the order of suggestions. A hero
+without gear and without your own speed shows its base speed, marked "no gear".
 
 Click a hero, or press Enter, to see skills, build, portrait and where each fact comes from.
 Esc closes it. Facts that are missing are marked unknown.
@@ -179,16 +182,16 @@ In a chart, the arrow keys show exact values.
 
 ### Import
 
-Reads the save file of the Fribbels Epic 7 Optimizer.
-
-**This has not been tried with a real, current file yet.** Check the result against the optimizer
-before you trust it. Save a backup first.
+Reads the save file of the Fribbels Epic 7 Optimizer. Tried with one real, current file.
 
 1. Press **Choose file…** and pick `autosave.json`, usually in
    `Documents\FribbelsOptimizerSaves`. The app never looks for it by itself.
-2. Check what was found. Nothing is stored yet.
-3. Tick the heroes you own, choose their readiness, and press **Import**.
+2. The app asks **Take these heroes?** Readiness comes from the gear, empty speeds are filled.
+3. Press **Yes, take them**, or **Change details** first.
 4. **Undo this import…** takes the last import back.
+
+If you imported with 0.9, the app offers once to set readiness and speeds from the gear it
+already holds. It asks first and can be undone.
 
 No other program's file is read. More: [account import](account_import.md).
 
@@ -342,7 +345,7 @@ read it before you pass it on. After a crash, the next start tells you.
 | A new hero is missing | Press **Check for updates**. In a draft, type the whole name and press Ctrl+Enter |
 | A picture is an empty frame | It could not be read. The app tries again at a later check |
 | No suggestions | See [why there may be none](#why-there-may-be-no-suggestions-yet) |
-| A hero of yours is not suggested | Check that it is Ready and not Unavailable, banned or picked |
+| A hero of yours is not suggested | Check that it is Ready and not set aside, banned or picked |
 | "Your change was not saved" | Close programs that may use the data folder, such as a cleaner or sync tool |
 | The app cannot start | Press **Save** in the message to make a report. Your data is not deleted |
 | "Has to be upgraded … no safety copy" | Free some disk space and start again. Nothing was changed |

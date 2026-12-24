@@ -1,7 +1,8 @@
 """Importing the player's account from another program's file: choose, check, store, undo.
 
-Nothing is stored before the player has seen what was found. Ticks and choices decide what
-happens to the roster; without them it stays exactly as it is.
+The page asks one question, "Take these heroes?", with everything ticked and readiness
+taken from the gear. All else is under "Change details". Nothing is stored before the answer,
+and what the player set by hand stays unless the player ticks it.
 """
 
 import logging
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7.account.groups import InUse, in_use
 from draftiqe7.account.model import Account, Choices, ImportRefused, Kind, Speeds
 from draftiqe7.account.preview import Preview, after, gear_words, make_preview
 from draftiqe7.account.reading import READERS, Reader, how_tested, read_account
@@ -41,9 +43,12 @@ from draftiqe7.db.builds import (
     StoredImport,
     UndoPlan,
 )
-from draftiqe7.db.repositories import ProfileRepository
+from draftiqe7.db.repair import Repair
+from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.roster import Readiness, RosterEntry
+from draftiqe7.stats.book import StatsBook
+from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui.controls import Button, FadeLabel, Notice, WrapRow
 from draftiqe7.ui.gear_view import GearView
 from draftiqe7.ui.icons import icon
@@ -54,15 +59,15 @@ from draftiqe7.ui.theme import GAP, PAGE
 
 log = logging.getLogger("draftiqe7")
 
-HEADERS = ["Hero", "Now", "After the import", "Worn in the file", "Speed in the file"]
+HEADERS = ["Hero", "Now", "After", "Gear", "Speed"]
 HERO, NOW, AFTER, GEAR, SPEED = range(len(HEADERS))
 SPEED_LABELS = {
-    Speeds.LEAVE: "Take no speeds",
     Speeds.FILL_GAPS: "Fill in my gaps",
     Speeds.REPLACE: "Replace mine too",
+    Speeds.LEAVE: "Take no speeds",
 }
 SPEEDS_FOR_ALL = "This counts for every hero in the file that you own, ticked or not."
-NOT_PROVED = "The file does not prove that you own a hero. Tick only those you do."
+NOT_PROVED = "The file does not prove that you own a hero. Untick any you do not have."
 SPEED_WARNING = (
     "The optimizer works these speeds out itself, by default as if level 85 gear were already "
     "reforged. They can differ from what the game shows.")
@@ -72,6 +77,10 @@ NOTE_TITLES = {
 }
 OLD_DAYS = 14  # from this age on the player is asked whether the file is still right
 NAMES_SHOWN = 8
+FEW_NAMES = 5  # in the one question; all names are under the details
+FROM_GEAR = "As their gear says"
+SHORT = {Readiness.READY: "Ready", Readiness.BUILT: "Built",
+         Readiness.IN_PROGRESS: "In progress", Readiness.PLANNED: "Planned"}
 READING, TEXT = 760, 1900  # widest useful width of text, and of the preview
 WIDE = 1500
 NARROW = 861  # in windows narrower than this the columns stand one above the other
@@ -86,10 +95,10 @@ class _Found:
     saved: datetime | None
 
 
-def _names(names: Iterable[str]) -> str:
+def _names(names: Iterable[str], most: int = NAMES_SHOWN) -> str:
     listed = list(names)
-    more = len(listed) - NAMES_SHOWN
-    return ", ".join(listed[:NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
+    more = len(listed) - most
+    return ", ".join(listed[:most]) + (f" and {more} more" if more > 0 else "")
 
 
 def _some(count: int, one: str, many: str) -> str:
@@ -98,12 +107,12 @@ def _some(count: int, one: str, many: str) -> str:
 
 def _entry_words(entry: RosterEntry | None) -> str:
     if entry is None:
-        return "Not owned"
-    parts = [READINESS_LABELS[entry.readiness]]
+        return "New"
+    parts = [SHORT[entry.readiness]]
     if entry.speed is not None:
         parts.append(f"speed {entry.speed}")
     if entry.unavailable:
-        parts.append("unavailable")
+        parts.append("set aside")
     return ", ".join(parts)
 
 
@@ -161,9 +170,15 @@ class ImportPage(QWidget):
     _read = Signal(int, object)  # which request, and a _Found or an ImportRefused
 
     def __init__(self, profiles: ProfileRepository, imports: ImportRepository,
-                 catalog: HeroCatalog, parent=None) -> None:
+                 catalog: HeroCatalog, parent=None, *, stats: StatsBook | None = None,
+                 settings: AppSettings | None = None,
+                 repair: Repair | None = None) -> None:
         super().__init__(parent)
         self._profiles, self._imports, self._catalog = profiles, imports, catalog
+        self._stats, self._settings, self._repair = stats, settings, repair
+        self._by_hand: set[str] = set()
+        self._chosen: dict[str, Readiness] = {}  # picked for one hero
+        self._in_use: InUse | None = None
         self._profile_id: int | None = None
         self._found: _Found | None = None
         self._preview: Preview | None = None
@@ -189,15 +204,11 @@ class ImportPage(QWidget):
         title = FadeLabel(15)
         title.setText("Import heroes and gear")
         reader = READERS[0]
-        self.tested = Notice(how_tested(reader), "info" if reader.tested_versions else "warning")
-        about = _text(
-            f"Choose a save file of the {reader.name}. The app shows what it found and stores "
-            "nothing until you agree. The file is only read, never changed, and nothing leaves "
-            "this PC.")
-        place = _text(f"Usually at: {reader.usual_place}")
+        about = _text(f"Choose the save file of your optimizer ({reader.name}). Nothing is "
+                      "stored before you say yes.")
+        place = _text(f"Usually at: {reader.usual_place}", "muted")
         place.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                       | Qt.TextInteractionFlag.TextSelectableByKeyboard)
-        never = _text("The file never says: " + "; ".join(reader.never_in_file) + ".", "muted")
         self.problem = Notice(kind="error")
         self.problem.hide()
         self.choose_button = Button(icon("import", "on_accent"), "Choose file…",
@@ -208,22 +219,36 @@ class ImportPage(QWidget):
         row.addWidget(self.choose_button)
         row.addWidget(self.reading, 1)
 
+        self.tested = Notice(how_tested(reader), "info" if reader.tested_versions else "warning")
+        never = _text("Nothing leaves this PC, and the file is only read. It never says: "
+                      + "; ".join(reader.never_in_file) + ".", "muted")
+        self.about_file = QWidget()
+        inside = QVBoxLayout(self.about_file)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.addWidget(self.tested)
+        inside.addWidget(never)
+        self.about_file.hide()
+        self.about_button = Button("About this file")
+        self.about_button.setCheckable(True)
+        self.about_button.toggled.connect(self.about_file.setVisible)
+        more = QHBoxLayout()
+        more.addWidget(self.about_button)
+        more.addStretch()
+
         self.last_panel, inside = _panel("Last import of this profile")
         self.last = _text()
+        inside.addWidget(self.last)
         self.undo_button = Button(icon("undo"), "Undo this import…")
         self.undo_button.clicked.connect(self.ask_undo)
-        inside.addWidget(self.last)
         self.gear_button = Button(icon("search"), "Show the gear")
         self.gear_button.setToolTip("Look at the gear of one imported hero")
         self.gear_button.clicked.connect(self.show_gear)
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
-        actions.addWidget(self.gear_button)
-        actions.addWidget(self.undo_button)
-        actions.addStretch()
-        inside.addLayout(actions)
-        return self._centred([title, self.tested, about, place, never, self.problem, row,
-                              self.last_panel])
+        self.repair_undo_button = Button(icon("undo"), "Undo the gear repair")
+        self.repair_undo_button.clicked.connect(self.undo_repair)
+        inside.addWidget(WrapRow([self.gear_button, self.undo_button],
+                                 [self.repair_undo_button]))
+        return self._centred([title, about, self.problem, row, place, self.last_panel, more,
+                              self.about_file])
 
     def _result_view(self) -> QWidget:
         title = FadeLabel(15)
@@ -260,7 +285,27 @@ class ImportPage(QWidget):
 
     def _check_view(self) -> QWidget:
         title = FadeLabel(15)
-        title.setText("Check before anything is stored")
+        title.setText("Take these heroes?")
+        self.summary = _text()
+        self.warning = Notice(kind="warning")
+        self.warning.hide()
+
+        # Who is used in RTA now and who is geared. Without statistics there is one group.
+        self.groups_panel, inside = _panel("Your heroes")
+        self.groups = QVBoxLayout()
+        self.groups.setSpacing(4)
+        inside.addLayout(self.groups)
+
+        self.import_button = Button(icon("done", "on_accent"), "Yes, take them",
+                                    objectName="primary")
+        self.import_button.clicked.connect(self.store)
+        self.import_button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.details_button = Button("Change details")
+        self.details_button.setCheckable(True)
+        self.details_button.toggled.connect(self._show_details)
+        self.cancel_button = Button("Cancel")
+        self.cancel_button.clicked.connect(self.cancel)
+        buttons = WrapRow([self.import_button], [self.details_button, self.cancel_button])
 
         facts, inside = _panel("In the file")
         self._facts = QGridLayout()
@@ -278,45 +323,51 @@ class ImportPage(QWidget):
         self._side_order = QBoxLayout(QBoxLayout.Direction.TopToBottom, side)
         self._side_order.setContentsMargins(0, 0, 4, 0)
         self._side_order.setSpacing(GAP)
-        self._side_order.addWidget(facts, 1)
         self._side_order.addWidget(notes, 1)
+        self._side_order.addWidget(facts, 1)
         self.side = _scrolled(side)
         self.side.setAccessibleName("What the file holds")
 
-        content = QWidget()
-        content.setMaximumWidth(TEXT)
-        self._order = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.details = QWidget()
+        self._order = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.details)
+        self._order.setContentsMargins(0, 0, 0, 0)
         self._order.setSpacing(GAP)
-        self._order.addWidget(self.side)
         self._order.addWidget(self._heroes_part())
+        self._order.addWidget(self.side)
+        self.details.hide()
 
-        self.sentence = _text()
-        self.cancel_button = Button("Cancel")
-        self.cancel_button.clicked.connect(self.cancel)
-        self.import_button = Button(icon("done", "on_accent"), "Import", objectName="primary")
-        self.import_button.clicked.connect(self.store)
-        bottom = QHBoxLayout()
-        bottom.setSpacing(8)
-        bottom.addWidget(self.sentence, 1)
-        bottom.addWidget(self.cancel_button)
-        bottom.addWidget(self.import_button)
-
-        layout = QVBoxLayout(content)
+        self.content = QWidget()
+        self.content.setMaximumWidth(READING)
+        layout = QVBoxLayout(self.content)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
         layout.addWidget(title)
-        layout.addLayout(self._order, 1)
-        layout.addLayout(bottom)
+        layout.addWidget(self.summary)
+        layout.addWidget(self.warning)
+        layout.addWidget(self.groups_panel)
+        layout.addWidget(buttons)
+        layout.addWidget(self.details, 1)
+        self._rest = QWidget()  # takes the height while the details are closed
+        layout.addWidget(self._rest, 1)
         view = QWidget()
         around = QHBoxLayout(view)
         around.setContentsMargins(0, 0, 0, 0)
         around.addStretch(1)
-        around.addWidget(content, 1000)
+        around.addWidget(self.content, 1000)
         around.addStretch(1)
         return view
 
+    def _show_details(self, shown: bool) -> None:
+        self.details_button.setText("Hide details" if shown else "Change details")
+        self.details.setVisible(shown)
+        self._rest.setVisible(not shown)
+        self.groups_panel.setVisible(not shown)
+        self.content.setMaximumWidth(TEXT if shown else READING)
+        self._arrange()
+
     def _heroes_part(self) -> QWidget:
         self.readiness = QComboBox()
+        self.readiness.addItem(FROM_GEAR, None)
         for readiness, label in READINESS_LABELS.items():
             self.readiness.addItem(label, readiness)
         self.speeds = QComboBox()
@@ -324,6 +375,13 @@ class ImportPage(QWidget):
             self.speeds.addItem(label, speeds)
         self.speeds.setToolTip(f"<p style='width: 320px'>{SPEEDS_FOR_ALL} {SPEED_WARNING}</p>")
         self.speeds.setAccessibleDescription(f"{SPEEDS_FOR_ALL} {SPEED_WARNING}")
+        self.one = QComboBox()
+        self.one.setAccessibleName("Readiness of the chosen hero")
+        self.one.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.one.setMinimumContentsLength(14)
+        self.one.currentIndexChanged.connect(self._choose_one)
+        self.one_name = _text()
         groups = []
         for box, words, name in (
                 (self.readiness, "Ticked heroes are", "Readiness of the ticked heroes"),
@@ -365,13 +423,18 @@ class ImportPage(QWidget):
                              (SPEED, QHeaderView.ResizeMode.ResizeToContents)):
             header.setSectionResizeMode(column, mode)
         self.table.itemChanged.connect(self._ticked)
+        self.table.currentCellChanged.connect(lambda *_: self._show_one())
 
         self.tick_button = Button()
         self.tick_button.clicked.connect(self._tick_all)
         ticks = QHBoxLayout()
         ticks.setSpacing(10)
         ticks.addWidget(self.tick_button)
-        ticks.addWidget(_text(NOT_PROVED), 1)
+        ticks.addWidget(_text(NOT_PROVED, "muted"), 1)
+        one = QHBoxLayout()
+        one.setSpacing(8)
+        one.addWidget(self.one_name, 1)
+        one.addWidget(self.one)
 
         part = QWidget()
         layout = QVBoxLayout(part)
@@ -380,12 +443,13 @@ class ImportPage(QWidget):
         layout.addWidget(choices)
         layout.addLayout(ticks)
         layout.addWidget(self.table, 1)
+        layout.addLayout(one)
         return part
 
     # The shape of the window
 
     def _arrange(self) -> None:
-        """Three columns in wide windows, two in most, one above the other in portrait."""
+        """The list beside what the file holds; above it in a narrow or upright window."""
         portrait = self.height() > self.width() or self.window().width() < NARROW
         wide = not portrait and self.width() >= WIDE
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
@@ -393,10 +457,14 @@ class ImportPage(QWidget):
         self._side_order.setDirection(across if portrait or wide else down)
         # With large text the columns keep room for whole words; the list scrolls sideways.
         width = self.fontMetrics().horizontalAdvance
+        narrow = self.width() < 700
+        self.table.setColumnHidden(NOW, narrow)
+        self.table.setColumnHidden(SPEED, narrow)
         self.side.setMinimumWidth(min(300, width("Heroes with an artifact: 2026-12-24") + 70))
-        self.table.horizontalHeader().setMinimumSectionSize(max(96, width("In progress, speed")))
-        self._order.setStretch(0, 5 if portrait else 4 if wide else 2)
-        self._order.setStretch(1, 9 if portrait else 5)
+        self.table.horizontalHeader().setMinimumSectionSize(
+            max(64, width("Ready, 000")) if narrow else max(96, width("In progress, speed")))
+        self._order.setStretch(0, 9 if portrait else 5)
+        self._order.setStretch(1, 4 if portrait else 3 if wide else 2)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -424,13 +492,16 @@ class ImportPage(QWidget):
 
     def _show_last(self, summary: ImportSummary | None) -> None:
         self.last_panel.setVisible(summary is not None)
+        repaired = bool(self._repair and self._repair.undoable(self._profile_id))
+        self.repair_undo_button.setVisible(repaired)
         if summary is not None:
             reader = next((r.name for r in READERS if r.id == summary.format), "another program")
             self.last.setText(
-                f"{summary.imported}, from the {reader}: "
-                f"{_some(summary.heroes, 'hero', 'heroes')}, {summary.recognised} of them "
-                f"recognised, {_some(summary.gear, 'piece', 'pieces')} of gear, {summary.worn} "
-                f"worn, and {_some(summary.saved_builds, 'saved build', 'saved builds')}.")
+                f"{summary.imported}: {_some(summary.heroes, 'hero', 'heroes')}, "
+                f"{_some(summary.gear, 'piece', 'pieces')} of gear.")
+            self.last.setToolTip(
+                f"From the {reader}: {summary.recognised} heroes recognised, {summary.worn} "
+                f"pieces worn, {_some(summary.saved_builds, 'saved build', 'saved builds')}.")
 
     def _show(self, view: QWidget, focus: QWidget) -> None:
         self.views.setCurrentWidget(view)
@@ -496,12 +567,22 @@ class ImportPage(QWidget):
         self._found = result
         for box in (self.readiness, self.speeds):
             box.blockSignals(True)
-        self.readiness.setCurrentIndex(self.readiness.findData(Choices().readiness))
+        self.readiness.setCurrentIndex(0)
         self.speeds.setCurrentIndex(self.speeds.findData(Choices().speeds))
         for box in (self.readiness, self.speeds):
             box.blockSignals(False)
+        self._chosen = {}
+        self._in_use = self._used_now()
+        self.details_button.setChecked(False)
         if self._make_preview():
-            self._show(self._check, self.table)
+            self._show(self._check, self.import_button)
+
+    def _used_now(self) -> InUse | None:
+        league: list[str | None] = [None]
+        if self._settings is not None:
+            save(self, lambda: league.append(
+                load_rank(self._settings, self._profile_id).bracket))
+        return in_use(self._stats, league[-1])
 
     def finish(self) -> None:
         """Wait for what is being read, before the window closes."""
@@ -510,6 +591,7 @@ class ImportPage(QWidget):
 
     def _forget(self) -> None:
         self._found = self._preview = None
+        self._chosen = {}
         self.table.setRowCount(0)
 
     def cancel(self) -> None:
@@ -520,17 +602,25 @@ class ImportPage(QWidget):
 
     def _make_preview(self, keep_ticks: bool = False) -> bool:
         rosters: list[dict[str, RosterEntry]] = []
-        if not save(self, lambda: rosters.append(self._profiles.roster(self._profile_id))):
+        by_hand: list[set[str]] = []
+
+        def read() -> None:
+            rosters.append(self._profiles.roster(self._profile_id))
+            by_hand.append(self._imports.by_hand(self._profile_id, rosters[0]))
+
+        if not save(self, read):
             return False
         ticks, was_new = {}, {}
         if keep_ticks:
             ticks = self._ticks()
             was_new = {line.hero_id: line.is_new for line in self._preview.lines}
         self._preview = make_preview(self._found.account, self._catalog, rosters[0])
-        # Nothing is ticked for the player. A tick is kept while it still means the same: a hero
-        # entered by hand meanwhile loses it.
+        self._by_hand = by_hand[0]
+        # All ticked, except what the player set by hand. A tick the player changed is kept
+        # while it still means the same.
         self._fill_table({
-            line.hero_id: was_new.get(line.hero_id) is line.is_new and ticks[line.hero_id]
+            line.hero_id: ticks[line.hero_id] if was_new.get(line.hero_id) is line.is_new
+            and line.hero_id not in self._by_hand else line.hero_id not in self._by_hand
             for line in self._preview.lines})
         self._fill_facts()
         self._fill_notes()
@@ -543,11 +633,11 @@ class ImportPage(QWidget):
         for row, line in enumerate(lines):
             worn = [gear_words(self._preview.account.worn(copy.place)) for copy in line.copies]
             for column, text in ((HERO, line.name), (NOW, _entry_words(line.entry)), (AFTER, ""),
-                                 (GEAR, "; ".join(worn)),
+                                 (GEAR, line.proposal.reason),
                                  (SPEED, "Unknown" if line.speed is None else str(line.speed))):
                 item = QTableWidgetItem(text)
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                item.setToolTip(text)
+                item.setToolTip("; ".join(worn) if column == GEAR else text)
                 if column == HERO:
                     item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                     item.setCheckState(Qt.CheckState.Checked if ticks[line.hero_id]
@@ -572,8 +662,9 @@ class ImportPage(QWidget):
         wanted = not self._all_new_ticked()
         self.table.blockSignals(True)
         for row, line in enumerate(self._preview.lines):
-            self.table.item(row, HERO).setCheckState(
-                Qt.CheckState.Checked if wanted and line.is_new else Qt.CheckState.Unchecked)
+            if line.is_new or not wanted:
+                self.table.item(row, HERO).setCheckState(
+                    Qt.CheckState.Checked if wanted else Qt.CheckState.Unchecked)
         self.table.blockSignals(False)
         self._update()
 
@@ -584,52 +675,162 @@ class ImportPage(QWidget):
     def choices(self) -> Choices:
         ticked = {hero_id for hero_id, on in self._ticks().items() if on}
         new = {line.hero_id for line in self._preview.new}
+        level = self.readiness.currentData()
         # Qt turns an enum of words into a plain word on the way.
-        return Choices(Readiness(self.readiness.currentData()), frozenset(ticked & new),
-                       frozenset(ticked - new), Speeds(self.speeds.currentData()))
+        return Choices(None if level is None else Readiness(level), frozenset(ticked & new),
+                       frozenset(ticked - new), Speeds(self.speeds.currentData()),
+                       {k: v for k, v in self._chosen.items() if k in ticked})
+
+    def _line(self):
+        row = self.table.currentRow()
+        lines = self._preview.lines if self._preview else ()
+        return lines[row] if 0 <= row < len(lines) else None
+
+    def _show_one(self) -> None:
+        """The readiness of the hero the list stands on."""
+        line = self._line()
+        self.one.blockSignals(True)
+        self.one.clear()
+        if line is not None:
+            self.one.addItem(f"Gear: {SHORT[line.proposal.readiness]}", None)
+            for level, label in READINESS_LABELS.items():
+                self.one.addItem(label, level)
+            chosen = self._chosen.get(line.hero_id)
+            self.one.setCurrentIndex(self.one.findData(chosen) if chosen else 0)
+            self.one_name.setText(f"{line.name}: {line.proposal.reason}")
+        self.one.blockSignals(False)
+        self.one.setEnabled(line is not None)
+
+    def _choose_one(self) -> None:
+        line = self._line()
+        if line is None:
+            return
+        level = self.one.currentData()
+        if level is None:
+            self._chosen.pop(line.hero_id, None)
+        else:
+            self._chosen[line.hero_id] = Readiness(level)
+            self.table.item(self.table.currentRow(), HERO).setCheckState(Qt.CheckState.Checked)
+        self._update()
+
+    def _results(self, choices: Choices) -> dict[str, RosterEntry]:
+        """The heroes of the file as the roster would hold them."""
+        found = {}
+        for line in self._preview.lines:
+            new = after(line.entry, line.hero_id, line.speed, choices,
+                        line.proposal.readiness)
+            if new is not None:
+                found[line.hero_id] = new
+        return found
 
     def _update(self) -> None:
-        """Show what the present choices would do, hero by hero and in one sentence."""
+        """Show what the present choices would do, hero by hero and in a few words."""
         if self._preview is None:
             return
         choices = self.choices()
-        added = readiness = speeds = 0
+        results = self._results(choices)
         self.table.blockSignals(True)
         for row, line in enumerate(self._preview.lines):
-            new = after(line.entry, line.hero_id, line.speed, choices)
+            new = results.get(line.hero_id)
             if new == line.entry:
                 words = "No change" if new else "Not added"
             else:
                 words = _entry_words(new)
-                added += line.is_new
-                readiness += not line.is_new and new.readiness is not line.entry.readiness
-                speeds += not line.is_new and new.speed != line.entry.speed
             item = self.table.item(row, AFTER)
             item.setText(words)
-            item.setToolTip(words)
+            tip = words
+            if line.hero_id in self._by_hand and new and new.readiness is not (
+                    line.proposal.readiness):
+                tip = (f"You set {SHORT[new.readiness]}. The gear suggests "
+                       f"{SHORT[line.proposal.readiness]}: tick to take that.")
+            item.setToolTip(tip)
             hero = self.table.item(row, HERO)
             state = "ticked" if hero.checkState() == Qt.CheckState.Checked else "not ticked"
             hero.setData(Qt.ItemDataRole.AccessibleTextRole,
                          f"{line.name}, {state}. Now: {_entry_words(line.entry)}. "
-                         f"After the import: {words}")
+                         f"After the import: {words}. {line.proposal.reason}.")
         self.table.blockSignals(False)
         done = self._all_new_ticked()
         self.tick_button.setText("Untick all" if done else "Tick all new heroes")
         self.tick_button.setEnabled(not done or any(self._ticks().values()))
         account = self._preview.account
         usable = bool(self._preview.lines) or not account.heroes
-        parts = [f"adds {_some(added, 'hero', 'heroes')}"]
-        if readiness:
-            parts.append(f"replaces the readiness of {_some(readiness, 'hero', 'heroes')} you own")
-        if speeds:
-            parts.append(f"sets the speed of {_some(speeds, 'hero', 'heroes')} you own")
-        parts.append(f"stores {_some(len(account.gear), 'piece', 'pieces')} of gear")
-        self.sentence.setText(
-            f"Import {', '.join(parts[:-1])} and {parts[-1]}. "
-            + ("No new hero is ticked." if self._preview.new and not choices.add
-               else "You can undo it.") if usable else
-            "None of these heroes is in the hero data, so there is nothing to import.")
+        self.summary.setText(self._summary(choices, results) if usable else
+                             "None of these heroes is in the hero data, so there is nothing "
+                             "to import.")
         self.import_button.setEnabled(usable)
+        self._fill_groups(results)
+        self._show_one()
+
+    def _summary(self, choices: Choices, results: dict[str, RosterEntry]) -> str:
+        lines = self._preview.lines
+        new = sum(line.is_new and line.hero_id in results for line in lines)
+        owned = len(self._preview.owned)
+        first = [_some(len(lines), "hero", "heroes"), f"{new} new"]
+        if owned:
+            first.append(f"{owned} already yours")
+        said = [", ".join(first) + "."]
+        taken = [line for line in lines if line.hero_id in choices.add
+                 or line.hero_id in choices.replace_readiness]
+        if taken:
+            counts = [(SHORT[level], sum(results[line.hero_id].readiness is level
+                                         for line in taken)) for level in SHORT]
+            bare = sum(not line.proposal.geared for line in taken)
+            words = ", ".join(f"{count} {label}" for label, count in counts if count)
+            if bare and bare == dict(counts)["Planned"]:
+                words = words.replace(f"{bare} Planned", f"{bare} Planned (no gear)")
+            from_gear = choices.readiness is None and not choices.chosen
+            said.append(("From their gear: " if from_gear else "Readiness: ") + words + ".")
+        speeds = sum(results[line.hero_id].speed not in (
+            None, line.entry.speed if line.entry else None)
+            for line in lines if line.hero_id in results)
+        if speeds:
+            said.append(f"{_some(speeds, 'speed', 'speeds')} filled in.")
+        kept = sum(line.hero_id in self._by_hand
+                   and line.hero_id not in choices.replace_readiness for line in lines)
+        if kept:
+            said.append(f"{kept} you set yourself {'stays' if kept == 1 else 'stay'} "
+                        "as they are.")
+        return " ".join(said)
+
+    def _fill_groups(self, results: dict[str, RosterEntry]) -> None:
+        """Used in RTA now or not, and in each group who is geared and who is not."""
+        _empty(self.groups)
+        lines = self._preview.lines
+        used = self._in_use
+        if used is None:
+            found = [("All heroes in the file", lines)]
+        else:
+            found = [("Used in RTA now", [x for x in lines if x.hero_id in used.heroes]),
+                     ("Others", [x for x in lines if x.hero_id not in used.heroes])]
+        for title, members in found:
+            if not members:
+                continue
+            bare = [line.name for line in members if not line.proposal.geared]
+            geared = len(members) - len(bare)
+            head = _text(f"{title}: {len(members)}")
+            font = head.font()
+            font.setBold(True)
+            head.setFont(font)
+            self.groups.addWidget(head)
+            words = f"{geared} geared"
+            if bare:
+                words += f", {len(bare)} without gear: {_names(bare, FEW_NAMES)}"
+            label = _text(words, "muted")
+            label.setToolTip(_names(bare, 200))
+            self.groups.addWidget(label)
+        if used is None:
+            self.groups.addWidget(_text("No statistics on this PC yet, so it cannot be said "
+                                        "who is used in RTA now.", "muted"))
+            return
+        missing = [hero.name for hero in self._catalog.heroes if hero.id in used.heroes
+                   and hero.id not in {line.hero_id for line in lines}]
+        if missing:
+            label = _text(f"Used in RTA now, not in your file: {len(missing)}. "
+                          f"{_names(missing, FEW_NAMES)}", "muted")
+            label.setToolTip(_names(missing, 200))
+            self.groups.addWidget(label)
+        self.groups.addWidget(_text(f"{used.source} Popular does not mean good.", "muted"))
 
     def _fill_facts(self) -> None:
         preview, account = self._preview, self._preview.account
@@ -694,11 +895,28 @@ class ImportPage(QWidget):
                 f"It {words}. If your account has changed since, load it in the optimizer again."]))
         result.append(("Ticks", [
             "The file lists the heroes entered in the optimizer, which need not be yours.",
-            "A tick on a hero you already own replaces your readiness."]))
+            "A tick on a hero you already own takes the readiness from its gear. Those you "
+            "set yourself are not ticked."]))
         result.append(("Speeds", [f"{SPEEDS_FOR_ALL} {SPEED_WARNING}"]))
         return result
 
+    def _warn(self) -> None:
+        """Only what could make the answer wrong stands above the question."""
+        said = []
+        age = self._age()
+        if age is not None and (age >= OLD_DAYS or age < 0):
+            said.append("This file is dated in the future." if age < 0 else
+                        f"This file was saved {age} days ago. Is it still right?")
+        unknown = len(self._preview.account.heroes) - len(self._preview.hero_ids())
+        if unknown:
+            said.append(f"{_some(unknown, 'hero', 'heroes')} in it not recognised: "
+                        "see the details.")
+        self.warning.setVisible(bool(said))
+        if said:
+            self.warning.say(" ".join(said), "warning")
+
     def _fill_notes(self) -> None:
+        self._warn()
         _empty(self._notes)
         for title, lines in self.notes():
             heading = QLabel(title)
@@ -721,26 +939,33 @@ class ImportPage(QWidget):
         result, account = results[0], preview.account
         log.info("Imported an account: %d heroes, %d pieces of gear",
                  len(account.heroes), len(account.gear))
-        untouched = len(preview.lines) - len(result.added) - len(result.changed)
+        roster = self._results(choices)
+        added = [roster[hero_id].readiness for hero_id in result.added]
         unknown = len(account.heroes) - len(preview.hero_ids())
-        label = READINESS_LABELS[choices.readiness]
-        lines = [
-            f"Added to your roster: {_some(len(result.added), 'hero', 'heroes')}"
-            + (f", marked {label}" if result.added else ""),
-            f"Changed because you allowed it: {_some(len(result.changed), 'hero', 'heroes')}",
-            f"Left as they were: {_some(untouched, 'hero', 'heroes')}",
-            f"Gear stored: {_some(len(account.gear), 'piece', 'pieces')}",
-            f"Not recognised: {_some(unknown, 'hero', 'heroes')}",
-        ]
-        if result.added and choices.readiness not in (Readiness.READY, Readiness.BUILT):
-            lines.append(f"\nHeroes marked {label} are never recommended. Mark the ones you use "
-                         "as Ready on the Roster page.")
+        lines = [f"{_some(len(result.added), 'new hero', 'new heroes')} added, "
+                 f"{len(result.changed)} of yours changed."]
+        if added:
+            lines.append(", ".join(f"{added.count(level)} {label}"
+                                   for level, label in SHORT.items() if level in added) + ".")
+        if unknown:
+            lines.append(f"Not recognised: {_some(unknown, 'hero', 'heroes')}.")
+        if Readiness.PLANNED in added:
+            lines.append("Planned heroes are never suggested. Change that on the Roster page "
+                         "whenever you like.")
         self.outcome.setText("\n".join(lines))
         self._forget()
         self.problem.hide()
         self._show_last(self.load(self._profile_id))
         self._show(self._result, self.done_button)
         self.kept.emit("Import stored")
+        self.changed.emit()
+
+    def undo_repair(self) -> None:
+        back: list[int] = []
+        if not save(self, lambda: back.append(self._repair.undo(self._profile_id))):
+            return
+        self._show_last(self.load(self._profile_id))
+        self.kept.emit(f"Repair undone, {_some(back[0], 'hero', 'heroes')} put back")
         self.changed.emit()
 
     def show_gear(self) -> None:

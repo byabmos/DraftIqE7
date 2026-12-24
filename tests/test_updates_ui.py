@@ -106,7 +106,7 @@ def test_a_new_hero_appears_in_the_open_window_unowned_with_its_portrait(
     assert "Newcomer" in names(window)
     page = window.roster_page
     row = names(window).index("Newcomer")
-    assert page.table.item(row, 6).text() == "No: not owned"
+    assert page.table.item(row, 5).text() == "No: not owned"
     assert "no portrait" not in page.table.item(row, 0).toolTip()
     assert page.readiness["e7:c1901"].currentData() == Readiness.READY.value
     assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()

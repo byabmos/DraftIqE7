@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from draftiqe7.db import gear_state
 from draftiqe7.roster import Playstyle, Readiness, RosterEntry
 
 
@@ -92,9 +93,13 @@ class ProfileRepository:
     # Roster
 
     def set_readiness(self, profile_id: int, hero_id: str, readiness: Readiness) -> None:
-        """Mark a hero as owned with this readiness, keeping its other choices."""
+        """Mark a hero as owned with this readiness, keeping its other choices.
+
+        This is the player's own hand: no import and no gear changes it afterwards.
+        """
         self.get(profile_id)
         with self._db:
+            gear_state.mark_by_hand(self._db, profile_id, hero_id)
             self._db.execute(
                 "INSERT INTO profile_heroes (profile_id, hero_id, readiness) VALUES (?, ?, ?) "
                 "ON CONFLICT (profile_id, hero_id) DO UPDATE SET readiness = excluded.readiness",
@@ -121,6 +126,7 @@ class ProfileRepository:
 
     def remove_hero(self, profile_id: int, hero_id: str) -> None:
         with self._db:
+            gear_state.mark_by_hand(self._db, profile_id, hero_id)
             self._db.execute(
                 "DELETE FROM profile_heroes WHERE profile_id = ? AND hero_id = ?",
                 (profile_id, hero_id),

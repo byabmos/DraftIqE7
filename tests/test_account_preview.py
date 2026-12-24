@@ -82,12 +82,17 @@ def test_what_was_released_is_replaced_and_nothing_else():
     assert after(MINE, "h", None, Choices(speeds=Speeds.REPLACE)) == MINE
 
 
-def test_new_heroes_need_a_tick_and_are_in_progress_unless_chosen():
+def test_new_heroes_need_a_tick_and_are_as_their_gear_says_unless_chosen():
     assert after(None, "h", 200, Choices()) is None
     ticked = frozenset({"h"})
-    assert after(None, "h", 200, Choices(add=ticked)) == RosterEntry("h", Readiness.IN_PROGRESS)
-    assert after(None, "h", 200, Choices(Readiness.READY, ticked, speeds=Speeds.FILL_GAPS)
+    assert after(None, "h", 200, Choices(add=ticked), Readiness.PLANNED) == RosterEntry(
+        "h", Readiness.PLANNED, speed=200)  # speeds are taken unless the player says no
+    assert after(None, "h", 200, Choices(add=ticked, speeds=Speeds.LEAVE), Readiness.BUILT
+                 ) == RosterEntry("h", Readiness.BUILT)
+    assert after(None, "h", 200, Choices(Readiness.READY, ticked), Readiness.PLANNED
                  ) == RosterEntry("h", Readiness.READY, speed=200)
+    picked = Choices(Readiness.READY, ticked, chosen={"h": Readiness.BUILT})
+    assert after(None, "h", None, picked).readiness is Readiness.BUILT
 
 
 def test_worn_gear_in_words():

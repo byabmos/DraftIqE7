@@ -48,7 +48,8 @@ def test_choices_survive_a_restart(start):
     window = start()
     choose(window, Readiness.READY)
     window.roster_page.speed[HERO].setValue(210)
-    window.roster_page.unavailable[HERO].setChecked(True)
+    window.roster_page.show_hero(HERO)  # setting a hero aside is in its details
+    window.roster_page.set_aside.setChecked(True)
     window.roster_page.include_built.setChecked(True)
     window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
     window.close()
@@ -57,10 +58,11 @@ def test_choices_survive_a_restart(start):
     page = window.roster_page
     assert page.readiness[HERO].currentData() == Readiness.READY.value
     assert page.speed[HERO].value() == 210
-    assert page.unavailable[HERO].isChecked()
+    page.show_hero(HERO)
+    assert page.set_aside.isChecked()
     assert page.include_built.isChecked()
     assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
-    assert status(window) == "No: unavailable"
+    assert status(window) == "No: set aside"
 
 
 def test_switching_profiles_never_mixes_choices(start):
@@ -89,7 +91,8 @@ def test_last_used_profile_is_reopened(start):
 def test_eligibility_column_follows_the_rules(start):
     window = start()
     assert status(window) == "No: not owned"
-    assert not window.roster_page.unavailable[HERO].isEnabled()
+    window.roster_page.show_hero(HERO)
+    assert not window.roster_page.set_aside.isEnabled()
     choose(window, Readiness.BUILT)
     assert status(window).startswith("No: built")
     window.roster_page.include_built.setChecked(True)

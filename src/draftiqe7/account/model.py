@@ -5,7 +5,7 @@ program. None always means "the file does not say"; it is never filled with a gu
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -161,9 +161,10 @@ class Speeds(StrEnum):
 
 @dataclass(frozen=True)
 class Choices:
-    """What the player allowed. Without any, an import only stores the gear."""
+    """What the player allowed. Without any, an import stores the gear and fills empty speeds."""
 
-    readiness: Readiness = Readiness.IN_PROGRESS  # a file cannot say how ready a hero is
+    readiness: Readiness | None = None  # one for all ticked heroes; None: as their gear says
     add: frozenset[str] = field(default_factory=frozenset)  # hero IDs not owned so far
     replace_readiness: frozenset[str] = field(default_factory=frozenset)
-    speeds: Speeds = Speeds.LEAVE
+    speeds: Speeds = Speeds.FILL_GAPS
+    chosen: Mapping[str, Readiness] = field(default_factory=dict)  # picked for one hero

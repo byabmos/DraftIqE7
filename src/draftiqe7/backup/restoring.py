@@ -91,6 +91,14 @@ def copy_before_update(connection: sqlite3.Connection, directory: Path,
     return path
 
 
+def copy_before_repair(connection: sqlite3.Connection, directory: Path,
+                       *, now: datetime | None = None) -> Path:
+    """A checked safety copy before many heroes are changed at once. BackupFileError if none."""
+    path = _safety_copy(connection, directory, now or datetime.now(), "gear")
+    _drop_old_copies(directory, path, "gear")
+    return path
+
+
 # ---------------------------------------------------------------- what comes in
 
 
