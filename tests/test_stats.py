@@ -162,7 +162,10 @@ def test_the_history_stays_small(store):
     for day in range(40, -1, -1):
         store.save([counted(days_before(day), battles=2000 - day, since=days_before(50))])
     stored = store.history(TOP, "s2")
-    assert stored[-1].partners and not stored[0].partners
+    # The first of each month stays whole, for a later test on the matches after it.
+    whole = [snapshot.until for snapshot in stored if snapshot.partners]
+    months = {(s.until.year, s.until.month): s.until for s in reversed(stored)}
+    assert set(whole) == {*months.values(), stored[-1].until, stored[-2].until}
     assert 15 < len(stored) < 22  # two weeks daily, before that one a week
     assert stored[-1].until == TODAY and (TODAY - stored[0].until).days > 30
 

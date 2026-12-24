@@ -56,16 +56,20 @@ def library(*entries):
     return book(*entries, heroes=CATALOG)
 
 
-def matches(tmp_path, partners=None, enemies=None, today=TODAY, **changes):
-    """Counted matches of the top players. A pair is (games, win rate, gap)."""
+def matches(tmp_path, partners=None, enemies=None, today=TODAY, late=(), **changes):
+    """Counted matches of the top players. A pair is (games, win rate, gap).
+
+    Everybody is opened with in about every tenth pick, but the late ones never.
+    """
     def table(pairs):
         found = {}
         for (a, b), numbers in (pairs or {}).items():
             found.setdefault(sid(a), {})[sid(b)] = Meeting(*numbers)
         return found
     records = {sid(n): HeroRecord(
-        10_000 - 100 * n, 9_000 - 100 * n, 4_500 - 50 * n, 1_000, 200 * n, 0)
+        10_000 - 100 * n, 9_000 - 100 * n, 4_500 - 50 * n, 1_000, 200 * n, 1_000)
                for n in range(1, COUNT + 1)}
+    records |= {sid(n): records[sid(n)]._replace(first=0) for n in late}
     store = StatsStore(tmp_path)
     store.save([replace(
         counted(battles=40_000), heroes=records, partners=table(partners),

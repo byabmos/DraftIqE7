@@ -33,7 +33,7 @@ from draftiqe7.roster import Playstyle, Readiness, RosterEntry, is_eligible
 from draftiqe7.stats.book import StatsBook
 from draftiqe7.stats.store import StatsStore
 from stats_samples import TODAY, rates, sid
-from test_knowledge import entry, reviewed
+from test_knowledge import entry, reviewed, source
 
 # Five entries that touch most of the early heroes.
 ENTRIES = (
@@ -143,7 +143,7 @@ def test_reasons_name_their_kind_and_what_each_added(coach):
     assert best.hero == sid(1) and "Answers Sample Hero 02" in best.reasons[0].text
     assert best.reasons[0].why and best.reasons[0].watch == ("Needs to act first.",)
     # Reviewed 6 for the counter. The partner who is still free counts nothing any more.
-    assert best.contributions == ((Basis.REVIEWED, 6, 0), (Basis.STYLE, 1, 0))
+    assert best.contributions == ((Basis.REVIEWED, 6, -1), (Basis.STYLE, 1, 0))
     assert best.confidence is Confidence.HIGH and best.sample is None and best.day
     assert "Sample Hero 08" in texts(best.risks)  # who can still answer it
     assert any("Speed" in line for line in best.unknown)
@@ -156,10 +156,18 @@ def test_a_counter_on_the_table_counts_against_a_hero(coach):
     assert judged.risks[0].points == -4 and "counters it" in judged.risks[0].text
 
 
-def test_an_open_counter_costs_nothing(coach):
-    """Else the heroes the library knows best would come last."""
-    judged, _ = coach.about(Situation(drafted(THEIRS, picks=(2,)), EVERYBODY), sid(1))
-    assert all(risk.points == 0 for risk in judged.risks)
+@pytest.mark.parametrize(("confidence", "cost"), [("high", -2), ("medium", -1), ("low", 0)])
+def test_the_hardest_open_counter_costs_a_little_until_the_last_pick(confidence, cost):
+    coach = Coach(CATALOG, library(
+        reviewed("counter-a", (8,), (1,), confidence=confidence),
+        reviewed("counter-b", (9,), (1,), confidence=confidence)))
+    judged = about(coach, drafted(THEIRS, picks=(2,)), 1)
+    assert sum(risk.points for risk in judged.risks) == cost
+    last = drafted(MINE, picks=(5, 2, 20, 6, 7, 21, 22, 23))  # one pick each is left
+    assert sum(r.points for r in about(coach, last, 1).risks) == cost
+    after = drafted(THEIRS, picks=(2, 5, 6, 20, 21, 7, 22, 23, 24))  # they have all five
+    assert not after.chosen(Kind.PICK, THEIRS)[5:] and about(coach, after, 1).points(
+        Basis.REVIEWED) == 0
 
 
 def test_partners_count_only_if_they_can_still_come(coach):
@@ -623,3 +631,73 @@ def test_a_line_up_that_rests_on_one_hero_is_warned_about():
     assert "rests on Sample Hero 01: 3 of its 3" in ask(coach, draft).rests.text
     protected = drafted(MINE, picks=(5, 2, 6, 9, 1))
     assert ask(coach, protected).rests is None
+
+
+# What the RTA expert found on 2026-12-24
+
+def test_a_hero_taken_late_is_no_opening(tmp_path):
+    field = {(n, enemy): CLEAR for n in (11, 12) for enemy in range(1, 11)}
+    stats = matches(tmp_path, enemies=field, late=(11,))
+    coach = Coach(CATALOG, None, stats)
+    advice = ask(coach, drafted(MINE), group="top")
+    assert suggested(advice)[0] == sid(12) and sid(11) not in suggested(advice)
+    habits = []
+    for draft in (drafted(MINE), drafted(THEIRS, picks=(30,)), drafted(MINE, picks=(5, 30, 31))):
+        risks = about(coach, draft, 11, group="top").risks
+        habits += [sum(r.points for r in risks if "Usually taken late" in r.text)]
+    assert habits == [-6, -2, 0]
+
+
+def test_being_opened_with_often_is_never_a_reason(tmp_path):
+    advice = ask(Coach(CATALOG, None, matches(tmp_path)), drafted(MINE), group="top")
+    assert not advice.suggestions
+
+
+def test_an_approved_counter_who_loses_all_the_same_is_no_answer(tmp_path):
+    mine = roster(*range(1, 21))
+    beats = {(30, n): CLEAR for n in range(1, 13)}
+    entries = library(reviewed("counter-a", (13,), (30,), confidence="high"))
+    def risks(**more):
+        coach = Coach(CATALOG, entries, matches(tmp_path / str(len(more)), enemies=beats | {
+            (13, 30): (2_000, 0.42, 0.03)} if more else beats))
+        best = ask(coach, Draft(current_rules(), MINE), mine, group="top").suggestions[0]
+        return texts((*best.reasons, *best.risks))
+    assert "answers ready: Sample Hero 13" in risks()
+    assert "answers ready" not in risks(lost=1) and "No answer in sight" in risks(lost=1)
+
+
+def test_a_hero_who_beats_nearly_everybody_is_not_hidden_by_the_expectation(tmp_path):
+    strong = {(30, n): (2_000, 0.60, 0.0) for n in range(1, 13)}
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=strong))
+    best = ask(coach, Draft(current_rules(), MINE), roster(*range(1, 21)),
+               group="top").suggestions[0]
+    assert best.hero == sid(30)
+    raw = next(r for r in best.reasons if "clearly won more often than not" in r.text)
+    assert raw.points == 4 and "12 of the 12" in raw.text
+
+
+def test_plain_results_and_expectation_stay_within_one_limit(tmp_path):
+    strong = {(30, n): (2_000, 0.60, 0.1) for n in range(1, 13)}
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=strong))
+    best = ask(coach, Draft(current_rules(), MINE), roster(*range(1, 21)),
+               group="top").suggestions[0]
+    assert sum(r.points for r in best.reasons if r.heroes) == 8
+
+
+def test_owning_a_hero_costs_a_pre_ban_less_if_the_opponent_picks_first(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies={(20, n): CLEAR for n in range(1, 13)}))
+    costs = [next(r.points for r in ask(
+        coach, Draft(current_rules(), first), roster(*range(1, 21)), group="top"
+    ).suggestions[0].risks if "ready yourself" in r.text) for first in (MINE, THEIRS)]
+    assert costs == [-4, -2]
+
+
+@pytest.mark.parametrize(("url", "expected"), [
+    ("https://example.invalid/e7meta/table.json", (6, 2)), ("https://example.invalid/x", (6, 4))])
+def test_an_entry_on_the_same_matches_is_not_counted_twice(tmp_path, url, expected):
+
+    coach = Coach(CATALOG, library(reviewed(
+        "counter-a", (1,), (2,), confidence="high", sources=[source(1), source(2, url=url)])),
+        matches(tmp_path, enemies={(1, 2): (2_000, 0.56, 0.08)}))
+    judged = about(coach, drafted(THEIRS, picks=(2,)), 1, group="top")
+    assert (judged.points(Basis.REVIEWED), judged.points(Basis.OBSERVED)) == expected

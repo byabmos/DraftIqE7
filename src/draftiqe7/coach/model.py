@@ -17,7 +17,7 @@ class Basis(StrEnum):
 
     REVIEWED = "reviewed knowledge"
     OBSERVED = "observed statistics"
-    MET = "how often it is met"  # habits of others; only for pre-bans, never a support
+    MET = "habits of other players"  # how often met, how rarely opened; never a support
     RULE = "draft rule"
     FACT = "hero data"
     STYLE = "your playstyle"
@@ -42,6 +42,7 @@ class Reason:
     check_again: bool = False  # the game changed since it was reviewed
     effect: float = 0.0  # of an observation: points beyond chance, below 0 against the hero
     brief: str = ""  # the text in a few words, for a card; empty if it is short already
+    cites: str = ""  # the sources of an entry, to see whether it rests on the same matches
     subject: str = ""  # what a limit of this entry is about, for example "Against Zio"
 
 

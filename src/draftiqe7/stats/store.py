@@ -185,7 +185,12 @@ class StatsStore:
         days = self.days()[(group, season_code)]
         limit = days[-1] - timedelta(days=KEEP_DAILY)
         last_of_week = {day.isocalendar()[:2]: day for day in days}
+        # The first of each month stays whole. Figures count from the season's start, so what
+        # is newer than it are other matches: the only fair test of advice given from it.
+        months = {(day.year, day.month): day for day in reversed(days)}
         for day in days[:-FULL]:
+            if months[day.year, day.month] == day:
+                continue
             path = self._path(group, season_code, day)
             if day < limit and last_of_week[day.isocalendar()[:2]] != day:
                 path.unlink(missing_ok=True)

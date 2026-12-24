@@ -4,12 +4,14 @@ from dataclasses import replace
 
 from draftiqe7.coach.evidence import (
     MIN_BATTLES,
+    MOST_OBSERVED,
     OFTEN,
     STEPS,
     Library,
     Observations,
     beyond_chance,
     listed,
+    once,
     reviewed,
     split,
     tempered,
@@ -77,23 +79,27 @@ class BanJudge:
         met = [pair for pair in seen.matchups(hero)
                if pair.other in pool and pair.win.sample >= MIN_BATTLES]
         beaten = [pair for pair in met if seen.clear(pair) and seen.effect(pair) >= WORTH]
-        reasons += self._beaten(beaten, len(met))
+        reasons = once(reasons + self._beaten(beaten, len(met)), seen)
+        reasons += self._wins(met, sum(r.points for r in reasons if r.effect))
         if reasons:
             (reasons if (habit := self._met(hero)) and habit.points >= 0 else risks).extend(
                 [habit] if habit else [])
         answers = self._answers(hero, pool, met)
         if answers:
             risks.append(answers)
-        elif len(met) >= ENOUGH and any(reason.points for reason in reasons):
+        if (answers is None or answers.points > -2) and len(met) >= ENOUGH and any(
+                reason.points for reason in reasons):
             reasons.append(Reason(
                 Basis.OBSERVED, f"No answer in sight: none of the {len(met)} ready heroes of yours "
                 "it was counted with did clearly better against it.", 2,
                 sample=min(pair.win.sample for pair in met), day=met[0].win.date,
                 source=seen.players))
         if hero in pool:
+            first = self.table.draft.first is MINE
             risks.append(Reason(
-                Basis.RULE, "You have it ready yourself, and a pre-ban takes it from both sides.",
-                -4))
+                Basis.RULE, "You have it ready yourself, and a pre-ban takes it from both sides."
+                + ("" if first else " But the opponent picks first and may take it."),
+                -4 if first else -2))
         unknown = ["Whether the opponent owns or wants it."]
         if not met and hero not in self.library.heroes:
             unknown.append("Whether you have an answer: nothing on record names one.")
@@ -114,6 +120,22 @@ class BanJudge:
             f"clearly worse against it. {reason.text}",
             heroes=tuple(pair.other for pair in beaten))]
 
+    def _wins(self, met: list[PairStats], counted: int) -> list[Reason]:
+        """Plain results. "Worse than expected" hides a hero who beats nearly everybody,
+        since then that is just what the figures expect."""
+        average = self.seen.average
+        won = [pair for pair in met if average is not None and pair.win.interval[0] > average]
+        if len(met) < ENOUGH or not won:
+            return []
+        part = len(won) / len(met)
+        points = 4 if part >= 0.75 else 2 if part >= 0.5 else 0
+        return [Reason(
+            Basis.OBSERVED, f"It clearly won more often than not against {len(won)} of the "
+            f"{len(met)} ready heroes of yours it was counted with.",
+            max(0, min(points, MOST_OBSERVED - counted)), tuple(pair.other for pair in won),
+            sample=min(pair.win.sample for pair in won), day=won[0].win.date,
+            source=self.seen.players)]
+
     def _met(self, hero: str) -> Reason | None:
         """A ban is wasted on a hero nobody brings. This says nothing about its strength."""
         found = self.seen.hero(hero)
@@ -131,8 +153,10 @@ class BanJudge:
 
     def _answers(self, hero: str, pool: set[str], met: list[PairStats]) -> Reason | None:
         """Who of the player's ready heroes deals with it, reviewed or observed."""
+        # An approved counter who clearly loses to it all the same is no answer.
         known = [item for item in self.library.against.get(hero, ())
-                 if pool.issuperset(item.entry.heroes)]
+                 if pool.issuperset(item.entry.heroes)
+                 and not tempered(item, self.seen, hero)[1]]
         good = sorted((pair for pair in met if self.seen.clear(pair)
                        and self.seen.effect(pair) <= -STEPS[1][0]), key=beyond_chance)
         names = list(dict.fromkeys([
@@ -207,7 +231,7 @@ class BanJudge:
                 risks.append(reviewed(
                     item, f"{listed(map(name, item.entry.heroes))} already "
                     f"{'answers' if len(item.entry.heroes) == 1 else 'answer'} it.",
-                    -weight(item) if not risks else 0, item.entry.heroes))
+                    -tempered(item, seen, hero)[0] if not risks else 0, item.entry.heroes))
         clear = [(seen.matchup(hero, enemy), f"Against {your} {name(enemy)} it")
                  for enemy in facing]
         clear += [(seen.pair(hero, ally), f"With {name(ally)} the team")
@@ -216,8 +240,7 @@ class BanJudge:
         better, worse = split([
             *(seen.reason(pair, text) for pair, text in clear if pair),
             *([overall] if overall else [])])
-        reasons += better
-        risks += worse
+        reasons, risks = once(reasons + better, seen), once(risks + worse, seen)
         if overall and not overall.effect:
             reasons.append(overall)
         if (stats := seen.hero(hero)) and stats.ban and not stats.rare:

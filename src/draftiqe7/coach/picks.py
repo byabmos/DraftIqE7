@@ -3,11 +3,15 @@
 from dataclasses import replace
 
 from draftiqe7.coach.evidence import (
+    FIELD,
+    MIN_BATTLES,
+    WEIGHT,
     Library,
     Observations,
     beyond_chance,
     hits_own_side,
     listed,
+    once,
     reviewed,
     split,
     tempered,
@@ -17,12 +21,14 @@ from draftiqe7.coach.model import Basis, Reason, Suggestion
 from draftiqe7.coach.shape import STYLE_NAMES, VERSATILE, WANTED, Roles, missing
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
-from draftiqe7.knowledge.entries import Kind
+from draftiqe7.knowledge.entries import Confidence, Kind
 from draftiqe7.roster import Playstyle
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 MOST_STYLE = 2  # points playstyles can add
-FIELD = 20  # how many of the most picked heroes an early pick is held against
+# How rarely a hero is the very first pick, as a share of its own picks, and what that costs
+# for the first pick of the draft. A hero taken without regard to order would be at 10%.
+SELDOM_OPENED = ((0.02, -6), (0.05, -3))
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -41,8 +47,10 @@ class PickJudge:
         joined = any(r.points > 0 and r.heroes and set(r.heroes) <= set(self.mine)
                      for r in reasons)
         better, worse = self._observed(hero)
-        reasons += better
-        risks += worse
+        reasons = once(reasons + better, self.seen)
+        risks = once(risks + worse, self.seen) + self._exposed(hero)
+        if habit := self._seldom_opened(hero):
+            risks.append(habit)
         if not self.mine and not self.theirs:
             reasons += self._partners_ready(hero)
         if not self.theirs and (field := self._open_field(hero)):
@@ -154,10 +162,8 @@ class PickJudge:
         return found
 
     def _countered(self, hero: str) -> list[Reason]:
-        """What reviewed entries say against it. A counter nobody has picked costs nothing:
-        otherwise the heroes the library knows best would always come last."""
-        table, name = self.table, self.name
-        found, done, open_ones = [], set(), []
+        """What reviewed entries say against it, by the opponent's heroes who are there."""
+        name, found, done = self.name, [], set()
         for item in self.library.against.get(hero, ()):
             heroes = item.entry.heroes
             absent = [enemy for enemy in heroes if enemy not in self.theirs]
@@ -167,14 +173,51 @@ class PickJudge:
                 found.append(reviewed(
                     item, f"{listed(map(name, heroes))} of the opponent "
                     f"{'counters' if len(heroes) == 1 else 'counter'} it.",
-                    -weight(item) if new else 0, heroes))
-            elif table.can_complete(THEIRS, absent, table.places[THEIRS]):
-                open_ones.append((item, heroes))
-        for item, heroes in open_ones[:2]:
-            found.append(reviewed(
-                item, f"The opponent can still answer with {listed(map(name, heroes))}.",
-                0, heroes, brief=f"{listed(map(name, heroes))} can still answer"))
+                    -tempered(item, self.seen, hero)[0] if new else 0, heroes))
         return found
+
+    def _exposed(self, hero: str) -> list[Reason]:
+        """Counters the opponent can still pick. Only the hardest one costs something, and
+        little: otherwise the heroes the library knows best would always come last. Without a
+        pick left there is none."""
+        table, name, found = self.table, self.name, []
+        for item in self.library.against.get(hero, ()):
+            heroes = item.entry.heroes
+            absent = [enemy for enemy in heroes if enemy not in self.theirs]
+            if absent and table.can_complete(THEIRS, absent, table.places[THEIRS]):
+                worth = tempered(item, self.seen, hero)[0]
+                cost = (2 if worth >= WEIGHT[Confidence.HIGH]
+                        else 1 if worth >= WEIGHT[Confidence.MEDIUM] else 0)
+                found.append(reviewed(
+                    item, f"The opponent can still answer with {listed(map(name, heroes))}.",
+                    -cost, heroes, brief=f"{listed(map(name, heroes))} can still answer"))
+        # Before the opponent has anybody, the whole field is weighed instead.
+        feared = [pair for pair in self.seen.feared(hero) if table.free(THEIRS, pair.other)
+                  ] if self.theirs else []
+        if feared:
+            worst = min(feared, key=lambda pair: (beyond_chance(pair), pair.other))
+            found.append(replace(self.seen.reason(
+                worst, f"The opponent can still pick {name(worst.other)}. Against that hero it"),
+                points=-2, effect=0.0, brief=f"{name(worst.other)} can still answer"))
+        found.sort(key=lambda reason: reason.points)
+        return [found[0], *(replace(r, points=0) for r in found[1:2])] if found else []
+
+    def _seldom_opened(self, hero: str) -> Reason | None:
+        """A hero taken late as an answer looks good in every figure, but not as an opening."""
+        early = len(self.mine) + len(self.theirs)
+        stats = self.seen.hero(hero) if early < 3 else None
+        if stats is None or stats.first is None or not stats.pick.sample or (
+                stats.pick.value * stats.pick.sample < MIN_BATTLES):
+            return None
+        opened = stats.first.value / stats.pick.value
+        cost = next((points for most, points in SELDOM_OPENED if opened < most), 0)
+        if not cost:
+            return None
+        return Reason(
+            Basis.MET, f"Usually taken late, as an answer: {opened:.1%} of its picks among "
+            f"{self.seen.players.lower()} were the very first pick.",
+            cost if not early else int(cost / 3), sample=stats.pick.sample, day=stats.pick.date,
+            source=self.seen.players, brief="Usually taken late")
 
     # Counted matches
 

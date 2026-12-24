@@ -30,8 +30,12 @@ still free, are labelled "Ahead", and cannot be entered.
 - At equal sums reviewed knowledge comes first, then the larger observed effect, then fully ready
   before Built. How often a hero is picked decides only if all of that is equal.
 - Each enemy and each partner counts once, by the best entry about it.
-- A counter that **could** still be picked costs nothing. It is named as a risk. Else the heroes
-  the library knows best would always come last.
+- The hardest counter that **could** still be picked costs 2 (an entry of high confidence, or one of
+  the 20 most picked heroes to whom it clearly loses by the largest step) or 1 (medium). More of them
+  cost nothing more, else the heroes the library knows best would always come last. Once the
+  opponent has all picks, none costs anything.
+- An entry that names the statistics in use as a source is not counted twice: if both say the same
+  about the same heroes, the larger counts in full and the other half.
 - "Can still be combined with" counts 1 for the very first pick of the draft and nothing later.
 
 **When is a result clear, and how large?** From 100 matches on, and if the gap to what both heroes'
@@ -53,6 +57,11 @@ words say that both sides are hit, or if the counted pair clearly did worse.
 if it does clearly better against more of them than worse (from a tenth and from three tenths of
 those counted), or the same against it.
 
+**Rarely opened.** Some heroes are taken late, as an answer, and look good in every figure for that
+reason. If less than 2% of a hero's picks were the very first pick of a match, it loses 6 points for
+that pick, under 5% it loses 3; for the second and third pick of the draft a third of that. Being
+opened with often is never a reason.
+
 **Confidence** belongs to the whole suggestion. High needs an entry of high confidence and at most a
 quarter as much against the hero as for it, medium an entry of medium confidence and at most half.
 Everything else is low, and observations alone always are.
@@ -65,9 +74,10 @@ A **pre-ban** joins how often a hero is met with how badly my ready heroes stand
 |---|---|
 | Which of my ready heroes does it counter, by reviewed entries? | At most 6 |
 | What part of my ready heroes counted with it does clearly worse? | 2 from a tenth, 4 from a quarter, 6 from half |
+| Against what part of them does it clearly win more often than not, expected or not? | 2 from half, 4 from three quarters; with the row above at most 8 |
 | How often is it picked or pre-banned? (only counted figures) | 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
-| Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1 |
-| Could I use it myself? | −4 |
+| Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1. An approved counter who clearly loses to it is no answer |
+| Could I use it myself? | −4; −2 if the opponent picks first and may take it |
 
 How often it is met never supports a pre-ban by itself. A hero the opponent has pre-banned too is
 judged like any other.
@@ -131,15 +141,15 @@ top players' figures until 2026-12-22 (165,540 battles), average win rate agains
 
 | Chosen by, judged by | Against the most picked | Against a random one |
 |---|---|---|
-| Matchups, teammates | +0.7 ± 0.3 points | +3.2 ± 0.4 points |
-| Teammates, matchups | −1.3 ± 0.4 points | +3.7 ± 0.5 points |
+| Matchups, teammates | +0.7 ± 0.3 points | +3.6 ± 0.4 points |
+| Teammates, matchups | −1.0 ± 0.4 points | +3.6 ± 0.5 points |
 
 So a hero who fits my team is not thereby a better answer to the other one, and the most picked
 hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
 either on the other half of the evidence, and worse than the most picked in the second row. The two
 halves were counted in the same matches, and no simulated draft was played. A real test needs
 matches played after the suggestion was made: two collections of statistics some weeks apart, or
-the player's own recorded drafts.
+the player's own recorded drafts. For that the first statistics of each month are kept whole.
 
 ## What it does not know
 
