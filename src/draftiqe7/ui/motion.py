@@ -175,6 +175,8 @@ class _Curtain(QWidget):
         self._picture = window.grab(area)
         self._slide = slide
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        # It covers all of its area, so what is beneath need not be painted for each frame.
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setGeometry(area)
         self.show()

@@ -234,6 +234,7 @@ class RosterPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
         self._asked: dict[int, int] = {}  # the width each column of words asks for
+        self._measured_in_view = False
 
         self._rows = {hero.id: row for row, hero in enumerate(catalog.heroes)}
         self._shown = None
@@ -430,8 +431,10 @@ class RosterPage(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        self._lay_columns()  # measured again now that the style and its fonts are in place
-        self._arrange()
+        if not self._measured_in_view:  # once more now that style and fonts are in place
+            self._measured_in_view = True
+            self._lay_columns()
+            self._arrange()
 
     def fit_density(self) -> None:
         self._fit_table()
