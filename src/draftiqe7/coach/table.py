@@ -1,0 +1,53 @@
+"""The draft as the coach sees it: who is where, and who can still go where.
+
+Whether a hero may be suggested is decided here and nowhere else, before anything is
+counted: the roster's one rule, and then the rules engine.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from draftiqe7.coach.model import Situation
+from draftiqe7.draft.state import Action, Draft, Kind, Severity, Side
+from draftiqe7.roster import eligible_hero_ids
+
+
+@dataclass
+class Table:
+    situation: Situation
+    known: frozenset[str]  # heroes in the installed data
+    _free: dict[tuple[Side, str], bool] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        draft = self.draft
+        self.picks = {side: draft.picks(side) for side in Side}
+        self.places = {side: draft.rules.team_size - len(self.picks[side]) for side in Side}
+        if any(action.kind is Kind.FINAL_BAN for action in draft.actions):
+            self.places = dict.fromkeys(Side, 0)
+        # Owned, ready and in the data. Every hero suggested for a pick comes from here.
+        self.pool = eligible_hero_ids(
+            self.situation.roster, self.known, include_built=self.situation.include_built)
+
+    @property
+    def draft(self) -> Draft:
+        return self.situation.draft
+
+    def pickable(self) -> list[str]:
+        """The player's heroes who can be picked at this moment."""
+        return self.draft.legal(Kind.PICK, Side.MINE, sorted(self.pool))
+
+    def free(self, side: Side, hero: str) -> bool:
+        """Whether this side could still pick the hero, now or at a later turn."""
+        key = side, hero
+        if key not in self._free:
+            self._free[key] = self.places[side] > 0 and not any(
+                problem.about_hero and problem.severity is not Severity.NOTE
+                for problem in self.draft.check(Action(Kind.PICK, side, hero)))
+        return self._free[key]
+
+    def can_complete(self, side: Side, heroes: Iterable[str], places: int) -> bool:
+        """Whether the side can still get all of these with so many picks."""
+        heroes = list(heroes)
+        return len(heroes) <= places and all(
+            self.free(side, hero) and (side is Side.THEIRS or hero in self.pool)
+            for hero in heroes)
