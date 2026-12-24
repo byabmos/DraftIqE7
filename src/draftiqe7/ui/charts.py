@@ -561,7 +561,9 @@ class KeyFigures(QWidget):
             words = box.adjusted(12, 8, -10, -6)
             words.setTop(write(painter, words, name, small, colour("muted")))
             unknown = value in ("Unknown", "Not published", "Too few")
-            words.setTop(write(painter, words, value, big, colour("muted" if unknown else "text")))
+            fits = QFontMetricsF(big).horizontalAdvance(value) <= words.width()
+            words.setTop(write(painter, words, value, big if fits else sized(self.font(), 1, True),
+                               colour("muted" if unknown else "text")))
             write(painter, words, note, small, colour("muted"))
 
 
