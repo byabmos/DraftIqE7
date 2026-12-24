@@ -731,6 +731,9 @@ class ImportPage(QWidget):
             box.addButton("Undo everything", QMessageBox.ButtonRole.DestructiveRole)
         else:
             keep = box.addButton("Undo the import", QMessageBox.ButtonRole.AcceptRole)
+        for button in box.buttons():  # Qt would cut long words off instead of widening the box
+            button.setMinimumWidth(
+                button.fontMetrics().horizontalAdvance(button.text()) + 36)
         box.setText(text)
         box.setDefaultButton(cancel)
         box.setEscapeButton(cancel)
