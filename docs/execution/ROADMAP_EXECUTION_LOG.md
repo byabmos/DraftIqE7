@@ -38,7 +38,7 @@ Awaiting Abmos, Blocked, Accepted.
 | T10 | [Repair M10 and M11](assignments/m10.md) | Coach, Opus | Working |
 | T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Working |
 | T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
-| T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Working |
+| T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
 | T13d | Game icons where the sources allow them | – | Queued |
 | T9 | Integrate, build and try on Windows | Director | Goes on |
 | T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
@@ -48,11 +48,12 @@ Awaiting Abmos, Blocked, Accepted.
 | Check | State |
 |---|---|
 | Tests on Linux | `4d9e40b` and the change after it: 1,713 passed, 1 only for Windows (3.13); `51cf7a3` the same on 3.11 |
-| Tests on Windows 11 | `4d9e40b`: 1,637 passed, none failed. `test_draft_ui`, `test_robustness`, `test_report_ui`, `test_database` and `test_ui` ran out of time and are repeated |
+| Tests on Windows 11 | `4d9e40b` and `19acee2`: 1,674 passed, none failed. `test_draft_ui` runs out of time beside other work and is repeated |
 | Speed on the owner's PC | The window opens in 0.5 s with 394 heroes |
 | Known faults | [Register](../requirements.md#3-defects-and-corrections), B32 above all |
-| Build | `107399d` built, started and closed on the owner's PC. The next one follows |
-| Data | Checked at about 09:50 UTC: SHA-256 begins `a3d9460489e72206`, unchanged |
+| Build | `19acee2` on Windows 11: window after 2.5 s, 184 MB of memory, checked for hero updates by itself without Python, closed cleanly. `8788014` slimmed to 76 MB: self-check of all screens passed, nothing forbidden inside |
+| Installer | 25 MB. Installed silently into a test folder, checked, removed again on Windows 11; saved data stayed. By hand, on Windows 10 and over an older version: open |
+| Data | Checked at 11:23 UTC: SHA-256 begins `a3d9460489e72206`, unchanged. A copy was upgraded to format 4: same content, ten drafts open the same |
 
 ## Forecast (10:30 UTC, provisional)
 
@@ -122,3 +123,5 @@ and did not survive the pause: the machine starts afresh. After a limit one word
   Fribbels file start unticked, because the file does not prove ownership.
 - **2026-12-24** Windows tests now use the real Windows fonts. Before, text was measured twice as wide.
 - **2026-12-24** `cryptography` was installed into the project's `.venv` on the PC, as `build_windows.bat` does.
+- **2026-12-24** Inno Setup 6.7.3 installed on the PC for this user with `winget`, allowed by the owner. The
+  installer's first real compile found one unreadable line; repaired in `4743201`.

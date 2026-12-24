@@ -42,16 +42,16 @@ is M12, after the rules (M7) and draft screen (M8).
 | [E7 RTA Bot](https://e7rtabot.com/terms) | See below | Champion+ matches; retrained by hand | Bans scripts, bulk collection, training on its output and republishing. **Refused** |
 
 ## Benchmark: E7 RTA Bot
-Only its public description was used. Its models, code, predictions and data are
-off limits.
+Only its public description was used, for the list of features. Its models, code, predictions and
+data are off limits: its terms forbid it. State of DRAFTIQᴱ⁷: 2026-12-24.
 
 | It has | DRAFTIQᴱ⁷ |
 |---|---|
-| Live pick and ban suggestions with a score | Planned (M10, M11), with the evidence, sample size and age behind each reason |
-| Predicted outcome, counters, synergies | Planned (M10, M12); shows "not enough matches" when it is so |
-| Win, pick and pre-ban rates per hero | Needs a licensed source (M12) |
-| Personal season profile | Own recorded matches, stored on the PC (M8) |
-| Draft history graded | Planned review of suggestions (M10) |
+| Live pick and ban suggestions with a score | Built (M10, M11), being improved: with evidence, sample size and age behind each reason, and only heroes the player owns and has ready |
+| Predicted outcome, counters, synergies | Counters and synergies built (M9), counted once the owner has approved them. **No predicted outcome**: no honest basis for one yet |
+| Win, pick and pre-ban rates per hero | Built (M12): top players with matches, all nine leagues without |
+| Personal season profile | Own drafts with results are kept (M8). Figures from them, and the linked match history: after v1.0 (M12A) |
+| Draft history graded | A review at the end of each draft (M10). No grade as a number |
 | Website that needs a connection | Works offline |
 
 Where DRAFTIQᴱ⁷ can stand apart: owned and geared heroes first, reasons with
