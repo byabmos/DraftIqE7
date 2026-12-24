@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 # Absolute imports so that PyInstaller can use this file as its entry script.
 from draftiqe7 import __version__
+from draftiqe7.backup import finish_interrupted_restore
 from draftiqe7.branding import ICON, PRODUCT, SLUG, TECHNICAL
 from draftiqe7.db.database import open_database
 from draftiqe7.diagnostics import FORCE_CRASH, CrashCapture, Report, force_crash
@@ -101,6 +102,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
                 log.info("Copied saved data from the previous app name")
             catalog, data_problem = load_hero_database(directory)
             connection = open_database(directory / "user.db")
+            interrupted = finish_interrupted_restore(connection, directory)  # before any reading
             if not allow_access(directory, connection, catalog, capture.previous_session_crashed):
                 finished_normally = True
                 return 0
@@ -122,6 +124,10 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
         result = 0
         if run_event_loop:
             capture.on_error = on_error
+            if window.care is not None:
+                window.care.offer_first_steps()
+            if interrupted:
+                QTimer.singleShot(0, lambda: QMessageBox.information(window, TITLE, interrupted))
             window.start_updates()
             mode = os.environ.get(FORCE_CRASH)
             if mode:
