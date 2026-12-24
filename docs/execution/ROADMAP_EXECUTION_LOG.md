@@ -168,3 +168,12 @@ session the `work/…` branches are gone: build what is not merged from the assi
   popularity does not (0.45). Judging for the whole team is slightly better than hero by hero, so it went in
   (`50dfd27`). Adding up plain win rates does as well (0.62): room to improve ([table](../coach.md)).
 - **2026-12-24** The import names its tested version: `1.12.11-offline`, RexQian's continuation of Fribbels.
+- **2026-12-24** Version 0.9.0 (`25adaaa`) built and tried on the owner's Windows 11 with a copy of the data: window
+  after 2.5 s, skill texts and all statistics fetched live by the packaged app, player data unchanged, 1,324
+  tests passed there; 2,077 on Linux. Handed to the owner in `build\0.9.0 to try\`. The owner is trying it.
+  A copy of their data from before is in `build\safety_before_0.9.0\`.
+- **2026-12-24** Wish of the owner: installing and updating must be effortless, always over the old version,
+  without losing data. To do for 0.9.1: try the update over an installed 0.9.0 with a copy of real data. An
+  update that fetches itself needs a private place to load it from; proposed for v1.0, not decided.
+- **2026-12-24** The owner's screens: a 1080p monitor turned upright, and a 4K monitor. Resizing is made smoother
+  (T22); ordinary monitors come first.
