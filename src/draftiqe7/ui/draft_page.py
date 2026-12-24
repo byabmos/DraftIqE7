@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QKeySequence, QPainter, QRegion, QShortcut
+from PySide6.QtGui import QFontMetricsF, QKeySequence, QPainter, QRegion, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
@@ -95,6 +95,7 @@ TOGETHER = 3700  # on very wide windows the draft stays together in the middle
 # not the page's: a page not in view may still have the size it was made with.
 NARROW_BELOW = 861
 NARROW_TEAM = (150, 200)  # least and most width of a team there
+STACKED_FROM = 800  # height of a narrow page from which every suggestion has a line of its own
 LEAST_WIDTH = 600  # the least the page asks for, with text of the usual size
 # The most height it asks for: enough for every arrangement with text of the usual size, and
 # a page not in view, still arranged for another shape, never keeps the window high.
@@ -653,8 +654,12 @@ class DraftPage(QWidget):
             else 124 if high < 960 else 136)
         form = {Shape.WIDE: Form.COLUMN, Shape.VERY_WIDE: Form.BROAD,
                 Shape.PORTRAIT: Form.ROW}.get(shape, Form.STRIP)
+        # Narrow but high: all suggestions as lines below each other, and not two of them.
+        stacked = self._narrow and high >= STACKED_FROM
+        if stacked:
+            card = round(3 * QFontMetricsF(self.font()).height()) + 8
         # First its new size, then its place: else the window would keep room for the old one.
-        self.panel.set_form(form, round(card * (1.25 if large else 1)))
+        self.panel.set_form(form, round(card * (1.25 if large else 1)), stacked)
         if moved:
             self._shape = shape
             self._place(shape)

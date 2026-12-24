@@ -20,6 +20,10 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.9.2", "to try, 2026-12-24", (
+        "Windows fit down to 640 wide, with every suggestion in view where it is high enough.",
+        "New versions can be taken from a folder you name, once the owner has set up a key.",
+    )),
     ("0.9.1", "to try, 2026-12-24", (
         "Resizing, changing pages and animations are much smoother.",
         "Upright monitors at 125% and half windows show everything.",

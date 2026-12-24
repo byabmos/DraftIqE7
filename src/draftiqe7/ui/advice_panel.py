@@ -150,6 +150,7 @@ class AdviceCard(QAbstractButton):
         self._pictures, self._number = pictures, number
         self._hero: Hero | None = None
         self.suggestion: Suggestion | None = None
+        self.low = False  # only three lines: who, why and the risk
         self.name = ""
         self.why = Why("", "")
         self._hover, self._chosen = Blend(self), Blend(self, ms=NORMAL)
@@ -214,7 +215,7 @@ class AdviceCard(QAbstractButton):
         suggestion, base = self.suggestion, self.font()
         name_font, plain, small = sized(base, 0.5, True), sized(base, -0.5), sized(base, -1)
         line, small_line = QFontMetricsF(plain).height(), QFontMetricsF(small).height()
-        if box.height() < LOW_CARD:
+        if self.low:
             self._paint_line(painter, box)
             return
         size = min(box.height() - 10, 40 if box.height() < 122 else 46)
@@ -318,7 +319,7 @@ class AdvicePanel(QFrame):
         self._feedback: Mapping[str, bool] = {}
         self._since = QElapsedTimer()  # when a hero was last entered from here
         self._turned = False  # the review was opened by itself at the end of the draft
-        self._card_height = 104
+        self._card_height, self._stacked = 104, False
 
         self.title = FadeLabel(12)
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -421,11 +422,12 @@ class AdvicePanel(QFrame):
 
     # Shape
 
-    def set_form(self, form: Form, card_height: int) -> None:
-        if (form, card_height) == (self.form, self._card_height):
+    def set_form(self, form: Form, card_height: int, stacked: bool = False) -> None:
+        """`stacked`: a strip whose cards stand one below the other, in a narrow high window."""
+        if (form, card_height, stacked) == (self.form, self._card_height, self._stacked):
             return
         moved = form is not self.form
-        self.form, self._card_height = form, card_height
+        self.form, self._card_height, self._stacked = form, card_height, stacked
         if moved:
             if form is Form.STRIP:
                 self.view = None
@@ -433,6 +435,10 @@ class AdvicePanel(QFrame):
                 self._turned = self.advice is not None and self.advice.target is None
                 self.view = View.TEAM if self._turned else View.WHY
         self._place()
+
+    @property
+    def _low(self) -> bool:
+        return self._stacked or self._card_height < LOW_CARD
 
     @property
     def is_open(self) -> bool:
@@ -448,7 +454,7 @@ class AdvicePanel(QFrame):
         self.style().polish(self)
         edge = (14, 10, 14, 10) if framed else (0, 4, 0, 0)
         self._layout.setContentsMargins(*edge)
-        self._cards.setDirection(QBoxLayout.Direction.TopToBottom if column
+        self._cards.setDirection(QBoxLayout.Direction.TopToBottom if column or self._stacked
                                  else QBoxLayout.Direction.LeftToRight)
         self._body.setDirection(QBoxLayout.Direction.LeftToRight if broad
                                 else QBoxLayout.Direction.TopToBottom)
@@ -457,6 +463,8 @@ class AdvicePanel(QFrame):
             self._body.setStretch(place, share)
         for card in self.cards:
             card.setFixedHeight(self._card_height)
+            card.low = self._low
+            card.update()
         self._cards_box.setSizePolicy(
             QSizePolicy.Policy.Preferred,
             QSizePolicy.Policy.Preferred if broad else QSizePolicy.Policy.Maximum)
@@ -475,7 +483,7 @@ class AdvicePanel(QFrame):
         margins = self._layout.contentsMargins()
         width = self.width() - margins.left() - margins.right()
         count = len(self.advice.suggestions) if self.advice else 0
-        if self.form in (Form.STRIP, Form.ROW):
+        if self.form in (Form.STRIP, Form.ROW) and not self._stacked:
             count = min(count, max(2, (width + 6) // (LEAST_CARD + 6)))
         for place, card in enumerate(self.cards):
             card.setVisible(place < count)
@@ -639,12 +647,12 @@ class AdvicePanel(QFrame):
         said = self._message()
         self.message.setText(said)
         self.message.setVisible(bool(said) and not folded and not (
-            self.is_open and self._card_height < LOW_CARD))
+            self.is_open and self._low))
         waiting = advice.nothing is not None and advice.nothing.go is Go.TOP_PLAYERS
         self.top_button.setVisible(waiting and not self.message.isHidden())
         self.top_button.setToolTip(advice.nothing.text if waiting else "")
         # In a low window the open text needs the height; it links to every suggestion itself.
-        crowded = self.is_open and self._card_height < LOW_CARD
+        crowded = self.is_open and self._low
         self._cards_box.setVisible(bool(advice.suggestions) and not folded and not crowded)
         text = self.view is not None and not folded
         self._text.setVisible(text)

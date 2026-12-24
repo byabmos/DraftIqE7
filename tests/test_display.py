@@ -926,6 +926,21 @@ def test_both_teams_the_search_and_the_advice_stay_in_view_when_narrow(start, si
             assert area.verticalScrollBar().maximum() == 0
 
 
+def test_a_narrow_high_window_gives_every_suggestion_a_line(start):
+    window = start((640, 1040))
+    window.tabs.setCurrentWidget(window.draft_page)
+    settle(window)
+    panel = window.draft_page.panel
+    assert panel._stacked and all(card.low for card in panel.cards)
+    assert panel._cards.direction() == QBoxLayout.Direction.TopToBottom
+    window.resize(640, 672)
+    settle(window)
+    assert not panel._stacked
+    window.resize(1366, 768)
+    settle(window)
+    assert not panel._stacked and not any(card.low for card in panel.cards)
+
+
 def test_the_usual_arrangement_returns_in_a_wider_window(start):
     window = start((640, 1040))
     page = window.draft_page
