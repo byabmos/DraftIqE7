@@ -771,3 +771,74 @@ def test_arrows_step_through_readiness_and_enter_goes_back(start):
 def test_a_backup_keeps_roster_filters_with_their_profile():
     assert FILTERS.format(12) == "roster_filters_12"
     assert "roster_filters_" in checking.PROFILE_SETTINGS
+
+
+# Smooth while resizing: what is not changed is not drawn or measured again
+
+
+def test_tiles_at_rest_are_drawn_once_and_the_memory_for_them_is_limited(start):
+    window = start((1920, 1040), count=60)
+    page = window.draft_page
+    window.tabs.setCurrentWidget(page)
+    settle(window)
+    kept = page.grid.itemDelegate().kept
+    page.grid.viewport().repaint()
+    drawn = kept.drawn
+    assert drawn > 0
+    page.grid.viewport().repaint()
+    assert kept.drawn == drawn  # the same tiles again: nothing drawn anew
+    for width in range(1900, 1700, -20):
+        window.resize(width, 1040)
+        QApplication.processEvents()
+        page.grid.viewport().repaint()
+    # each step draws at most a new ground and, as text room changes, hardly any hero
+    assert kept.drawn - drawn < 2 * 10 + 2 * 60
+    assert kept.held <= kept.most <= 15_000_000
+
+
+def test_the_roster_is_not_measured_again_while_the_window_is_resized(start, monkeypatch):
+    window = start((1366, 768))
+    page = window.roster_page
+    window.tabs.setCurrentWidget(page)
+    settle(window)
+    asked = []
+    monkeypatch.setattr(page.table, "sizeHintForColumn",
+                        lambda column: asked.append(column) or 0)
+    for width in range(1360, 1200, -16):
+        window.resize(width, 768)
+        QApplication.processEvents()
+    assert asked == []
+
+
+def test_the_heroes_at_the_top_stay_there_when_the_columns_change(start):
+    window = start((1920, 1040), count=200)
+    page = window.draft_page
+    window.tabs.setCurrentWidget(page)
+    settle(window)
+    grid = page.grid
+    grid.verticalScrollBar().setValue(8 * grid.gridSize().height())
+
+    def top():
+        index = grid.indexAt(QPoint(grid.gridSize().width() // 2, 20))
+        return index.row()
+
+    first = top()
+    assert first > 0
+    for width in (1760, 1600, 1440, 1280, 1920):
+        window.resize(width, 1040)
+        settle(window)
+        columns = grid.viewport().width() // grid.gridSize().width()
+        assert first - columns < top() <= first, width  # in the top row
+
+
+def test_the_keys_stay_with_the_player_when_the_list_is_covered(start):
+    window = start((1366, 768))
+    page = window.roster_page
+    window.tabs.setCurrentWidget(page)
+    window.activateWindow()
+    assert QTest.qWaitForWindowActive(window)
+    page.show_hero("sample:1")
+    page.table.setFocus()
+    window.resize(1000, 640)
+    settle(window)
+    assert QApplication.focusWidget() is page.panel.close_button

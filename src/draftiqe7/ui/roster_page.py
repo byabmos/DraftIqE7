@@ -18,6 +18,7 @@ from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QBoxLayout,
     QCheckBox,
     QComboBox,
@@ -460,6 +461,8 @@ class RosterPage(QWidget):
         form, shown = self.form, not self.panel.isHidden()
         scale = 1.25 if self.styleSheet() else 1
         below = form is Form.PORTRAIT
+        if form is Form.SMALL and shown and self.list.isAncestorOf(QApplication.focusWidget()):
+            self.panel.close_button.setFocus()  # the list is about to be covered
         self._body.setDirection(QBoxLayout.Direction.TopToBottom if below
                                 else QBoxLayout.Direction.LeftToRight)
         self.list.setVisible(not (form is Form.SMALL and shown))

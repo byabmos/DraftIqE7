@@ -483,6 +483,9 @@ class HeroGrid(QListView):
         self.setMouseTracking(True)
         self.entered.connect(lambda index: self.hover.move(index.row()))
         self.viewportEntered.connect(lambda: self.hover.move(-1))
+        self._anchor = 0  # the first hero of the top row, as the player scrolled there
+        self._placing = False
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
         self._fit_height()
         art.ready.connect(self._art_ready)
 
@@ -500,6 +503,7 @@ class HeroGrid(QListView):
             lambda index, _: self.marked.move(index.row()))
 
     def _start_again(self) -> None:
+        self._anchor = 0
         self.hover.forget()
         self.marked.forget()
 
@@ -522,7 +526,33 @@ class HeroGrid(QListView):
 
     def resizeEvent(self, event) -> None:
         self.fit()
+        self._placing = True  # Qt moves the scroll bar as it lays out; that is no choice
         super().resizeEvent(event)
+        self._placing = False
+
+    def _columns(self, size: QSize) -> int:
+        return max(1, (self.viewport().width()) // max(1, size.width()))
+
+    def _scrolled(self) -> None:
+        if not self._placing and self.gridSize().height() > 0:
+            row = round(self.verticalScrollBar().value() / self.gridSize().height())
+            self._anchor = row * self._columns(self.gridSize())
+
+    def _keep_place(self, size: QSize) -> None:
+        """New tile sizes. The heroes at the top stay at the top, and the chosen one stays
+        in view."""
+        model = self.model()
+        chosen = self.currentIndex()
+        seen = chosen.isValid() and self.viewport().rect().intersects(self.visualRect(chosen))
+        anchor, self._placing = self._anchor, True
+        self.setGridSize(size)
+        if model is not None and (anchor or seen):
+            self.doItemsLayout()
+            if 0 < anchor < model.rowCount():
+                self.scrollTo(model.index(anchor, 0), QListView.ScrollHint.PositionAtTop)
+            if seen:
+                self.scrollTo(chosen)
+        self._placing = False
 
     def fit(self) -> None:
         """Tiles share the full width, so that no gap is left at the side."""
@@ -535,7 +565,7 @@ class HeroGrid(QListView):
             cell = self.itemDelegate().cell(self.font())
             size = QSize(width // max(1, width // cell.width()), cell.height())
         if size != self.gridSize():
-            self.setGridSize(size)
+            self._keep_place(size)
 
 
 class Kept:
