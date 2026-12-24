@@ -38,7 +38,8 @@ show how the advice feels.
 
 **When is a result clear?** From 100 matches on, and if the gap to what both heroes' own results let
 expect is half as large again as the 95% range. Hundreds of pairs are looked at together, so the
-usual range alone would let too much chance through. A win rate is never compared with 50%.
+usual range alone would let too much chance through. A win rate is never compared with 50%: a
+hero's overall result stands beside the group's own average (`StatsBook.average`) and counts nothing.
 
 **Which statistics?** Those of the league chosen under Statistics (`RankChoice.bracket`). The leagues'
 figures have no number of battles and no pairings, so they support nothing and decide nothing; where
@@ -61,7 +62,7 @@ are out of date or of a past season are not used.
 | Debuffer | Weakens all enemies, or weakens in two ways |
 | Crowd control | Stuns, puts to sleep, silences, provokes, frightens, or pushes all enemies back |
 
-A role a reviewed entry gives is added. No rule fits 47 of the 394 heroes; their role is unknown. A
+The roles a reviewed entry gives are added. No rule fits 47 of the 394 heroes; their role is unknown. A
 role says what texts and stats allow, not how a hero is usually played.
 
 A team is asked for damage (damage dealer or bruiser), a front line (tank or bruiser) and help for

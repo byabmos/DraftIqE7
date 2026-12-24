@@ -44,11 +44,13 @@ class PickJudge:
             not_reviewed=tuple(item.entry.claim for item in self.library.waiting.get(hero, ())
                                if set(item.entry.named) & {*self.mine, *self.theirs}))
 
-    def with_weakness(self, judged: Suggestion) -> Suggestion:
+    def completed(self, judged: Suggestion) -> Suggestion:
         """The same with a weakness named, or the plain word that none is on record.
 
         Only for the few that are shown: it looks through everything counted about a hero.
         """
+        if record := self.seen.record(judged.hero):
+            judged = replace(judged, reasons=(*judged.reasons, record))
         if judged.risks:
             return judged
         limits = [Reason(Basis.REVIEWED, limit) for r in judged.reasons if r.points > 0

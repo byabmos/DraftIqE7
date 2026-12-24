@@ -162,6 +162,21 @@ class Observations:
             points, (pair.other,), sample=pair.win.sample, day=pair.win.date,
             source=self.players)
 
+    def record(self, hero: str) -> Reason | None:
+        """Its results in the group beside the group's own average, which is not 50% in
+        every league. They say who plays the hero as much as what it can do, so they count
+        nothing."""
+        found = self.hero(hero)
+        average = self._stats.average(self.scope) if found and found.win else None
+        if average is None:
+            return None
+        of = (f"of {found.win.sample:,} matches" if found.evidence
+              else "of its matches (number of battles unknown)")
+        return Reason(
+            Basis.OBSERVED, f"Overall it won {found.win.value:.0%} {of} among "
+            f"{self.players.lower()}. The average hero there wins {average.value:.0%}.",
+            sample=found.win.sample, day=found.win.date, source=self.players)
+
     def named(self, hero: str, picks: Iterable[str]) -> Reason | None:
         """Partners a league's page names without any figure. Worth knowing, counts nothing."""
         found = self.hero(hero)

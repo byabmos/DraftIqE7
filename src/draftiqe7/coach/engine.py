@@ -96,7 +96,7 @@ class Coach:
         """Why a hero does or does not suit now, and what keeps it from being suggested."""
         table = Table(situation, self._known)
         judge = PickJudge(table, self.library, self._observations(situation.group), self.roles)
-        judged = judge.with_weakness(judge.judge(hero))
+        judged = judge.completed(judge.judge(hero))
         entry = situation.roster.get(hero)
         if entry is None:
             return judged, "You do not own it."
@@ -116,7 +116,7 @@ class Coach:
                   else table.pickable())
         judge = PickJudge(table, self.library, seen, self.roles)
         best = self._best(map(judge.judge, heroes), seen, table.situation.roster)
-        return tuple(map(judge.with_weakness, best))
+        return tuple(map(judge.completed, best))
 
     def _best(self, judged: Iterable[Suggestion], seen: Observations,
               roster: Mapping[str, RosterEntry] | None = None) -> tuple[Suggestion, ...]:

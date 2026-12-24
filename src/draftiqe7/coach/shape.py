@@ -20,7 +20,7 @@ class Need:
 
 
 NEEDS = (
-    Need("damage", (Role.DAMAGE_DEALER, Role.BRUISER)),
+    Need("damage", (Role.DAMAGE, Role.BRUISER)),
     Need("a front line", (Role.TANK, Role.BRUISER)),
     Need("help for allies", (Role.SUPPORT,)),
 )
@@ -28,8 +28,8 @@ NEEDS = (
 # which is counted in picks.py.
 WANTED: dict[Playstyle, tuple[Role, ...]] = {
     Playstyle.TANK_TURN_TWO: (Role.TANK, Role.SUPPORT),
-    Playstyle.AGGRESSIVE_TEMPO: (Role.OPENER, Role.DAMAGE_DEALER),
-    Playstyle.CONTROL: (Role.CROWD_CONTROL, Role.DEBUFFER),
+    Playstyle.AGGRESSIVE_TEMPO: (Role.OPENER, Role.DAMAGE),
+    Playstyle.CONTROL: (Role.CONTROL, Role.DEBUFFER),
     Playstyle.COUNTERATTACK_BRUISER: (Role.BRUISER,),
 }
 STYLE_NAMES = {

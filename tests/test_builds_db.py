@@ -317,6 +317,6 @@ def test_a_backup_that_cannot_be_made_does_not_stop_the_start(tmp_path, monkeypa
 
     monkeypatch.setattr(database.tempfile if step == "mkstemp" else database.os, step, refused)
     with closing(open_database(path)) as new:
-        after = contents(new)
+        after = without_feedback(contents(new))
         assert {name: after[name] for name in before} == before
     assert not list(tmp_path.glob("user.db.*"))

@@ -10,24 +10,11 @@ import re
 from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from enum import StrEnum
 
-from draftiqe7.knowledge.entries import Entry
+from draftiqe7.knowledge.entries import Entry, Role
 from draftiqe7.models.hero import Effect, Hero, HeroCatalog, Skill
 
 HIGH, MIDDLE = 2 / 3, 1 / 2  # places among all heroes of the installed data
-
-
-class Role(StrEnum):
-    """The words are also the ones reviewed entries use."""
-
-    OPENER = "opener"
-    DAMAGE_DEALER = "damage dealer"
-    BRUISER = "bruiser"
-    TANK = "tank"
-    SUPPORT = "support"
-    DEBUFFER = "debuffer"
-    CROWD_CONTROL = "crowd control"
 
 
 @dataclass(frozen=True)
@@ -192,13 +179,11 @@ def _listed(names: Iterable[str]) -> str:
 
 
 _RULES: tuple[tuple[Role, Callable[[RoleReader, Hero], str]], ...] = (
-    (Role.OPENER, _opener), (Role.DAMAGE_DEALER, _damage_dealer), (Role.BRUISER, _bruiser),
+    (Role.OPENER, _opener), (Role.DAMAGE, _damage_dealer), (Role.BRUISER, _bruiser),
     (Role.TANK, _tank), (Role.SUPPORT, _support), (Role.DEBUFFER, _debuffer),
-    (Role.CROWD_CONTROL, _crowd_control))
+    (Role.CONTROL, _crowd_control))
 
 
 def reviewed_roles(entry: Entry, hero_id: str) -> tuple[Role, ...]:
     """The roles a reviewed entry gives a hero. A hero it leaves out is unknown to it."""
-    said = dict(entry.roles).get(hero_id, ())
-    words = (said,) if isinstance(said, str) else said
-    return tuple(role for role in Role if role.value in words)
+    return dict(entry.roles).get(hero_id, ())

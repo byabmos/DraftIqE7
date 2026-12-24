@@ -1,12 +1,12 @@
 """Roles are read from skill texts, effects and base stats of invented heroes."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from draftiqe7.coach.roles import Role, RoleReader, reviewed_roles
+from draftiqe7.knowledge.entries import parse_entries
 from draftiqe7.models.hero import parse_catalog
 from hero_datasets import dataset, effect, hero
+from test_knowledge import entry, file
 
 EFFECTS = ("Increase Combat Readiness", "Decrease Combat Readiness", "Dispel", "Stun", "Barrier",
            "Decrease Defense", "Bleed", "Counterattack", "Healing")
@@ -40,7 +40,7 @@ LOW = stats(1, 1, 1, 1)
     (Role.OPENER, "wind increases Combat Readiness of all allies by 30%.",
      ["Increase Combat Readiness"], stats(1, 1, 1, 999)),
     (Role.OPENER, "wave dispels all buffs from all enemies.", ["Dispel"], stats(1, 1, 1, 999)),
-    (Role.DAMAGE_DEALER, "blade attacks the enemy.", [], stats(9999, 1, 1, 1)),
+    (Role.DAMAGE, "blade attacks the enemy.", [], stats(9999, 1, 1, 1)),
     (Role.BRUISER, "fist attacks. Damage dealt increases proportional to the caster's max Health.",
      [], stats(1, 9999, 1, 1)),
     (Role.BRUISER, "stance has a chance to counterattack.", ["Counterattack"],
@@ -50,8 +50,8 @@ LOW = stats(1, 1, 1, 1)
     (Role.DEBUFFER, "rain decreases Defense of all enemies.", ["Decrease Defense"], LOW),
     (Role.DEBUFFER, "claw makes the enemy bleed and decreases Defense.",
      ["Bleed", "Decrease Defense"], LOW),
-    (Role.CROWD_CONTROL, "bell attacks the enemy, with a 100% chance to stun.", ["Stun"], LOW),
-    (Role.CROWD_CONTROL, "tide decreases Combat Readiness of all enemies.",
+    (Role.CONTROL, "bell attacks the enemy, with a 100% chance to stun.", ["Stun"], LOW),
+    (Role.CONTROL, "tide decreases Combat Readiness of all enemies.",
      ["Decrease Combat Readiness"], LOW),
 ])
 def test_each_role_has_a_reason_from_the_data(role, text, effects, numbers):
@@ -84,11 +84,10 @@ def test_too_few_heroes_to_compare_with_say_nothing_about_stats():
 def test_a_hero_may_have_several_roles():
     found = roles_of("light attacks all enemies, stuns them and grants all allies a barrier.",
                      "Stun", "Barrier", numbers=stats(9999, 9999, 9999, 1))
-    assert set(found) == {Role.DAMAGE_DEALER, Role.TANK, Role.SUPPORT, Role.CROWD_CONTROL}
+    assert set(found) == {Role.DAMAGE, Role.TANK, Role.SUPPORT, Role.CONTROL}
 
 
-def test_reviewed_entries_give_roles_in_the_exact_words_only():
-    entry = SimpleNamespace(roles=(("sample:1", ("tank", "support")), ("sample:2", "front row")))
-    assert reviewed_roles(entry, "sample:1") == (Role.TANK, Role.SUPPORT)
-    assert reviewed_roles(entry, "sample:2") == ()
-    assert reviewed_roles(entry, "sample:3") == ()  # left out means unknown
+def test_reviewed_entries_add_roles_and_a_hero_left_out_is_unknown():
+    [item] = parse_entries(file(entry(roles={"sample:1": ["support", "tank"]})))
+    assert set(reviewed_roles(item, "sample:1")) == {Role.TANK, Role.SUPPORT}
+    assert reviewed_roles(item, "sample:2") == ()

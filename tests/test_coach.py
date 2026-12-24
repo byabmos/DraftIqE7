@@ -259,7 +259,7 @@ def test_observations_add_at_most_two_points(tmp_path):
         tmp_path, enemies={(11, n): clear for n in (2, 6, 7)}, partners={(11, 5): clear}))
     best = one(ask(coach, drafted(THEIRS, picks=(2, 5, 8, 6, 7)), group="top"), 11)
     assert best.points(Basis.OBSERVED) == 2
-    assert sum(reason.basis is Basis.OBSERVED for reason in best.reasons) == 4  # all are shown
+    assert sum(bool(r.heroes) for r in best.reasons if r.basis is Basis.OBSERVED) == 4  # all are shown
 
 
 def test_popularity_alone_suggests_nothing(tmp_path):
@@ -442,3 +442,12 @@ def test_advice_is_quick_with_many_heroes_and_entries(tmp_path):
         ask(coach, draft, group="top")
         took.append(time.perf_counter() - started)
     assert min(took) < 0.1
+
+
+def test_a_heros_own_results_stand_beside_the_groups_average_and_count_nothing(tmp_path):
+    draft = drafted(THEIRS, picks=(2,))
+    judged, _ = Coach(CATALOG, None, matches(tmp_path)).about(
+        Situation(draft, EVERYBODY, group="top"), sid(1))
+    record = judged.reasons[-1]
+    assert "Overall it won" in record.text and "average hero there" in record.text
+    assert record.points == 0 and record.sample == 8_900 and not judged.supported
