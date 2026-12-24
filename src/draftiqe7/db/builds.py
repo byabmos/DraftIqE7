@@ -44,6 +44,19 @@ class StoredImport:
 
 
 @dataclass(frozen=True)
+class ImportSummary:
+    """The latest import in numbers, which is much quicker to read than all of it."""
+
+    imported: str
+    format: str
+    heroes: int
+    recognised: int
+    gear: int
+    worn: int
+    saved_builds: int
+
+
+@dataclass(frozen=True)
 class UndoPlan:
     imported: str
     heroes: tuple[str, ...]  # whose roster entry the import had changed
@@ -190,6 +203,20 @@ class ImportRepository:
         return self._db.execute(
             "SELECT id, imported, format FROM imports WHERE profile_id = ? "
             "ORDER BY id DESC LIMIT 1", (profile_id,)).fetchone()
+
+    def summary(self, profile_id: int) -> ImportSummary | None:
+        latest = self._latest(profile_id)
+        if latest is None:
+            return None
+        import_id, imported, file_format = latest
+        counts = self._db.execute(
+            "SELECT (SELECT COUNT(*) FROM imported_heroes WHERE import_id = :id), "
+            "(SELECT COUNT(hero_id) FROM imported_heroes WHERE import_id = :id), "
+            "(SELECT COUNT(*) FROM imported_gear WHERE import_id = :id), "
+            "(SELECT COUNT(worn_by) FROM imported_gear WHERE import_id = :id), "
+            "(SELECT COUNT(*) FROM imported_saved_builds WHERE import_id = :id)",
+            {"id": import_id}).fetchone()
+        return ImportSummary(imported, file_format, *counts)
 
     # Undoing
 

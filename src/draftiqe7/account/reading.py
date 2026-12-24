@@ -23,6 +23,8 @@ class Reader(Protocol):
     id: str
     name: str
     usual_place: str
+    file_types: str  # for the file chooser, for example "*.json"
+    never_in_file: tuple[str, ...]  # what a player may expect and must not look for
 
     @property
     def tested_versions(self) -> tuple[str, ...]:
@@ -83,7 +85,8 @@ def _parse(content: bytes) -> object:
         # The two functions also let other threads work, so the window stays alive meanwhile.
         return json.loads(text, object_pairs_hook=_fields, parse_constant=_no_constant)
     except json.JSONDecodeError as error:
-        if text.lstrip()[:1] == "{" and error.pos >= len(text.rstrip()) - 1:
+        ends = error.pos >= len(text.rstrip()) - 1 or error.msg.startswith("Unterminated string")
+        if text.lstrip()[:1] == "{" and ends:
             raise ImportRefused("The file ends too early. It was cut off, or is still being "
                                 "written. Try again.") from error
         raise ImportRefused("This is not a save file, or it is damaged.") from error

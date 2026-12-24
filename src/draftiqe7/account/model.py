@@ -12,6 +12,7 @@ from enum import StrEnum
 from draftiqe7.roster import Readiness
 
 MAX_SPEED = 999  # what the roster screen can show
+MAX_LISTED = 30  # words or names kept with one remark; the count is always complete
 
 
 class ImportRefused(ValueError):
@@ -120,15 +121,19 @@ class Remarks:
             count: int = 1) -> None:
         entry = (kind, text)
         self._counts[entry] += count
-        self._words.setdefault(entry, {}).update(dict.fromkeys(words))
-        if hero is not None:
-            self._heroes.setdefault(entry, {})[hero] = None
+        listed = self._words.setdefault(entry, {})
+        for word in words:
+            if len(listed) < MAX_LISTED:
+                listed[word] = None
+        named = self._heroes.setdefault(entry, {})
+        if hero is not None and len(named) < MAX_LISTED:
+            named[hero] = None
 
     def all(self) -> tuple[Remark, ...]:
         order = list(Kind)
         return tuple(
             Remark(kind, text, count, tuple(self._words[kind, text]),
-                   tuple(self._heroes.get((kind, text), ())))
+                   tuple(self._heroes[kind, text]))
             for (kind, text), count in sorted(
                 self._counts.items(), key=lambda item: order.index(item[0][0])))
 

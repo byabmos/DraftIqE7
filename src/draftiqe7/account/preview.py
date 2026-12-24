@@ -1,13 +1,23 @@
 """What an import would do, shown before anything is stored."""
 
+import unicodedata
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
 from draftiqe7.account.model import Account, AccountHero, Choices, GearPiece, Speeds
-from draftiqe7.ingest.adapters import key
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.roster import RosterEntry
+
+
+def key(name: str) -> str:
+    """Compare names without case, accents or punctuation, exactly as the hero importer does.
+
+    Repeated here because the app itself never loads the importer, which uses the internet.
+    A test keeps the two alike.
+    """
+    folded = unicodedata.normalize("NFKD", name.casefold())
+    return "".join(char for char in folded if char.isalnum())
 
 
 @dataclass(frozen=True)
@@ -41,6 +51,7 @@ class Preview:
     unmatched: tuple[str, ...]  # names no hero has
     ambiguous: tuple[str, ...]  # names more than one hero has
     unknown_artifacts: tuple[str, ...]
+    artifacts_checked: bool = False  # the hero data may hold no artifacts to compare with
 
     @property
     def new(self) -> tuple[HeroLine, ...]:
@@ -56,7 +67,7 @@ class Preview:
 
 
 class _Finder:
-    """The importer's own rule: equal but for case, accents and punctuation."""
+    """Finds the entries whose names are the same by the rule of `key`."""
 
     def __init__(self, entries: Iterable[tuple[str, str]]) -> None:
         self._found: dict[str, list[str]] = {}
@@ -88,7 +99,7 @@ def make_preview(account: Account, catalog: HeroCatalog,
         tuple(HeroLine(hero.id, hero.name, tuple(copies[hero.id]), roster.get(hero.id))
               for hero in catalog.heroes if hero.id in copies),
         tuple(unmatched), tuple(ambiguous),
-        tuple(strange) if catalog.artifacts else ())
+        tuple(strange) if catalog.artifacts else (), bool(catalog.artifacts))
 
 
 def after(entry: RosterEntry | None, hero_id: str, speed: int | None,

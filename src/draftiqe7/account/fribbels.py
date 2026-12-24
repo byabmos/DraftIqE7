@@ -183,6 +183,9 @@ class _File:
         if not value:
             self.remarks.add(Kind.MISSING, "pieces of gear without a main stat value")
         locked = raw.get("locked")
+        if type(locked) is not bool:
+            self.remarks.add(Kind.MISSING, "pieces of gear without a note on whether they are "
+                             "locked")
         place = len(self.pieces) + 1
         if isinstance(identity, str):
             self.gear_places[identity] = place
@@ -321,6 +324,7 @@ class FribbelsReader:
     id = "fribbels"
     name = "Fribbels Epic 7 Optimizer"
     usual_place = r"Documents\FribbelsOptimizerSaves\autosave.json"
+    file_types = "*.json"
     # Facts a player may expect that no Fribbels file has.
     never_in_file = (
         "how ready a hero is", "awakening and skill enhancements", "the kind of an imprint",
