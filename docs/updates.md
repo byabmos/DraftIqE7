@@ -8,7 +8,7 @@ hand is described in [hero_import.md](hero_import.md).
 | Kind | Now | How it changes |
 |---|---|---|
 | Heroes and pictures | Updated by the app itself, straight from the [approved sources](data_sources.md) to each PC | Automatic |
-| RTA statistics | Joins with M12 | Automatic |
+| RTA statistics | Updated by the app itself, at most once a day unless you ask: [statistics](statistics.md) | Automatic |
 | Draft rules | Come with the app | Only after the owner's review |
 | Counters and synergies | Join with M9 | Only after the owner's review |
 

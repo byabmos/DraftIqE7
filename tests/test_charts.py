@@ -3,8 +3,8 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -58,6 +58,14 @@ def shown():
         panel.deleteLater()
 
 
+def move(widget, where):
+    """The mouse over the widget, whatever other window the tests before have left there."""
+    none = Qt.MouseButton.NoButton
+    QApplication.sendEvent(widget, QMouseEvent(
+        QEvent.Type.MouseMove, QPointF(where), QPointF(widget.mapToGlobal(where)), none, none,
+        Qt.KeyboardModifier.NoModifier))
+
+
 def test_exact_values_by_keyboard(shown):
     panel = shown(Ranking("Sample"), lambda c: c.set_rows(rows()))
     chart, chosen = panel.chart, []
@@ -80,7 +88,7 @@ def test_exact_values_by_mouse(shown):
     chart, chosen = panel.chart, []
     chart.chosen.connect(chosen.append)
     third = QPoint(60, round(chart.row_height() * 2.5))
-    QTest.mouseMove(chart, third)
+    move(chart, third)
     assert "Sample Hero 3" in panel.exact.text()
     QTest.mouseClick(chart, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, third)
     assert chosen == ["k3"]
@@ -105,7 +113,7 @@ def test_a_line_reads_every_day_and_names_missing_ones(shown):
     QTest.keyClick(chart, Qt.Key.Key_Left)
     QTest.keyClick(chart, Qt.Key.Key_Left)
     assert "day 1: no figure" in panel.exact.text()
-    QTest.mouseMove(chart, QPoint(chart.width() - 20, 40))
+    move(chart, QPoint(chart.width() - 20, 40))
     assert "day 3" in panel.exact.text()
 
 

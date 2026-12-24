@@ -12,8 +12,8 @@ from draftiqe7.updates._revision import REVISION
 
 _ROOT = Path(__file__).resolve().parent.parent
 _TARGET = Path(__file__).with_name("_revision.py")
-# RTA statistics are read in rta.py. They are not part of the trial.
-_LEFT_OUT = {_TARGET.name, "rta.py"}
+# RTA statistics are read in rta.py and statistics.py. They are not part of the trial.
+_LEFT_OUT = {_TARGET.name, "rta.py", "statistics.py"}
 
 
 def files() -> list[Path]:

@@ -1004,6 +1004,12 @@ class StatsPage(QWidget):
         super().resizeEvent(event)
         self._arrange()
 
+    def minimumSizeHint(self) -> QSize:
+        """What it needs folded. In a low window it folds, so it never makes one higher,
+        not even while another page is in view."""
+        hint = super().minimumSizeHint()
+        return QSize(hint.width(), min(hint.height(), 26 * self.fontMetrics().lineSpacing()))
+
     def _arrange(self, again: bool = False) -> None:
         shape = shape_of(self.size())
         # On very large displays text and rows take a step up instead of only more of them.

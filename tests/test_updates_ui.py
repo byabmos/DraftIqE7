@@ -16,7 +16,9 @@ from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.updates_section import moment
 from draftiqe7.updates import service
+from draftiqe7.updates.channel import Found
 from draftiqe7.updates.service import Updates
+from draftiqe7.updates.statistics import StatsChannel
 from test_updates import START, add_hero, clock, no_network, server, web  # noqa: F401 (fixtures)
 from test_visuals import large_text  # noqa: F401 (a fixture)
 
@@ -24,6 +26,8 @@ from test_visuals import large_text  # noqa: F401 (a fixture)
 @pytest.fixture
 def opened(tmp_path, server, clock, monkeypatch):  # noqa: F811
     monkeypatch.setattr("draftiqe7.updates.channel.TRIES", 1)
+    # These tests are about hero data. The statistics have their own.
+    monkeypatch.setattr(StatsChannel, "find", lambda *_: Found(False))
     windows = []
 
     def _open():
@@ -138,7 +142,7 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     assert page._chosen == chosen and page.search.text() == "nov"
     assert page.note.text() == "not stored yet"
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
-        "Draft", "Roster", "Playstyle", "Settings"]
+        "Draft", "Roster", "Playstyle", "Statistics", "Settings"]
 
 
 def test_the_new_data_waits_for_the_draft_on_the_screen(window, server, clock):  # noqa: F811

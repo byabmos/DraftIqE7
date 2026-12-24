@@ -34,6 +34,7 @@ from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
+from draftiqe7.stats import StatsBook, StatsStore
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.draft_page import DraftPage
@@ -41,6 +42,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import apply_system_effects, reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
+from draftiqe7.ui.profile_stats import ProfileStatsPage
 from draftiqe7.ui.renewal import restore, state_of
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
@@ -52,6 +54,7 @@ from draftiqe7.updates.channel import Channel, Included, Release
 from draftiqe7.updates.fingerprint import fingerprint
 from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
 from draftiqe7.updates.service import Updates
+from draftiqe7.updates.statistics import StatsChannel
 
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
@@ -171,6 +174,7 @@ class MainWindow(QMainWindow):
         tabs.setCornerWidget(brand, Qt.Corner.TopLeftCorner)
         tabs.setCornerWidget(tools, Qt.Corner.TopRightCorner)
         self._pages: list[_Page] = []
+        self.stats_book = StatsBook(StatsStore(directory)) if directory else None
         self.updates: Updates | None = None
         if directory is not None:
             self.updates = make_updates(
@@ -217,6 +221,8 @@ class MainWindow(QMainWindow):
         self.add_page("Draft", self._draft_page, place=0)
         self.playstyle_page = self.add_page(
             "Playstyle", lambda: PlaystylePage(self._repo), renew=lambda page: None)
+        if self.stats_book is not None:
+            self.add_page("Statistics", self._stats_page)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
             self.updates_section = UpdatesSection(self.updates)
@@ -255,17 +261,26 @@ class MainWindow(QMainWindow):
         self.draft_page = page
         return page
 
+    def _stats_page(self) -> ProfileStatsPage:
+        page = ProfileStatsPage(self.settings, self.stats_book, self.catalog, self.pictures,
+                                self.art)
+        page.update_wanted.connect(self.show_updates)
+        self.stats_page = page
+        return page
+
     # Updates
 
     def _channels(self, directory: Path) -> list[Channel]:
-        """The four kinds of game data. Statistics (M12) and signed files take the place of
-        their `Included` once they can be updated."""
+        """The four kinds of game data. Signed files take the place of their `Included` once
+        they can be updated."""
         rules = current_rules()
         self.hero_channel = HeroChannel(directory, self.catalog)
+        self.stats_channel = StatsChannel(
+            directory, lambda: frozenset(hero.id for hero in self.catalog.heroes),
+            self.stats_book)
         return [
             self.hero_channel,
-            Included("statistics", "RTA statistics", None,
-                     "Not part of this version yet"),
+            self.stats_channel,
             Included("rules", "Draft rules", Release(
                 rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
                 "Comes with the app. Changes need the owner's review"),
@@ -287,6 +302,8 @@ class MainWindow(QMainWindow):
     def _use(self, channel: Channel) -> None:
         if channel is self.hero_channel:
             self.use_catalog(channel.catalog)
+        elif channel is self.stats_channel:
+            self.stats_page.refresh()
 
     def use_catalog(self, catalog: HeroCatalog) -> None:
         """Show new hero data everywhere, without a restart and without writing anything."""
