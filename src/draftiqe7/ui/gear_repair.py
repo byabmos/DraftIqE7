@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QScrollArea,
     QVBoxLayout,
-    QWidget,
 )
 
 from draftiqe7.backup.problems import BackupFileError

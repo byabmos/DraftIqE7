@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7.account.groups import InUse, in_use
-from draftiqe7.account.readiness import Proposal
 from draftiqe7.catalog import ANY, HeroIndex
 from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
