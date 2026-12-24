@@ -270,6 +270,11 @@ class Ranking(_Chart):
         painter.setRenderHints(QPainter.RenderHint.Antialiasing
                                | QPainter.RenderHint.SmoothPixmapTransform)
         high = self.row_height()
+        # As wide as the widest, so that the values of all rows share one scale. Measured
+        # once for all rows of a painting, not again for each.
+        tiny = QFontMetricsF(sized(self.font(), -1))
+        self._widest_note = max((tiny.horizontalAdvance(row.note) for row in self.rows),
+                                default=0.0)
         first = max(0, event.rect().top() // high)
         for index in range(first, min(len(self.rows), event.rect().bottom() // high + 1)):
             self._paint_row(painter, index, QRectF(0, index * high, self.width(), high))
@@ -309,8 +314,7 @@ class Ranking(_Chart):
         write(painter, QRectF(x, top, max(10.0, right - exact - 8 - x), metrics.height()),
               row.label, self.font(), colour("text"))
         lower = top + metrics.height()
-        # As wide as the widest, so that the values of all rows share one scale.
-        note = max(tiny.horizontalAdvance(other.note) for other in self.rows)
+        note = self._widest_note
         note = min(note + 2, (right - x) * 0.55) if note else 0
         if row.note:
             write(painter, QRectF(right - note, lower, note, tiny.height()), row.note, small,

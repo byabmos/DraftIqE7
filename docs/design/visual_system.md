@@ -133,6 +133,18 @@ these screens take a step up (`theme.is_large`, `theme.LARGE_TEXT`). The draft s
 library, statistics, import and settings have their own arrangements; see
 [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
 
+## Smoothness
+Every step of a resize paints the whole window, so what has not changed is not made again:
+- Hero tiles at rest are kept pictures (`cards.Kept`, at most 14 MB a grid); only the tile
+  under the mouse or chosen is drawn anew. Kept words need an opaque picture, else their
+  edges are smoothed differently from the screen.
+- The light around panels, the ground of buttons and the boxes of drop-downs, numbers and
+  tick boxes are drawn once per size and state.
+- Columns are measured when rows, filters, text or density change, never on a resize.
+- A picture that covers a widget sets `WA_OpaquePaintEvent`, so nothing beneath is painted.
+- A widget that shows a picture scaled to fit gives a tiny `sizeHint`, or its layout grows
+  with every picture it has shown.
+
 ## Density
 Comfortable is the app as designed; Compact is chosen in Settings, Display. It puts less room
 between and inside things and never makes text smaller. No text the app draws is below 8 pt.

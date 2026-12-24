@@ -1,5 +1,8 @@
 """The app's own versions of everyday controls, with soft transitions between states."""
 
+from collections.abc import Callable
+from math import ceil
+
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
@@ -9,6 +12,8 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPen,
+    QPixmap,
+    QPixmapCache,
 )
 from PySide6.QtWidgets import (
     QFrame,
@@ -27,9 +32,17 @@ from draftiqe7.ui.motion import NORMAL, Blend, mix
 from draftiqe7.ui.theme import COLOURS, RADIUS, title_font
 
 
+_NAMED: dict[str, QColor] = {}  # each colour is read from its text once
+
+
 def colour(name: str, alpha: int = 255) -> QColor:
-    result = QColor(COLOURS[name])
-    result.setAlpha(alpha)
+    """A colour of the theme. A copy, so that the caller may change it."""
+    known = _NAMED.get(name)
+    if known is None:
+        known = _NAMED[name] = QColor(COLOURS[name])
+    result = QColor(known)
+    if alpha != 255:
+        result.setAlpha(alpha)
     return result
 
 
@@ -39,14 +52,66 @@ def rounded(rect: QRectF, radius: float) -> QPainterPath:
     return path
 
 
+def kept(key: str, width: int, height: int, ratio: float,
+         draw: Callable[[QPainter], None]) -> QPixmap:
+    """A picture drawn once and then taken from Qt's own store, which has a limit."""
+    picture = QPixmap()
+    key = f"draftiqe7:{key}:{width}x{height}@{ratio}"
+    if not QPixmapCache.find(key, picture):
+        picture = QPixmap(ceil(width * ratio), ceil(height * ratio))
+        picture.setDevicePixelRatio(ratio)
+        picture.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        draw(painter)
+        painter.end()
+        QPixmapCache.insert(key, picture)
+    return picture
+
+
 def paint_halo(painter: QPainter, box: QRectF, radius: float, ink: QColor, strength: float,
                width: int = 9) -> None:
     """A soft edge around a box: a shadow in black, or light in gold and purple.
 
-    A few thin outlines cost far less than Qt's blur effects.
+    A few thin outlines cost far less than Qt's blur effects. They are drawn once around a
+    small box: its corners are copied, and its straight sides stretched, to fit any box.
     """
     if strength <= 0:
         return
+    margin, round_ = width + 1, ceil(radius)
+    corner = margin + round_ + 1  # from the outer edge to where the sides run straight
+    least = 2 * round_ + 3
+    if box.width() < least or box.height() < least:
+        _outlines(painter, box, radius, ink, strength, width)
+        return
+    ratio = painter.device().devicePixelRatioF()
+    side = least + 2 * margin
+    picture = kept(f"halo:{radius}:{ink.rgba()}:{strength:.3f}:{width}", side, side, ratio,
+                   lambda paint: _outlines(
+                       paint, QRectF(margin, margin, least, least), radius, ink, strength, width))
+    full = box.adjusted(-margin, -margin, margin, margin)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+
+    def part(to_x, to_y, wide, high, x, y, from_wide, from_high) -> None:
+        painter.drawPixmap(QRectF(to_x, to_y, wide, high), picture,
+                           QRectF(x * ratio, y * ratio, from_wide * ratio, from_high * ratio))
+
+    left, top, right, bottom = full.left(), full.top(), full.right(), full.bottom()
+    across, down = full.width() - 2 * corner, full.height() - 2 * corner
+    for to_x, x in ((left, 0), (right - corner, side - corner)):
+        for to_y, y in ((top, 0), (bottom - corner, side - corner)):
+            part(to_x, to_y, corner, corner, x, y, corner, corner)
+    for to_y, y in ((top, 0), (bottom - corner, side - corner)):
+        part(left + corner, to_y, across, corner, corner, y, 1, corner)
+    for to_x, x in ((left, 0), (right - corner, side - corner)):
+        part(to_x, top + corner, corner, down, x, corner, corner, 1)
+    painter.restore()
+
+
+def _outlines(painter: QPainter, box: QRectF, radius: float, ink: QColor, strength: float,
+              width: int) -> None:
     painter.setBrush(Qt.BrushStyle.NoBrush)
     for step in range(width):
         tone = QColor(ink)
@@ -89,29 +154,48 @@ class Button(QPushButton):
             self._on.value = self._on.target = float(self.isChecked())
         on = self._on.value
         box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        shape = rounded(box, 7)
         kind = self.objectName()
         ink = colour("text" if usable else "disabled")
         if kind == "primary" and usable:
+            ink = colour("on_accent")
+        elif usable:
+            ink = mix(ink, colour("accent_hover"), on)
+        focused = self.hasFocus()
+
+        def ground(paint: QPainter) -> None:
+            self._paint_ground(paint, box, kind, usable, hover, down, on, focused)
+
+        if {hover, down, on} <= {0.0, 1.0}:  # at rest: the same for every such button
+            painter.drawPixmap(0, 0, kept(
+                f"button:{kind}:{usable:d}{hover:.0f}{down:.0f}{on:.0f}{focused:d}",
+                self.width(), self.height(), self.devicePixelRatioF(), ground))
+        else:
+            ground(painter)
+
+        painter.translate(0, down)  # the label gives way a little
+        self._paint_label(painter, box, ink, usable)
+
+    def _paint_ground(self, painter: QPainter, box: QRectF, kind: str, usable: bool,
+                      hover: float, down: float, on: float, focused: bool) -> None:
+        shape = rounded(box, 7)
+        if kind == "primary" and usable:
             top = mix(colour("accent_hover"), QColor("#f7dc8a"), hover)
             bottom = mix(colour("accent"), colour("accent_hover"), hover)
-            edge, ink = bottom, colour("on_accent")
+            edge = bottom
         else:
             top = mix(colour("raised"), colour("hover"), hover)
             bottom = mix(colour("surface"), colour("raised"), hover)
             edge = mix(colour("border"), colour("secondary"), hover)
             top, bottom = mix(top, QColor("#3a3019"), on), mix(bottom, QColor("#1f1b13"), on)
             edge = mix(edge, colour("accent"), on)
-            if usable:
-                ink = mix(ink, colour("accent_hover"), on)
-            else:
+            if not usable:
                 top = bottom = colour("backdrop")
         shown = max(hover, on, down) if kind == "tool" else 1.0
-        ground = QLinearGradient(box.topLeft(), box.bottomLeft())
-        ground.setColorAt(0, mix(top, bottom, down))
-        ground.setColorAt(1, mix(bottom, top, down * 0.4))
+        gradient = QLinearGradient(box.topLeft(), box.bottomLeft())
+        gradient.setColorAt(0, mix(top, bottom, down))
+        gradient.setColorAt(1, mix(bottom, top, down * 0.4))
         painter.setOpacity(shown)
-        painter.fillPath(shape, ground)
+        painter.fillPath(shape, gradient)
         if usable and shown:  # light along the upper edge, which gives the surface depth
             painter.setPen(QPen(QColor(255, 255, 255, round(18 * (1 - down))), 1))
             painter.drawLine(QPointF(box.left() + 7, box.top() + 1),
@@ -119,12 +203,9 @@ class Button(QPushButton):
         painter.setPen(QPen(edge, 1))
         painter.drawPath(shape)
         painter.setOpacity(1)
-        if self.hasFocus():
+        if focused:
             painter.setPen(QPen(colour("text" if kind == "primary" else "secondary"), 1.6))
             painter.drawPath(rounded(box.adjusted(1, 1, -1, -1), 6))
-
-        painter.translate(0, down)  # the label gives way a little
-        self._paint_label(painter, box, ink, usable)
 
     def _paint_label(self, painter: QPainter, box: QRectF, ink: QColor, usable: bool) -> None:
         metrics = QFontMetricsF(self.font())
@@ -149,15 +230,34 @@ class NavBar(QTabBar):
     def __init__(self) -> None:
         super().__init__()
         self.setDrawBase(False)  # Qt's own line above or below the tabs
+        self._needed = 0  # the width of all tabs when tight
         self._from = self._to = QRectF()
         self._way = Blend(self, ms=NORMAL, value=1)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.currentChanged.connect(self._travel)
 
     def set_tight(self, tight: bool) -> None:
-        """Less room around the words, so that all pages stay in view in a small window."""
-        if bool(self.property("tight")) != tight:
-            self.setProperty("tight", tight)
+        """Less room around the words, so that all pages stay in view in a small window.
+
+        Where even that is not enough, as on an upright monitor at 125% scaling, the words
+        get the least room there is.
+        """
+        self._set_room("tight", tight)
+        self._set_room("narrow", tight and self._short_of_room())
+
+    def _short_of_room(self) -> bool:
+        tabs = self.parentWidget()
+        tools = tabs.cornerWidget(Qt.Corner.TopRightCorner) if tabs is not None else None
+        if tools is None:
+            return False
+        if not self.property("narrow"):
+            self._needed = self.sizeHint().width()
+        # the window without the profile tools, the logo and the margins beside them
+        return self._needed > self.window().width() - tools.sizeHint().width() - 76
+
+    def _set_room(self, name: str, on: bool) -> None:
+        if bool(self.property(name)) != on:
+            self.setProperty(name, on)
             self.style().unpolish(self)
             self.style().polish(self)
             self.setElideMode(self.elideMode())  # Qt keeps the old widths of the tabs otherwise

@@ -85,6 +85,10 @@ def apply_system_effects(app: QApplication) -> None:
 
 def mix(first: QColor, second: QColor, share: float) -> QColor:
     """Between two colours: 0 gives the first, 1 the second."""
+    if share <= 0:  # at rest, which is nearly always: nothing to work out
+        return QColor(first)
+    if share >= 1:
+        return QColor(second)
     a, b = first.getRgb(), second.getRgb()
     return QColor(*(round(x + (y - x) * share) for x, y in zip(a, b, strict=True)))
 
@@ -171,6 +175,8 @@ class _Curtain(QWidget):
         self._picture = window.grab(area)
         self._slide = slide
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        # It covers all of its area, so what is beneath need not be painted for each frame.
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setGeometry(area)
         self.show()

@@ -13,8 +13,8 @@ application, no override of the style's polish): PySide crashed now and then wit
 from enum import StrEnum
 from string import Template
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFormLayout,
@@ -89,7 +89,7 @@ _ROOM = {
     "button": ("7px 14px", "4px 10px"), "tool": ("6px", "4px"),
     "field": ("7px 10px", "4px 8px"), "search": ("8px 10px", "5px 8px"),
     "tab": ("9px 20px", "5px 14px"), "page_tab": ("12px 20px", "8px 16px"),
-    "tight_tab": ("12px 9px", "8px 8px"), "hero_tab": ("8px 12px", "5px 10px"),
+    "tight_tab": ("12px 9px", "8px 8px"), "narrow_tab": ("12px 4px", "8px 4px"), "hero_tab": ("8px 12px", "5px 10px"),
     "cell": ("0 10px", "0 6px"), "header": ("9px 10px", "5px 8px"),
     "choice": ("28px", "24px"), "hero_text": ("6px", "3px"),
 }
@@ -152,6 +152,7 @@ QTabBar::tab:selected { color: $accent; }
 QTabBar::tab:selected:focus { color: $accent_hover; }
 QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: $page_tab; }
 QTabWidget#pages > QTabBar[tight="true"]::tab { padding: $tight_tab; margin-right: 0; }
+QTabWidget#pages > QTabBar[narrow="true"]::tab { padding: $narrow_tab; }
 
 QTableWidget {
     background: $surface; alternate-background-color: $alternate; color: $text;
@@ -212,6 +213,15 @@ QMessageBox QPushButton { min-width: 72px; }
 """)
 
 
+# Looked up once: Qt asks the style for sizes thousands of times, and each look costs.
+_COMBO = QStyle.ContentsType.CT_ComboBox
+_COMBO_BOX = QStyle.ComplexControl.CC_ComboBox
+_SPIN_BOX = QStyle.ComplexControl.CC_SpinBox
+_CHECKBOX = QStyle.PrimitiveElement.PE_IndicatorCheckBox
+_ENABLED, _FOCUS = QStyle.StateFlag.State_Enabled, QStyle.StateFlag.State_HasFocus
+_OVER, _CHECKED = QStyle.StateFlag.State_MouseOver, QStyle.StateFlag.State_On
+
+
 class _ThemeStyle(QProxyStyle):
     """Fusion, with the controls and message icons that fit the dark theme."""
 
@@ -225,10 +235,11 @@ class _ThemeStyle(QProxyStyle):
     def __init__(self, colours: dict[str, str]):
         super().__init__("Fusion")
         self._colours = colours
+        self._pictures: dict[tuple, QPixmap] = {}
 
     def sizeFromContents(self, kind, option, size, widget=None):
         result = super().sizeFromContents(kind, option, size, widget)
-        if kind == QStyle.ContentsType.CT_ComboBox:
+        if kind == _COMBO:
             result.setHeight(max(result.height(), pick(30, 26)))  # as high as the buttons
         return result
 
@@ -241,17 +252,50 @@ class _ThemeStyle(QProxyStyle):
         return icon(name, colour)
 
     def drawComplexControl(self, control, option, painter, widget=None):
-        spin = control == QStyle.ComplexControl.CC_SpinBox
-        if control != QStyle.ComplexControl.CC_ComboBox and not spin:
+        spin = control == _SPIN_BOX
+        if control != _COMBO_BOX and not spin:
             super().drawComplexControl(control, option, painter, widget)
             return
+        state = option.state
+        enabled = bool(state & _ENABLED)
+        focused = bool(state & _FOCUS)
+        over = enabled and bool(state & _OVER)
+        self._blit(painter, option.rect, ("field", spin, enabled, focused, over),
+                   lambda paint, rect: self._field(paint, rect, spin, enabled, focused, over))
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element != _CHECKBOX:
+            super().drawPrimitive(element, option, painter, widget)
+            return
+        state = option.state
+        enabled = bool(state & _ENABLED)
+        checked = bool(state & _CHECKED)
+        focused = bool(state & _FOCUS)
+        self._blit(painter, option.rect, ("check", enabled, checked, focused),
+                   lambda paint, rect: self._check(paint, rect, enabled, checked, focused))
+
+    def _blit(self, painter, rect, key, draw) -> None:
+        """A control of one size and state looks the same in every row: drawn once."""
+        ratio = painter.device().devicePixelRatioF()
+        key = (*key, rect.width(), rect.height(), ratio)
+        picture = self._pictures.get(key)
+        if picture is None:
+            if len(self._pictures) >= 200:  # a few kilobytes each
+                self._pictures.clear()
+            picture = QPixmap(round(rect.width() * ratio), round(rect.height() * ratio))
+            picture.setDevicePixelRatio(ratio)
+            picture.fill(Qt.GlobalColor.transparent)
+            paint = QPainter(picture)
+            paint.setRenderHint(QPainter.RenderHint.Antialiasing)
+            draw(paint, QRect(0, 0, rect.width(), rect.height()))
+            paint.end()
+            self._pictures[key] = picture
+        painter.drawPixmap(rect.topLeft(), picture)
+
+    def _field(self, painter, rect, spin, enabled, focused, over) -> None:
+        """The box of a drop-down list or a number, with its arrows."""
         c = self._colours
-        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
-        focused = bool(option.state & QStyle.StateFlag.State_HasFocus)
-        over = enabled and bool(option.state & QStyle.StateFlag.State_MouseOver)
-        box = QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
         border = c["secondary"] if focused or over else c["border"]
         painter.setPen(QPen(QColor(border), 1))
         painter.setBrush(QColor(c["hover"] if over else c["raised"] if enabled else c["window"]))
@@ -268,24 +312,14 @@ class _ThemeStyle(QProxyStyle):
         else:
             painter.drawPolyline(
                 [QPointF(x - 4, y - 2), QPointF(x, y + 2), QPointF(x + 4, y - 2)])
-        painter.restore()
 
-    def drawPrimitive(self, element, option, painter, widget=None):
-        if element != QStyle.PrimitiveElement.PE_IndicatorCheckBox:
-            super().drawPrimitive(element, option, painter, widget)
-            return
+    def _check(self, painter, rect, enabled, checked, focused) -> None:
         c = self._colours
-        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
-        checked = bool(option.state & QStyle.StateFlag.State_On)
-        focused = bool(option.state & QStyle.StateFlag.State_HasFocus)
         border = c["accent"] if checked or focused else c["muted"]
         fill = c["accent"] if checked else c["surface"]
         if not enabled:
             border, fill = c["border"], c["disabled"] if checked else c["window"]
-
-        box = QRectF(option.rect).adjusted(1, 1, -1, -1)
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(rect).adjusted(1, 1, -1, -1)
         painter.setPen(QPen(QColor(border), 1.4))
         painter.setBrush(QColor(fill))
         painter.drawRoundedRect(box, 3, 3)
@@ -302,7 +336,6 @@ class _ThemeStyle(QProxyStyle):
                     QPointF(x + 0.78 * w, y + 0.30 * h),
                 ]
             )
-        painter.restore()
 
 
 def stylesheet() -> str:

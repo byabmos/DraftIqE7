@@ -217,6 +217,11 @@ class _Picture(QLabel):
         self.setMinimumSize(1, 1)
         self._image: QImage | None = None
 
+    def sizeHint(self) -> QSize:
+        """It fits whatever room it has and asks for none: else the picture it showed last
+        would push the list above the details out of view."""
+        return QSize(1, 1)
+
     def set_image(self, image: QImage | None) -> None:
         self._image = image and trimmed(image)
         self._draw()

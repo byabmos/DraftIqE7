@@ -322,7 +322,9 @@ class DraftHistory(QDialog):
             again = True
         if again or cards != self.as_cards:
             self._keep_notes()
+            typing = self._in_focus()
             self.reload()
+            self._focus_again(typing)
         elif moved:
             self._selection_changed()
         self.chosen.setVisible(beside and bool(self.entries))
@@ -479,6 +481,20 @@ class DraftHistory(QDialog):
         if event.type() == QEvent.Type.FocusIn and watched.property("row") is not None:
             self.table.selectRow(watched.property("row"))
         return super().eventFilter(watched, event)
+
+    def _in_focus(self) -> tuple[int, int] | None:
+        """The draft and field that have the keys: (draft id, 0 result or 1 note)."""
+        focus = self.focusWidget()
+        return next(((entry, place) for entry, fields in self.controls.items()
+                     for place, field in enumerate(fields) if field is focus), None)
+
+    def _focus_again(self, typing: tuple[int, int] | None) -> None:
+        """After the rows were built anew: the same field, and the chosen draft in view."""
+        rows = self.table.selectionModel().selectedRows()
+        if rows:
+            self.table.scrollTo(rows[0])
+        if typing is not None and typing[0] in self.controls:
+            self.controls[typing[0]][typing[1]].setFocus()
 
     def _keep_notes(self) -> None:
         """Before the rows are built anew: a note still being typed is stored."""

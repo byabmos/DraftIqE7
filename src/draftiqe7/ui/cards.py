@@ -4,6 +4,10 @@ Shadows and glows are drawn as gradients and borders: Qt's own effects redraw a 
 card on the processor each time, which older PCs would feel.
 """
 
+from collections import OrderedDict
+from collections.abc import Callable
+from math import ceil
+
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
@@ -479,6 +483,9 @@ class HeroGrid(QListView):
         self.setMouseTracking(True)
         self.entered.connect(lambda index: self.hover.move(index.row()))
         self.viewportEntered.connect(lambda: self.hover.move(-1))
+        self._anchor = 0  # the first hero of the top row, as the player scrolled there
+        self._placing = False
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
         self._fit_height()
         art.ready.connect(self._art_ready)
 
@@ -496,6 +503,7 @@ class HeroGrid(QListView):
             lambda index, _: self.marked.move(index.row()))
 
     def _start_again(self) -> None:
+        self._anchor = 0
         self.hover.forget()
         self.marked.forget()
 
@@ -518,7 +526,33 @@ class HeroGrid(QListView):
 
     def resizeEvent(self, event) -> None:
         self.fit()
+        self._placing = True  # Qt moves the scroll bar as it lays out; that is no choice
         super().resizeEvent(event)
+        self._placing = False
+
+    def _columns(self, size: QSize) -> int:
+        return max(1, (self.viewport().width()) // max(1, size.width()))
+
+    def _scrolled(self) -> None:
+        if not self._placing and self.gridSize().height() > 0:
+            row = round(self.verticalScrollBar().value() / self.gridSize().height())
+            self._anchor = row * self._columns(self.gridSize())
+
+    def _keep_place(self, size: QSize) -> None:
+        """New tile sizes. The heroes at the top stay at the top, and the chosen one stays
+        in view."""
+        model = self.model()
+        chosen = self.currentIndex()
+        seen = chosen.isValid() and self.viewport().rect().intersects(self.visualRect(chosen))
+        anchor, self._placing = self._anchor, True
+        self.setGridSize(size)
+        if model is not None and (anchor or seen):
+            self.doItemsLayout()
+            if 0 < anchor < model.rowCount():
+                self.scrollTo(model.index(anchor, 0), QListView.ScrollHint.PositionAtTop)
+            if seen:
+                self.scrollTo(chosen)
+        self._placing = False
 
     def fit(self) -> None:
         """Tiles share the full width, so that no gap is left at the side."""
@@ -531,19 +565,79 @@ class HeroGrid(QListView):
             cell = self.itemDelegate().cell(self.font())
             size = QSize(width // max(1, width // cell.width()), cell.height())
         if size != self.gridSize():
-            self.setGridSize(size)
+            self._keep_place(size)
+
+
+class Kept:
+    """Finished pictures, so that what has not changed is not drawn again.
+
+    Holds at most `most` bytes of pixels; the least lately used give way.
+    """
+
+    def __init__(self, most: int) -> None:
+        self.most, self.held = most, 0
+        self.drawn = 0  # how many pictures were made, for tests
+        self._pictures: OrderedDict[tuple, QPixmap] = OrderedDict()
+
+    def get(self, key: tuple, width: float, height: float, ratio: float,
+            draw: Callable[[QPainter], None], *, opaque: bool = False) -> QPixmap:
+        picture = self._pictures.get(key)
+        if picture is not None:
+            self._pictures.move_to_end(key)
+            return picture
+        picture = QPixmap(ceil(width * ratio), ceil(height * ratio))
+        picture.setDevicePixelRatio(ratio)
+        # Words are smoothed as on the screen only onto a picture without transparency.
+        picture.fill(Qt.GlobalColor.black if opaque else Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        draw(painter)
+        painter.end()
+        self.drawn += 1
+        self._pictures[key] = picture
+        self.held += picture.width() * picture.height() * 4
+        while self.held > self.most and len(self._pictures) > 1:
+            _, old = self._pictures.popitem(last=False)
+            self.held -= old.width() * old.height() * 4
+        return picture
+
+
+class _Type:
+    """The two fonts of a tile, made once for each font of the grid."""
+
+    def __init__(self, base: QFont) -> None:
+        self.name, self.small = sized(base, -0.5, True), sized(base, -1)
+        self.names, self.smalls = QFontMetricsF(self.name), QFontMetricsF(self.small)
+        self.line, self.under = self.names.height(), self.smalls.height()
+        self._wide: dict[tuple[bool, str], float] = {}
+
+    def width(self, text: str, small: bool = False) -> float:
+        key = small, text
+        if key not in self._wide:
+            metrics = self.smalls if small else self.names
+            self._wide[key] = metrics.horizontalAdvance(text)
+        return self._wide[key]
 
 
 class HeroTile(QStyledItemDelegate):
-    """A hero in the grid. The model gives the hero and a remark through HERO and REMARK."""
+    """A hero in the grid. The model gives the hero and a remark through HERO and REMARK.
+
+    A tile at rest is put together from two kept pictures, its ground and what is on it.
+    Only the tiles under the mouse or chosen are drawn anew.
+    """
 
     HERO, REMARK = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
     NOTE = Qt.ItemDataRole.UserRole + 2  # said below the name, without dimming the hero
+    MOST_KEPT = 14_000_000  # bytes of pictures for one grid; there are two grids
+    ABOVE = 2  # the part of a tile's top edge that the kept picture leaves alone
 
     def __init__(self, pictures: HeroPictures, art: ArtLoader, grid: HeroGrid) -> None:
         super().__init__(grid)
         self._pictures, self._art, self._grid = pictures, art, grid
         self._cache: dict = {}
+        self.kept = Kept(self.MOST_KEPT)
+        self._types: dict[str, _Type] = {}
 
     @property
     def face(self) -> int:
@@ -557,25 +651,95 @@ class HeroTile(QStyledItemDelegate):
         return QSize(max(pick(112, 96), round(longest) + 20), round(
             self.face + 2 * QFontMetricsF(sized(font, -0.5)).height() + small + pick(24, 18)))
 
+    def _type(self, base: QFont) -> _Type:
+        key = base.key()
+        if key not in self._types:
+            self._types[key] = _Type(base)
+        return self._types[key]
+
+    def _words(self, width: float, hero: Hero, remark: str, note: str,
+               type_: _Type) -> tuple[tuple[str, ...], str]:
+        """The lines of the name and the line below it, as they fit in this width."""
+        if type_.width(hero.name) <= width:
+            lines = (hero.name,)
+        else:
+            lines = tuple(lines_of(hero.name, type_.names, width, 2))
+        below = remark or note
+        if below and type_.width(below, small=True) > width:
+            below = lines_of(below, type_.smalls, width, 1)[0]
+        return lines, below
+
     def paint(self, painter: QPainter, option, index) -> None:
         hero, remark = index.data(self.HERO), index.data(self.REMARK)
         chosen, over = self._grid.marked.light(index.row()), self._grid.hover.light(index.row())
+        if not (chosen or over or self._grid.large):
+            self._paint_rest(painter, option, index, hero, remark)
+            return
         painter.save()
         painter.setRenderHints(QPainter.RenderHint.Antialiasing
                                | QPainter.RenderHint.SmoothPixmapTransform)
         box = QRectF(option.rect).adjusted(4, 4, -4, -4)
+        dim = 1 - 0.55 * (1 - max(chosen, 0.5 * over)) if remark else 1.0
+        shape = self._paint_ground(painter, box, over, chosen)
+        if self._grid.large:
+            self._paint_large(painter, box, shape, hero, remark, dim, option.font)
+        else:
+            type_ = self._type(option.font)
+            lines, below = self._words(box.width() - 8, hero, remark, index.data(self.NOTE), type_)
+            self._paint_small(painter, box.center().x(), box.top(), box.width() - 8, hero, remark,
+                              lines, below, dim, 2 * max(over, chosen), type_)
+        self._paint_edge(painter, box, shape, over, chosen)
+        painter.restore()
+
+    def _paint_rest(self, painter: QPainter, option, index, hero: Hero, remark: str) -> None:
+        rect, ratio = option.rect, self._grid.devicePixelRatioF()
+        wide, high = rect.width(), rect.height()
+        ground = self.kept.get(("ground", wide, high, ratio), wide, high, ratio,
+                               lambda paint: self._paint_bare(paint, wide, high))
+        painter.drawPixmap(rect.topLeft(), ground)
+
+        type_ = self._type(option.font)
+        room = wide - 16
+        lines, below = self._words(room, hero, remark, index.data(self.NOTE), type_)
+        face = self.face
+        across = ceil(max(face, *(type_.width(line) for line in lines),
+                          type_.width(below, small=True) if below else 0)) + 6
+        across += (wide - across) % 2  # so that it stands exactly in the middle of the tile
+        tall = ceil(pick(6, 3) + face + 3 + len(lines) * type_.line
+                    + (type_.under if below else 0)) + 1 - self.ABOVE
+        key = ("on", self._pictures.icon(hero).cacheKey(), hero.element, lines, below,
+               bool(remark), face, ratio, option.font.key(), across, high)
+
+        def draw(paint: QPainter) -> None:
+            # The same stretch of the ground as behind it, then the hero and the words.
+            box = QRectF(-8, -self.ABOVE, across + 16, high - 8)
+            # past the edges too: at 125% scaling the picture ends within a pixel
+            paint.fillRect(QRectF(0, 0, across + 2, tall + 2), self._ground(box, 0, 0))
+            self._paint_small(paint, across / 2, box.top(), across, hero, remark, lines,
+                              below, 0.45 if remark else 1.0, 0.0, type_)
+
+        on = self.kept.get(key, across, tall, ratio, draw, opaque=True)
+        painter.drawPixmap(QPointF(rect.left() + (wide - across) // 2,
+                                   rect.top() + 4 + self.ABOVE), on)
+
+    def _paint_bare(self, painter: QPainter, wide: int, high: int) -> None:
+        box = QRectF(0, 0, wide, high).adjusted(4, 4, -4, -4)
+        self._paint_edge(painter, box, self._paint_ground(painter, box, 0, 0), 0, 0)
+
+    def _paint_ground(self, painter: QPainter, box: QRectF, over: float, chosen: float):
         shape = rounded(box, RADIUS - 2)
+        painter.fillPath(shape, self._ground(box, over, chosen))
+        return shape
+
+    def _ground(self, box: QRectF, over: float, chosen: float) -> QLinearGradient:
         ground = QLinearGradient(box.topLeft(), box.bottomLeft())
         ground.setColorAt(0, mix(mix(colour("raised"), colour("hover"), over),
                                  QColor("#3f3419"), chosen))
         ground.setColorAt(1, mix(colour("surface"), QColor("#1a1712"), chosen))
-        painter.fillPath(shape, ground)
-        dim = 1 - 0.55 * (1 - max(chosen, 0.5 * over)) if remark else 1.0
-        if self._grid.large:
-            self._paint_large(painter, box, shape, hero, remark, dim, option.font)
-        else:
-            self._paint_small(painter, box, hero, remark, dim, 2 * max(over, chosen), option.font,
-                              index.data(self.NOTE))
+        return ground
+
+    def _paint_edge(self, painter: QPainter, box: QRectF, shape, over: float,
+                    chosen: float) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
         if chosen:
             for step in (1, 2, 3):
@@ -584,12 +748,12 @@ class HeroTile(QStyledItemDelegate):
         painter.setPen(QPen(mix(mix(colour("border"), colour("secondary"), over),
                                 colour("accent"), chosen), 1 + chosen))
         painter.drawPath(shape)
-        painter.restore()
 
-    def _paint_small(self, painter: QPainter, box: QRectF, hero: Hero, remark: str, dim: float,
-                     lift: float, base: QFont, note: str = "") -> None:
+    def _paint_small(self, painter: QPainter, middle: float, top: float, room: float, hero: Hero,
+                     remark: str, lines: tuple[str, ...], below: str, dim: float, lift: float,
+                     type_: _Type) -> None:
         side = self.face
-        face = QRectF(box.center().x() - side / 2, box.top() + pick(6, 3), side, side)
+        face = QRectF(middle - side / 2, top + pick(6, 3), side, side)
         painter.save()
         painter.translate(0, -lift)
         painter.setOpacity(dim)
@@ -600,13 +764,17 @@ class HeroTile(QStyledItemDelegate):
             painter.setBrush(element_colour(hero.element))
             painter.drawEllipse(QPointF(face.right() - 8, face.bottom() - 8), 6, 6)
         painter.restore()
-        words = QRectF(box.left() + 4, face.bottom() + 3, box.width() - 8, 0)
-        words.setTop(write(painter, words, hero.name, sized(base, -0.5, True),
-                           colour("muted" if remark else "text"), 2,
-                           Qt.AlignmentFlag.AlignHCenter))
-        if remark or note:
-            write(painter, words, remark or note, sized(base, -1),
-                  colour("muted" if remark else "opponent"), 1, Qt.AlignmentFlag.AlignHCenter)
+        y = face.bottom() + 3
+        align = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
+        painter.setFont(type_.name)
+        painter.setPen(colour("muted" if remark else "text"))
+        for line in lines:
+            painter.drawText(QRectF(middle - room / 2, y, room, type_.line), align, line)
+            y += type_.line
+        if below:
+            painter.setFont(type_.small)
+            painter.setPen(colour("muted" if remark else "opponent"))
+            painter.drawText(QRectF(middle - room / 2, y, room, type_.under), align, below)
 
     def _paint_large(self, painter: QPainter, box: QRectF, shape, hero: Hero, remark: str,
                      dim: float, base: QFont) -> None:
