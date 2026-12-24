@@ -98,6 +98,7 @@ it is.
 | Enter a hero who is not in the list | Type the whole name, then **Enter as typed**, or Ctrl+Enter |
 | Leave out pre-bans | **Go to the picks** |
 | Explain a suggestion | Ctrl+1 to Ctrl+5 |
+| Enter a suggestion | Alt+1 to Alt+5 |
 | Close the words, or leave a change | Esc |
 
 A step against a confirmed rule is refused, with the reason. Every step is saved at once.

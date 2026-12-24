@@ -121,7 +121,7 @@ class AdviceCard(QAbstractButton):
         self.setAccessibleName(". ".join(part.rstrip(".") for part in said if part))
         self.setToolTip(f"<p style='width: 300px'><b>{escape(name)}</b><br>"
                         f"{escape(suggestion.reasons[0].text)}<br>Click to read why "
-                        f"(Ctrl+{self._number}).</p>")
+                        f"(Ctrl+{self._number}). Alt+{self._number} enters this hero.</p>")
         self.update()
 
     def enterEvent(self, event) -> None:
@@ -424,7 +424,7 @@ class AdvicePanel(QFrame):
         elif not finished and self._turned:
             self.view, self._turned = View.WHY if self.view else None, False
         self.title.setToolTip(f"{advice.title}. Ctrl+1 to Ctrl+5 explain the suggestions, also "
-                              "those there is no room for.")
+                              "those there is no room for. Alt+1 to Alt+5 enter them.")
         self._show()
 
     def show_feedback(self, feedback: Mapping[str, bool]) -> None:
@@ -767,6 +767,14 @@ class AdvicePanel(QFrame):
                         *(self._line(self._quiet(text)) for text in (table, bans, ties))])
 
     # What the player does
+
+    def shows(self, number: int) -> bool:
+        """Whether the player can see which hero has this number: its card, or the open text,
+        which names all of them."""
+        if self.is_folded:
+            return False
+        return self.cards[number].isVisibleTo(self) or (
+            self.view is View.WHY and self._about is None and self._text.isVisibleTo(self))
 
     def explained(self) -> str | None:
         """The suggestion the open text is about, if the player can enter it now."""

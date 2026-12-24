@@ -448,6 +448,10 @@ class DraftPage(QWidget):
             shortcut = QShortcut(QKeySequence(f"Ctrl+{number + 1}"), self)
             shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             shortcut.activated.connect(lambda n=number: self._explain(n))
+            take = QShortcut(QKeySequence(f"Alt+{number + 1}"), self)
+            take.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            take.setAutoRepeat(False)  # a held key would fill the team
+            take.activated.connect(lambda n=number: self.take_number(n))
         if settings is not None and settings.get(FOLDED) == "1":
             self.panel.fold(True)
         self._arrange()
@@ -795,6 +799,16 @@ class DraftPage(QWidget):
             self._fill_groups()
         else:
             self.go.emit(where)
+
+    def take_number(self, number: int) -> None:
+        """Enter the suggestion with this number. One that is not on the screen is shown first."""
+        advice = self.advice
+        if advice.ahead or number >= len(advice.suggestions):
+            return
+        if self.panel.shows(number):
+            self.enter_suggested(advice.suggestions[number].hero)
+        else:
+            self.panel.choose(number)
 
     def _explain(self, number: int) -> None:
         if self.advice:

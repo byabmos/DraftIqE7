@@ -14,7 +14,9 @@ from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.theme import apply_theme
 from hero_datasets import dataset, hero
+from test_advice_panel import Screen, begin, drafted, shown
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 CATALOG = parse_catalog(
@@ -194,3 +196,51 @@ def test_damaged_nicknames_are_left_out(page):
     for stored in ("not json", "[1]", '{"a": 3, "  ": "x"}'):
         page._settings.set(f"nicknames:{page._profile_id}", stored)
         assert nicknames.load(page._settings, page._profile_id) == {}
+
+
+# Alt+1 to Alt+5 enters a suggestion (the invented game of the coach's tests)
+
+
+@pytest.fixture
+def advised(tmp_path):
+    apply_theme(QApplication.instance())
+    made = []
+
+    def make(**changes):
+        made.append(Screen(tmp_path, **changes))
+        return made[-1]
+    yield make
+    for one in made:
+        one.close()
+
+
+def alt(page, number):
+    QTest.keyClick(page.search, Qt.Key(Qt.Key.Key_0 + number), Qt.KeyboardModifier.AltModifier)
+    QApplication.processEvents()
+
+
+def test_alt_and_a_number_enters_that_suggestion(advised):
+    page = advised().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    second = page.advice.suggestions[1].hero
+    alt(page, 2)
+    assert page.draft.picks(MINE) == (second,)
+
+
+def test_a_suggestion_with_no_card_on_screen_is_shown_before_it_is_entered(advised):
+    page = advised().show(1000, 620)
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert len(shown(page)) < 5 == len(page.advice.suggestions)
+    fifth = page.advice.suggestions[4].hero
+    alt(page, 5)
+    assert not page.draft.picks(MINE) and page.panel.is_open
+    alt(page, 5)
+    assert page.draft.picks(MINE) == (fifth,)
+
+
+def test_alt_enters_nothing_when_it_is_not_the_players_turn(advised):
+    page = advised().show()
+    begin(page, drafted(MINE, picks=(20, 2)))
+    assert page.advice.ahead
+    alt(page, 1)
+    assert page.draft.picks(MINE) == ("sample:20",)
