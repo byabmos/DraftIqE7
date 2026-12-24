@@ -39,6 +39,20 @@ Danger to data, privacy or the repository is reported to the owner at once.
 - **Limits.** After two failed tries with one approach, change the approach. Commit after every
   working part.
 
+## Which model for which task (owner, 2026-12-24)
+Use the lightest model that does the task well, so that the shared usage limit lasts longer.
+
+| Task | Model | Effort |
+|---|---|---|
+| Recommendation logic, database upgrades, access keys, hard faults, final checks | Opus | High |
+| Screens, settings, installer, tests, repairs with a clear description, guides, most reviews | Sonnet | Medium, high if tricky |
+| Listing, counting, comparing files, checking links, collecting test results | Haiku | Low |
+
+- If a lighter model fails twice at a task, the next stronger one takes over with its notes.
+- What a lighter model builds is tested and reviewed like everything else.
+- A specialist at work keeps its model: starting again would cost more than it saves.
+- Few specialists at a time once the critical path allows it. Never Max.
+
 ## Known traps
 - Windows test runs have no fonts: text is about twice as wide and drawn as boxes.
 - Timing tests fail when several suites run at once. Repeat them alone before judging.
