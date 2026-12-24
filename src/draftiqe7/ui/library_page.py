@@ -75,6 +75,12 @@ log = logging.getLogger("draftiqe7")
 
 FILTERS = "library_filters_{}"  # the setting that holds the filters of one profile
 MOST_LINES = 300  # of the history on the screen at once
+MOST = 16_777_215  # no limit, in Qt's words
+# On very large screens. A plain setFont does not reach what the app's stylesheet has touched.
+LARGE = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
+QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
+FadeLabel { font-size: 18pt; }"""
+READABLE = 1700  # wide enough for text; more would make the lines too long
 
 TRUST = {  # what a label says, and its icon and colour
     Trust.VERIFIED: ("Verified in the game", "done", "accent"),
@@ -122,9 +128,10 @@ class Section(StrEnum):
     HISTORY = "History"
 
 
-# Where each stands when all are side by side: row, column.
-_PLACES = {Section.COUNTERS: (0, 0), Section.SYNERGIES: (0, 1), Section.TEAMS: (1, 1),
-           Section.STRONG: (0, 2), Section.HISTORY: (1, 2)}
+# Where each stands when all are side by side: row, column, and how many rows and columns.
+_PLACES = {Section.COUNTERS: (0, 0, 2, 1), Section.SYNERGIES: (0, 1, 1, 1),
+           Section.TEAMS: (1, 1, 1, 1), Section.STRONG: (0, 2, 1, 1),
+           Section.HISTORY: (1, 2, 1, 1)}
 
 
 # Words
@@ -155,11 +162,11 @@ def _many(number: int, one: str, more: str = "") -> str:
     return f"{number} {one if number == 1 else more or f'{one}s'}"
 
 
-def evidence(item: Item, book: KnowledgeBook) -> str:
-    """Everything a claim stands on, as simple HTML."""
+def evidence(item: Item, book: KnowledgeBook, warned: bool = False) -> str:
+    """Everything a claim stands on, as simple HTML. `warned`: the page has said what to check."""
     entry = item.entry
     parts = []
-    if item.to_check:
+    if item.to_check and not warned:
         parts.append(_heading("Check again") + "".join(
             _paragraph(_plain(reason)) for reason in item.to_check))
     parts += [_heading("Why it works"), _paragraph(_plain(entry.why)),
@@ -486,8 +493,20 @@ def _browser(name: str) -> QTextBrowser:
     page = QTextBrowser(objectName="heroText")
     page.setOpenLinks(False)
     page.setAccessibleName(name)
-    page.setMinimumSize(60, 60)
+    page.setMinimumSize(60, 90)
     return page
+
+
+def _centred(content: QWidget) -> QWidget:
+    """Text to be read, not stretched over a very wide window."""
+    content.setMaximumWidth(READABLE)
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addStretch(1)
+    row.addWidget(content, 1000)
+    row.addStretch(1)
+    return holder
 
 
 class _Column(QWidget):
@@ -549,13 +568,14 @@ class _HeroHead(QFrame):
         super().__init__(objectName="panel")
         self._pictures = pictures
         self.art = Spotlight(pictures, art)
+        self.art.setMaximumWidth(MOST)
         self.face = QLabel()
         self.name = _words("", "heroName")
         self.facts = _words("", "muted")
         self.known = _words()
         self.back = Button(icon("undo"), "Back", toolTip="Back (Esc)")
         self.back.setAccessibleName("Back")
-        self.review = Button("Review them")
+        self.review = Button("Review now")
         self._layout = QBoxLayout(QBoxLayout.Direction.TopToBottom, self)
         self._layout.setContentsMargins(12, 12, 12, 12)
         self._layout.setSpacing(12)
@@ -579,20 +599,21 @@ class _HeroHead(QFrame):
             "★" * hero.rarity if hero.rarity else "Unknown rarity")))
         self.known.setText(known)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.art.setMaximumHeight(max(200, round(self.width() * 2.1)))  # as tall as a figure
+
     def arrange(self, form: Form) -> None:
         tall = form in (Form.SMALL, Form.WIDE, Form.VERY_WIDE)  # a column of its own
-        artwork = form is not Form.STANDARD
         self._layout.setDirection(QBoxLayout.Direction.TopToBottom if tall
                                   else QBoxLayout.Direction.LeftToRight)
         self._layout.setStretch(0, 1 if tall else 0)
         self._layout.setStretch(2, 0 if tall else 1)
-        self.art.setVisible(artwork)
-        self.art.setMinimumSize(0 if tall else 250, 0 if tall else 270)
-        self.art.setMaximumWidth(16_777_215 if tall else 250)
-        self.face.setVisible(not artwork)
-        for words in (self.name, self.facts):  # the artwork has them written on it
-            words.setVisible(not tall)
-        self.setMaximumHeight(16_777_215 if tall else 310 if artwork else 220)
+        self.art.setVisible(tall)
+        for widget in (self.face, self.name, self.facts):  # the artwork has them written on it
+            widget.setVisible(not tall)
+        policy = QSizePolicy.Policy
+        self.setSizePolicy(policy.Preferred, policy.Preferred if tall else policy.Maximum)
 
 
 class _HeroModel(QAbstractListModel):
@@ -640,6 +661,7 @@ class ReviewView(QWidget):
         self.book = KnowledgeBook()
         self.item: Item | None = None
         self._about: str | None = None  # a hero whose entries come first
+        self._low = False  # no room for the guide once the owner knows how it works
         self._made: list[str] = []  # decided since the view was opened; these can be taken back
 
         self.progress = FadeLabel(14)
@@ -678,7 +700,7 @@ class ReviewView(QWidget):
         self.note.setTabChangesFocus(True)
         self.note.setFixedHeight(QFontMetricsF(self.font()).lineSpacing() * 2 + 24)
         self.note.installEventFilter(self)
-        self.seen = QCheckBox("I have seen this work in the game (G)")
+        self.seen = QCheckBox("Seen working in the game (G)")
         self.seen.setToolTip("Only then is an entry called verified")
 
         self.approve = Button(icon("done", "on_accent"), "Approve (A)", objectName="primary")
@@ -689,7 +711,15 @@ class ReviewView(QWidget):
         self.reject.clicked.connect(lambda: self.decide(Verdict.REJECTED))
         self.later.clicked.connect(lambda: self.decide(Verdict.LATER))
         self.undo_button.clicked.connect(self.undo)
-        inside = QVBoxLayout(self.panel)
+        body = QWidget(objectName="scrollBody")
+        area = QScrollArea(widgetResizable=True)  # for low windows; the buttons stay in view
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(body)
+        area.setMinimumSize(80, 150)
+        outside = QVBoxLayout(self.panel)
+        outside.setContentsMargins(1, 1, 1, 1)
+        outside.addWidget(area)
+        inside = QVBoxLayout(body)
         inside.setContentsMargins(14, 12, 14, 12)
         inside.setSpacing(8)
         inside.addLayout(self._heroes)
@@ -698,18 +728,23 @@ class ReviewView(QWidget):
         inside.addWidget(self.notice)
         inside.addLayout(self._pages, 1)
         inside.addWidget(self.note)
-        inside.addWidget(self.seen)
-        self.actions = _row(self.approve, self.reject, self.later)
+        self.actions = _row(self.approve, self.reject, self.later, self.seen)
         self.empty = Empty("done")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        layout.addWidget(self.progress)
+        top = QHBoxLayout()
+        top.addWidget(self.progress, 1)
+        top.addWidget(self.export_button)
+        layout.addLayout(top)
         layout.addWidget(self.guide)
         layout.addWidget(self.panel, 1)
         layout.addWidget(self.empty, 1)
-        layout.addWidget(_row(self.actions, self.undo_button, self.export_button))
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.actions, 1)
+        bottom.addWidget(self.undo_button, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(bottom)
 
         for key, action in (("A", lambda: self.decide(Verdict.APPROVED)),
                             ("R", lambda: self.decide(Verdict.REJECTED)),
@@ -740,8 +775,9 @@ class ReviewView(QWidget):
             + (f" · {len(self._made)} done now" if self._made else ""))
         self.undo_button.setEnabled(bool(self._made))
         self.export_button.setEnabled(bool(book.reviews.decisions or book.reviews.notes))
-        for widget in (self.panel, self.guide, self.actions):
+        for widget in (self.panel, self.actions):
             widget.setVisible(item is not None)
+        self.guide.setVisible(item is not None and not (self._low and book.reviews.decisions))
         self.empty.setVisible(item is None)
         if item is None:
             self.empty.say("Nothing waits for your review" if book.items
@@ -779,7 +815,7 @@ class ReviewView(QWidget):
             self.notice.say("\n".join(told), "warning")
         else:
             self.notice.hide()
-        self.evidence.setHtml(evidence(item, book))
+        self.evidence.setHtml(evidence(item, book, warned=True))
         self.texts.setHtml(skill_texts(item, book))
         self.note.setPlainText(item.note)
         self.seen.setChecked(item.trust is Trust.VERIFIED)
@@ -859,6 +895,10 @@ class ReviewView(QWidget):
 
     def arrange(self, form: Form) -> None:
         stacked = form is Form.PORTRAIT
+        self.progress.setToolTip(self.GUIDE)
+        self._low = form is Form.SMALL
+        self.guide.setVisible(
+            self.item is not None and not (self._low and bool(self.book.reviews.decisions)))
         self._pages.setDirection(QBoxLayout.Direction.TopToBottom if stacked
                                  else QBoxLayout.Direction.LeftToRight)
 
@@ -892,7 +932,6 @@ class LibraryPage(QWidget):
         self._trail: list[str] = []  # heroes looked up before, for the way back
         self.form = Form.STANDARD
         self._stale = set(Section)  # sections not filled yet for this hero
-        self._usual = self.font()
 
         # Views
         self.view_buttons = {name: Button(text, checkable=True) for name, text in (
@@ -910,8 +949,8 @@ class LibraryPage(QWidget):
         self.changes.anchorClicked.connect(self._follow_link)
         self._views = {"heroes": self._build_heroes(), "changes": self.changes,
                        "review": self.review}
-        for view in self._views.values():
-            self.views.addWidget(view)
+        for name, view in self._views.items():
+            self.views.addWidget(view if name == "heroes" else _centred(view))
         self.credit = _words("", "muted")
 
         layout = QVBoxLayout(self)
@@ -938,7 +977,7 @@ class LibraryPage(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName("Hero name")
         self.search.setMinimumWidth(100)
-        self.search.textChanged.connect(self._show_heroes)
+        self.search.textChanged.connect(self._type)
         self.search.installEventFilter(self)
         self._boxes: dict[str, QComboBox] = {}
         self._values: dict[str, list] = {}  # what the lines of each box stand for
@@ -1172,12 +1211,22 @@ class LibraryPage(QWidget):
 
     # Finding a hero
 
+    def _type(self) -> None:
+        """The best match is shown at once, so that typing a name is enough."""
+        self._show_heroes()
+        if self.search.text().strip() and self.model.items:
+            self.grid.setCurrentIndex(self.model.index(0))
+            self.grid.scrollToTop()
+
     def _show_heroes(self) -> None:
         typed = self.search.text().strip()
         wanted = {hero.id for hero in self._index.search(
             element=self.filters.element, hero_class=self.filters.hero_class)}
         known = self.book.known_heroes()
-        found = [(hero, "" if hero.id in known else "No reviewed entry")
+        proposed = {hero for item in self.book.items if item.status is Status.PROPOSED
+                    for hero in item.entry.named}
+        found = [(hero, "" if hero.id in known else
+                  "Not reviewed" if hero.id in proposed else "No entry yet")
                  for _, hero in self._index.best_first(typed) if hero.id in wanted]
         if not typed:
             found.sort(key=lambda entry: bool(entry[1]))
@@ -1189,18 +1238,16 @@ class LibraryPage(QWidget):
         else:
             self.no_hero.say(f"No hero fits “{typed}”" if typed else "No hero fits the filters",
                              "Check the spelling and the filters above.")
-        if typed and found:
-            self.grid.setCurrentIndex(self.model.index(0))
-        else:
-            self._mark()
-        self.grid.scrollToTop()
+        self._mark()
 
     def _mark(self) -> None:
         """Mark the hero that is shown in the list, if the list has it."""
         for row, (hero, _) in enumerate(self.model.items):
             if hero.id == self.hero_id:
                 self.grid.setCurrentIndex(self.model.index(row))
+                self.grid.scrollTo(self.model.index(row))
                 return
+        self.grid.setCurrentIndex(QModelIndex())
 
     def _follow_grid(self) -> None:
         index = self.grid.currentIndex()
@@ -1221,6 +1268,7 @@ class LibraryPage(QWidget):
         """Show what is known about a hero, in place of the list where there is one step."""
         self._pause.stop()
         self._choose(hero_id)
+        self._mark()
         if self.form.in_steps and not self.opened:
             self.opened = True
             self._arrange()
@@ -1235,22 +1283,23 @@ class LibraryPage(QWidget):
             self._trail.append(self.hero_id)
         self._pause.stop()
         self.hero_id, self.opened = hero_id, True
+        self._mark()
         self._show_hero()
         self._arrange()
         self._focus_entries()
 
     def go_back(self) -> None:
         """One step: to the heroes, to the hero before, to the list, to an empty search."""
-        if self.views.currentWidget() is not self._views["heroes"]:
+        if self.views.currentIndex() != 0:
             self.open_view("heroes")
         elif self._trail:
             self.hero_id = self._trail.pop()
+            self._mark()
             self._show_hero()
             self._focus_entries()
         elif self.form.in_steps and self.opened:
             self.opened = False
             self._arrange()
-            self._mark()
             self.grid.setFocus()
             reveal(self._views["heroes"])
         else:
@@ -1377,10 +1426,10 @@ class LibraryPage(QWidget):
 
     def open_view(self, name: str) -> None:
         self.view_buttons[name].setChecked(True)
-        if self.views.currentWidget() is not self._views[name]:
-            if self.views.currentWidget() is self.review:
-                self.review.keep_note()
-            self.views.setCurrentWidget(self._views[name])
+        place = list(self._views).index(name)
+        if self.views.currentIndex() != place:
+            self.review.keep_note()
+            self.views.setCurrentIndex(place)
             reveal(self.views)
             if name == "review":
                 self.review.start(self.book)
@@ -1410,7 +1459,6 @@ class LibraryPage(QWidget):
             Kind.SYNERGY: Section.SYNERGIES, Kind.COMPOSITION: Section.TEAMS}[item.entry.kind]
         self.open_view("heroes")
         self.open_hero(hero_id)
-        self._mark()
         self.tabs.setCurrentIndex(list(Section).index(section))
 
     def _follow_link(self, address: QUrl) -> None:
@@ -1420,6 +1468,11 @@ class LibraryPage(QWidget):
             open_link(address)
 
     # Layout
+
+    def minimumSizeHint(self) -> QSize:
+        """What the smallest arrangement needs. That of now may need more, and must not keep
+        the window, which all pages share, from becoming small again."""
+        return super().minimumSizeHint().boundedTo(QSize(600, 470))
 
     def _together(self) -> bool:
         return self.form is Form.VERY_WIDE or (
@@ -1431,6 +1484,9 @@ class LibraryPage(QWidget):
         shown = hero and (not steps or self.opened)
         self.head.setVisible(shown)
         self.entries.setVisible(shown)
+        self._body.removeWidget(self.nobody)  # even hidden it would disturb the columns
+        if not steps and not hero:
+            self._body.addWidget(self.nobody, 0, 1, 2, 2)
         self.nobody.setVisible(not steps and not hero)
 
     def _arrange(self) -> None:
@@ -1447,19 +1503,18 @@ class LibraryPage(QWidget):
             else:
                 body.addWidget(self.head, 0, 0, 2, 1)
                 body.addWidget(self.entries, 0, 1, 2, 1)
-            shares, finder, head = (28, 72, 0), (0, 16_777_215), (
-                (0, 16_777_215) if form is Form.PORTRAIT else (190, 260))
+            shares, finder, head = (28, 72, 0), (0, MOST), (
+                (0, MOST) if form is Form.PORTRAIT else (190, 260))
         elif form is Form.STANDARD:
             body.addWidget(self.finder, 0, 0, 2, 1)
             body.addWidget(self.head, 0, 1)
             body.addWidget(self.entries, 1, 1)
-            shares, finder, head = (30, 70, 0), (260, 420), (0, 16_777_215)
+            shares, finder, head = (30, 70, 0), (260, 420), (0, MOST)
         else:
             for place, part in enumerate((self.finder, self.head, self.entries)):
                 body.addWidget(part, 0, place, 2, 1)
             shares = (30, 20, 50) if form is Form.WIDE else (24, 14, 62)
             finder, head = (300, 1100), (260, 520)
-        body.addWidget(self.nobody, 0, 1, 2, 2 if form.in_steps or form is Form.STANDARD else 2)
         for column, share in enumerate(shares):
             body.setColumnStretch(column, share)
         body.setRowStretch(0, 0)
@@ -1483,9 +1538,8 @@ class LibraryPage(QWidget):
         # On a very large screen text and tiles take a step up in size too.
         large = min(self.width(), self.height()) >= 1300 and max(
             self.width(), self.height()) >= 2300
-        font = sized(self._usual, 2.5) if large else self._usual
-        if font.pointSizeF() != self.views.font().pointSizeF():
-            self.views.setFont(font)
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE if large else "")
             self.grid.fit()
 
     def eventFilter(self, watched, event) -> bool:
@@ -1501,7 +1555,7 @@ class LibraryPage(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if self.views.currentWidget() is self._views["heroes"] and not self.opened:
+        if self.views.currentIndex() == 0 and not self.opened:
             self.search.setFocus()
 
     def hideEvent(self, event) -> None:
