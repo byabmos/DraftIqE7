@@ -31,6 +31,7 @@ class Report:
     missing: dict[str, list[str]] = field(default_factory=dict)  # field: hero names
     skill_texts: TextReport = field(default_factory=TextReport)
     gaps_in_skills: dict[str, list[str]] = field(default_factory=dict)
+    failed_sources: dict[str, str] = field(default_factory=dict)  # by source, and why
 
 
 def hero_id(code: str) -> str:

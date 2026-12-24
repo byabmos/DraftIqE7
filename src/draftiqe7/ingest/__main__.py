@@ -9,49 +9,16 @@ from pathlib import Path
 
 from draftiqe7.data_pack import make_pack, remove_unused_pictures
 from draftiqe7.ingest import images
-from draftiqe7.ingest.adapters import ADAPTERS, Names, guide_names, smilegate
+from draftiqe7.ingest.collect import collect, refuse_losses
 from draftiqe7.ingest.fetch import Fetcher, FetchError
-from draftiqe7.ingest.merge import Report, merge
 from draftiqe7.models.hero import (
     CatalogError,
-    HeroCatalog,
     install_hero_data,
     load_hero_database,
     parse_catalog,
 )
 from draftiqe7.paths import data_dir
 from draftiqe7.portraits import FOLDER
-
-MAX_LOSS = 0.02  # refuse a release that loses more heroes than this
-
-
-def collect(fetch: Fetcher, today: date, say=print) -> tuple[dict, Report]:
-    """Ask every source. The official list is needed; any other may be unavailable."""
-    say("Reading the official hero list")
-    official = smilegate(fetch)
-    heroes = Names({code: hero["name"] for code, hero in official.heroes.items()})
-    artifacts = Names({code: item["name"] for code, item in official.artifacts.items()})
-    others = []
-    for adapter in ADAPTERS:
-        try:
-            others.append(adapter(fetch, heroes, artifacts))
-            say(f"Read {others[-1].source['name']}: {len(others[-1].heroes)} heroes")
-        except (FetchError, KeyError, ValueError, TypeError, AttributeError, IndexError) as error:
-            # One source being down or changing its format must not stop the rest.
-            say(f"SKIPPED {adapter.__name__}: {type(error).__name__}: {error}")
-    return merge(official, others, today, lambda code: guide_names(fetch, code))
-
-
-def refuse_losses(new: HeroCatalog, old: HeroCatalog) -> None:
-    """A sudden drop means a broken source, not heroes leaving the game."""
-    if old.heroes and len(new.heroes) < len(old.heroes) * (1 - MAX_LOSS):
-        raise CatalogError(
-            f"Only {len(new.heroes)} heroes instead of {len(old.heroes)}; nothing was changed")
-    before, after = old.coverage(), new.coverage()
-    for label, (known, _) in before.items():
-        if after[label][0] < known * (1 - MAX_LOSS):
-            raise CatalogError(f"Known {label} fell from {known} to {after[label][0]}; "
-                               "nothing was changed. Use --allow-less to accept this.")
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -91,7 +58,8 @@ def main(arguments: list[str] | None = None) -> int:
         install_hero_data(directory, content)
         remove_unused_pictures(directory)
     except (FetchError, CatalogError, OSError) as error:
-        print(f"FAILED: {error}\nThe hero data in use was not changed.", file=sys.stderr)
+        print(f"FAILED: {error}\nThe hero data in use was not changed. If data with less in it "
+              "is right, use --allow-less.", file=sys.stderr)
         return 1
 
     summary = {"coverage": catalog.coverage(), "artifacts": len(catalog.artifacts or ()),

@@ -6,10 +6,13 @@ data release still finds the ones it needs.
 """
 
 import hashlib
+import queue
 import re
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 
 from draftiqe7.ingest.adapters import ALIASES, Names
 from draftiqe7.ingest.fetch import Fetcher, Missing
@@ -19,6 +22,14 @@ _BASE = "https://static-pubcomm.onstove.com/event/live/epic7/guide/images/hero"
 KINDS = {"icon": f"{_BASE}/{{code}}_s.png", "portrait": f"{_BASE}/portrait/{{code}}.png"}
 WORKERS = 4  # gentle on the server
 _SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+@dataclass(frozen=True)
+class Stored:
+    """A picture that is in the portrait folder already."""
+
+    path: Path
+    sha256: str
 
 
 @dataclass
@@ -35,21 +46,82 @@ def _codes(code: str) -> list[str]:
     return [code, *(other for other, main in ALIASES.items() if main == code)]
 
 
-def download(fetch: Fetcher, heroes: list[dict], *, refresh: bool) -> dict:
-    """Pictures from the publisher's own server, by hero ID and kind."""
+def addresses(hero_id: str, kind: str) -> list[str]:
+    return [KINDS[kind].format(code=code) for code in _codes(hero_id.partition(":")[2])]
+
+
+def _each(work: Callable, jobs: list, done: Callable[[int], None]) -> list:
+    """The results in order, from a few threads.
+
+    Not a ThreadPoolExecutor: Python waits for its threads when the app closes, which
+    could take a minute while a server does not answer.
+    """
+    results: list = [None] * len(jobs)
+    waiting: queue.SimpleQueue = queue.SimpleQueue()
+    finished: queue.SimpleQueue = queue.SimpleQueue()
+    for number in range(len(jobs)):
+        waiting.put(number)
+
+    def run() -> None:
+        while True:
+            try:
+                number = waiting.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                results[number] = work(jobs[number])
+                finished.put(None)
+            except BaseException as error:  # handed to the caller, which ends the others
+                finished.put(error)
+                return
+
+    for _ in range(min(WORKERS, len(jobs))):
+        threading.Thread(target=run, name="pictures", daemon=True).start()
+    try:
+        for count in range(1, len(jobs) + 1):
+            error = finished.get()
+            if error is not None:
+                raise error
+            done(count)
+    finally:
+        while not waiting.empty():
+            try:
+                waiting.get_nowait()
+            except queue.Empty:
+                break
+    return results
+
+
+def download(fetch: Fetcher, heroes: list[dict], *, refresh: bool,
+             here: Mapping[tuple[str, str], Stored] = MappingProxyType({}),
+             look_again: Callable[[str], bool] = lambda hero_id: False,
+             done: Callable[[int, int], None] = lambda count, total: None) -> dict:
+    """Pictures from the publisher's own server, by hero ID and kind.
+
+    Those named in here are already stored and only asked for again, by hero ID, if
+    look_again says so; then only a changed one is sent.
+    """
     def one(job):
         hero, kind = job
-        for code in _codes(hero["id"].partition(":")[2]):
+        where = hero["id"], kind
+        stored = here.get(where)
+        for url in addresses(*where):
             try:
-                url = KINDS[kind].format(code=code)
-                return (hero["id"], kind), (fetch.get(url, reuse=not refresh), ".png")
+                if stored is None:
+                    fetch.get(url, reuse=not refresh)
+                    return where, (fetch.copy(url), ".png")
+                if not look_again(hero["id"]):
+                    return where, stored
+                if fetch.changed(url, stored.path.read_bytes()) is None:
+                    return where, stored
+                return where, (fetch.copy(url), ".png")
             except Missing:
                 continue
-        return (hero["id"], kind), None
+        return where, stored
 
     jobs = [(hero, kind) for hero in heroes for kind in KINDS]
-    with ThreadPoolExecutor(WORKERS) as pool:
-        return {where: content for where, content in pool.map(one, jobs) if content}
+    found = _each(one, jobs, lambda count: done(count, len(jobs)))
+    return {where: content for where, content in found if content}
 
 
 def from_folder(folder: Path, heroes: list[dict], report: ImageReport) -> dict:
@@ -83,7 +155,15 @@ def store(pictures: dict, heroes: list[dict], folder: Path, report: ImageReport)
     sizes: dict[str, set] = {kind: set() for kind in KINDS}
     for hero in heroes:
         for kind in KINDS:
-            content, suffix = pictures.get((hero["id"], kind), (None, None))
+            given = pictures.get((hero["id"], kind))
+            if isinstance(given, Stored):  # checked when it was stored
+                hero[kind] = {"file": given.path.name, "sha256": given.sha256}
+                report.found[kind] = report.found.get(kind, 0) + 1
+                owners.setdefault(given.sha256, []).append(hero["name"])
+                continue
+            content, suffix = given or (None, None)
+            if isinstance(content, Path):  # read one at a time: together they are 140 MB
+                content = content.read_bytes()
             image = read_image(content, suffix) if content else None
             if image is None:
                 (report.unreadable if content else report.missing.setdefault(kind, [])).append(
