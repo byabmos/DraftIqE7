@@ -16,6 +16,7 @@ from types import MappingProxyType
 
 from draftiqe7.ingest.adapters import ALIASES, Names
 from draftiqe7.ingest.fetch import Fetcher, Missing
+from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.portraits import read_image
 
 _BASE = "https://static-pubcomm.onstove.com/event/live/epic7/guide/images/hero"
@@ -90,6 +91,14 @@ def _each(work: Callable, jobs: list, done: Callable[[int], None]) -> list:
             except queue.Empty:
                 break
     return results
+
+
+def stored(catalog: HeroCatalog, folder: Path) -> dict[tuple[str, str], Stored]:
+    """The pictures of a release that are here."""
+    return {(hero.id, kind): Stored(folder / picture.file, picture.sha256)
+            for hero in catalog.heroes
+            for kind, picture in (("icon", hero.icon), ("portrait", hero.portrait))
+            if picture and (folder / picture.file).exists()}
 
 
 def download(fetch: Fetcher, heroes: list[dict], *, refresh: bool,

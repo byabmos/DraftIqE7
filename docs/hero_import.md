@@ -19,8 +19,8 @@ The first run downloads about 140 MB. Then reopen the app. During the
 .\import_hero_data.bat --pack DraftIqE7-hero-data.zip
 ```
 Copy the ZIP and choose **Import hero data** in the app there (Settings, Updates). No restart is
-needed. Packs contain other people's
-data and artwork: use them only between PCs in your own household
+needed. Packs contain other people's data and
+artwork: use them only between PCs in your own household
 ([data policy](data_sources.md)).
 
 ### Options
@@ -65,4 +65,5 @@ published stats, 359 of 394 heroes match exactly and the other 35 only exceed it
 
 ## Adding a source
 Write an adapter in `src/draftiqe7/ingest/adapters.py`, add it to `ADAPTERS`, add its
-ID to `APPROVED_SOURCES` and its address to `ADDRESSES` in `ingest/fetch.py`, and record its terms in [data_sources.md](data_sources.md).
+ID to `APPROVED_SOURCES` and its address to `ADDRESSES` in `ingest/fetch.py`, and record
+its terms in [data_sources.md](data_sources.md).

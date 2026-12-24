@@ -38,20 +38,22 @@ def main(arguments: list[str] | None = None) -> int:
     directory = options.output or data_dir()
     fetch = Fetcher(directory / "import_cache", offline=options.offline)
     try:
+        current, _ = load_hero_database(directory)
         dataset, report = collect(fetch, date.today())
         pictures = images.ImageReport()
         chosen: dict = {}
         if not options.no_pictures:
             print(f"Fetching pictures of {len(dataset['heroes'])} heroes; "
                   "the first time takes a few minutes")
-            chosen = images.download(fetch, dataset["heroes"], refresh=options.refresh_pictures)
+            chosen = images.download(fetch, dataset["heroes"], refresh=options.refresh_pictures,
+                                     here={} if options.refresh_pictures else images.stored(
+                                         current, directory / FOLDER))
         if options.pictures_from:
             if not options.pictures_from.is_dir():
                 raise CatalogError(f"No such folder: {options.pictures_from}")
             chosen |= images.from_folder(options.pictures_from, dataset["heroes"], pictures)
         images.store(chosen, dataset["heroes"], directory / FOLDER, pictures)
         catalog = parse_catalog(dataset)
-        current, _ = load_hero_database(directory)
         if not options.allow_less:
             refuse_losses(catalog, current)
         content = json.dumps(dataset, ensure_ascii=False, indent=1).encode("utf-8")

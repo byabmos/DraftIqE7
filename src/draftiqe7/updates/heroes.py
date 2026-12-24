@@ -248,11 +248,7 @@ class HeroChannel:
     def _pictures(self, task: Task, dataset: dict, current: HeroCatalog) -> None:
         """Only new, missing and changed pictures are downloaded."""
         folder = self._directory / PICTURES
-        here = {}
-        for hero in current.heroes:
-            for kind, picture in (("icon", hero.icon), ("portrait", hero.portrait)):
-                if picture and (folder / picture.file).exists():
-                    here[hero.id, kind] = images.Stored(folder / picture.file, picture.sha256)
+        here = images.stored(current, folder)
         today = self._now().toordinal()
         # Not held back, so that a first collection that is stopped goes on where it was.
         fetch = task.fetcher(self._directory / "import_cache", hold=False)
