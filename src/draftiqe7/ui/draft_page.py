@@ -51,6 +51,7 @@ from draftiqe7.draft.choices import (
     means_refused,
     next_target,
 )
+from draftiqe7.draft.outcome import KEY, answers_in, usable
 from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
@@ -58,6 +59,7 @@ from draftiqe7.draft.unlisted import name_without_data, unlisted_id
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
+from draftiqe7.roster import Playstyle
 from draftiqe7.stats.book import Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
@@ -75,6 +77,7 @@ from draftiqe7.ui.cards import (
 from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea, colour, paint_halo
 from draftiqe7.ui.draft_history import DraftHistory
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.live_view import LiveView
 from draftiqe7.ui.motion import SLOW, Blend
 from draftiqe7.ui.nickname_dialog import NicknameDialog
 from draftiqe7.ui.pictures import HeroPictures
@@ -102,7 +105,8 @@ LEAST_WIDTH = 600  # the least the page asks for, with text of the usual size
 LEAST_HEIGHT = 460
 LARGE = QSize(2900, 1500)  # from here on text and cards take a step up
 _POINTS = "ordinaryPoints"
-STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if not the league's
+STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if the player chose
+LEAGUE_ONLY = "league"  # chosen by hand; without a choice the app takes what counts matches
 FOLDED = "advice_folded"
 MET_FIRST = 20  # how many of the heroes met most lead the opponent's list
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
@@ -217,6 +221,9 @@ class DraftPage(QWidget):
     kept = Signal(str)  # something worth a short confirmation
     go = Signal(object)  # a coach.model.Go: the player wants the review, Roster or Statistics
     league_chosen = Signal()  # it is the profile's league, which Statistics shows too
+    playstyle_chosen = Signal()  # it is the profile's, which Playstyle shows too
+
+    live_first = True  # every new draft begins in Live mode; the player can open Details
 
     def __init__(
         self,
@@ -236,9 +243,10 @@ class DraftPage(QWidget):
         self._nicknames: dict[str, str] = {}  # the player's own, folded, with hero IDs
         self._coach = Coach(catalog, book, stats)
         self._stats, self._settings = stats, settings
-        self._playstyles: frozenset = frozenset()
+        self.playstyles: frozenset[Playstyle] = frozenset()
         self._rank = RankChoice()
-        self._group: str | None = None  # chosen for the advice; None follows the league
+        self._group: str | None = None  # chosen by the player: TOP or LEAGUE_ONLY
+        self._counted: str | None = None  # whose figures are used without such a choice
         self._advice: Advice | None = None
         self._feedback: tuple[Feedback, ...] = ()
         # Advice is worked out after the entered hero is on the screen, so entering never waits.
@@ -266,6 +274,9 @@ class DraftPage(QWidget):
         self._unsaved = False
         self._not_listed = False  # the typed name is no hero's whole name
         self._before: dict | None = None  # an ended draft being corrected, as it was
+        self.went: tuple[str, ...] = ()  # what the player said about it; see draft/outcome.py
+        self._first_known = False  # whether the player has said who picks first
+        self._live_on = False
 
         # Top bar
         self.first = {side: Button(text, checkable=True)
@@ -297,6 +308,10 @@ class DraftPage(QWidget):
         self.history_button = Button(
             icon("history"), "My drafts", toolTip="Earlier drafts, their results and your notes")
         self.history_button.clicked.connect(self.open_history)
+        self.live_button = Button(
+            icon("done", "on_accent"), "Live", objectName="primary",
+            toolTip="Back to one step at a time, in large words and pictures")
+        self.live_button.clicked.connect(lambda _=False: self.show_live(True))
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(QLabel("FIRST PICK", objectName="caption"))
@@ -311,10 +326,12 @@ class DraftPage(QWidget):
         turn.addWidget(self.stages)
         bar.addWidget(self._turn, 1)
         self._bar = bar
-        for button in (self.undo_button, self.redo_button, self.end_button, self.history_button):
+        tools = (self.undo_button, self.redo_button, self.end_button, self.history_button,
+                 self.live_button)
+        for button in tools:
             bar.addWidget(button)
         self._labelled = {}
-        for button in (self.undo_button, self.redo_button, self.end_button, self.history_button):
+        for button in tools:
             self._labelled[button] = button.text()
             button.setAccessibleName(button.text())
             button.setMinimumWidth(38)  # narrow windows show only the icon
@@ -459,14 +476,17 @@ class DraftPage(QWidget):
         choosing = QHBoxLayout(self._list)
         choosing.setContentsMargins(0, 0, 0, 0)
         choosing.setSpacing(GAP)
-        finding = QVBoxLayout()
+        self.finding = QWidget()  # Live mode shows this very list too
+        finding = QVBoxLayout(self.finding)
+        finding.setContentsMargins(0, 0, 0, 0)
         finding.setSpacing(8)
         finding.addWidget(self.refused)
         finding.addWidget(self.grid, 1)
         finding.addWidget(self.empty, 1)
         finding.addWidget(self.unlisted_button, 0, Qt.AlignmentFlag.AlignHCenter)
         finding.addWidget(self.nickname_button, 0, Qt.AlignmentFlag.AlignHCenter)
-        choosing.addLayout(finding, 1)
+        self._choosing = choosing
+        choosing.addWidget(self.finding, 1)
         choosing.addWidget(self.spotlight)
         middle.addWidget(self._list, 1)
         middle.addWidget(self.lineup, 1)
@@ -478,7 +498,8 @@ class DraftPage(QWidget):
         # A click on these leaves the keys with the search field: a space typed in a name
         # would otherwise press the button again. They are still reached with Tab.
         for button in (self.why_button, *self.first.values(), self.undo_button, self.redo_button,
-                       self.end_button, self.history_button, self.remove_button,
+                       self.end_button, self.history_button, self.live_button,
+                       self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
                        self.typed_button, self.leave_button, self.nickname_button,
                        self.show_all_button,
@@ -496,7 +517,8 @@ class DraftPage(QWidget):
 
         self.rules_line = QLabel(objectName="muted")
         self.rules_line.setWordWrap(True)
-        layout = QVBoxLayout(self)
+        self._details = QWidget()  # everything at once; Live mode stands in its place
+        layout = QVBoxLayout(self._details)
         layout.setContentsMargins(*PAGE)
         layout.setSpacing(GAP)
         self._above = QVBoxLayout()
@@ -505,6 +527,12 @@ class DraftPage(QWidget):
         layout.addLayout(self._above)
         layout.addLayout(self._body, 1)
         layout.addWidget(self.rules_line)
+        self.live = LiveView(self)
+        self.live.hide()
+        either = QVBoxLayout(self)
+        either.setContentsMargins(0, 0, 0, 0)
+        either.addWidget(self._details)
+        either.addWidget(self.live)
 
         for keys, action in ((QKeySequence.StandardKey.Undo, self.undo),
                              (QKeySequence.StandardKey.Redo, self.redo)):
@@ -525,6 +553,104 @@ class DraftPage(QWidget):
         if settings is not None and settings.get(FOLDED) == "1":
             self.panel.fold(True)
         self._arrange()
+        self.show_live(self.live_first)
+
+    # Live mode. It borrows the search field, the list, the messages and the note, so that
+    # there is one of each and both faces of the page always say the same.
+
+    @property
+    def live_on(self) -> bool:
+        return self._live_on
+
+    def show_live(self, on: bool) -> None:
+        """Show the draft step by step, or everything at once."""
+        if on != self._live_on:
+            self._live_on = on
+            self.panel.close_text()
+            if on:
+                self.live.borrow()
+            else:
+                self.live.give_back()
+                self._looking.insertWidget(0, self.search, 1)
+                self._choosing.insertWidget(0, self.finding, 1)
+                self.finding.show()
+                middle = self.centre.layout()
+                middle.insertWidget(middle.indexOf(self.result_row), self.message)
+                self._result_lines.addWidget(self.note, 1)
+                self._order_keys()
+            self._details.setVisible(not on)
+            self.live.setVisible(on)
+            if not on:
+                self._arrange()
+        self.refresh()
+        self.search.setFocus()
+
+    @property
+    def waiting(self) -> bool:
+        """Whether advice for what is on the screen is still to come."""
+        return self._ask.isActive()
+
+    @property
+    def first_pick_open(self) -> bool:
+        """The picks are due, and nobody has said yet who begins."""
+        target = self.target
+        return (target is not None and target.kind is Kind.PICK and target.place is None
+                and not self._first_known and not any(map(self.draft.picks, Side)))
+
+    @property
+    def first_pick_answered(self) -> bool:
+        """It was answered, and no pick has followed: then Undo takes back the answer."""
+        target = self.target
+        return (self._live_on and self._first_known and target is not None
+                and target.kind is Kind.PICK and not any(map(self.draft.picks, Side)))
+
+    def answer_first(self, side: Side) -> None:
+        skipped = self._chosen is not None  # past pre-bans that were not entered
+        self._first_known = True
+        self.set_first(side)
+        if skipped:
+            self.skip_pre_bans()
+        self.refresh()
+        self._arm(self._pressed_at)
+        self.search.setFocus()
+
+    def take_live(self, hero: str, suggested: bool) -> None:
+        """A tap on a picture. A second one at the same place belongs to a double click."""
+        if suggested:
+            self.enter_suggested(hero)
+        else:
+            self.enter(hero)
+            self.search.setFocus()
+        self._arm(self._pressed_at)
+
+    def answer_after(self, answer: str) -> None:
+        """How it went, in one tap; a second one takes it back."""
+        chosen = {*self.went} ^ {answer}
+        self.went = usable(chosen)
+        self._keep()
+        self.live.refresh()
+
+    def choose_playstyle(self, style: Playstyle) -> None:
+        """This one from now on. Several at once are chosen on the Playstyle page."""
+        if save(self, lambda: self._profiles.set_playstyles(self._profile_id, [style])):
+            self.playstyles = frozenset((style,))
+            self.playstyle_chosen.emit()
+            self.refresh()
+        self.search.setFocus()
+
+    def whose_figures(self) -> str:
+        """Whose matches the suggestions or the order of the list rest on, in one line."""
+        target, group = self.target, self._figures_of()
+        if target is None or self._stats is None:
+            return ""
+        origin = self._stats.origin(Scope(group)) if group else None
+        if origin is None:
+            return "No statistics on this PC yet. See Statistics."
+        if not self._stats.freshness(Scope(group)).usable:
+            return f"The statistics end on {origin.until}. They are too old and not used."
+        who = "the top players" if group == TOP else group_name(group)
+        return (f"From {origin.battles:,} counted matches of {who}, until {origin.until}."
+                if origin.battles is not None else f"From the figures of {who}, until {origin.until}.")
 
     def _team(self, side: Side) -> QFrame:
         frame = QFrame(objectName=side.value)
@@ -566,7 +692,8 @@ class DraftPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         for button, text in self._labelled.items():
-            button.setText(text if self.width() >= 1130 else "")
+            room = 1130 if button is not self.live_button else NARROW_BELOW
+            button.setText(text if self.width() >= room else "")
         self._narrow_parts()
         self._arrange()
         self._fit_to_text()
@@ -755,6 +882,8 @@ class DraftPage(QWidget):
             self.update(QRegion(outer).subtracted(QRegion(box)))
 
     def paintEvent(self, _event) -> None:
+        if self._live_on:
+            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         for panel in (*self._panels.values(), self.centre):
@@ -790,10 +919,12 @@ class DraftPage(QWidget):
         self._unsaved = False
         self._before = _before_reopening(running.record) if running is not None else None
         self._feedback = from_text(running.feedback) if running else ()
+        self.went = answers_in(running.record) if running else ()
         self._read_preferences()
         self._reset_filters()
         self._former = self._former_names(running)
         self.draft = self._open(running)
+        self._first_known = False
         self._show_result(running.result if running else None, running.note if running else "")
         if self.draft.league is None and self._before is None:
             self.draft = replace(self.draft, league=self._league())
@@ -817,7 +948,8 @@ class DraftPage(QWidget):
             if hero in self._heroes:
                 self._former[hero] = self._heroes[hero].name
         names = {a.hero: self._former[a.hero] for a in draft.actions if a.hero in self._former}
-        return draft.to_dict() | ({"names": names} if names else {})
+        return (draft.to_dict() | ({"names": names} if names else {})
+                | ({KEY: list(self.went)} if self.went else {}))
 
     def _open(self, running: StoredDraft | None) -> Draft:
         if running is not None:
@@ -857,11 +989,11 @@ class DraftPage(QWidget):
             except sqlite3.Error:
                 log.warning("Could not read the nicknames", exc_info=True)
         try:
-            self._playstyles = self._profiles.playstyles(self._profile_id)
+            self.playstyles = self._profiles.playstyles(self._profile_id)
             if self._settings is not None:
                 self._rank = load_rank(self._settings, self._profile_id)
                 chosen = self._settings.get(STATISTICS_OF.format(self._profile_id))
-                self._group = chosen if chosen == TOP else None
+                self._group = chosen if chosen in (TOP, LEAGUE_ONLY) else None
         except (sqlite3.Error, ValueError):
             log.warning("Could not read what the advice depends on", exc_info=True)
         self._fill_groups()
@@ -916,11 +1048,14 @@ class DraftPage(QWidget):
         self.advice_changed()
 
     def _situation(self) -> Situation:
-        return Situation(self.draft, self._roster, self._include_built, self._playstyles,
-                         self._group or self._rank.bracket, self._chosen)
+        return Situation(self.draft, self._roster, self._include_built, self.playstyles,
+                         self.group, self._chosen)
 
     def _show_advice(self) -> None:
         self._advice = self._coach.advise(self._situation())
+        if self._live_on:
+            self.live.show_advice(self._advice)
+            return
         self.panel.show_advice(self._advice, self._given())
         self._make_room(self.panel.is_open)
 
@@ -962,6 +1097,9 @@ class DraftPage(QWidget):
     def take_number(self, number: int) -> None:
         """Enter the suggestion with this number. One that is not on the screen is shown first."""
         advice = self.advice
+        if self._live_on:
+            self.live.take_number(number)
+            return
         if advice.ahead or number >= len(advice.suggestions):
             return
         if self.panel.shows(number):
@@ -970,22 +1108,54 @@ class DraftPage(QWidget):
             self.panel.choose(number)
 
     def _explain(self, number: int) -> None:
-        if self.advice:
+        if self.advice and self._live_on:
+            self.live.explain_number(number + 1)
+        elif self.advice:
             self.panel.choose(number)
+
+    @property
+    def group(self) -> str | None:
+        """Whose statistics the advice uses: the league's, or those of the top players where
+        the league publishes no counted matches, unless the player chose otherwise."""
+        if self._group is None:
+            return self._counted
+        return TOP if self._group == TOP else self._rank.bracket
+
+    def _counts_matches(self, group: str | None) -> bool:
+        if self._stats is None or group is None:
+            return False
+        scope = Scope(group)
+        origin = self._stats.origin(scope)
+        return (origin is not None and origin.battles is not None
+                and self._stats.freshness(scope).usable)
+
+    def _figures_of(self) -> str | None:
+        """Whose habits order the opponent's heroes: the player's league knows them better
+        than the top players do, also where it counts no matches."""
+        league = self._rank.bracket
+        target = self.target
+        if (self._group is None and league is not None and self._stats is not None
+                and target is not None and target.side is Side.THEIRS
+                and self._stats.freshness(Scope(league)).usable
+                and self._stats.ranking(Measure.PICK, Scope(league))):
+            return league
+        return self.group
 
     def _fill_groups(self) -> None:
         league = self._rank.bracket
+        self._counted = (league if self._counts_matches(league) or not self._counts_matches(TOP)
+                         else TOP)
         entries = [(f"My league: {group_name(league)}" if league else "My league (not chosen)",
                     None)]
         if self._stats is not None and TOP in self._stats.groups():
             entries.append((group_name(TOP), TOP))
-        self.panel.fill_groups(entries, self._group)
+        self.panel.fill_groups(entries, TOP if self.group == TOP else None)
 
     def _choose_group(self, group: str | None) -> None:
-        self._group = group
+        self._group = group or LEAGUE_ONLY
         if self._settings is not None and self._profile_id is not None:
             key = STATISTICS_OF.format(self._profile_id)
-            save_quietly(lambda: self._settings.set(key, group or ""))
+            save_quietly(lambda: self._settings.set(key, self._group))
         self._ask.start()
 
     def _keep_folded(self, folded: bool) -> None:
@@ -1010,6 +1180,10 @@ class DraftPage(QWidget):
     def explain_marked(self) -> None:
         hero = self._marked()
         if hero is None:
+            return
+        if self._live_on:
+            self.live.explain(*self._coach.about(self._situation(), hero))
+            self.search.setFocus()
             return
         suggested = hero in [suggestion.hero for suggestion in self.advice.suggestions]
         self.panel.ask_about(
@@ -1145,6 +1319,10 @@ class DraftPage(QWidget):
 
     def undo(self) -> None:
         """The last thing done: a correction, or else the newest step."""
+        if self.first_pick_answered:
+            self._first_known = False
+            self.follow_rules()
+            return
         if self._corrections and self._same(self._corrections[-1][1], self.draft):
             self._uncorrected.append(self._corrections.pop())
             self._change(replace(self._uncorrected[-1][0], league=self.draft.league))
@@ -1181,6 +1359,7 @@ class DraftPage(QWidget):
         self._back_to_search()
 
     def set_first(self, side: Side) -> None:
+        self._first_known = True
         if side is not self.draft.first:
             moves = any(action.kind is not Kind.PRE_BAN for action in self.draft.actions)
             for made in (self._corrections, self._uncorrected):
@@ -1232,7 +1411,10 @@ class DraftPage(QWidget):
 
     def _set_result(self, result: str | None) -> None:
         self._show_result(result, self.note.text())
+        if result is None:
+            self.went = ()
         self._keep()
+        self.live.refresh()
 
     def _keep(self) -> None:
         """Every step is stored, so a crash or a restart loses nothing."""
@@ -1247,6 +1429,7 @@ class DraftPage(QWidget):
                 to_text(self._feedback)))
         else:
             self._show_result(None, "")
+            self.went = ()
             saved = save_quietly(lambda: self._drafts.discard(self._profile_id))
         if saved is self._unsaved:  # it failed just now, or works again
             self._unsaved = not saved
@@ -1279,9 +1462,11 @@ class DraftPage(QWidget):
 
     def _begin_anew(self) -> None:
         self._forget_corrections()
-        self._before, self._feedback = None, ()
+        self._before, self._feedback, self.went = None, (), ()
+        self._first_known = False
         self._reset_filters()
         self._change(self._new_draft())
+        self.show_live(self.live_first)
         self.search.setFocus()
 
     def leave_unchanged(self) -> None:
@@ -1325,6 +1510,7 @@ class DraftPage(QWidget):
     def show_reopened(self) -> None:
         """An ended draft that was taken back from the history to correct it."""
         self.show_profile(self._profile_id)
+        self.show_live(False)  # to correct any step, all of them are needed
         if self.draft.actions:
             self._before = {"record": self._record(self.draft), "result": self._result(),
                             "note": self.note.text(), "feedback": to_text(self._feedback)}
@@ -1408,8 +1594,9 @@ class DraftPage(QWidget):
                if confirmed == {False}
                else "A step against a rule confirmed in the game is refused; "
                     "against the others it is only marked."))
-        self._show_choices()
         self._ask.start()
+        self._show_choices()
+        self.live.refresh()
 
     def _step_text(self) -> str:
         turn = self.draft.turn()
@@ -1509,7 +1696,7 @@ class DraftPage(QWidget):
             found = [choice for choice in found if element in (ANY, choice.hero.element)
                      and hero_class in (ANY, choice.hero.hero_class)]
         if not typed:
-            found = self._met_first(found)
+            found = self._met_first(self._ready_ones(found))
         self.model.show(found)
         if typed:
             self.panel.close_text()  # the list is needed now
@@ -1561,6 +1748,18 @@ class DraftPage(QWidget):
             self.grid.setCurrentIndex(self.model.index(0))
         self.grid.scrollToTop()
         self._marked_changed()
+        if self._live_on:
+            self.live.list_changed()
+
+    @property
+    def only_ready(self) -> bool:
+        """Live mode lists the player's ready heroes alone. A typed name finds all of them."""
+        target = self.target
+        return (self._live_on and target is not None and target.kind is Kind.PICK
+                and target.side is Side.MINE)
+
+    def _ready_ones(self, found: list[Choice]) -> list[Choice]:
+        return [c for c in found if not c.remark] or found if self.only_ready else found
 
     def _met_first(self, found: list[Choice]) -> list[Choice]:
         """For the opponent's picks and pre-bans, the heroes met most often lead the list.
@@ -1568,9 +1767,10 @@ class DraftPage(QWidget):
         It says how often they are met, never how strong they are. The figures are those of
         the group the advice uses; without usable ones the order stays as it is.
         """
-        target, group = self.target, self._group or self._rank.bracket
+        target, group = self.target, self._figures_of()
         if (self._stats is None or group is None or target is None or target.place is not None
-                or target.side is not Side.THEIRS or target.kind is Kind.FINAL_BAN):
+                or target.kind is Kind.FINAL_BAN or target.side is not Side.THEIRS
+                and not (self._live_on and target.kind is Kind.PRE_BAN)):
             return found
         scope = Scope(group)
         if not self._stats.freshness(scope).usable:
@@ -1596,6 +1796,8 @@ class DraftPage(QWidget):
 
     def _show_spotlight(self) -> None:
         """The marked hero, or else the one entered last."""
+        if self._live_on:
+            return
         index = self.grid.currentIndex()
         if index.isValid():
             choice = self.model.items[index.row()]
@@ -1611,7 +1813,8 @@ class DraftPage(QWidget):
 
     def eventFilter(self, watched, event):
         """Everything can be done from the search field without the mouse."""
-        if event.type() in MOUSE and watched is self.grid.viewport():
+        if event.type() in MOUSE and (
+                watched is self.grid.viewport() or watched in self.live.tappable):
             return self._second_click(event)
         if (watched in (self.grid, self.league, self.element_filter, self.class_filter)
                 and event.type() == QEvent.Type.KeyPress and self._type_on(event)):
@@ -1625,19 +1828,25 @@ class DraftPage(QWidget):
                   and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
                 self.enter_unlisted()
             elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                if not self.panel.is_open:
+                if self._live_on and self.live.reading is not None:
+                    self.live.take_explained()
+                elif not self.panel.is_open:
                     self._enter_index(self.grid.currentIndex())
                 elif hero := self.panel.explained():  # never one of the hidden list
                     self.enter_suggested(hero)
             elif event.key() in ARROWS and not event.modifiers() & (
                     Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier):
-                if self.panel.is_open:
+                if self._live_on and self.live.steer():
+                    pass
+                elif self.panel.is_open:
                     self.panel.step(1 if event.key() in (
                         Qt.Key.Key_Down, Qt.Key.Key_Right) else -1)
                 else:
                     self.grid.event(event)
             elif event.key() == Qt.Key.Key_Escape:
-                if self.panel.is_open:
+                if self._live_on and self.live.reading is not None:
+                    self.live.close_reasons()
+                elif self.panel.is_open:
                     self.panel.close_text()
                 elif self.search.text():
                     self.search.clear()

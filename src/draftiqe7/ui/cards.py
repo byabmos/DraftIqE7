@@ -525,6 +525,7 @@ class HeroGrid(QListView):
     def __init__(self, pictures: HeroPictures, art: ArtLoader) -> None:
         super().__init__(objectName="heroGrid")
         self.large = False
+        self.enlarged = 1.0  # larger faces and names, as in Live mode
         self.hover, self.marked = _Follow(self, QUICK), _Follow(self, QUICK + 40)
         self.setItemDelegate(HeroTile(pictures, art, self))
         self.setViewMode(QListView.ViewMode.IconMode)
@@ -568,6 +569,13 @@ class HeroGrid(QListView):
         if large != self.large:
             self.large = large
             self.fit()
+
+    def set_enlarged(self, enlarged: float) -> None:
+        if enlarged != self.enlarged:
+            self.enlarged = enlarged
+            self._fit_height()
+            self.fit()
+            self.viewport().update()
 
     def leaveEvent(self, event) -> None:
         super().leaveEvent(event)
@@ -695,16 +703,23 @@ class HeroTile(QStyledItemDelegate):
     @property
     def face(self) -> int:
         """The pictures are 112 pixels, so this stays sharp up to 150% scaling."""
-        return pick(72, 60)
+        return round(pick(72, 60) * self._grid.enlarged)
+
+    def _base(self, font: QFont) -> QFont:
+        """The letters grow with the faces, though less."""
+        more = (self._grid.enlarged - 1) * 6
+        return sized(font, more, font.bold()) if more else font
 
     def cell(self, font: QFont) -> QSize:
+        font = self._base(font)
         small = QFontMetricsF(sized(font, -1)).height()
         # wider with large text, so that a long name of one word is not cut off
         longest = QFontMetricsF(sized(font, -0.5, True)).horizontalAdvance("ae-NINGNING")
-        return QSize(max(pick(112, 96), round(longest) + 20), round(
+        return QSize(max(round(pick(112, 96) * self._grid.enlarged), round(longest) + 20), round(
             self.face + 2 * QFontMetricsF(sized(font, -0.5)).height() + small + pick(24, 18)))
 
     def _type(self, base: QFont) -> _Type:
+        base = self._base(base)
         key = base.key()
         if key not in self._types:
             self._types[key] = _Type(base)
@@ -761,7 +776,7 @@ class HeroTile(QStyledItemDelegate):
         tall = ceil(pick(6, 3) + face + 3 + len(lines) * type_.line
                     + (type_.under if below else 0)) + 1 - self.ABOVE
         key = ("on", self._pictures.icon(hero).cacheKey(), hero.element, lines, below,
-               bool(remark), face, ratio, option.font.key(), across, high)
+               bool(remark), face, ratio, type_.name.key(), across, high)
 
         def draw(paint: QPainter) -> None:
             # The same stretch of the ground as behind it, then the hero and the words.
