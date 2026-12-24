@@ -191,3 +191,7 @@ session the `work/…` branches are gone: build what is not merged from the assi
   narrow window is high enough. Linux: 2,188 passed, 2 skipped. **To do when the owner is at the PC:** build
   0.9.2; repeat `test_display`; look at the question "Repair or Uninstall"; compare the speed with 0.9.0; try the
   app's own update with a test key. Then wait for the owner's first real drafts before adding anything.
+- **2026-12-24** 0.9.2 (`156b540`) built on Windows and handed to the owner in `build\0.9.2 to try\`: self-check and
+  package check passed, window after 2.6 s with a copy of the data, and a test installer went over 0.9.0 in the
+  same folder. Still to do there: the test suite for 0.9.2 with `test_display`, the question "Repair or
+  Uninstall" by eye, speed against 0.9.0, the app's own update with a test key.
