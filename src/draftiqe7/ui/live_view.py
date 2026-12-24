@@ -486,9 +486,8 @@ class LiveView(QWidget):
             known = {option.hero_id for option in found}
             found += [Option(choice.hero.id, page._heroes.get(choice.hero.id), choice.hero.name)
                       for choice in page.model.items if choice.hero.id not in known]
-        pick = page.target is not None and page.target.kind is Kind.PICK
         self.board.show_options(found, bool(found) and found[0].number == 1,
-                                "If it is taken" if pick else "Or one of these")
+                                "Or one of these")
 
     def list_changed(self) -> None:
         """Something was typed, or the hero list was filled anew."""

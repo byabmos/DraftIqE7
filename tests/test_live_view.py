@@ -222,7 +222,7 @@ def test_the_best_choice_is_large_and_the_others_say_when(screen):
     page = screen().show(1080, 1880)
     begin(page, drafted(THEIRS, picks=(2,)))
     first, *others = cards(page)
-    assert first.option.tag == "Best choice" and page.live.board.word == "If it is taken"
+    assert first.option.tag == "Best choice" and page.live.board.word == "Or one of these"
     assert first.option.hero_id == page.advice.suggestions[0].hero and len(others) == 4
     assert first.width() * first.height() > 2 * others[0].width() * others[0].height()
     assert first.accessibleName().startswith("Best choice: Sample Hero 01")

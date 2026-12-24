@@ -652,17 +652,17 @@ def program(tmp_path, monkeypatch):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             windows.append(self)
-            first = len(windows) == 1
-
-            def end():
-                if first:
-                    self.app_update.ready = windows.ready
-                self.close()
-
-            QTimer.singleShot(50, self, end)
+            self.first = len(windows) == 1
 
         def start_updates(self):
-            pass
+            """The last step before the event loop. A clock started earlier could run out
+            before the loop on a busy machine, and then nothing would ever end it."""
+            QTimer.singleShot(0, self, self.end)
+
+        def end(self):
+            if self.first:
+                self.app_update.ready = windows.ready
+            self.close()
 
     class Windows(list):
         ready = None
