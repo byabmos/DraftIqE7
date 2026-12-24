@@ -273,6 +273,8 @@ class KnowledgeBook:
     def decide(self, item: Item, verdict: Verdict, day: date, *,
                seen_in_game: bool = False) -> "KnowledgeBook":
         """Store the owner's decision and return the book as it stands afterwards."""
+        # The clock of this PC may be behind the day of an earlier review in the file.
+        day = max(day, item.reviewed_on or day)
         self.reviews.record(Decision(
             item.id, item.entry.digest, verdict, day,
             seen_in_game and verdict is Verdict.APPROVED, self.reviews.notes.get(item.id, ""),

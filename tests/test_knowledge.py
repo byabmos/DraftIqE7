@@ -540,3 +540,9 @@ def test_filters_are_remembered_and_anything_strange_filters_nothing():
     for text in (None, "", "{", "[]", "7", '{"element": "Sample Gone", "ready": "x", "trust": []}',
                  '{"element": ["a"], "owned": "yes", "ready": {}}', "[" * 100_000):
         assert Filters.from_text(text, heroes) == Filters()
+
+
+def test_a_clock_that_is_behind_does_not_lose_a_decision():
+    library = book(reviewed(), heroes=catalog(h1="Sample new text"), reviews=Reviews())
+    library = library.decide(library.items[0], Verdict.REJECTED, date(2027, 1, 1))
+    assert library.items[0].status is Status.WITHDRAWN

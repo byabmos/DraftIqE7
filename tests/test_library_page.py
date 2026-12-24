@@ -7,7 +7,14 @@ import pytest
 from PySide6.QtCore import QPoint, QRect, Qt, QUrl
 from PySide6.QtGui import QFont, QFontMetricsF
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QComboBox,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
@@ -16,7 +23,7 @@ from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.knowledge.entries import Status, parse_entries
 from draftiqe7.knowledge.filters import Filters, Ready
 from draftiqe7.knowledge.reviews import REVIEWS_FILE, Reviews, Verdict
-from draftiqe7.models.hero import parse_catalog
+from draftiqe7.models.hero import NO_DATA, parse_catalog
 from draftiqe7.portraits import PortraitStore
 from draftiqe7.roster import Readiness
 from draftiqe7.ui import library_page
@@ -57,7 +64,8 @@ def entries():
 
 
 def settle():
-    QApplication.processEvents()
+    for _ in range(4):  # a new width gives new heights, which are placed in the next round
+        QApplication.processEvents()
 
 
 @pytest.fixture
@@ -172,7 +180,7 @@ def test_an_empty_library_says_so(library):
 
 
 def test_without_hero_data_the_page_still_opens(library):
-    page = library(catalog=parse_catalog(dataset(heroes=[]), approved=frozenset()))
+    page = library(catalog=NO_DATA)
     assert page.no_hero.title == "No heroes yet"
     page.open_view("review")
     assert "Unknown hero (sample:12)" in page.review.panel.findChildren(
@@ -522,9 +530,20 @@ def test_every_control_has_a_name_and_can_be_reached_by_keyboard(library):
     for view in ("heroes", "changes", "review"):
         page.open_view(view)
         for control in (*page.findChildren(QAbstractButton), *page.findChildren(QComboBox)):
+            if isinstance(control, QToolButton):
+                continue  # Qt's own, inside the search field and the tabs, which have keys
+            if control in page.view_buttons.values():
+                continue  # one stop for the Tab key; see below
             if control.isVisible() and control.isEnabled():
                 assert control.accessibleName() or getattr(control, "text", str)(), control
                 assert control.focusPolicy() & Qt.FocusPolicy.TabFocus, control
+
+
+def test_the_views_are_changed_with_the_arrow_keys(library):
+    page = library()
+    page.view_buttons["heroes"].setFocus()
+    QTest.keyClick(page.view_buttons["heroes"], Qt.Key.Key_Right)
+    assert page.view_buttons["changes"].isChecked() and page.views.currentIndex() == 1
 
 
 def test_arrow_keys_move_in_the_list_from_the_search_field(library):
