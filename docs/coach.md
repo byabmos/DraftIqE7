@@ -141,15 +141,15 @@ top players' figures until 2026-12-22 (165,540 battles), average win rate agains
 
 | Chosen by, judged by | Against the most picked | Against a random one |
 |---|---|---|
-| Matchups, teammates | +0.7 ± 0.3 points | +3.2 ± 0.4 points |
-| Teammates, matchups | −1.3 ± 0.4 points | +3.7 ± 0.5 points |
+| Matchups, teammates | +0.7 ± 0.3 points | +3.6 ± 0.4 points |
+| Teammates, matchups | −1.0 ± 0.4 points | +3.6 ± 0.5 points |
 
 So a hero who fits my team is not thereby a better answer to the other one, and the most picked
 hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
 either on the other half of the evidence, and worse than the most picked in the second row. The two
 halves were counted in the same matches, and no simulated draft was played. A real test needs
 matches played after the suggestion was made: two collections of statistics some weeks apart, or
-the player's own recorded drafts.
+the player's own recorded drafts. For that the first statistics of each month are kept whole.
 
 ## What it does not know
 
