@@ -92,8 +92,9 @@ Decisions, none urgent: does a hero and their Specialty Change version count as 
 owned" keep speed and unavailability?
 
 ## Going on after an interruption
-The owner wants a usage limit to be a pause, not a stop. The Director therefore schedules a wake-up for
-itself shortly after each expected reset; the next is on 2026-12-24 at 09:26 UTC.
+The owner wants a usage limit to be a pause, not a stop. The Director therefore has a timer
+in its session, shortly after each expected reset (00:26, 04:26, 09:26, 14:26 and 19:26 UTC, up to 30
+minutes later). It works only while that session is alive; otherwise one word from the owner is needed.
 
 1. `git fetch`, then compare the branch with this page. The commits decide, not this page.
 2. In the same session: worktrees `wt/<name>` in the scratch folder, branches `work/<name>`. Look at
