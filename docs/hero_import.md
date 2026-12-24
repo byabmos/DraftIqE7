@@ -46,12 +46,17 @@ artwork: use them only between PCs in your own household
 5. Every skill text is compared with a newer collection and updated where the match is
    certain; doubtful cases are kept and noted. Effects are recognised in the texts.
    Rules and results: [data_sources.md](data_sources.md).
-6. Texts older than a known balance patch get a note with the publisher's new text.
+6. The publisher's [balance notices](data_sources.md) are applied in order of date: a text
+   that is still the old one gets the new one, one that already is the new one stays, and any
+   other is marked to be checked in the game. Awakened, soulburn, enhancement, cooldown and
+   exclusive equipment lines too, where the notice has them. The update screen says up to which
+   notice the texts follow.
 
 Awakening bonuses are worked out from class and zodiac sign. Checked against
 published stats, 359 of 394 heroes match exactly and the other 35 only exceed it.
 
 ## Safety
+- A notice that cannot be read changes nothing and is listed in the report.
 - One broken source is skipped by this command. The app itself uses the source's last usable
   files instead. Without the official list nothing is installed.
 - Data that loses more than 2% of its heroes or of any kind of fact is refused.
