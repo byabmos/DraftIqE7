@@ -74,7 +74,8 @@ def picture(size: tuple[int, int], rng: random.Random) -> bytes:
     painter.drawImage((width - side) // 2, (height - side) // 2, grain)
     for _ in range(12):
         painter.fillRect(rng.randrange(width // 2), rng.randrange(height // 2), width // 3,
-                         height // 4, QColor(rng.randrange(256), rng.randrange(256), rng.randrange(256), 90))
+                         height // 4,
+                         QColor(*(rng.randrange(256) for _ in range(3)), 90))
     painter.end()
     data = QByteArray()
     buffer = QBuffer(data)
@@ -201,7 +202,8 @@ def run_app(folder: Path, started: float, profiled: bool) -> dict:
 
         profiler.disable()
         pstats.Stats(profiler, stream=sys.stderr).sort_stats("tottime").print_stats(15)
-        pstats.Stats(profiler, stream=sys.stderr).sort_stats("cumulative").print_stats(r"draftiqe7", 25)
+        stats = pstats.Stats(profiler, stream=sys.stderr).sort_stats("cumulative")
+        stats.print_stats(r"draftiqe7", 25)
     window.close()
     connection.close()
     return results
