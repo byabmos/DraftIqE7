@@ -162,7 +162,8 @@ class BanJudge:
         if (stats := seen.hero(hero)) and stats.ban and not stats.rare:
             reasons.append(Reason(
                 Basis.OBSERVED, f"Banned after {share(stats.ban)}picks among "
-                f"{seen.players.lower()}.", 0, sample=stats.ban.sample, day=stats.ban.date, source=seen.players))
+                f"{seen.players.lower()}.", 0,
+                sample=stats.ban.sample, day=stats.ban.date, source=seen.players))
         touched = {other for r in (*reasons, *risks) for other in r.heroes}
         silent = [enemy for enemy in facing if enemy not in touched]
         unknown = [f"How it does against {listed(map(name, silent))}."] if silent else []

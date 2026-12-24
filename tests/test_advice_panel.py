@@ -441,8 +441,8 @@ def test_the_end_opens_the_review_where_there_is_room(screen):
 def test_advice_stays_within_its_budget_with_394_heroes(screen):
     """100 ms here, so that a slow PC stays well below half a second, drawing included."""
     many = parse_catalog(dataset(*(hero(n, skills=[{
-        "slot": 1, "name": "Sample Skill", "description": f"Sample text 1 of hero {n}, which removes "
-        "one invented buff from the target."}]) for n in range(1, 395))), approved=frozenset())
+        "slot": 1, "name": "Sample Skill", "description": f"Sample text 1 of hero {n}, which "
+        "removes one invented buff from the target."}]) for n in range(1, 395))), approved=frozenset())
     entries = [reviewed(f"counter-{n}", (n,), (n % 9 + 1,)) for n in range(10, 390)]
     page = screen(catalog=many, entries=entries, ready=[sid(n) for n in range(1, 395)]).show()
     page.draft = drafted(THEIRS, picks=(2, 1, 5, 8, 14))

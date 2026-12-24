@@ -1188,8 +1188,8 @@ class DraftPage(QWidget):
 
     def eventFilter(self, watched, event):
         """Everything can be done from the search field without the mouse."""
-        if (watched in (self.grid, self.league, self.element_filter, self.class_filter) and event.type() == QEvent.Type.KeyPress
-                and self._type_on(event)):
+        if (watched in (self.grid, self.league, self.element_filter, self.class_filter)
+                and event.type() == QEvent.Type.KeyPress and self._type_on(event)):
             return True
         if watched is self.search and event.type() == QEvent.Type.KeyPress:
             if event.matches(QKeySequence.StandardKey.Undo):

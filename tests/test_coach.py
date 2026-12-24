@@ -259,7 +259,7 @@ def test_observations_add_at_most_two_points(tmp_path):
         tmp_path, enemies={(11, n): clear for n in (2, 6, 7)}, partners={(11, 5): clear}))
     best = one(ask(coach, drafted(THEIRS, picks=(2, 5, 8, 6, 7)), group="top"), 11)
     assert best.points(Basis.OBSERVED) == 2
-    assert sum(bool(r.heroes) for r in best.reasons if r.basis is Basis.OBSERVED) == 4  # all are shown
+    assert sum(bool(r.heroes) for r in best.reasons if r.basis is Basis.OBSERVED) == 4
 
 
 def test_popularity_alone_suggests_nothing(tmp_path):
