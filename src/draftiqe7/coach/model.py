@@ -17,6 +17,7 @@ class Basis(StrEnum):
 
     REVIEWED = "reviewed knowledge"
     OBSERVED = "observed statistics"
+    MET = "how often it is met"  # habits of others; only for pre-bans, never a support
     RULE = "draft rule"
     FACT = "hero data"
     STYLE = "your playstyle"
@@ -39,6 +40,9 @@ class Reason:
     day: date | None = None  # when it was last checked, or the last day of the matches
     source: str = ""  # whose matches, or which entry
     check_again: bool = False  # the game changed since it was reviewed
+    effect: float = 0.0  # of an observation: points beyond chance, below 0 against the hero
+    brief: str = ""  # the text in a few words, for a card; empty if it is short already
+    subject: str = ""  # what a limit of this entry is about, for example "Against Zio"
 
 
 @dataclass(frozen=True)
@@ -56,33 +60,57 @@ class Suggestion:
         return sum(r.points for r in (*self.reasons, *self.risks) if r.basis is basis)
 
     @property
-    def contributions(self) -> tuple[tuple[Basis, int], ...]:
-        """What each kind of reason added or took away."""
-        return tuple((basis, points) for basis in Basis if (points := self.points(basis)))
+    def contributions(self) -> tuple[tuple[Basis, int, int], ...]:
+        """What each kind of reason added, and what it took away (0 or less).
+
+        Both are kept: results for and against a hero that cancel out are no silence.
+        """
+        found = []
+        for basis in Basis:
+            points = [r.points for r in (*self.reasons, *self.risks) if r.basis is basis]
+            plus, minus = sum(p for p in points if p > 0), sum(p for p in points if p < 0)
+            if plus or minus:
+                found.append((basis, plus, minus))
+        return tuple(found)
+
+    @property
+    def total(self) -> int:
+        return sum(r.points for r in (*self.reasons, *self.risks))
 
     @property
     def supported(self) -> bool:
         """Whether evidence speaks for it, and more than speaks against it."""
         return (any(r.points > 0 and r.basis in EVIDENCE for r in self.reasons)
-                and sum(self.points(basis) for basis in EVIDENCE) > 0 and self.order[0] > 0)
+                and sum(self.points(basis) for basis in EVIDENCE) > 0 and self.total > 0)
 
     @property
-    def order(self) -> tuple[int, ...]:
-        """For sorting: the higher, the better."""
-        return (sum(points for _, points in self.contributions),
-                self.points(Basis.REVIEWED), self.points(Basis.OBSERVED))
+    def order(self) -> tuple[float, ...]:
+        """For sorting: the higher, the better. Equal points are settled by the size of what
+        was observed, also beyond what counts."""
+        return (self.total, self.points(Basis.REVIEWED),
+                round(sum(r.effect for r in (*self.reasons, *self.risks)), 6))
 
     @property
-    def confidence(self) -> Confidence | None:
-        """That of the surest reason. Observations alone never say more than low."""
-        levels = [r.confidence for r in self.reasons if r.points > 0 and r.confidence]
-        if levels:
-            return min(levels, key=list(Confidence).index)
-        return Confidence.LOW if self.points(Basis.OBSERVED) > 0 else None
+    def confidence(self) -> Confidence:
+        """How sure the suggestion is, not one entry: what speaks against it counts too.
+
+        High needs an entry of high confidence and nearly nothing against the hero, medium an
+        entry of medium confidence at least and half as much against it at most.
+        """
+        evidence = [r for r in (*self.reasons, *self.risks) if r.basis in EVIDENCE]
+        plus = sum(r.points for r in evidence if r.points > 0)
+        minus = -sum(r.points for r in evidence if r.points < 0)
+        surest = {r.confidence for r in evidence if r.points > 1}  # 1: weak or incomplete
+        if Confidence.HIGH in surest and 4 * minus <= plus:
+            return Confidence.HIGH
+        if surest & {Confidence.HIGH, Confidence.MEDIUM} and 2 * minus <= plus:
+            return Confidence.MEDIUM
+        return Confidence.LOW
 
     @property
     def observed_only(self) -> bool:
-        return self.points(Basis.REVIEWED) <= 0 < self.points(Basis.OBSERVED)
+        return self.points(Basis.OBSERVED) > 0 and not any(
+            r.points > 0 for r in self.reasons if r.basis is Basis.REVIEWED)
 
     @property
     def sample(self) -> int | None:
@@ -143,6 +171,7 @@ class Go(StrEnum):
     REVIEW = "review"
     ROSTER = "roster"
     STATISTICS = "statistics"
+    TOP_PLAYERS = "top"  # use the top players' statistics for the advice
 
 
 @dataclass(frozen=True)
@@ -179,6 +208,8 @@ class Advice:
     ahead: bool = False  # it is not the player's turn yet
     suggestions: tuple[Suggestion, ...] = ()
     nothing: Note | None = None  # why there is no suggestion
+    caution: Note | None = None  # why the suggestions deserve little trust, or cannot be used
+    rests: Note | None = None  # the line-up depends on one hero who may be banned
     likely: tuple[Likely, ...] = ()
     threats: tuple[Threat, ...] = ()
     gaps: tuple[Gap, ...] = ()

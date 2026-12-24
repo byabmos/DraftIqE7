@@ -392,8 +392,15 @@ def set_density(app: QApplication, chosen: Density) -> None:
 
 
 def apply_theme(app: QApplication) -> None:
-    """Make the whole application dark, whatever Windows itself is set to."""
+    """Make the whole application dark, whatever Windows itself is set to.
+
+    Only once: doing it again would restyle everything that is open, which is slow.
+    """
     c = COLOURS
+    sheet = stylesheet()
+    if app.styleSheet() == sheet and app.palette().color(QPalette.ColorRole.Window) == QColor(
+            c["window"]):
+        return
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark)  # also the Windows title bar
     # Fusion looks the same on every Windows version and obeys the palette.
     app.setStyle(_ThemeStyle(c))
@@ -414,4 +421,4 @@ def apply_theme(app: QApplication) -> None:
             QColor(c["disabled"]),
         )
     app.setPalette(palette)
-    app.setStyleSheet(stylesheet())
+    app.setStyleSheet(sheet)

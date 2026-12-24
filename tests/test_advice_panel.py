@@ -89,7 +89,9 @@ def screen(tmp_path):
 
 def begin(page, draft):
     page._change(draft)
+    assert page.advice  # worked out now, not when Qt finds the time
     QApplication.processEvents()
+    QApplication.processEvents()  # and laid out
 
 
 def reader(page):
@@ -107,7 +109,7 @@ def test_cards_appear_with_every_step_and_say_everything_to_a_screen_reader(scre
     begin(page, drafted(THEIRS, picks=(2,)))
     assert shown(page)[0] == sid(1) and len(page.advice.suggestions) == 5
     said = page.panel.cards[0].accessibleName()
-    for part in ("Sample Hero 01", "Reviewed +4", "Answers Sample Hero 02", "Weakness",
+    for part in ("Sample Hero 01", "Reviewed +6", "Answers Sample Hero 02", "Weakness",
                  "High confidence"):
         assert part in said
     page.enter(sid(1))
@@ -126,7 +128,7 @@ def test_a_card_explains_and_the_hero_is_entered_by_its_button(screen):
     QApplication.processEvents()
     assert page.panel.is_open and not page.grid.isVisible() and not page.draft.picks(MINE)
     text = reader(page)
-    for part in ("Reviewed knowledge", "counts +3", "high confidence", "reviewed 2027-01-05",
+    for part in ("Reviewed knowledge", "counts +6", "high confidence", "reviewed 2027-01-05",
                  "The first skill removes the buff", "Watch for: Needs to act first.",
                  "Weaknesses and risks", "Not known", "Alternatives"):
         assert part in text
@@ -414,6 +416,7 @@ def test_folding_is_remembered_and_gives_the_list_the_room(screen):
     high = page.grid.height()
     page.panel.fold_button.click()
     QApplication.processEvents()
+    QApplication.processEvents()
     assert page.grid.height() > high and not shown(page)
     one.close()
     page = screen().show()
@@ -484,7 +487,7 @@ def test_a_whole_draft_with_its_advice_works_with_the_network_off(screen, monkey
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
     page = screen().show()
     page.set_first(first)
-    others, followed = iter((2, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33)), 0
+    others, followed = iter((20, 21, 22, 23, 2, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33)), 0
     while not page.draft.finished:
         target, advice = page.target, page.advice
         if target.side is MINE and advice.suggestions and not advice.ahead:
@@ -497,3 +500,88 @@ def test_a_whole_draft_with_its_advice_works_with_the_network_off(screen, monkey
             page.enter(sid(next(others)))
     assert followed >= 2 and not page.draft.problems()
     assert page.advice.review and page.message.isHidden()
+
+
+# What the independent review of 2026-12-24 found
+
+def test_a_double_click_on_the_button_enters_one_hero(screen):
+    page = screen().show(2536, 990)  # here the button stays, with the next hero on it
+    begin(page, drafted(MINE, picks=(20, 2, 21)))  # two picks are due
+    button = page.panel.take_button
+    assert button.isVisible()
+    for click in (QTest.mouseClick, QTest.mouseDClick):
+        click(button, Qt.MouseButton.LeftButton)
+        assert page.advice
+        QApplication.processEvents()
+    assert page.draft.picks(MINE) == (sid(20), sid(1))
+    QTest.qWait(QApplication.doubleClickInterval() + 30)
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    assert len(page.draft.picks(MINE)) == 3
+
+
+def test_with_the_text_open_enter_means_the_explained_hero(screen):
+    page = screen().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    QTest.keyClick(page.search, Qt.Key.Key_Down)  # marks a hero of the list
+    page.panel.choose(0)
+    names = [s.hero for s in page.advice.suggestions]
+    QTest.keyClick(page.search, Qt.Key.Key_Down)
+    assert not page.grid.isVisible() and page.panel.explained() == names[1]
+    QTest.keyClick(page.search, Qt.Key.Key_Return)
+    assert page.draft.picks(MINE) == (names[1],)
+
+
+@pytest.mark.parametrize("view", [View.ENEMY, View.TEAM, View.BASIS])
+def test_with_another_text_open_enter_enters_nobody(screen, view):
+    page = screen().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    QTest.keyClick(page.search, Qt.Key.Key_Down)
+    page.panel._press(view)
+    for key in (Qt.Key.Key_Down, Qt.Key.Key_Return):
+        QTest.keyClick(page.search, key)
+    assert page.draft.picks(MINE) == ()
+
+
+def test_ahead_enter_enters_nobody(screen):
+    page = screen().show()
+    begin(page, drafted(MINE, picks=(20, 2)))
+    page.panel.choose(0)
+    QTest.keyClick(page.search, Qt.Key.Key_Return)
+    assert page.draft.picks(MINE) == (sid(20),) and page.draft.picks(THEIRS) == (sid(2),)
+
+
+def test_the_link_switches_the_top_players_statistics_on(screen, tmp_path):
+    one = screen(entries=(), stats=matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)}))
+    page = one.show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert "Use them now" in page.panel.message.text()
+    page.panel.message.linkActivated.emit("go:top")
+    assert [s.hero for s in page.advice.suggestions] == [sid(20)]
+    assert page.panel.group.currentText() == "Top players"
+
+
+def test_a_place_clicked_out_of_turn_says_so(screen):
+    page = screen().show()
+    begin(page, drafted(MINE, picks=(20, 2)))
+    page.choose_slot(Kind.PICK, MINE, 1)
+    assert page.advice.ahead and "not your turn" in page.panel.message.text()
+
+
+def test_the_button_is_one_tab_from_the_search_field(screen):
+    page = screen().show()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    page.window().activateWindow()
+    page.panel.choose(0)
+    QApplication.processEvents()
+    page.search.setFocus()
+    QTest.keyClick(page.search, Qt.Key.Key_Tab)
+    assert QApplication.focusWidget() is page.panel.take_button
+
+
+@pytest.mark.parametrize("size", [(1236, 620), (1512, 740)])
+def test_cards_in_ordinary_windows_have_room_for_a_reason_and_a_weakness(screen, size):
+    page = screen().show(*size)
+    begin(page, drafted(THEIRS, picks=(2,)))
+    card = page.panel.cards[0]
+    line = QFontMetricsF(card.font()).height()
+    assert card.height() >= 46 + 3 * line

@@ -181,8 +181,8 @@ class DisplaySection(QWidget):
             self._settings.set(ANIMATIONS, "")
             self._settings.set(DENSITY, "")
             for profile in self._profiles.list():
-                for place in REMEMBERED:
-                    self._settings.set(place.format(profile.id), "")
+                for place in REMEMBERED:  # an empty choice, which a backup reads too
+                    self._settings.set(place.format(profile.id), "{}")
 
         save(self, clear)
         self._shown = load_display(self._settings)

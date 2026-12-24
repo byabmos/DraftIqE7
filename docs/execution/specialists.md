@@ -4,6 +4,8 @@ The shared context for everyone who works on DRAFTIQᴱ⁷, and how work is hand
 the work is on the [dashboard](ROADMAP_EXECUTION_LOG.md); each task is in [assignments](assignments/).
 
 ## Who decides
+**The owner gives ideas; the Director thinks them through.** Not every idea belongs into the next version,
+and not every wish needs a new specialist. Say so, place the idea, and keep it (owner, 2026-12-24).
 **Abmos owns the product and decides.** The Engineering Director is the main Claude session: it
 assigns, reviews, integrates and reports. Specialists are temporary helpers of that session; they
 end with it, so only what is committed lasts. They report to the Director, never to the owner.
@@ -63,6 +65,22 @@ Use the lightest model that does the task well, so that the shared usage limit l
 - `DRAFTIQE7_REDUCED_MOTION=1` in the environment makes four movement tests fail.
 - A released set of draft rules is never edited; a test compares its fingerprint.
 - The window shares one smallest width between all pages, also hidden ones.
+
+## What the team has learned
+Each was a real mistake. Add new ones here, so that nobody repeats them.
+- **A new file can hold old data.** 53 heroes had skill texts from before a patch, because a source never
+  read a hero twice. Compare with the publisher's patch notes, not with the date of the file.
+- **Legal is not good.** The first advice never broke a rule and still suggested heroes who hurt the own
+  team. Judge results as a player would, not only against the criteria.
+- **A small sample can lead a list.** Never rank by a rate without a known number of matches, and never
+  compare a league with 50%: leagues average between 27% and 67%.
+- **The size of an effect counts**, not only that there is one.
+- **An unreviewed text must never look approved**, not even in a list of changes.
+- **Backups, codes and saved choices can be damaged too.** Never replace a good one, never block the start.
+- **Test with the control that has the focus**, with double clicks, and with long real names.
+- **Correcting is part of a rule.** Enforcing one is only done when every slip can still be put right.
+- **Try on real Windows early.** The installer's script had a line no text check could find.
+- **A second look finds what the builder's own tests miss**: it did so in every part so far.
 
 ## Handover
 Task · what was built · files · decisions · tests run with exact results · evidence (pictures, runs)

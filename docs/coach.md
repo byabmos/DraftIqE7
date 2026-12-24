@@ -18,28 +18,70 @@ still free, are labelled "Ahead", and cannot be entered.
 
 | Kind | Points | Can it support a suggestion? |
 |---|---|---|
-| Reviewed knowledge | 3, 2 or 1 by the confidence of the entry; 1 if it is to be checked again or a partner is still missing. The same against a hero | Yes |
-| Observed statistics | 1 for a clear result with a partner or against an enemy, or against a hero. At most 2 each way | Yes, labelled as observed |
+| Reviewed knowledge | 6, 4 or 1 by the confidence of the entry. 1 if its ground is uncertain, it is to be checked again, or a partner is still missing. The same against a hero | Yes |
+| Observed statistics | 2, 4 or 6 by the size of a clear result, for or against. At most 8 each way | Yes, labelled as observed |
 | Draft rule | 1 for a hero of a reviewed combination in the protected place | No |
 | Hero data | 1 for something the team lacks | No |
 | Playstyle | 1 for each chosen style the hero fits, at most 2 | No |
+| How often a hero is met | Pre-bans only, see below | No |
 
-- The places follow the sum. The screen shows what each kind added, never only the sum.
-- At equal sums reviewed knowledge comes first, then observed results, then fully ready before
-  Built, then how often a hero is picked in **counted** matches, then the name.
+- The places follow the sum. The screen shows what each kind added **and** took away, also when
+  both cancel out.
+- At equal sums reviewed knowledge comes first, then the larger observed effect, then fully ready
+  before Built. How often a hero is picked decides only if all of that is equal.
 - Each enemy and each partner counts once, by the best entry about it.
 - A counter that **could** still be picked costs nothing. It is named as a risk. Else the heroes
   the library knows best would always come last.
-- For a pre-ban, reviewed knowledge adds at most 6. It loses 1 if the player has that hero ready or has
-  an answer ready. A hero the opponent has pre-banned too is judged like any other.
+- "Can still be combined with" counts 1 for the very first pick of the draft and nothing later.
 
-These weights are chosen settings, not facts about the game. They need a look once real drafts
+**When is a result clear, and how large?** From 100 matches on, and if the gap to what both heroes'
+own results let expect is half as large again as the 95% range. Hundreds of pairs are looked at
+together, so the usual range alone would let too much chance through. What counts is the part of
+the gap **beyond** the 95% range: 2 from 1 point of win rate, 4 from 3, 6 from 6. So a small gap
+stays small however many matches there are.
+
+**The result itself has to agree.** Better than expected but still lost more often than the group's
+average is no reason to pick a hero, and worse than expected but still mostly won is none to
+avoid one. A hero who clearly loses to an enemy loses 1 point, even if that was to be expected. If
+the hero of a reviewed counter clearly loses to that enemy all the same, the entry counts 1.
+
+**My own team.** Pairs with my picks count in both directions. A reviewed counter between the hero
+and one of my picks is a warning ("may also hit"). It counts against the hero if the entry's own
+words say that both sides are hit, or if the counted pair clearly did worse.
+
+**Before the opponent has anybody** a hero is held against the 20 most picked heroes: 2 or 4 points
+if it does clearly better against more of them than worse (from a tenth and from three tenths of
+those counted), or the same against it.
+
+**Confidence** belongs to the whole suggestion. High needs an entry of high confidence and at most a
+quarter as much against the hero as for it, medium an entry of medium confidence and at most half.
+Everything else is low, and observations alone always are.
+
+## Bans
+
+A **pre-ban** joins how often a hero is met with how badly my ready heroes stand against it:
+
+| Question | Points |
+|---|---|
+| Which of my ready heroes does it counter, by reviewed entries? | At most 6 |
+| What part of my ready heroes counted with it does clearly worse? | 2 from a tenth, 4 from a quarter, 6 from half |
+| How often is it picked or pre-banned? (only counted figures) | 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
+| Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1 |
+| Could I use it myself? | −4 |
+
+How often it is met never supports a pre-ban by itself. A hero the opponent has pre-banned too is
+judged like any other.
+
+For the **final ban** every hero who may be banned is compared, because a ban has to be made:
+what it does to my team, its combinations, and who of mine answers it. Here a hero's overall result
+counts up to 2, since the whole team has to face it. The screen says so if the first leads by less
+than 2 points or if nothing speaks clearly for anybody.
+
+The coach warns if at least two, and two thirds, of the team's answers and combinations need one
+hero who can still be banned.
+
+All these weights are chosen settings, not facts about the game. They need a look once real drafts
 show how the advice feels.
-
-**When is a result clear?** From 100 matches on, and if the gap to what both heroes' own results let
-expect is half as large again as the 95% range. Hundreds of pairs are looked at together, so the
-usual range alone would let too much chance through. A win rate is never compared with 50%: a
-hero's overall result stands beside the group's own average (`StatsBook.average`) and counts nothing.
 
 **Which statistics?** Those of the league chosen under Statistics (`RankChoice.bracket`). The leagues'
 figures have no number of battles and no pairings, so they support nothing and decide nothing; where
@@ -49,26 +91,55 @@ are out of date or of a past season are not used.
 
 ## Roles
 
-`coach/roles.py` reads the seven roles from the hero data. Each finding names its reason. "Third" and
-"half" are places among all heroes of the installed data. Basic attacks do not count.
+`coach/roles.py` reads the seven roles from the skill texts and base stats. Each finding names its
+reason. "Third" and "half" are places among all heroes of the installed data. An effect counts only
+with the heroes its own part of the sentence names; what a sentence gives as a condition ("When an
+ally is poisoned, …") is no effect. Basic attacks do not count, but for one thing: help that always
+reaches the whole team.
 
 | Role | Rule |
 |---|---|
 | Opener | Base Speed in the top third, and an active skill that gives all allies Combat Readiness, lowers that of all enemies, or strips all enemies |
-| Damage dealer | Base Attack in the top third, and an attack that does not grow with Health or Defense |
-| Bruiser | Base Health in the upper half, and damage that grows with Health or Defense, or a counterattack |
+| Damage dealer | An attack that does not grow with Health or Defense, and base Attack in the top third; or in the upper two thirds with penetration, an extra attack or more Attack of its own |
+| Bruiser | Base Health in the upper half, and damage that grows with Health or Defense, a counterattack, or both a basic attack that grows so and a push of its own |
 | Tank | Base Health in the top third and Defense in the upper half |
 | Support | Heals, cleanses, shields, protects or revives allies |
 | Debuffer | Weakens all enemies, or weakens in two ways |
-| Crowd control | Stuns, puts to sleep, silences, provokes, frightens, or pushes all enemies back |
+| Crowd control | Stuns, puts to sleep, silences, provokes, frightens, holds, lengthens cooldowns, or pushes all enemies back |
 
-The roles a reviewed entry gives are added. No rule fits 47 of the 394 heroes; their role is unknown. A
-role says what texts and stats allow, not how a hero is usually played.
+The roles a reviewed entry gives are added. A role says what texts and stats allow, not how a hero
+is usually played.
+
+**Checked by reading** the texts of the 60 most picked heroes on 2026-12-24, after a review
+had found 10 of 40 wrong: 1 of 60 still has no role though its texts show one (Silvertide
+Christy, who strengthens allies in ways the rule for supports does not count), and no false role
+was seen. That is one reader's judgement of the texts, not of how the heroes are played. For 54
+of all 394 heroes no rule fits; their role is unknown.
 
 A team is asked for damage (damage dealer or bruiser), a front line (tank or bruiser) and help for
 allies (support). Tank / turn two wants tanks and supports, Aggressive openers and damage dealers,
 Control crowd control and debuffers, Counterattack bruisers; Standard covers gaps, and Flexible
 likes three roles or more. These are general drafting ideas, not verified knowledge.
+
+## Does it help to win?
+
+**Not proven.** `python tools/check_advice.py DATA_FOLDER --drafts 1000` holds the first suggestion,
+made from statistics alone, against the most picked and a random eligible hero in the same
+simulated situations. Choosing and judging by the same figures would only show that the coach can
+read. So it chooses by one kind (matchups or teammates) and is judged by the other. Result with the
+top players' figures until 2026-12-22 (165,540 battles), average win rate against the other choice:
+
+| Chosen by, judged by | Against the most picked | Against a random one |
+|---|---|---|
+| Matchups, teammates | +0.7 ± 0.3 points | +3.2 ± 0.4 points |
+| Teammates, matchups | −1.3 ± 0.4 points | +3.7 ± 0.5 points |
+
+So a hero who fits my team is not thereby a better answer to the other one, and the most picked
+hero is a strong rival. Beyond what the heroes' own results explain, the choice was no better than
+either on the other half of the evidence, and worse than the most picked in the second row. The two
+halves were counted in the same matches, and no simulated draft was played. A real test needs
+matches played after the suggestion was made: two collections of statistics some weeks apart, or
+the player's own recorded drafts.
 
 ## What it does not know
 
@@ -92,6 +163,7 @@ From 2,900 by 1,500 on, text and cards take a step up. The panel can be folded a
 | Key | Does |
 |---|---|
 | Ctrl+1 to Ctrl+5 | Explain a suggestion; the same again closes it |
+| Arrow keys, Enter | With a suggestion explained: the next one, and enter the one explained |
 | Esc | Close the words |
 | Any letter | Back to the hero list |
 

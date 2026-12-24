@@ -2,79 +2,74 @@
 
 The one place that says where the work on v1.0 stands. What counts as done is in the
 [roadmap](../../ROADMAP.md) and the [release plan](../release_plan.md); how the work is organised is in
-[specialists](specialists.md). **Updated 2026-12-24, 04:40 UTC.**
+[specialists](specialists.md). **Updated 2026-12-24, 10:30 UTC.**
 
 | | |
 |---|---|
 | Version | 0.1.0, on the way to v1.0 |
 | Branch | `claude/nifty-mayer-9yttyt`; `main` is not touched |
 | Order | `R1 → M7 → M8 → M6 → M12 → R3 → M9 → M10 → M11 → M15 → M13A → M13` |
-| Position | M7 and M8 integrated and repaired. Next to integrate: M6, then M12, R3, M9 |
-| v1.0 milestones | 12 in the order: 3 integrated, 6 built in part or whole on separate branches, 2 started, 1 not started, **0 accepted** |
+| Position | Everything up to M13A is in the app. M10 and M11 are being repaired, M13 is being built |
+| v1.0 milestones | 12 in the order: 11 integrated, 1 in progress, **0 accepted** |
 | Every requirement | [Requirements register](../requirements.md) |
 | Not in v1.0 | M12A, M14, M16, M17 |
-
-M15 and M13A need nothing from M10. They are integrated as soon as their repairs are in, because
-finished work on a separate branch exists only in this session.
 
 ## Milestones
 Words: Not started, In progress, Implemented, Tested, Verified (by someone else), Integrated,
 Awaiting Abmos, Blocked, Accepted.
 
-| Milestone | Status | Evidence | Independent review |
+| Milestone | Status | Commit | Independent review |
 |---|---|---|---|
-| R1, M7 Draft rules | Integrated `107399d`, verified, awaiting Abmos | 46,179 states of the engine, no rule broken | Met for the eight core rules |
-| M8 Draft screen | Integrated `a99cbfd`, repaired `0ed9f74`, awaiting Abmos | Windows 11: 758 passed over two runs. Linux: 757 + 1 skipped | 14 findings, 11 repaired and 1 partly; the repairs are being checked |
-| M6 Updates | In progress | Own branch | – |
-| M12 Statistics | Implemented and tested, not integrated | Linux 864 + 1 skipped; one real run | Running |
-| R3 Research | 91 proposals, not integrated; none reviewed by Abmos | The checker accepts all | 4 of 47 entries read were wrong; being repaired |
-| M9 Library | Implemented and tested, not integrated | Linux 846 + 1 skipped, 1 failure since fixed | 2 serious faults, being repaired |
-| M10, M11 Advice and bans | In progress | – | – |
-| M15 Fribbels import | Implemented and tested, not integrated. Acceptance blocked without a real file | Linux 855 + 1 skipped | No data loss; 8 smaller faults, being repaired |
-| M13A Access keys | Implemented and tested, not integrated | Linux 876 + 1 skipped, 2 need the integration | No forgery, no leak; 3 faults, being repaired |
-| M13 Release | Not started; comes last | – | – |
+| R1, M7 Draft rules | Integrated, verified, awaiting Abmos | `107399d` | Met for the eight core rules |
+| M8 Draft screen | Integrated, repaired twice, awaiting Abmos | `a99cbfd`, `0ed9f74`, `8805eaa` | Two rounds; all serious faults repaired |
+| M6 Updates | Integrated, tested | `94c2f66` | By the Director; the final check covers it |
+| M12 Statistics | Integrated, repaired | `22e76a5`, `9bc369f` | 4 serious faults, repaired |
+| R3 Research | Integrated: 104 proposals, awaiting Abmos | `51cf7a3` | 4 of 47 wrong; all read again and corrected |
+| M9 Library | Integrated, repaired, awaiting Abmos | `51cf7a3` | 2 serious faults, repaired |
+| M10, M11 Advice and bans | Integrated, **being repaired** | `51cf7a3` | Always legal; not good enough yet |
+| M15 Fribbels import | Integrated, repaired. Blocked without a real file | `51cf7a3` | No data loss |
+| M13A Access keys | Integrated, repaired, awaiting the key pair | `51cf7a3` | No forgery, no leak |
+| M13 Release | In progress in three parts | – | – |
 
 ## Tasks
 
-| ID | Task | Specialist | Status |
+| ID | Task | Specialist, model | Status |
 |---|---|---|---|
-| T1 | [M6](assignments/m6.md) | Updates | Working |
-| T2 | [M12](assignments/m12.md) | Statistics | Handed over; review running |
-| T3 | [M9](assignments/m9.md) | Library | Repairing |
-| T4 | [R3](assignments/r3.md) | Research | Repairing and filling gaps |
-| T5 | [M15](assignments/m15.md) | Import | Repairing |
-| T6 | [M13A](assignments/m13a.md) | Access keys | Repairing |
-| T7 | [Review of M7, M8](assignments/verify.md) | Independent reviewer | Done; now checks the repairs |
-| T8 | [Requirements](assignments/audit.md) | Continuity auditor | Done, integrated |
-| T9 | Integrate T1 to T6 | Director | Waits for T1. A test merge of the other five had no conflict |
-| T10 | [M10 and M11](assignments/m10.md) | Coach | Working |
-| T11 | Review of M10, M11 and M6 | Independent reviewers | Queued |
-| T12 | Gaps the audit found: feedback, roles, speed and turn order go to T10; signed rules and knowledge files, reachable sources, "Update now" to T9; the rest to T13 | – | Assigned |
-| T13 | M13: settings, layouts for roster, playstyle and My drafts, readiness and rarity filters, game icons, backup, guide, installer | Release | Queued after T9 |
-| T14 | Whole journeys in the packaged app, offline, weak PCs, privacy | Reviewers | Queued after T13 |
+| T10 | [Repair M10 and M11](assignments/m10.md) | Coach, Opus | Working |
+| T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Working |
+| T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
+| T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
+| T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | v1.1 |
+| T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
+| T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | v1.2 |
+| T18 | [Draft screen improvements](assignments/polish.md) from the research | Sonnet | Collecting; waits for T10, T13a |
+| T13d | Game icons where the sources allow them | – | Queued |
+| T9 | Integrate, build and try on Windows | Director | Goes on |
+| T14 | Final check: every requirement, whole journeys in the packaged app, offline, privacy | Reviewers | Queued |
 
 ## Quality
 
 | Check | State |
 |---|---|
-| Known faults in what is integrated | The tight layout at 1000x640 and with 150% text (M13); "Not owned" erases speed (undecided). The [register](../requirements.md#3-defects-and-corrections) has all |
-| Build | `107399d` built, started and closed on the owner's PC. Later commits not built yet |
-| Data | Database last checked at 01:55 UTC: SHA-256 begins `a3d9460489e72206`, ten drafts open the same |
+| Tests on Linux | `4d9e40b` and the change after it: 1,713 passed, 1 only for Windows (3.13); `51cf7a3` the same on 3.11 |
+| Tests on Windows 11 | `4d9e40b` and `19acee2`: 1,674 passed, none failed. `test_draft_ui` runs out of time beside other work and is repeated |
+| Speed on the owner's PC | The window opens in 0.5 s with 394 heroes |
+| Known faults | [Register](../requirements.md#3-defects-and-corrections), B32 above all |
+| Build | `19acee2` on Windows 11: window after 2.5 s, 184 MB of memory, checked for hero updates by itself without Python, closed cleanly. `8788014` slimmed to 76 MB: self-check of all screens passed, nothing forbidden inside |
+| Installer | 25 MB. Installed silently into a test folder, checked, removed again on Windows 11; saved data stayed. By hand, on Windows 10 and over an older version: open |
+| Data | Checked at 11:23 UTC: SHA-256 begins `a3d9460489e72206`, unchanged. A copy was upgraded to format 4: same content, ten drafts open the same |
 
-## Forecast (04:40 UTC, provisional)
-Based on this session: five milestones were built in about 25 minutes of work side by side, and that
-used up one usage limit. A limit that is reached costs up to 5 hours of waiting.
+## Forecast (10:30 UTC, provisional)
 
 | | Best case | Likely | Cautious | Confidence |
 |---|---|---|---|---|
-| Specialists now at work | 20 minutes | 45 minutes | 2 hours | Medium |
-| Repair, review, integrate | 1 hour | 2 hours | 4 hours | Medium |
-| M10, M11 and M13 | 2 hours | 4 hours | 8 hours | Low: M13 has not begun |
-| Release candidate, tried on Windows | 24 December, evening | 25 December | 28 December | Low to medium |
+| M10, M11 repaired; M13 parts built | 1 hour | 2 hours | 5 hours | Medium |
+| Integrated, checked, installer tried on Windows | 2 hours | 4 hours | 8 hours | Medium |
+| Release candidate | 24 December, evening | 25 December | 27 December | Medium |
 | v1.0 accepted | 8 January | Middle to end of January | February | Low: depends on the owner's steps |
 
-The first three rows are working time without interruptions, the last two calendar dates. The
-14 days cannot start before the updates run in a build on the owner's PC.
+A usage limit adds up to 5 hours each time. The 14 days start with a build on the owner's PC whose
+updating code no longer changes.
 
 ## Only Abmos can do
 
@@ -125,3 +120,21 @@ and did not survive the pause: the machine starts afresh. After a limit one word
 - **2026-12-24** The statistics host `e7api.onstove.com` allows automated reading in its robots.txt.
 - **2026-12-24** A Windows run failed one test because its own temporary folder lay inside the copy. Never
   put one there.
+- **2026-12-24** 04:58 to 09:21 UTC: the second pause at the usage limit. Nothing was lost.
+- **2026-12-24** M6, M12, R3, M9, M15, M13A, M10 and M11 integrated. M15 and M13A came before their place in
+  the order, because M10 needed the database format and finished work on a branch can be lost.
+- **2026-12-24** Decided by the Director: without a checked copy, saved data is not upgraded. Heroes in a
+  Fribbels file start unticked, because the file does not prove ownership.
+- **2026-12-24** Windows tests now use the real Windows fonts. Before, text was measured twice as wide.
+- **2026-12-24** `cryptography` was installed into the project's `.venv` on the PC, as `build_windows.bat` does.
+- **2026-12-24** Inno Setup 6.7.3 installed on the PC for this user with `winget`, allowed by the owner. The
+  installer's first real compile found one unreadable line; repaired in `4743201`.
+- **2026-12-24** The owner added features to v1.0 after the comparison with E7 RTA Bot (T15). No milestone was
+  renumbered and no criterion changed.
+- **2026-12-24** The owner added learning from own drafts to v1.0 (T17).
+- **2026-12-24** The owner: the Director decides the order and the number of specialists, and does not say yes
+  to everything. Decided: a version **0.9 to try** comes first, with nothing new added. T15 goes to v1.1
+  and T17 to v1.2. No new specialists until the owner has tried the app; those at work finish.
+- **2026-12-24** `tools/check_advice.py`, 1,000 simulated drafts: against random heroes the first suggestion is
+  clearly better, against the most picked hero **no gain is shown yet**. The expert found why: heroes
+  suggested first who are only good as late answers. Being repaired.

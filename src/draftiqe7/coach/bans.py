@@ -2,18 +2,37 @@
 
 from dataclasses import replace
 
-from draftiqe7.coach.evidence import OFTEN, Library, Observations, capped, listed, reviewed, weight
+from draftiqe7.coach.evidence import (
+    MIN_BATTLES,
+    OFTEN,
+    STEPS,
+    Library,
+    Observations,
+    beyond_chance,
+    listed,
+    reviewed,
+    split,
+    tempered,
+    weight,
+)
 from draftiqe7.coach.model import Basis, Likely, Reason, Suggestion
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Kind, Side
 from draftiqe7.knowledge.entries import Kind as Entry
-from draftiqe7.stats.book import Figure
+from draftiqe7.stats.book import Figure, PairStats
 
 MOST_REVIEWED = 6  # points a pre-ban can get for all the heroes it would protect
-WIDELY = 5  # so many clear matchups against the player's heroes count twice
+WORTH = STEPS[-1][0]  # from this effect on a matchup is worth counting
+ENOUGH = 10  # matchups with the player's heroes, before their share says something
+PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))  # part of them that do clearly worse, and its points
+# Share of matches in which a hero is picked or pre-banned, and what that adds.
+MET = ((0.3, 4), (0.1, 2), (0.05, 0), (0.02, -2), (0.0, -4))
 MINE, THEIRS = Side.MINE, Side.THEIRS
 NO_WEAKNESS = Reason(Basis.FACT, "Nothing on record speaks against this ban. That does not mean "
-                                 "that nothing does.")
+                                 "that nothing does.", brief="Nothing is on record against it")
+
+
+NO_REASON = Reason(Basis.FACT, "Nothing on record speaks for this ban.")
 
 
 def share(figure: Figure) -> str:
@@ -47,51 +66,90 @@ class BanJudge:
             others = [other for other in entry.heroes if other != hero]
             new = [mine for mine in hit if mine not in hit_before]
             hit_before.update(new)
-            points = min(room, len(new) * (1 if others else weight(item)))
+            worth = [tempered(item, self.seen, mine) for mine in new]
+            points = min(room, sum(1 if others else points for points, _ in worth))
             room -= points
             with_whom = f"Together with {listed(map(name, others))} it counters" if others else (
                 "Counters")
             reasons.append(reviewed(
-                item, f"{with_whom} {listed(map(name, hit))}, whom you have ready.", points, hit))
-        reasons += self._wide(hero, pool)
-        often = seen.hero(hero)
-        if reasons and often and often.pick.value >= OFTEN:
+                item, f"{with_whom} {listed(map(name, hit))}, whom you have ready."
+                + "".join(said for _, said in worth[:1]), points, hit))
+        met = [pair for pair in seen.matchups(hero)
+               if pair.other in pool and pair.win.sample >= MIN_BATTLES]
+        beaten = [pair for pair in met if seen.clear(pair) and seen.effect(pair) >= WORTH]
+        reasons += self._beaten(beaten, len(met))
+        if reasons:
+            (reasons if (habit := self._met(hero)) and habit.points >= 0 else risks).extend(
+                [habit] if habit else [])
+        answers = self._answers(hero, pool, met)
+        if answers:
+            risks.append(answers)
+        elif len(met) >= ENOUGH and any(reason.points for reason in reasons):
             reasons.append(Reason(
-                Basis.OBSERVED, f"You are likely to meet it: picked in {share(often.pick)}"
-                f"matches of {seen.players.lower()}.", 1 if often.pick.sample else 0,
-                sample=often.pick.sample,
-                day=often.pick.date, source=seen.players))
+                Basis.OBSERVED, f"No answer in sight: none of the {len(met)} ready heroes of yours "
+                "it was counted with did clearly better against it.", 2,
+                sample=min(pair.win.sample for pair in met), day=met[0].win.date,
+                source=seen.players))
         if hero in pool:
             risks.append(Reason(
                 Basis.RULE, "You have it ready yourself, and a pre-ban takes it from both sides.",
-                -1))
-        for item in self.library.against.get(hero, ()):
-            if pool.issuperset(item.entry.heroes):
-                risks.append(reviewed(
-                    item, f"You have an answer ready: {listed(map(name, item.entry.heroes))}.",
-                    -1, item.entry.heroes))
-                break
+                -4))
         unknown = ["Whether the opponent owns or wants it."]
-        if hero not in self.library.heroes:
-            unknown.append("Whether you have an answer: no reviewed entry names it.")
+        if not met and hero not in self.library.heroes:
+            unknown.append("Whether you have an answer: nothing on record names one.")
         return Suggestion(hero, _sorted(reasons), tuple(risks) or (NO_WEAKNESS,), tuple(unknown),
                           not_reviewed=self._waiting(hero, pool))
 
-    def _wide(self, hero: str, pool: set[str]) -> list[Reason]:
-        """Its counted matches against the player's ready heroes, in one reason."""
-        met = [pair for pair in self.seen.matchups(hero) if pair.other in pool]
-        won = [pair for pair in met if pair.gap > 0 and self.seen.clear(pair)]
-        if not won:
+    def _beaten(self, beaten: list[PairStats], met: int) -> list[Reason]:
+        """How many of the player's ready heroes clearly do worse against it, as one reason."""
+        if not beaten:
             return []
-        best = max(won, key=lambda pair: (pair.gap, pair.other))
-        text = f"Against your {self.name(best.other)} it"
-        reason = self.seen.reason(best, text, 2 if len(won) >= WIDELY else 1)
-        if len(won) > 1:
-            reason = replace(
-                reason, text=f"{reason.text} It did clearly better than expected against "
-                f"{len(won)} of the {len(met)} ready heroes of yours it was counted with.",
-                heroes=tuple(pair.other for pair in won))
-        return [reason]
+        part = len(beaten) / met
+        points = next((points for least, points in PARTS if part >= least), 0)
+        worst = max(beaten, key=lambda pair: (beyond_chance(pair), pair.other))
+        reason = self.seen.reason(worst, f"Against your {self.name(worst.other)} it")
+        return [replace(
+            reason, points=points if met >= ENOUGH else min(2, points),
+            text=f"{len(beaten)} of the {met} ready heroes of yours it was counted with did "
+            f"clearly worse against it. {reason.text}",
+            heroes=tuple(pair.other for pair in beaten))]
+
+    def _met(self, hero: str) -> Reason | None:
+        """A ban is wasted on a hero nobody brings. This says nothing about its strength."""
+        found = self.seen.hero(hero)
+        if found is None:
+            return None
+        wanted = found.pick.value + (found.preban.value if found.preban else 0.0)
+        points = next(points for least, points in MET if wanted >= least)
+        counted = found.pick.sample is not None
+        often = "Often" if points > 0 else "Seldom" if points < 0 else "Sometimes"
+        return Reason(
+            Basis.MET, f"{often} met: {'picked or pre-banned' if found.preban else 'picked'} in "
+            f"{share(replace(found.pick, value=min(1.0, wanted)))}matches of "
+            f"{self.seen.players.lower()}.", points if counted else 0,
+            sample=found.pick.sample, day=found.pick.date, source=self.seen.players)
+
+    def _answers(self, hero: str, pool: set[str], met: list[PairStats]) -> Reason | None:
+        """Who of the player's ready heroes deals with it, reviewed or observed."""
+        known = [item for item in self.library.against.get(hero, ())
+                 if pool.issuperset(item.entry.heroes)]
+        good = sorted((pair for pair in met if self.seen.clear(pair)
+                       and self.seen.effect(pair) <= -STEPS[1][0]), key=beyond_chance)
+        names = list(dict.fromkeys([
+            *(one for item in known if weight(item) > 1 for one in item.entry.heroes),
+            *(pair.other for pair in good)]))
+        if names:
+            cost = -4 if len(names) > 1 else -2
+            text = f"You have answers ready: {listed(map(self.name, names[:3]))}."
+        elif known:
+            names, cost = list(known[0].entry.heroes), -1
+            text = f"You may have an answer ready: {listed(map(self.name, names))}."
+        else:
+            return None
+        if known:
+            return reviewed(known[0], text, cost, names)
+        return replace(self.seen.reason(
+            good[0], f"{text} Against {self.name(names[0])} it"), points=cost, heroes=tuple(names))
 
     def likely_pre_bans(self, most: int = 6) -> tuple[Likely, ...]:
         """What is pre-banned most in the chosen group. It shows habits, not strength."""
@@ -117,7 +175,10 @@ class BanJudge:
         return [self.final_ban(hero, by) for hero in targets]
 
     def final_ban(self, hero: str, by: Side) -> Suggestion:
-        """What its team would lose without it."""
+        """What its team would lose without it.
+
+        Here a hero's overall result counts a little too: the whole team has to face it.
+        """
         draft, name, seen = self.table.draft, self.name, self.seen
         team = draft.picks(by.other)
         facing = draft.lineup(by)
@@ -136,7 +197,7 @@ class BanJudge:
                 if hit:
                     reasons.append(reviewed(
                         item, f"Counters {your} {listed(map(name, hit))}{together}.",
-                        weight(item) * len(new), hit))
+                        sum(tempered(item, seen, enemy)[0] for enemy in new), hit))
             else:
                 reasons.append(reviewed(
                     item, f"Without it {their} combination with {listed(map(name, others))} "
@@ -147,28 +208,30 @@ class BanJudge:
                     item, f"{listed(map(name, item.entry.heroes))} already "
                     f"{'answers' if len(item.entry.heroes) == 1 else 'answer'} it.",
                     -weight(item) if not risks else 0, item.entry.heroes))
-        better, worse = [], []
-        for enemy in facing:
-            if pair := seen.matchup(hero, enemy):
-                good = pair.gap > 0
-                (better if good else worse).append(seen.reason(
-                    pair, f"Against {your} {name(enemy)} it", 1 if good else -1))
-        for ally in team:
-            pair = seen.pair(hero, ally) if ally != hero else None
-            if pair and pair.gap > 0:
-                better.append(seen.reason(pair, f"With {name(ally)} the team", 1))
-        reasons += capped(better)
-        risks += capped(worse)
+        clear = [(seen.matchup(hero, enemy), f"Against {your} {name(enemy)} it")
+                 for enemy in facing]
+        clear += [(seen.pair(hero, ally), f"With {name(ally)} the team")
+                  for ally in team if ally != hero]
+        overall = seen.record(hero, counts=True)
+        better, worse = split([
+            *(seen.reason(pair, text) for pair, text in clear if pair),
+            *([overall] if overall else [])])
+        reasons += better
+        risks += worse
+        if overall and not overall.effect:
+            reasons.append(overall)
         if (stats := seen.hero(hero)) and stats.ban and not stats.rare:
             reasons.append(Reason(
                 Basis.OBSERVED, f"Banned after {share(stats.ban)}picks among "
                 f"{seen.players.lower()}.", 0,
-                sample=stats.ban.sample, day=stats.ban.date, source=seen.players))
+                brief=f"Banned after {stats.ban.value:.0%} of its picks", sample=stats.ban.sample,
+                day=stats.ban.date, source=seen.players))
         touched = {other for r in (*reasons, *risks) for other in r.heroes}
         silent = [enemy for enemy in facing if enemy not in touched]
         unknown = [f"How it does against {listed(map(name, silent))}."] if silent else []
-        return Suggestion(hero, _sorted(reasons), tuple(risks) or (NO_WEAKNESS,), tuple(unknown),
-                          not_reviewed=self._waiting(hero, {*team, *facing} - {hero}))
+        return Suggestion(
+            hero, _sorted(reasons) or (NO_REASON,), tuple(risks) or (NO_WEAKNESS,),
+            tuple(unknown), not_reviewed=self._waiting(hero, {*team, *facing} - {hero}))
 
     def likely_final_bans(self) -> tuple[Likely, ...]:
         """The player's heroes the opponent has a reason to ban, the clearest first."""

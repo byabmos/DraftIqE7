@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7.backup import checking
 from draftiqe7.db.database import open_database
 from draftiqe7.db.drafts import WON, DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
@@ -342,7 +343,7 @@ def test_restoring_defaults_touches_only_display_and_filters(start, monkeypatch)
     assert motion.mode() is motion.Mode.SYSTEM and theme.density() is theme.Density.COMFORTABLE
     for profile in (first, second):
         for place in display_section.REMEMBERED:
-            assert not settings.get(place.format(profile)), place
+            assert settings.get(place.format(profile)) == "{}", place
     assert window.roster_page.rarity_filter.currentIndex() == 0  # on screen at once
     assert len(rows_shown(window.roster_page)) == 40
     assert not window.library_page.filters.active
@@ -763,3 +764,8 @@ def test_arrows_step_through_readiness_and_enter_goes_back(start):
     page.search.setText("nothing at all")
     QTest.keyClick(page.search, Qt.Key.Key_Return)
     assert QApplication.focusWidget() is page.search
+
+
+def test_a_backup_keeps_roster_filters_with_their_profile():
+    assert FILTERS.format(12) == "roster_filters_12"
+    assert "roster_filters_" in checking.PROFILE_SETTINGS

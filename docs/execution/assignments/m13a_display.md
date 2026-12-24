@@ -1,0 +1,9 @@
+# M13 display and settings. Worktree wt/d1, branch work/d1, scratch tmp_d1
+Build parts I and J of docs/product_vision.md as far as they belong to M13; rows I5-I8, J1-J9 of docs/requirements.md; ROADMAP rows of M13.
+You own: ui/motion.py, ui/theme.py, new ui/display_section.py, ui/roster_page.py, ui/hero panel code used by it, ui/playstyle_page.py, ui/draft_history.py, their tests, docs/design/visual_system.md. Small additions in controls.py and cards.py are fine. Do NOT touch draft_page.py, advice_panel.py, library, statistics or import pages except where density needs a value from theme.py.
+1. Settings section "Display": animations System (follows Windows, default) / On / Off; density Comfortable (default) / Compact; both for the installation, remembered, at once without a restart, never moving what the player is about to click during a draft step; "Restore defaults" for display settings and remembered filters only: never roster, readiness, playstyles, drafts, notes, consent, league, reviews. An unreadable setting falls back to its default and the app starts. Without animations every sign stays.
+2. Compact: less space between and inside things, more heroes and rows in view, a least text size, controls still easy to hit, artwork in proportion, in every screen (sizes come from theme.py; find the ones that do not).
+3. Roster: filters readiness and rarity beside the existing ones; useful filters remembered per profile (never typed names), active ones visible with one step to clear.
+4. Layouts on purpose for small, standard, wide, very wide and portrait windows for roster with hero details, playstyle and My drafts (see how library_page.py does it); very large displays get larger text and cards.
+5. At 1000x640 and with 150% text nothing is cut: check all seven screens, list what others own.
+Tests for all of it; render every screen in five shapes, both densities, normal and 1.5x text, and look at them.

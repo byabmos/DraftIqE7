@@ -8,6 +8,7 @@ complete. The draft rules (M7) and the draft screen (M8) are built and await the
 checks. **There is no counter library, ban advice or recommendation yet.**
 
 - [Engineering roadmap](ROADMAP.md): status with evidence, milestones, blockers
+- [User guide](docs/user_guide.md): everything a player needs
 - [Requirements](docs/requirements.md): every wish, decision and fault, and where it stands
 - [Release plan](docs/release_plan.md): what v1.0 will be, and what comes later
 - [Product brief](PROJECT_BRIEF.md): purpose and fixed decisions
@@ -153,7 +154,8 @@ log files.
 PyInstaller. The owner has checked the built app on Windows: after the rebrand (M4R)
 offline start, existing data carried over, normal shutdown, Windows sign-out, report
 export with privacy filtering, screenshot masking and both forced crashes; for M5, that
-it starts, and the hero data. There is no installer yet. A build made on Linux or macOS
+it starts, and the hero data. `build_installer.bat` then
+makes an installer that needs no administrator rights ([installation](docs/installation.md)). A build made on Linux or macOS
 is not a Windows executable.
 
 ## Data integrity

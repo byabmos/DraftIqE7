@@ -17,12 +17,19 @@ quality is that of a finished product all the same.
 
 | Release | For the player | Milestones |
 |---|---|---|
-| Today (0.1.0) | A roster with readiness, every hero's details, and a draft screen that records a draft and checks its rules. **No suggestions yet** | M1 to M5, M7 and M8 awaiting the owner's checks |
-| **v1.0** | A dependable coach for a whole RTA draft, from pre-bans to the last ban | M6 to M12, Fribbels part of M15, M13A, M13 |
-| v1.1 | Fixes and usability from real use; the whole-roster gear optimiser | M16 |
+| **0.9, to try** | Everything built so far in one installer: draft with suggestions, roster, library, statistics, updates, backup. The owner uses it and says what is wrong. **Nothing new is added before that** | M6 to M13A as they are, the main parts of M13 |
+| **v1.0** | A dependable coach for a whole RTA draft, from pre-bans to the last ban. 0.9 with what the owner found put right, the rest of M13 and the 14-day trial | M6 to M12, Fribbels part of M15, M13A, M13 |
+| v1.1 | The [planner](execution/assignments/planner.md): check of two whole teams, who to gear next, what a new hero would bring, a playstyle that fits the account, the next turn, favourites | Addition to M10 |
+| v1.2 | [Learning from own drafts](execution/assignments/learning.md). It needs about 30 matches per finding, which 0.9 and v1.0 collect | More of M12 |
+| v1.3 | The whole-roster gear optimiser | M16 |
 | v1.x | [Performance analytics](product_vision.md#h-performance-analytics-m12-m12a): first from the drafts recorded in the app, then from the linked match history; results compared with one's league; learning from own drafts | M12A, more of M12 |
 | Later | Guild War assistant; everything connected | M14, M17 |
 | Ideas, no milestone yet | Advanced AI coaching, video battle analysis, mobile apps | To be defined first |
+
+**How new ideas are handled** (owner, 2026-12-24: "it doesn't mean everything I'm saying should be pumped
+into version 1"). Every idea is kept. The Director places it by three questions: does it help within a
+draft, does it need something that does not exist yet, and would it delay the first real use? The owner
+can always change the place.
 
 ## v1.0 scope
 
@@ -57,11 +64,11 @@ quality is that of a finished product all the same.
 
 | What | Placed | Why |
 |---|---|---|
-| Whole-roster gear optimiser and swap list | v1.1, M16 | Decided. Checked on 2026-12-23: no v1.0 milestone depends on it. v1.0 uses the player's present builds and readiness as they are |
+| Whole-roster gear optimiser and swap list | v1.3, M16 | Decided. Checked on 2026-12-23: no v1.0 milestone depends on it. v1.0 uses the player's present builds and readiness as they are |
 | Aria and other import formats | Not planned for v1.0; possible in any release | Each needs a real file, a passed test and the owner's agreement. The import is built so that formats can be added |
 | Performance analytics of the player's own matches | v1.x, M12A | Needs recorded matches to show anything true, and does not help within a draft. v1.0 already records the drafts it will use |
 | Match history and automatic rank | v1.x, M12A | Undocumented service; choosing the league by hand covers the need |
-| Learning from results inside the app | v1.x | Needs hundreds of recorded matches first. v1.0 can start recording them (M8) |
+| Learning from results inside the app | v1.2 | Needs hundreds of recorded matches first. v1.0 can start recording them (M8) |
 | Guild War, AI coaching, video, mobile | Later | Separate products in effort; the owner wants them apart |
 
 If Fribbels import does not pass, v1.0 goes ahead with the manual roster and claims no

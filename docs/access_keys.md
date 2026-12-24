@@ -104,7 +104,8 @@ in it. Revoke those keys again if you still can, or replace the pair.
 a file the owner has signed, or refuses it with a reason. The signature covers a channel, such
 as `rules`, and a rising number, so that signed rules never pass as knowledge and an older file
 never replaces a newer one. The owner makes such a file with **Sign a file…**. Without a public
-key in the app every signed file is refused. No part of the app uses this yet.
+key in the app every signed file is refused. The app opens signed knowledge (channel `knowledge`) under Settings, Signed files; rules are not opened
+this way.
 
 ## What it does not do
 - It cannot stop a skilled person from altering the program or the files on their own PC. For

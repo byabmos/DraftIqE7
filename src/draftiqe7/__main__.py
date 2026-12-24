@@ -2,16 +2,21 @@
 
 import logging
 import os
+import ssl
 import sys
+import tempfile
 import threading
+import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QImageReader
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 # Absolute imports so that PyInstaller can use this file as its entry script.
 from draftiqe7 import __version__
+from draftiqe7.access.checking import Access
+from draftiqe7.backup import finish_interrupted_restore
 from draftiqe7.branding import ICON, PRODUCT, SLUG, TECHNICAL
 from draftiqe7.db.database import open_database
 from draftiqe7.diagnostics import FORCE_CRASH, CrashCapture, Report, force_crash
@@ -19,7 +24,7 @@ from draftiqe7.logging_setup import setup_logging
 from draftiqe7.models.hero import load_hero_database
 from draftiqe7.migration import migrate_legacy_data
 from draftiqe7.paths import data_dir, legacy_data_dir
-from draftiqe7.ui.access_dialog import allow_access
+from draftiqe7.ui.access_dialog import AccessDialog, allow_access
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.theme import apply_theme
@@ -27,6 +32,16 @@ from draftiqe7.ui.theme import apply_theme
 
 TITLE = PRODUCT
 log = logging.getLogger(TECHNICAL)
+
+SELF_CHECK = "--self-check"  # followed, if wanted, by a file for the outcome
+PICTURE_FORMATS = {"png", "jpeg", "webp", "ico"}  # hero pictures and our own icon
+
+
+def _announce_running() -> None:
+    """Lets the installer and uninstaller see that the app is open. Windows frees it at exit."""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.CreateMutexW(None, False, "DraftIqE7.Running")
 
 
 def _cannot_start(error: Exception, directory: Path | None = None) -> int:
@@ -76,6 +91,7 @@ def main(run_event_loop: bool = True) -> int:
             QMessageBox.information(None, TITLE, f"{PRODUCT} is already open.")
             return 1
         return _cannot_start(OSError(f"Cannot write to {directory}"))
+    _announce_running()
     try:
         try:
             legacy = legacy_data_dir()
@@ -101,6 +117,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
                 log.info("Copied saved data from the previous app name")
             catalog, data_problem = load_hero_database(directory)
             connection = open_database(directory / "user.db")
+            interrupted = finish_interrupted_restore(connection, directory)  # before any reading
             if not allow_access(directory, connection, catalog, capture.previous_session_crashed):
                 finished_normally = True
                 return 0
@@ -122,6 +139,10 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
         result = 0
         if run_event_loop:
             capture.on_error = on_error
+            if window.care is not None:
+                window.care.offer_first_steps()
+            if interrupted:
+                QTimer.singleShot(0, lambda: QMessageBox.information(window, TITLE, interrupted))
             window.start_updates()
             mode = os.environ.get(FORCE_CRASH)
             if mode:
@@ -136,5 +157,73 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool 
             connection.close()
 
 
+def self_check(report: Path | None = None) -> int:
+    """Build every screen once with no data, and return 0 if nothing failed.
+
+    For a freshly built program, to notice a part of Qt or a data file that was left out.
+    No window is shown (grab draws without one), the player's folder is not touched and
+    nothing uses the network. A windowed program has no console, hence the report file.
+    """
+    failures: list[str] = []
+    opened: list[str] = []
+    old_hook = sys.excepthook
+    # Errors in Qt's drawing and event code never reach the caller, only this hook.
+    sys.excepthook = lambda kind, error, trace: failures.append(
+        "".join(traceback.format_exception(kind, error, trace)))
+    try:
+        app = QApplication.instance() or QApplication(sys.argv[:1])
+        apply_theme(app)
+        readable = {bytes(name).decode() for name in QImageReader.supportedImageFormats()}
+        if missing := PICTURE_FORMATS - readable:
+            failures.append(f"Qt cannot read these pictures: {', '.join(sorted(missing))}")
+        if QIcon(str(ICON)).pixmap(34, 34).isNull():
+            failures.append("The app's own icon cannot be read")
+        ssl.create_default_context()  # downloads need it
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            _open_every_screen(app, Path(folder), opened, failures)
+    except Exception:
+        failures.append(traceback.format_exc())
+    finally:
+        sys.excepthook = old_hook
+    text = "\n".join([f"{PRODUCT} {__version__} self-check", f"Screens: {', '.join(opened)}",
+                      *failures, "FAILED" if failures else "PASSED"]) + "\n"
+    if report is not None:
+        report.write_text(text, encoding="utf-8")
+    if sys.stdout is not None:
+        sys.stdout.buffer.write(text.encode("utf-8"))
+    return 1 if failures else 0
+
+
+def _open_every_screen(app: QApplication, directory: Path, opened: list[str],
+                       failures: list[str]) -> None:
+    catalog, problem = load_hero_database(directory)
+    connection = open_database(directory / "user.db")
+    window = None
+    try:
+        window = MainWindow(connection, catalog, directory, data_problem=problem)
+        window.resize(1260, 760)
+        for index in range(window.tabs.count()):
+            window.tabs.setCurrentIndex(index)
+            app.processEvents()
+            name = window.tabs.tabText(index)
+            if window.grab().isNull():
+                failures.append(f"The {name} screen could not be drawn")
+            opened.append(name)
+        for name, dialog in (("Report a Bug", window.report_dialog()),
+                             ("Access key", AccessDialog(Access(directory)))):
+            if dialog.grab().isNull():
+                failures.append(f"{name} could not be drawn")
+            opened.append(name)
+            dialog.deleteLater()
+    finally:
+        if window is not None:
+            window.close()
+            window.deleteLater()
+        connection.close()
+
+
 if __name__ == "__main__":
+    if SELF_CHECK in sys.argv:
+        after = sys.argv[sys.argv.index(SELF_CHECK) + 1:]
+        sys.exit(self_check(Path(after[0]) if after else None))
     sys.exit(main())

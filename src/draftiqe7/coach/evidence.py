@@ -4,11 +4,13 @@ The weights are chosen settings, listed in docs/coach.md. They are small whole n
 that the player can follow how a place came about.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from functools import cached_property
 
 from draftiqe7.coach.model import Basis, Reason
+from draftiqe7.draft.rules import Trust
 from draftiqe7.draft.unlisted import name_without_data
 from draftiqe7.knowledge.book import Item, KnowledgeBook
 from draftiqe7.knowledge.entries import Confidence
@@ -22,13 +24,21 @@ from draftiqe7.stats.book import (
     group_name,
 )
 
-WEIGHT = {Confidence.HIGH: 3, Confidence.MEDIUM: 2, Confidence.LOW: 1}
+WEIGHT = {Confidence.HIGH: 6, Confidence.MEDIUM: 4, Confidence.LOW: 1}
 MIN_BATTLES = 100  # fewer matches support nothing
 # Hundreds of pairs are looked at together, so a gap has to be half as large again as the
 # usual 95% range before it counts: then about 3 in 1,000 arise by chance alone.
 CLEARER = 1.5
-MOST_OBSERVED = 2  # points all observations about a hero can add or take away
-OFTEN = 0.10  # share of matches from which a hero is called often met
+# What a clear result counts, by the part of its gap (in points of win rate) that lies
+# beyond the 95% range. Smaller ones are shown and count nothing, however many matches.
+STEPS = ((6.0, 6), (3.0, 4), (1.0, 2))
+MOST_OBSERVED = 8  # points all observations can add, and take away
+OFTEN = 0.10  # share of matches from which a habit is worth telling
+# Sentences of an entry which say that the effect does not spare one's own side.
+_OWN_SIDE = re.compile(
+    r"\b(?:own (?:team|allies|side)|both (?:teams|sides)|your (?:team|allies)|"
+    r"allies (?:too|as well)|every other hero|neither (?:team|side))\b", re.IGNORECASE)
+_SPARES = re.compile(r"\b(?:without|only (?:for|the) (?:the )?enem|spares?)\b", re.IGNORECASE)
 
 
 def listed(names: Iterable[str]) -> str:
@@ -37,8 +47,29 @@ def listed(names: Iterable[str]) -> str:
 
 
 def weight(item: Item) -> int:
-    """An entry whose skill texts changed since the review counts least."""
-    return 1 if item.check_again else WEIGHT[item.confidence]
+    """An entry on uncertain ground, or whose texts changed since the review, counts least."""
+    if item.check_again or item.trust is Trust.UNCERTAIN:
+        return WEIGHT[Confidence.LOW]
+    return WEIGHT[item.confidence]
+
+
+def beyond_chance(pair: PairStats) -> float:
+    """The part of the gap that is left at the cautious end of the 95% range, in points."""
+    low, high = pair.win.interval
+    left = max(0.0, abs(pair.gap) - (high - low) / 2) * 100
+    return left if pair.gap > 0 else -left
+
+
+def steps(effect: float) -> int:
+    points = next((points for least, points in STEPS if abs(effect) >= least), 0)
+    return points if effect > 0 else -points
+
+
+def hits_own_side(item: Item) -> bool:
+    """Whether the entry itself says that the effect holds for both teams."""
+    text = " ".join((item.entry.why, *item.entry.limits))
+    return any(_OWN_SIDE.search(part) and not _SPARES.search(part)
+               for part in re.split(r"(?<=[.;,])\s", text))
 
 
 class Library:
@@ -69,12 +100,13 @@ class Library:
         return frozenset((*self.does, *self.against))
 
 
-def reviewed(item: Item, text: str, points: int, heroes: Iterable[str]) -> Reason:
+def reviewed(item: Item, text: str, points: int, heroes: Iterable[str],
+             subject: str = "", brief: str = "") -> Reason:
     entry = item.entry
     return Reason(
         Basis.REVIEWED, text, points, tuple(heroes), entry.why, entry.limits, item.confidence,
         day=item.reviewed_on, source=f"{item.trust.value.capitalize()}, {entry.season}",
-        check_again=item.check_again)
+        check_again=item.check_again, subject=subject, brief=brief)
 
 
 class Observations:
@@ -127,10 +159,12 @@ class Observations:
         low, high = pair.win.interval
         return abs(pair.gap) > CLEARER * (high - low) / 2
 
-    def matchup(self, hero: str, enemy: str) -> PairStats | None:
-        """Only if chance does not explain it."""
+    def matchup(self, hero: str, enemy: str, clear: bool = True) -> PairStats | None:
+        """Only if chance does not explain it, unless all well counted ones are asked for."""
         found = self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
-        return found if self.clear(found) else None
+        if clear:
+            return found if self.clear(found) else None
+        return found if found and found.win.sample >= MIN_BATTLES else None
 
     def pair(self, hero: str, other: str) -> PairStats | None:
         found = self._stats.pair(hero, other, self.scope) if self.pairings else None
@@ -153,28 +187,66 @@ class Observations:
         """All published ones, clear or not."""
         return self._stats.matchups(hero, self.scope) if self.pairings else ()
 
-    def reason(self, pair: PairStats, text: str, points: int = 0) -> Reason:
+    @cached_property
+    def average(self) -> float | None:
+        """What the average hero of the group wins. It is not 50% in every league."""
+        found = self._stats.average(self.scope) if self._stats else None
+        return found.value if found else None
+
+    def effect(self, pair: PairStats) -> float:
+        """What a clear result says about a pick, in points beyond chance.
+
+        Better than expected but still lost more often than not is no reason to pick a hero,
+        and worse than expected but still mostly won is none to avoid one.
+        """
+        size = beyond_chance(pair)
+        lost = self.average is not None and pair.win.value < self.average
+        return 0.0 if (size > 0) == lost else size
+
+    def loses(self, hero: str, enemy: str) -> PairStats | None:
+        """The counted matchup, if even the good end of its range is below the average."""
+        found = self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
+        return found if (found and found.win.sample >= MIN_BATTLES and self.average is not None
+                         and found.win.interval[1] < self.average) else None
+
+    def reason(self, pair: PairStats, text: str) -> Reason:
+        """A clear result with what it counts."""
+        effect = self.effect(pair)
         more = "more" if pair.gap > 0 else "less"
         return Reason(
             Basis.OBSERVED,
             f"{text} won {pair.win.value:.0%} of {pair.win.sample:,} matches, "
             f"{abs(pair.gap) * 100:.1f} points {more} than both heroes' own results let expect.",
-            points, (pair.other,), sample=pair.win.sample, day=pair.win.date,
-            source=self.players)
+            steps(effect), (pair.other,), sample=pair.win.sample, day=pair.win.date,
+            source=self.players, effect=effect,
+            brief=f"{text.removesuffix(' it').removesuffix(' the team')}: {pair.win.value:.0%} won "
+            f"({pair.gap * 100:+.1f})")
 
-    def record(self, hero: str) -> Reason | None:
+    def record(self, hero: str, counts: bool = False) -> Reason | None:
         """Its results in the group beside the group's own average, which is not 50% in
-        every league. They say who plays the hero as much as what it can do, so they count
-        nothing."""
+        every league.
+
+        They say who plays the hero as much as what it can do. So they count nothing for a
+        pick, and at most as much as the smallest clear result for a final ban.
+        """
         found = self.hero(hero)
-        average = self._stats.average(self.scope) if found and found.win else None
+        average = self.average if found and found.win else None
         if average is None:
             return None
         of = (f"of {found.win.sample:,} matches" if found.evidence
               else "of its matches (number of battles unknown)")
+        effect = 0.0
+        if counts and found.evidence:
+            low, high = found.win.interval
+            gap = found.win.value - average
+            left = max(0.0, abs(gap) - (high - low) / 2) * 100
+            effect = left if gap > 0 else -left
+        most = STEPS[-1][1]
         return Reason(
             Basis.OBSERVED, f"Overall it won {found.win.value:.0%} {of} among "
-            f"{self.players.lower()}. The average hero there wins {average.value:.0%}.",
+            f"{self.players.lower()}. The average hero there wins {average:.0%}.",
+            max(-most, min(most, steps(effect))), effect=effect,
+            brief=f"Overall {found.win.value:.0%} won",
             sample=found.win.sample, day=found.win.date, source=self.players)
 
     def named(self, hero: str, picks: Iterable[str]) -> Reason | None:
@@ -192,10 +264,33 @@ class Observations:
         return self._names.get(hero) or name_without_data(hero)
 
 
-def capped(pairs: list[Reason]) -> list[Reason]:
-    """Observations for or against a hero, of which only the best supported ones count.
+def capped(found: Iterable[Reason]) -> list[Reason]:
+    """Observations for or against a hero, the largest effect first, up to the limit.
 
     They overlap: a strong partner is in many pairs. Adding all up would count it twice.
     """
-    pairs = sorted(pairs, key=lambda reason: -(reason.sample or 0))
-    return pairs[:MOST_OBSERVED] + [replace(r, points=0) for r in pairs[MOST_OBSERVED:]]
+    left, result = MOST_OBSERVED, []
+    for reason in sorted(found, key=lambda reason: -abs(reason.effect)):
+        points = min(abs(reason.points), left)
+        left -= points
+        result.append(replace(reason, points=points if reason.points > 0 else -points))
+    return result
+
+
+def tempered(item: Item, seen: "Observations", enemy: str) -> tuple[int, str]:
+    """What a counter counts against one enemy, and what the counted matches add to it.
+
+    A mechanism can work and still not win the match. If one hero alone does it and clearly
+    loses to that enemy all the same, the entry counts as little as an uncertain one.
+    """
+    if len(item.entry.heroes) > 1 or not (lost := seen.loses(item.entry.heroes[0], enemy)):
+        return weight(item), ""
+    return WEIGHT[Confidence.LOW], (
+        f" Yet it won only {lost.win.value:.0%} of {lost.win.sample:,} counted matches against "
+        f"{seen.name(enemy)}.")
+
+
+def split(found: Iterable[Reason]) -> tuple[list[Reason], list[Reason]]:
+    """What speaks for the hero and what speaks against it, each within the limit."""
+    found = list(found)
+    return (capped(r for r in found if r.effect > 0), capped(r for r in found if r.effect < 0))

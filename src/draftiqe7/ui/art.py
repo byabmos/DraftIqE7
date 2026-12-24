@@ -120,7 +120,7 @@ class ArtLoader(QObject):
         if hero.id in self._kept:
             self._kept.move_to_end(hero.id)
             return self._kept[hero.id]
-        if hero.portrait is not None and hero.id not in self._asked:
+        if hero.id not in self._asked:
             self._asked.add(hero.id)
             self._pool.start(lambda: self._load(hero))
         return None

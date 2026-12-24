@@ -72,7 +72,35 @@ def test_a_role_is_missed_rather_than_invented(text, effects, numbers):
     assert roles_of(text, *effects, numbers=numbers) == {}
 
 
-def test_the_basic_skill_gives_no_role():
+@pytest.mark.parametrize("text", [
+    "stone increases Defense by 30%. At the end of an ally's turn, moves the caster forward.",
+    "wall grants challenge to all allies, before increasing Defense of the caster.",
+    "watch. After an enemy acts, when an ally is inflicted with bleed or poison, strikes.",
+    "trap attacks. Afterwards dispelling all buffs from the caster and inflicting stun for 1 "
+    "turn, and deals damage to all enemies.",
+])
+def test_an_effect_belongs_to_whoever_its_own_sentence_names(text):
+    assert roles_of(text, numbers=stats(1, 1, 1, 999)) == {}
+
+
+@pytest.mark.parametrize(("role", "text", "numbers"), [
+    (Role.DEBUFFER, "frost attacks all enemies, inflicting unable to be buffed.", LOW),
+    (Role.CONTROL, "clock attacks all enemies, increasing skill cooldowns by 1 turn.", LOW),
+    (Role.SUPPORT, "song. When it rains, dispels two debuffs from an ally and the caster.", LOW),
+    (Role.BRUISER, "echo. When counterattacking, calls the foremost ally.", stats(1, 9999, 1, 1)),
+    (Role.DAMAGE, "lance attacks the enemy. Penetrates the target's Defense by 70%.",
+     stats(1005, 1, 1, 1)),
+])
+def test_what_the_tagged_effects_missed(role, text, numbers):
+    assert set(roles_of(text, numbers=numbers)) == {role}
+
+
+def test_a_basic_skill_that_always_reaches_the_whole_team_helps():
+    assert set(roles_of("knife attacks, and recovers Health of all allies.", slot=1,
+                        numbers=LOW)) == {Role.SUPPORT}
+
+
+def test_the_basic_skill_gives_no_other_role():
     assert roles_of("bell attacks the enemy, with a chance to stun.", "Stun", slot=1,
                     numbers=LOW) == {}
 

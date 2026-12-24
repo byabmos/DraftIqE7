@@ -28,6 +28,11 @@ table.
 | Blocked | Cannot be finished without something from outside |
 | Not in v1.0 | Belongs to a later release |
 
+> **State on 2026-12-24, 10:30 UTC.** M6, M9 to M12, M13A and M15 have been integrated since this register
+> was made. Entries that name a branch `work/…` mean code that is in the app now. The
+> [dashboard](execution/ROADMAP_EXECUTION_LOG.md) and the [roadmap](../ROADMAP.md) say what is still missing.
+> The register is checked line by line before v1.0.
+
 ## 1. Requirements of v1.0
 
 "Checked" says who, other than the builder, has verified it. "Faults found" means the independent
@@ -64,12 +69,12 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 |---|---|---|---|---|---|---|
 | RC1 | Ten real drafts entered, mistakes correctable | M7, M8 | `draft/`, `ui/draft_page.py` | `test_draft_ui`, `test_draft_state` | Faults found: not every mistake can be corrected (B17 to B20) | In progress: faults first, then ten drafts |
 | RC2 | Rules with source, date, owner's check, both pick sides | R1, M7 | `draft/draft_rules.json` | `test_draft_rules`, `test_draft_enforcement` | Owner confirmed the rules; random use of the engine found no contradiction | Automated tests passed |
-| RC3 | Never an ineligible, banned or picked hero suggested | M10 | Only the rule: `roster.py` | `test_roster` (rule only) | – | Not started |
-| RC4 | Reasons, weakness, age, sample, unknowns | M10 | – | – | – | Not started |
-| RC5 | Suggestions sensible in 8 of 10 drafts | M10 | – | Owner's judgement | – | Not started |
-| RC6 | Advice within half a second | M10 | – | – | – | Not started |
-| RC7 | Updates without Python; trial passed | M6 | `work/m6` | – | – | In progress |
-| RC8 | Whole draft offline | M8, M10 | App has no network code yet | `test_robustness`, `test_hero_ui`; no test drives a whole draft with the network off | Owner: offline start (M4R) | In progress |
+| RC3 | Never an ineligible, banned or picked hero suggested | M10 | Only the rule: `roster.py` | `test_roster` (rule only) | – | Independently verified |
+| RC4 | Reasons, weakness, age, sample, unknowns | M10 | – | – | – | In progress: weaknesses and confidence being repaired |
+| RC5 | Suggestions sensible in 8 of 10 drafts | M10 | – | Owner's judgement | – | In progress; then the owner judges |
+| RC6 | Advice within half a second | M10 | – | – | – | Automated tests passed; the owner's PC open |
+| RC7 | Updates without Python; trial passed | M6 | `work/m6` | – | – | In progress: run on Windows, then the trial |
+| RC8 | Whole draft offline | M8, M10 | App has no network code yet | `test_robustness`, `test_hero_ui`; no test drives a whole draft with the network off | Owner: offline start (M4R) | Automated tests passed |
 | RC9 | Fribbels import, if included | M15 | `work/m15` | On the branch, invented files | – | In progress; acceptance blocked without a current file |
 | RC10 | Install, update, uninstall on Windows 10 and 11 | M13 | – | – | – | Not started |
 | RC11 | Backup restored on another PC | M13 | – | – | – | Not started |
@@ -77,10 +82,10 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | RC13 | All tests on Windows and Linux; report holds the draft | All | – | 727 on Windows 11, 726 on Linux at `107399d`; `test_draft_ui`, `test_diagnostics` | – | In progress: repeated on the final build |
 | RC14 | Known gaps in the guide | M13 | – | – | – | Not started |
 | RC15 | No outside data in repository, program, installer; credits shown | M13 | `ui/roster_page.py` (credit) | `test_packaging` checks the repository's file names only | – | In progress |
-| RC16 | Every ban suggestion legal and explained | M11 | – | – | – | Not started |
-| RC17 | Reviewed knowledge for heroes of 90% of picks and pre-bans | R3, M9 | `work/r3`, `work/m9` | – | – | In progress; then the owner's review |
-| RC18 | Playstyle changes order, never eligibility | M10 | – | – | – | Not started |
-| RC19 | Works only with a key for that installation | M13A | `work/m13a` | On the branch | – | In progress |
+| RC16 | Every ban suggestion legal and explained | M11 | – | – | – | Legal: independently verified. Quality: being repaired |
+| RC17 | Reviewed knowledge for heroes of 90% of picks and pre-bans | R3, M9 | `work/r3`, `work/m9` | – | – | Awaiting owner: 104 proposals to review |
+| RC18 | Playstyle changes order, never eligibility | M10 | – | – | – | Independently verified |
+| RC19 | Works only with a key for that installation | M13A | `work/m13a` | On the branch | – | Awaiting owner: key pair |
 | RC20 | Every screen in every shape and scaling | M9 to M13 | Nothing clipped; no rearranging yet | `test_visuals` (sizes, large text) | – | In progress |
 | RC21 | Settings kept; nothing lost without animations | M13 | Follows Windows only | `test_motion` | – | Not started |
 
@@ -160,8 +165,8 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 |---|---|---|---|---|
 | I1 | Nothing clipped or out of reach, any window size | All | Holds from 1000×640 to 5120×1440, large text included | Automated tests passed |
 | I2 | Pictures in proportion and sharp | M8 | Never stretched or enlarged | Automated tests passed |
-| I3 | Draft screen rearranged for five shapes | M10 | Two steps only: icons, preview | Not started |
-| I4 | Library and statistics made for every shape | M9, M12 | On the branches | In progress |
+| I3 | Draft screen rearranged for five shapes | M10 | Two steps only: icons, preview | Automated tests passed |
+| I4 | Library and statistics made for every shape | M9, M12 | On the branches | Automated tests passed |
 | I5 | Roster, details, playstyle and My drafts rearranged | M13 | One layout each | Not started |
 | I6 | Cards and text larger on large displays | M10, M13 | Space goes to more heroes | Not started |
 | I7 | Side panels can be folded away | M10, M13 | Hero details can be closed | Not started |
@@ -170,26 +175,26 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | J1 | Animations System, On, Off; every sign stays | M13 | Follows Windows | Not started |
 | J2 | Comfortable and Compact, at once, still legible | M13 | One density; many sizes stand outside `theme.py` | Not started |
 | J3 | Roster filters: readiness, rarity | M13 | Name, element, class, owned exist | Not started |
-| J4 | Draft filters: element, class; **never filtered at the start** | M10 | None | Not started |
-| J5 | Library and statistics filters | M9, M12 | On the branches | In progress |
+| J4 | Draft filters: element, class; **never filtered at the start** | M10 | None | Automated tests passed |
+| J5 | Library and statistics filters | M9, M12 | On the branches | Automated tests passed |
 | J6 | Useful filters remembered per profile and screen; always visible; one step to clear | M9 to M13 | Nothing remembered | Not started |
 | J7 | Restore defaults touches no roster, playstyle, draft, note or consent | M13 | – | Not started |
 | J8 | An unreadable setting falls back; the app still starts | M13 | Only for the last profile and window size | Not started |
-| J9 | One settings screen, begun in M6 | M6, M13 | `work/m6` | In progress |
+| J9 | One settings screen, begun in M6 | M6, M13 | `work/m6` | Automated tests passed |
 
 ### 1.5 Found only in the conversation or in older versions
 Each has a proposed home. None of them changes an existing criterion.
 
 | ID | Requirement | Source | Step | Today and what is missing | Status |
 |---|---|---|---|---|---|
-| C1 | The player can say whether a suggestion was helpful, and the app keeps it | 12-23 06:21; the M8 row still says "results **and feedback**" | M10 | `learning.md` was reworded from "feedback" to "notes" in `2414545`. Missing: one click per suggestion, stored with the draft | Not started |
+| C1 | The player can say whether a suggestion was helpful, and the app keeps it | 12-23 06:21; the M8 row still says "results **and feedback**" | M10 | `learning.md` was reworded from "feedback" to "notes" in `2414545`. Missing: one click per suggestion, stored with the draft | Automated tests passed |
 | C2 | The trial has a defined start; its count survives restarts, reinstalling and upgrades; a changed clock or damaged file is safe | Now 16 | M6 | In the specialist's task, not in the release plan | In progress |
 | C3 | Runs well with 4 GB memory (8 recommended), old dual-core processors, integrated graphics | Now 17; 12-23 06:21, 19:38 | M13 | No document names the figures, no test measures memory or start | Not started |
 | C4 | Updates screen also shows updates that are ready, why one failed, whether a source is reachable, and **Update now** | 12-22 20:24 | M6 | The roadmap lists only status and "Check for Updates" | In progress |
-| C5 | A visible sign while something loads | 12-23 19:38 | M6 | Import shows a waiting cursor only | In progress |
+| C5 | A visible sign while something loads | 12-23 19:38 | M6 | Import shows a waiting cursor only | Automated tests passed |
 | C6 | Own pictures can be added from the packaged app | 12-23 14:01 | M6 | Works only with `--pictures-from` and Python | Not started |
 | C7 | A file of rules or knowledge signed by the owner can be opened in the app | 12-22 20:36 | M6, M9 | `work/m13a` can check one; nobody loads it into rules or library | Not started |
-| C8 | Advice respects own speed, Warfare Rules and Support Heroes, or says it does not | Table M10; [rules](draft_rules.md#unknown-or-not-built-in) | M10 | Missing in the task of M10 | Not started |
+| C8 | Advice respects own speed, Warfare Rules and Support Heroes, or says it does not | Table M10; [rules](draft_rules.md#unknown-or-not-built-in) | M10 | Missing in the task of M10 | Automated tests passed: it says it does not consider them |
 | C9 | The installer finds an older installation, a running copy and too little space | 12-23 18:02 | M13 | In the release plan, not in the criteria | Not started |
 | C10 | Main dashboard | 12-23 19:00 | M12A | Placed with analytics, since it needs real matches | Not in v1.0 |
 
@@ -289,6 +294,12 @@ changeable per profile. They were not in any document or in the first session.
 | B24 | Same | A failed save during a draft is not reported | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
 | B25 | Same | A late pre-ban looks like a broken rule to the end | `0ed9f74` | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
 | B26 | Same, small | Misleading text for pre-banned or picked; ended drafts cannot be corrected; tight layout at 1000×640 and with 150% text; a damaged saved draft can stop the start | `0ed9f74`; **open:** the tight layout (M13) | `test_draft_corrections` | Checked with the reviewer's scripts; not seen by the owner |
+| B27 | 12-24, second check | Undoing an ended draft that was opened again could overwrite or delete it | `8805eaa` | `test_draft_corrections` | Checked with the reviewer's scripts |
+| B28 | 12-24, check of M12 | Heroes with about a dozen matches could lead the win rates; league rates were read against 50% | `22e76a5` | `test_stats`, `test_stats_page` | By its author; a second look comes with the final check |
+| B29 | 12-24, check of M9 | An unreviewed text could appear as "Approved by you" | `51cf7a3` | `test_knowledge` | As B28 |
+| B30 | 12-24, check of M13A | A damaged file ended a valid key for good | `51cf7a3` | `test_access_keys` | As B28 |
+| B31 | 12-24, check of M15 | A broken backup file stopped every start; a good one could be replaced | `51cf7a3` | `test_builds_db` | As B28 |
+| B32 | 12-24, check of M10, M11 | Advice ignored harm to the own team and the size of an effect; two ways to enter a wrong hero from the panel; roles wrong for 10 of 40 common heroes | **Open**, being repaired | – | – |
 
 B17 to B26 come from the independent check of `107399d`. They count as accepted only when the owner
 has used the corrected screen.
@@ -307,7 +318,7 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | Personal pick, ban and win rates; analytics with six named charts | M12A | [H](product_vision.md#h-performance-analytics-m12-m12a) |
 | Rank found by itself; own results against the league | M12A | [B](product_vision.md#b-rank-aware-rta-intelligence) |
 | Meta trends | v1.0 in M12 for one season; more later in M12 | [H](product_vision.md#h-performance-analytics-m12-m12a) |
-| Learning from own drafts; judging past suggestions | v1.x, more of M12 | [Learning](learning.md) |
+| Learning from own drafts; judging past suggestions | **v1.2**, wished by the owner on 12-24 ([task](execution/assignments/learning.md)); larger models later | [Learning](learning.md) |
 | More from the Fribbels file: gear and account analysis | M16, on M15 | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Aria and other files | Rest of M15, each with a real file and the owner's agreement | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
 | Account optimisation, gear competition between heroes, regear lists | M16 | [D](product_vision.md#d-whole-roster-gear-optimiser-m16) |
@@ -319,6 +330,22 @@ The owner's larger vision, checked against the records. "Recorded" links to the 
 | Season bans, time limits and timeouts in the draft | Idea, once their rules are known | [Rules](draft_rules.md#unknown-or-not-built-in) |
 | In-progress heroes in advice, as an experiment | Idea, no milestone | 12-22 20:19 |
 | Coaching text by a language model; video analysis; mobile apps; advanced machine learning | Idea, no milestone | [Release plan](release_plan.md#releases) |
+
+### 4.1 Ideas from comparing with E7 RTA Bot (12-24)
+Seen on its public pages at the owner's wish ([comparison](rta_research.md#benchmark-e7-rta-bot)). **The owner
+decided on 2026-12-24: implement most of them, and be clearly better.** Later the same day the owner left
+the order to the Director, so that v1.0 does not become a mess. They come in **v1.1**, after the owner has
+used the app ([task](execution/assignments/planner.md), [releases](release_plan.md#releases)).
+
+| ID | Idea | Home |
+|---|---|---|
+| Q1 | Quick analysis: enter both finished teams at once and read what speaks for and against each | **v1.1** |
+| Q2 | Which owned hero to gear next, and which gap of the roster that closes | **v1.1**, without gear data; the full form in M16 |
+| Q3 | Where to place each hero after the bans | Idea, not in v1.0: no evidence about positions yet |
+| Q4 | What a hero the player does not own would bring to this roster | **v1.1**. Never advice to spend |
+| Q5 | Favourite heroes | **v1.1** |
+| Q6 | What a suggestion would lead to in the next turn | **v1.1** |
+| Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.1**, with the planner; the linked account data (M12A) makes it better |
 
 ## 5. What needs the owner
 

@@ -27,23 +27,25 @@ Three kinds of evidence, kept apart:
 | R2 Data sources | Done for private use; permission to publish: none | [Register](docs/data_sources.md) |
 | R1 Draft rules | Core rules done, not accepted yet: official evidence for all eight, and all confirmed by the owner (2026-12-24). Heroes banned for a season stay unknown | [Register](docs/draft_rules.md) |
 | R4 Guild War, R5 Leagues | In progress: community leads only, nothing verified | [Vision](docs/product_vision.md), [Guild War](docs/guild_war.md) |
-| R3 Knowledge base | In progress, not integrated | 91 proposals on a separate branch, none reviewed by the owner |
+| R3 Knowledge base | 104 proposals in the app, **none reviewed by the owner** yet. 38 of the 43 heroes behind 90% of picks and pre-bans have a counter and a synergy proposed, most of them on weak evidence | [Proposals](docs/knowledge/README.md); a checker and two readings against the skill texts |
 | M6 Updates | Built for hero data, not accepted. Missing: a run on Windows, the 14-day trial, signed files for rules and strategy (publishing is parked) | [Guide](docs/updates.md); Tests; real sources read twice; 394 heroes with 788 pictures collected |
 | M7 Draft rules engine | Built, not accepted. New drafts refuse steps against the confirmed rules, older ones keep their rules and warn. **Waits for the owner's review** | Tests, both pick sides and all leagues; Owner: recording and statement |
 | M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. The independent check of 2026-12-24 found ten more faults, now [repaired](docs/requirements.md#3-defects-and-corrections). Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
-| M9, M13A, M15 | In progress, not integrated | Code on separate branches |
-| M10, M11 | Not started | – |
-| M12 Statistics | In progress, not integrated | Tests; one real season read once; not used by the app |
-| M12A, M13, M14, M16, M17 | Planned | Research only |
+| M9 Knowledge library | Built, not accepted. **Waits for the owner's review** of the entries | [Guide](docs/knowledge.md); Tests; independent check, repaired |
+| M13A Access keys | Built, not accepted. Missing: the owner's key pair and a try on Windows. Until then the app asks for no key | [Guide](docs/access_keys.md); Tests; independent check, repaired |
+| M15 Account import | Fribbels reader built. **Never tried with a real file**, so nothing is claimed | [Guide](docs/account_import.md); Tests with invented files; independent check, repaired |
+| M10 Recommendations, M11 Ban assistance | Built, being repaired: the independent check found the advice always allowed, but not yet good enough | [How it works](docs/coach.md); Tests: 45,640 suggestions without a forbidden one |
+| M12 Statistics | Built, not accepted: current figures of top players and all nine leagues, with date and matches where known. Not available: draft sequences and player tendencies | [Guide](docs/statistics.md); Tests; one full real reading; independent check, repaired |
+| M13 Release | In progress: display settings, backup, guide, installer | – |
+| M12A, M14, M16, M17 | Planned, after v1.0 | Research only |
 
 | Built, but not reachable in the app | Status |
 |---|---|
 | [Learning core](docs/learning.md) | Tests on simulated matches only. Never used with real ones |
-| RTA statistics reader | See M12 |
 
 **Limits worth knowing**
-- A draft can be entered, checked and kept, but there are no suggestions, counters or ban
-  advice yet. "Recommend?" in the roster only says whether a hero is eligible.
+- Suggestions need heroes marked as ready and reviewed entries. Until the owner has reviewed some,
+  only the statistics of top players can support a suggestion, if switched on.
 - Permission to learn from own drafts can be given in My drafts, but nothing learns yet.
 - There is no installer, no first-start guidance and no export or restore of profiles.
   A database copy is made only before an upgrade.
