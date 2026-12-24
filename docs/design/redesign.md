@@ -32,7 +32,7 @@ the draft, and the button then says "Back to your draft". After the last ban com
 | "Also recommend Built heroes" | Heroes, in the group "Usable": "Suggest these too" |
 | Playstyle | A sheet opened from Home, the draft and the tour |
 | Import, undo an import, show the gear | Heroes, "Update from Fribbels"; the gear in the hero's details |
-| Statistics: league, most picked, most banned | Meta |
+| Statistics: league, most picked, most banned | Meta. For a league "banned most" means after the pick: nobody publishes its pre-bans. Bars show true shares: 25% fills a quarter |
 | Statistics: season, first or second pick, order, compare, league aimed for | Meta, "More about this" |
 | Library: counters and partners of a hero | Meta, on the page of that hero, with the counted matchups |
 | Library: what changed | Meta, "On the rise", and a mark on the hero |
