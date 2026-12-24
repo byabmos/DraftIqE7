@@ -341,8 +341,8 @@ def parse_entry(raw: object) -> Entry:
     claim = read(_line, item["claim"], "the claim")
     why = read(_text, item["why"], "the reason (why)")
     if why and only_popularity(why):
-        problems.append("popularity or a win rate is its only reason; say in a sentence of its own what works "
-                        "and through which skill or effect")
+        problems.append("popularity or a win rate is its only reason; say in a sentence "
+                        "of its own what works and through which skill or effect")
     limits = several("limits", lambda text: _text(text, "a limit"),
                      "it names no limit, such as what it needs or when it fails")
     sources = several("sources", _source, "it names no source")

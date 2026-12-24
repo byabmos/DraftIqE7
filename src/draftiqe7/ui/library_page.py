@@ -493,7 +493,8 @@ class LibraryPage(QWidget):
         elif side is Side.THEIRS:  # the player's roster says nothing about the opponent's
             state, usable = "", False
         return HeroChip(hero_id, self.book.name(hero_id), hero,
-                        " · ".join(filter(None, (", ".join(roles), state))), usable, side, self._pictures)
+                        " · ".join(filter(None, (", ".join(roles), state))), usable, side,
+                        self._pictures)
 
     # Filters
 
