@@ -72,7 +72,7 @@ class Care(QObject):
         self.guide.go.connect(self._go)
         self.guide.left.connect(self.leave_first_steps)
         self._look = QTimer(self, interval=_PACE)
-        self._look.timeout.connect(self._refresh_guide)
+        self._look.timeout.connect(self._tick)
 
         self.first = _FirstStepsSection(self.show_first_steps)
         self.backup = BackupSection(window._connection, directory, self._prepare)
@@ -93,6 +93,10 @@ class Care(QObject):
         window = self._window
         return first_steps(window._repo, self._drafts, window.settings,
                            window.catalog, window.current_profile_id())
+
+    def _tick(self) -> None:
+        if self._window.isVisible():  # a window that was closed has no database any more
+            self._refresh_guide()
 
     def _refresh_guide(self) -> None:
         """Only when something has been written or the data is new."""

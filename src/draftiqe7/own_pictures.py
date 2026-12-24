@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtGui import QImage
 
-from draftiqe7.ingest.adapters import ALIASES, Names
+from draftiqe7.account.preview import key
 from draftiqe7.models.hero import Hero, HeroCatalog, Portrait
 from draftiqe7.portraits import MAX_BYTES, PortraitStore, read_image
 
@@ -29,6 +29,9 @@ MOST_FILES = 5000  # looked at in the chosen folder
 MOST_BYTES = 500 * 1024 * 1024  # of all accepted pictures together
 _SUFFIXES = {".png": ".png", ".jpg": ".jpg", ".jpeg": ".jpg", ".webp": ".webp"}
 _KEPT = re.compile(r"[0-9a-f]{64}\.(png|jpg|webp)")
+# Codes the publisher lists more than once for one hero. Repeated here because the app itself
+# never loads the importer, which uses the internet. A test keeps the two alike.
+ALIASES = {"c0001": "c1005", "c0002": "c1005"}
 
 
 class PicturesError(RuntimeError):
@@ -115,7 +118,7 @@ def add_folder(directory: Path, chosen: Path, catalog: HeroCatalog) -> Added:
     if not chosen.is_dir():
         raise PicturesError("There is no such folder.")
     codes = {hero.id.partition(":")[2].casefold(): hero.id for hero in catalog.heroes}
-    names = Names({hero.id: hero.name for hero in catalog.heroes})
+    names = {key(hero.name): hero.id for hero in catalog.heroes}
     folder = directory / FOLDER
     try:
         files, more = _files(chosen)
@@ -126,7 +129,7 @@ def add_folder(directory: Path, chosen: Path, catalog: HeroCatalog) -> Added:
             match = re.fullmatch(r"(.+?)(_s|_icon)?", path.stem)
             stem, kind = match[1], "icon" if match[2] else "portrait"
             code = ALIASES.get(stem.casefold(), stem.casefold())
-            hero = codes.get(code) or names.code(stem)
+            hero = codes.get(code) or names.get(key(stem))
             if hero is None:
                 unmatched.append(path.name)
                 continue

@@ -4,7 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from draftiqe7.backup.checking import Rows, rows_of
+from draftiqe7.backup.checking import Rows
 from draftiqe7.backup.problems import BackupFileError
 from draftiqe7.knowledge.reviews import Reviews
 
@@ -75,11 +75,26 @@ def present_reviews(directory: Path) -> Reviews:
     return reviews
 
 
+# The same numbers as `summarise`, counted by the database: this is shown with the settings.
+_PRESENT = """
+SELECT p.name,
+  (SELECT COUNT(*) FROM profile_heroes h WHERE h.profile_id = p.id),
+  (SELECT COUNT(*) FROM profile_heroes h WHERE h.profile_id = p.id AND h.readiness = 'ready'),
+  (SELECT COUNT(*) FROM profile_playstyles s WHERE s.profile_id = p.id),
+  (SELECT COUNT(*) FROM drafts d WHERE d.profile_id = p.id),
+  (SELECT COUNT(d.result) FROM drafts d WHERE d.profile_id = p.id),
+  (SELECT COUNT(*) FROM drafts d WHERE d.profile_id = p.id AND d.note <> ''),
+  (SELECT COUNT(*) FROM imported_gear g
+     WHERE g.import_id = (SELECT MAX(i.id) FROM imports i WHERE i.profile_id = p.id))
+FROM profiles p ORDER BY p.name_key
+"""
+
+
 def present_contents(connection: sqlite3.Connection, directory: Path) -> Contents:
     """What this PC holds now."""
     try:
-        rows = rows_of(connection)
+        profiles = tuple(ProfileSummary(*row) for row in connection.execute(_PRESENT))
     except (sqlite3.Error, UnicodeError) as error:
         raise BackupFileError(f"Your data could not be read: {error}") from error
     reviews = present_reviews(directory)
-    return summarise(rows, len(reviews.decisions), len(reviews.notes))
+    return Contents(profiles, len(reviews.decisions), len(reviews.notes))

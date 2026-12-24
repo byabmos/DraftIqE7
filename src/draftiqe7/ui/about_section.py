@@ -1,10 +1,10 @@
 """Settings: what this app is, what changed, where its data comes from and what it cannot do."""
 
+import re
 import sys
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetricsF
@@ -97,8 +97,9 @@ def credits(catalog: HeroCatalog, book: KnowledgeBook) -> tuple[str, ...]:
     rules = current_rules()
     lines.append(f"Draft rules {rules.version}: Smilegate's notices and in-game Help, checked "
                  "by the owner in the game.")
-    hosts = sorted({urlsplit(source.url).netloc.removeprefix("www.")
-                    for entry in book.entries for source in entry.sources} - {""})
+    hosts = sorted({found[1].removeprefix("www.") for entry in book.entries
+                    for source in entry.sources
+                    if (found := re.match(r"https://([^/?#]+)", source.url))})
     if hosts:
         lines.append("Counters and synergies are our own texts. Their sources are linked in "
                      f"the Library: {', '.join(hosts)}.")

@@ -222,12 +222,16 @@ def read_database(path: Path, work: Path) -> tuple[Rows, int, tuple[str, ...]]:
                 raise BackupFileError(_DAMAGED)
             old_rows = rows_of(source)
 
-        copy = work / "upgraded.db"
+        current = version == SCHEMA_VERSION
+        copy = ":memory:" if current else work / "upgraded.db"
         with closing(_empty(copy, version)) as target:
             with target:
-                insert(target, old_rows)
-        with closing(open_database(copy)) as upgraded:  # an older format is upgraded here
-            rows = rows_of(upgraded)
+                insert(target, old_rows)  # every rule of the schema is checked again here
+        if current:
+            rows = old_rows
+        else:
+            with closing(open_database(copy)) as upgraded:  # the upgrade happens on this copy
+                rows = rows_of(upgraded)
     except sqlite3.IntegrityError as error:
         raise BackupFileError(f"{_DAMAGED}: it breaks a rule of the data ({error})") from error
     except (sqlite3.Error, BackupError, UnicodeError, OverflowError) as error:

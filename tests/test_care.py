@@ -382,6 +382,12 @@ def test_the_settings_show_own_pictures_at_once(start, pictures, monkeypatch):
     assert first.id in window.pictures.missing
 
 
+def test_the_codes_of_one_hero_are_those_of_the_importer():
+    from draftiqe7.ingest import adapters
+
+    assert own_pictures.ALIASES == adapters.ALIASES
+
+
 def test_backups_hold_no_pictures(start, pictures, tmp_path):
     window = start()
     assert own_pictures.add_folder(window._directory, pictures, NAMED).heroes == 3
@@ -500,6 +506,9 @@ def test_about_says_version_sources_privacy_and_gaps(start):
     assert "Version 0.1.0" in text["What changed"]
     assert "Test data: Made for tests." in text["Sources and credits"]
     assert "Smilegate" in text["Sources and credits"]
+    assert all(host in text["Sources and credits"] for host in
+               {entry.sources[0].url.split("/")[2].removeprefix("www.")
+                for entry in window.book.entries})
     assert "never touches Epic Seven" in text["The game"]
     assert "no tracking" in text["Privacy"]
     assert "not yet been tried" in text["Known gaps"]
