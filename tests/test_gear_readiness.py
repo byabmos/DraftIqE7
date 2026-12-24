@@ -11,6 +11,7 @@ from draftiqe7.account.preview import make_preview
 from draftiqe7.account.readiness import best, propose
 from draftiqe7.account.reading import parse_account
 from draftiqe7.backup.files import create_backup, read_backup
+from draftiqe7.backup.problems import BackupFileError
 from draftiqe7.backup.restoring import Mode, restore
 from draftiqe7.db import gear_state
 from draftiqe7.db.builds import ImportRepository
@@ -19,6 +20,8 @@ from draftiqe7.db.repair import Repair
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness, RosterEntry
+from draftiqe7.ui import gear_repair
+from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import dataset, hero
 
 CATALOG = parse_catalog(dataset(*[hero(number) for number in range(1, 9)]))
@@ -208,3 +211,59 @@ def test_who_set_what_goes_with_a_backup(old, tmp_path):
         assert note["hand"] == ["sample:2"] and note["app"]["sample:7"] == "planned"
         assert Repair(other).undo(new) == 8  # the one edited by hand only gets its speed back
         assert theirs.roster(new)["sample:2"] == RosterEntry("sample:2", Readiness.BUILT)
+
+
+# The offer on screen
+
+
+@pytest.fixture
+def window(tmp_path):
+    with closing(open_database(tmp_path / "user.db")) as db:
+        profiles = ProfileRepository(db)
+        import_as_0_9(db, profiles.create("One").id)
+        shown = MainWindow(db, CATALOG, tmp_path)
+        shown.show()
+        yield shown, profiles, profiles.list()[0].id, tmp_path
+        shown.close()
+        shown.deleteLater()
+
+
+def test_the_window_offers_the_repair_once_and_copies_first(window):
+    shown, profiles, one, folder = window
+    strip = shown.repair_strip
+    before = profiles.roster(one)
+    assert strip.isVisible() and profiles.roster(one) == before  # asked, nothing done
+    assert strip.words.text() == (
+        "1 becomes Built. 1 becomes In progress. 2 become Planned (no gear). "
+        "5 heroes get their speed.")
+    strip.show_button.click()
+    assert "Sample Hero 7: Planned (no gear)" in strip.names.text()
+    strip.yes.click()
+    copies = list((folder / "safety_copies").glob("before-gear-*"))
+    assert len(copies) == 1
+    assert read_backup(copies[0]).rows["profile_heroes"][0]["speed"] is None  # as it was
+    assert profiles.roster(one)["sample:7"].readiness is Readiness.PLANNED
+    assert strip.isVisible() and strip.title.text() == "Done"
+    assert shown.roster_page.readiness["sample:7"].currentData() == Readiness.PLANNED
+    strip.undo_button.click()
+    assert profiles.roster(one) == before and strip.isHidden()
+
+
+def test_without_a_safety_copy_nothing_is_changed(window, monkeypatch):
+    shown, profiles, one, folder = window
+    before = profiles.roster(one)
+
+    def no_room(*_args, **_kwargs):
+        raise BackupFileError("No safety copy could be made, so nothing was changed.")
+
+    monkeypatch.setattr(gear_repair, "copy_before_repair", no_room)
+    shown.repair_strip.yes.click()
+    assert profiles.roster(one) == before
+    assert shown.repair_strip.problem.isVisible()
+
+
+def test_no_puts_the_offer_away_for_good(window):
+    shown, profiles, one, _ = window
+    shown.repair_strip.no.click()
+    shown.repair_strip.show_profile(one)
+    assert shown.repair_strip.isHidden() and profiles.roster(one)["sample:7"].speed is None

@@ -51,6 +51,7 @@ from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.display_section import DisplaySection, apply_display, load_display
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.gear_repair import RepairStrip
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import reveal
@@ -224,6 +225,11 @@ class MainWindow(QMainWindow):
             layout.addWidget(AppUpdateStrip(self.app_update))
         if self.care is not None:
             layout.addWidget(self.care.guide)
+        self.repair_strip: RepairStrip | None = None  # offered once after an update
+        if directory is not None:
+            self.repair_strip = RepairStrip(connection, directory, lambda: self.catalog)
+            self.repair_strip.changed.connect(self._show_selected)
+            layout.addWidget(self.repair_strip)
         layout.addWidget(tabs)
         self._layout = layout
         self.setCentralWidget(central)
@@ -594,6 +600,8 @@ class MainWindow(QMainWindow):
         for screen, content in loaded:
             screen.show_profile(profile_id, content)
         self._shown_profile = profile_id
+        if self.repair_strip is not None:
+            self.repair_strip.show_profile(profile_id)
         save_quietly(lambda: self.settings.set(LAST_PROFILE, str(profile_id)))
 
     def create_profile(self, name: str) -> None:
