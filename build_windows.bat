@@ -19,6 +19,7 @@ if not exist .venv\Scripts\python.exe goto :failed
     --add-data "src\draftiqe7\assets\icon.png;draftiqe7\assets" ^
     --add-data "src\draftiqe7\assets\logo.svg;draftiqe7\assets" ^
     --add-data "src\draftiqe7\draft\draft_rules.json;draftiqe7\draft" ^
+    --add-data "src\draftiqe7\knowledge\entries.json;draftiqe7\knowledge" ^
     --add-data "src\draftiqe7\db\schema.sql;draftiqe7\db" ^
     --add-data "src\draftiqe7\db\schema_v2.sql;draftiqe7\db" ^
     --add-data "src\draftiqe7\db\schema_v3.sql;draftiqe7\db" ^
