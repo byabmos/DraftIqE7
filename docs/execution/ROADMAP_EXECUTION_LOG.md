@@ -187,3 +187,7 @@ session the `work/…` branches are gone: build what is not merged from the assi
 - **2026-12-24** T24, the app's own updates, merged after reading the code. Does nothing until a public key is in
   the app and a folder is named. Never run on Windows. The same public key also turns on access keys: tell the
   owner before they make it. T23, narrow windows, is being worked on.
+- **2026-12-24** 0.9.2 (`156b540`): T23 merged, windows fit down to 640 wide, all five suggestions in view where a
+  narrow window is high enough. Linux: 2,188 passed, 2 skipped. **To do when the owner is at the PC:** build
+  0.9.2; repeat `test_display`; look at the question "Repair or Uninstall"; compare the speed with 0.9.0; try the
+  app's own update with a test key. Then wait for the owner's first real drafts before adding anything.
