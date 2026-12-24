@@ -5,7 +5,8 @@ from pathlib import Path
 
 _FOLDER = Path(__file__).resolve().parent
 # Entry N upgrades a database from version N to N + 1. Never edit a released one.
-MIGRATIONS = (_FOLDER / "schema.sql", _FOLDER / "schema_v2.sql", _FOLDER / "schema_v3.sql")
+MIGRATIONS = (_FOLDER / "schema.sql", _FOLDER / "schema_v2.sql", _FOLDER / "schema_v3.sql",
+              _FOLDER / "schema_v4.sql")
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
