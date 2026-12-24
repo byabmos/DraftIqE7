@@ -73,5 +73,15 @@ predictions. Only the list of features was noted.
 | Win chance as a percentage | Not planned without an honest basis |
 | Several languages | Not asked for |
 
+Three more things noted on 2026-12-24 from its public pages
+([FAQ](https://e7rtabot.com/faq), [supporter page](https://e7rtabot.com/supporter)):
+
+- It asks for the rank of both players before a draft. DRAFTIQᴱ⁷ asks only for the player's own
+  league. The opponent's would matter only with figures that depend on both, and none are published.
+- Free use limits the number of live drafts a day; paying lifts the limit.
+- Its FAQ and its supporter page disagree about what is free: the FAQ gives the longer suggestion
+  list, the likely build of the opponent and real speeds to payers, the supporter page lists them as
+  free. Do not rely on either for a comparison.
+
 Where DRAFTIQᴱ⁷ can stand apart: owned and geared heroes first, reasons with
 evidence, private local history, and saying so when it does not know.
