@@ -811,9 +811,11 @@ class TeamFaces(QStyledItemDelegate):
 
     TEAM = Qt.ItemDataRole.UserRole + 10  # a list of (hero, banned)
 
+    enlarge = 1.0  # more on very large screens
+
     @property
     def face(self) -> int:
-        return pick(38, 30)
+        return round(pick(38, 30) * self.enlarge)
 
     @property
     def step(self) -> int:

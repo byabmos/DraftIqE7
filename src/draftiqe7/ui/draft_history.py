@@ -372,6 +372,10 @@ class DraftHistory(QDialog):
         self.delete_all_button.setEnabled(bool(self.entries))
 
     def _fit_columns(self) -> None:
+        large = bool(self.styleSheet())
+        if self.faces is not None:
+            self.faces.enlarge = 1.4 if large else 1.0
+        self.chosen.face = 56 if large else pick(44, 36)
         cards = self.as_cards
         header = self.table.horizontalHeader()
         for column in range(len(HEADERS)):
@@ -438,6 +442,7 @@ class DraftHistory(QDialog):
         result.setAccessibleName(f"Result of the draft of {entry.started}")
         note = QLineEdit(entry.note)
         note.setMaxLength(500)
+        note.setCursorPosition(0)  # the note is read from its beginning
         note.setPlaceholderText("Your note" if self.as_cards else "")
         note.setAccessibleName(f"Note about the draft of {entry.started}")
 

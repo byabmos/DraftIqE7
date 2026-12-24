@@ -1,6 +1,6 @@
 """The app's own versions of everyday controls, with soft transitions between states."""
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFontMetricsF,
@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QPen,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -160,6 +161,8 @@ class NavBar(QTabBar):
             self.setProperty("tight", tight)
             self.style().unpolish(self)
             self.style().polish(self)
+            # Polishing alone leaves the tabs as they were laid out, with words cut off.
+            QApplication.sendEvent(self, QEvent(QEvent.Type.StyleChange))
             self.updateGeometry()
 
     def _travel(self, index: int) -> None:

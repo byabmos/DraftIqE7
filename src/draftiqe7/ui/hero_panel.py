@@ -35,6 +35,8 @@ UNKNOWN = "Unknown"
 WIDTH = 400
 BANNER_HEIGHT, ART_WIDTH = 156, 210  # the same for every hero
 LOWEST_BANNER = 132  # in the Compact density
+# The words beside the hero's face: as wide as that allows, wider where the panel is.
+HEADING, WIDE_HEADING = 230, 420
 
 
 def _html(text: str | None) -> str:
@@ -310,8 +312,7 @@ class HeroPanel(QFrame):
         self.close_button.setAccessibleName("Close hero details")
         self.close_button.clicked.connect(self.closed)
 
-        heading = QWidget()
-        heading.setFixedWidth(230)  # clear of the hero's face
+        self.heading = heading = QWidget()
         words = QVBoxLayout(heading)
         words.setContentsMargins(0, 0, 0, 0)
         words.addWidget(self.name)
@@ -346,7 +347,6 @@ class HeroPanel(QFrame):
         side.setSpacing(6)
         side.addWidget(QLabel("BUILD", objectName="caption"))
         self.second.hide()
-        self._two = False
         columns = QHBoxLayout()
         columns.setSpacing(12)
         columns.addWidget(self.tabs, 1)
@@ -357,6 +357,7 @@ class HeroPanel(QFrame):
         layout.setSpacing(6)
         layout.addWidget(self.banner)
         layout.addLayout(columns, 1)
+        self._two = False
         self._fit()
 
     def set_width(self, width: int | None) -> None:
@@ -380,14 +381,16 @@ class HeroPanel(QFrame):
             self.second.layout().removeWidget(build)
             self.tabs.insertTab(1, build, "Build")
         self.second.setVisible(two)
+        self._fit()
 
     def _fit(self) -> None:
         """Sizes that follow the density and the size of the text, the same for every hero."""
         small = pick(28, 26)
         self.close_button.setFixedSize(small, small)
-        # two lines of name and five of facts, whatever the hero has
+        self.heading.setFixedWidth(WIDE_HEADING if self._two else HEADING)
+        # two lines of name and seven of facts, whatever the hero has
         words = (2 * QFontMetricsF(title_font(16)).lineSpacing()
-                 + 5 * QFontMetricsF(self.facts.font()).lineSpacing() + 18)
+                 + (5 if self._two else 7) * QFontMetricsF(self.facts.font()).lineSpacing() + 18)
         self.banner.setFixedHeight(max(pick(BANNER_HEIGHT, LOWEST_BANNER), round(words)))
 
     def changeEvent(self, event) -> None:

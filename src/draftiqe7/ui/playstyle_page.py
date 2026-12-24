@@ -94,6 +94,7 @@ class PlaystylePage(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(body)
+        scroll.viewport().installEventFilter(self)
 
         note = QLabel(
             "Choose any number. Hover over a style to learn about it. Your "
@@ -128,25 +129,39 @@ class PlaystylePage(QWidget):
         self.content.setMaximumWidth(
             round(widest * (1.3 if large else 1)) if widest else 16_777_215)
         for card in self.cards:
-            card.setMinimumHeight(150 if large else pick(98, 80))
-            # where cards are few in a row, they need not be as high
-            card.setMaximumHeight(16_777_215 if columns == 1 else round(
-                pick(230, 190) * (1.5 if large else 1)))
             card.layout().setContentsMargins(74, pick(24, 20), 16, pick(12, 6))
             card.layout().setSpacing(pick(8, 4))
         if columns == self.columns:
+            self._fit_cards()
             return
         for card in self.cards:
             self._grid.removeWidget(card)
         for place, card in enumerate(self.cards):
             self._grid.addWidget(card, place // columns, place % columns)
-        rows = (len(self.cards) + columns - 1) // columns
         for column in range(3):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
+        rows = (len(self.cards) + columns - 1) // columns
         for row in range(len(self.cards) + 1):
-            self._grid.setRowStretch(row, 1 if row < rows else 0)
-        self._grid.setRowStretch(len(self.cards), 0)
+            self._grid.setRowStretch(row, 1 if row == rows else 0)  # what is left, below
         self.columns = columns
+        self._fit_cards()
+
+    def _fit_cards(self) -> None:
+        """Where the rows stand in view, the cards share its height, up to a sensible one.
+
+        Where they do not, the list is scrolled and each card is as high as its words need.
+        """
+        scale = 1.4 if self.styleSheet() else 1
+        least, most = pick(98, 80), round(pick(300, 250) * scale)
+        rows = (len(self.cards) + max(1, self.columns) - 1) // max(1, self.columns)
+        share = (self._scroll.viewport().height() - (rows - 1) * self._grid.spacing()) // rows
+        for card in self.cards:
+            card.setMinimumHeight(max(round(least * scale), min(most, share)))
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self._fit_cards()
+        return super().eventFilter(watched, event)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
