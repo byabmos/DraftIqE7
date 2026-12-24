@@ -202,16 +202,19 @@ def _tank(reader: RoleReader, hero: Hero) -> str:
 
 
 def _support(reader: RoleReader, hero: Hero) -> str:
+    heals = _heals(hero)  # who only heals itself does not help others with it
     for skill in reader.skills(hero):
         found = [name for part in skill.parts if _ALLY.search(part)
-                 and not _NOT_DONE.search(part) for name in _named(_HELPS, part)]
+                 and not _NOT_DONE.search(part) for name in _named(_HELPS, part)
+                 if heals or name != "healing"]
         if found:
             return f"Skill {skill.slot} brings allies {_listed(set(found))}."
     # The one use of the basic skill: what always reaches the whole team is no side effect.
     for skill in hero.skills or ():
         text = _taken_apart(skill) if skill.slot == 1 and skill.description else None
         found = [name for part in (text.parts if text else ()) if _ALL_ALLIES.search(part)
-                 and "chance" not in part for name in _named(_HELPS, part)]
+                 and "chance" not in part for name in _named(_HELPS, part)
+                 if heals or name != "healing"]
         if found:
             return f"Its basic skill brings all allies {_listed(set(found))}."
     return ""
