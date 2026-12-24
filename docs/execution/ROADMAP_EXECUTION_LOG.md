@@ -67,3 +67,6 @@ Collected here so that nothing else waits for it.
   were kept, and replacements continue in the same worktrees. Assignments are now saved as files.
 - **2026-12-24** Of the working methods the owner named, only the skill `understanding` is in this
   workspace. The harness playbook, the project builder and the two workflow notes are not.
+- **2026-12-24** An eighth specialist, the continuity auditor, started beside the others. It collects every
+  requirement, decision, defect and future idea in one register, `docs/requirements.md`, and compares it
+  with the code in both directions. Missing v1.0 work it finds is assigned before M13.
