@@ -6,6 +6,7 @@ Each program's format has a reader of its own; two formats are never assumed to 
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Protocol
 
@@ -13,8 +14,12 @@ from draftiqe7.account.fribbels import FRIBBELS
 from draftiqe7.account.model import Account, ImportRefused
 
 log = logging.getLogger("draftiqe7")
-# A save of 2,000 pieces and 300 dressed heroes is about 12 MB (docs/account_import.md).
-MAX_BYTES = 48 * 1024 * 1024
+# Far more than an account needs, and little enough for a PC with 4 GB (docs/account_import.md).
+# Tiny entries take many times their size in memory, so they are counted before parsing.
+MAX_BYTES = 32 * 1024 * 1024
+MAX_GROUPS = 400_000  # lists and objects
+MAX_VALUES = 2_000_000
+MAX_DEPTH = 32  # a save has about ten levels
 
 
 class Reader(Protocol):
@@ -65,6 +70,31 @@ def _content(path: Path) -> bytes:
     return content
 
 
+# A whole text, so that brackets inside it do not count, or a quote that nothing closes.
+_TOKENS = re.compile(rb'"[^"\\]*+(?:\\.[^"\\]*+)*+"|["\[\]{}]', re.DOTALL)
+
+
+def _refuse_if_unreasonable(content: bytes) -> None:
+    """Look at the size and the depth of the contents before anything is built from them."""
+    groups = depth = 0
+    for token in _TOKENS.finditer(content):
+        mark = content[token.start()]
+        if mark in b"[{":
+            groups += 1
+            depth += 1
+            if depth > MAX_DEPTH:
+                raise ImportRefused("This is not a save file, or it is damaged: its contents are "
+                                    "nested too deeply.")
+            if groups > MAX_GROUPS:
+                break
+        elif mark in b"]}":
+            depth -= 1
+        elif token.end() - token.start() == 1:
+            return  # the text ends inside a word; the parser finds that too and says so
+    if groups > MAX_GROUPS or content.count(b",") > MAX_VALUES:
+        raise ImportRefused("The file holds far more entries than an account save should need.")
+
+
 def _fields(pairs: list) -> dict:
     found = dict(pairs)
     if len(found) != len(pairs):
@@ -77,6 +107,7 @@ def _no_constant(_word: str) -> None:
 
 
 def _parse(content: bytes) -> object:
+    _refuse_if_unreasonable(content)
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
@@ -92,7 +123,7 @@ def _parse(content: bytes) -> object:
         raise ImportRefused("This is not a save file, or it is damaged.") from error
     except ImportRefused:
         raise
-    except (ValueError, RecursionError) as error:  # endless numbers, thousands of levels
+    except (ValueError, RecursionError) as error:  # for example an endless number
         raise ImportRefused("This is not a save file, or it is damaged.") from error
 
 

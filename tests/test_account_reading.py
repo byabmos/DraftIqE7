@@ -72,6 +72,18 @@ def test_what_is_missing_is_listed_and_not_filled_in():
 # What is reported
 
 
+def test_unusable_speeds_and_stars_are_left_out_and_said():
+    data = files.account()
+    data["heroes"][0] |= {"spd": 5000, "stars": "six"}
+    data["heroes"][1] |= {"spd": -1, "stars": None}
+    data["items"][0]["substats"][0]["rolls"] = 99
+    account = read(data)
+    assert [(hero.speed, hero.stars) for hero in account.heroes[:2]] == [(None, None)] * 2
+    assert {text: remark.count for text, remark in remarks(account, Kind.LEFT_OUT).items()} == {
+        "speeds that are not from 0 to 999": 2, "numbers of stars that are not from 0 to 6": 1,
+        "numbers of rolls that are not from 0 to 20": 1}
+
+
 def test_contents_of_a_newer_version_are_reported_by_name():
     data = files.account() | {"pets": []}
     data["items"][0] |= {"set": "SampleNewSet", "aura": 5}
@@ -218,6 +230,29 @@ def test_sizes_and_counts_are_limited(tmp_path, monkeypatch):
     monkeypatch.setattr(reading, "MAX_BYTES", path.stat().st_size - 1)
     with pytest.raises(ImportRefused, match="larger than"):
         read_account(path)
+
+
+@pytest.mark.parametrize("raw", [
+    b'{"heroes": [], "items": [' + b"{}," * 400_001 + b"0]}",
+    b'{"heroes": [], "items": [' + b"1," * 2_000_001 + b"0]}",
+], ids=["tiny objects", "tiny values"])
+def test_tiny_entries_are_counted_before_anything_is_built(monkeypatch, raw):
+    """They would take many times the size of the file in memory."""
+    monkeypatch.setattr(reading.json, "loads", lambda *_, **__: pytest.fail("parsed"))
+    with pytest.raises(ImportRefused, match="far more entries"):
+        parse_account(raw)
+
+
+def test_depth_is_limited_before_parsing_and_brackets_in_words_do_not_count(monkeypatch):
+    data = files.account()
+    data["items"][0]["name"] = '[{' * 500 + '\\"' + "[" * 500
+    assert len(read(data).gear) == 14
+    levels = reading.MAX_DEPTH - 1
+    assert read({**data, "more": json.loads("[" * levels + "]" * levels)}).gear
+    monkeypatch.setattr(reading.json, "loads", lambda *_, **__: pytest.fail("parsed"))
+    for deep in (b'{"a":' * 100_000, b"[" * 33 + b"]" * 33):
+        with pytest.raises(ImportRefused, match="nested too deeply"):
+            parse_account(deep)
 
 
 def test_folders_and_missing_files_are_refused(tmp_path):
