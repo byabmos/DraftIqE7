@@ -9,6 +9,7 @@ import sqlite3
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
+from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.stats.rank import Settings
 from draftiqe7.ui.about_section import AboutSection
 from draftiqe7.ui.backup_section import TITLE as BACKUP_TITLE
@@ -63,6 +64,7 @@ class Care(QObject):
         self._window = window
         directory, settings = window._directory, window.settings
         self._settings: Settings = settings
+        self._drafts = DraftRepository(window._connection)
         self._seen: tuple | None = None  # what the guide last showed
 
         self.guide = WelcomeGuide(self._steps)
@@ -89,7 +91,7 @@ class Care(QObject):
 
     def _steps(self):
         window = self._window
-        return first_steps(window._repo, window.draft_page._drafts, window.settings,
+        return first_steps(window._repo, self._drafts, window.settings,
                            window.catalog, window.current_profile_id())
 
     def _refresh_guide(self) -> None:
@@ -116,7 +118,7 @@ class Care(QObject):
         """At a start: on a fresh installation, and until the player leaves them."""
         window = self._window
         try:
-            shown = is_open(window.settings, window._repo, window.draft_page._drafts)
+            shown = is_open(window.settings, window._repo, self._drafts)
         except sqlite3.Error:
             log.warning("Could not tell whether to show the first steps", exc_info=True)
             return
