@@ -7,10 +7,11 @@ from collections.abc import Callable, Mapping
 from enum import Enum
 from html import escape
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl, Signal
+from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QFontMetricsF, QLinearGradient, QPainter, QPen, QTextDocument
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QApplication,
     QBoxLayout,
     QComboBox,
     QFrame,
@@ -43,7 +44,7 @@ from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import COLOURS, GAP, RADIUS
 
 SHORT = {Basis.REVIEWED: "Reviewed", Basis.OBSERVED: "Observed", Basis.RULE: "Draft order",
-         Basis.FACT: "Team", Basis.STYLE: "Playstyle"}
+         Basis.FACT: "Team", Basis.STYLE: "Playstyle", Basis.MET: "Met"}
 CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium confidence",
               Confidence.LOW: "Low confidence"}
 LEAST_CARD = 138  # width below which a card says too little; then fewer are shown at once
@@ -68,9 +69,15 @@ class Form(Enum):
 
 
 def points_text(suggestion: Suggestion) -> str:
-    """What each kind of reason contributed. Never added up without saying so."""
-    return " · ".join(f"{SHORT[basis]} {points:+d}".replace("-", "−")
-                      for basis, points in suggestion.contributions)
+    """What each kind of reason added and took away. Never added up without saying so."""
+    return " · ".join(
+        f"{SHORT[basis]} " + " ".join(
+            f"{points:+d}".replace("-", "−") for points in (plus, minus) if points)
+        for basis, plus, minus in suggestion.contributions)
+
+
+def brief(reason: Reason) -> str:
+    return reason.brief or reason.text
 
 
 def footing_text(suggestion: Suggestion) -> str:
@@ -156,8 +163,9 @@ class AdviceCard(QAbstractButton):
         name_font, plain, small = sized(base, 0.5, True), sized(base, -0.5), sized(base, -1)
         line, small_line = QFontMetricsF(plain).height(), QFontMetricsF(small).height()
         low = box.height() < LOW_CARD
-        size = min(box.height() - 10, 34 if low else 46)
-        face = QRectF(box.left() + 7, box.top() + 5 if low else box.top() + 8, size, size)
+        size = min(box.height() - 10, 34 if low else 40 if box.height() < 122 else 46)
+        face = QRectF(box.left() + 7, box.top() + 5 if box.height() < 122 else box.top() + 8,
+                      size, size)
         if self._hero is not None:
             self._pictures.icon(self._hero).paint(painter, face.toRect())
         beside = QRectF(face.right() + 8, face.top(), box.right() - face.right() - 14, 0)
@@ -172,25 +180,25 @@ class AdviceCard(QAbstractButton):
         if spare:
             beside.setTop(y)
             y = write(painter, beside, points_text(suggestion), small, colour("accent"), spare)
-        words = QRectF(box.left() + 9, max(y, face.bottom()) + 4, box.width() - 18, 0)
-        room = box.bottom() - words.top() - 5
-        foot = footing_text(suggestion) if room >= line + small_line else ""
-        room -= small_line if foot else 0
-        weak = room >= 2 * line + 2
-        most = max(1, min(4, int((room - (line if weak else 0)) // line)))
-        words.setTop(write(painter, words, suggestion.reasons[0].text, plain, colour("text"),
-                           most))
-        for reason in suggestion.reasons[1:3]:  # more of them on tall cards
-            left = box.bottom() - words.top() - small_line - 3 * line
-            if reason.points > 0 and left >= line:
-                words.setTop(write(painter, words, reason.text, plain, colour("text"),
-                                   max(1, min(2, int(left // line)))))
-        if weak:
-            left = box.bottom() - 5 - (small_line if foot else 0) - words.top()
+        words = QRectF(box.left() + 9, max(y, face.bottom()) + 3, box.width() - 18, 0)
+        # A reason and a weakness come first. What they rest on is added where there is room.
+        lines = int((box.bottom() - words.top() - 4) // line)
+        foot = footing_text(suggestion) if lines >= (4 if words.width() > 300 else 5) else ""
+        lines -= bool(foot)
+        weakness = max(1, min(3, lines // 2)) if lines > 1 else 0
+        left = lines - weakness
+        for place, reason in enumerate(suggestion.reasons[:3]):  # more of them on tall cards
+            if left < 1 or place and reason.points <= 0:
+                break
+            text, metrics = brief(reason), QFontMetricsF(plain)
+            rows = len(lines_of(text, metrics, words.width(), left))
+            words.setTop(write(painter, words, text, plain, colour("text"), left))
+            left -= rows
+        if weakness:
             icons.draw(painter, "report", QRectF(words.left(), words.top() + 1, line - 3, line - 3),
                        colour("accent"), 2)
-            write(painter, words.adjusted(line + 2, 0, 0, 0), suggestion.risks[0].text, plain,
-                  colour("muted"), max(1, min(3, int(left // line))))
+            write(painter, words.adjusted(line + 2, 0, 0, 0), brief(suggestion.risks[0]), plain,
+                  colour("muted"), weakness + left)
         if foot:
             write(painter, QRectF(words.left(), box.bottom() - small_line - 4, words.width(), 0),
                   foot, small, colour("muted"))
@@ -232,6 +240,7 @@ class AdvicePanel(QFrame):
         self._chosen: str | None = None  # the suggestion that is explained
         self._about: tuple[Suggestion, str] | None = None  # any other hero that was marked
         self._feedback: Mapping[str, bool] = {}
+        self._since = QElapsedTimer()  # when a hero was last entered from here
         self._turned = False  # the review was opened by itself at the end of the draft
         self._card_height = 104
 
@@ -350,7 +359,7 @@ class AdvicePanel(QFrame):
         self.setObjectName("panel" if framed else "advice")
         self.style().unpolish(self)
         self.style().polish(self)
-        edge = (14, 10, 14, 10) if framed else (0, 6, 0, 0)
+        edge = (14, 10, 14, 10) if framed else (0, 4, 0, 0)
         self._layout.setContentsMargins(*edge)
         self._cards.setDirection(QBoxLayout.Direction.TopToBottom if column
                                  else QBoxLayout.Direction.LeftToRight)
@@ -521,10 +530,16 @@ class AdvicePanel(QFrame):
         self._fit()
 
     def _message(self) -> str:
-        """What to say where there are no cards."""
+        """What to say above the cards, or where there are none."""
         advice = self.advice
-        if advice.nothing is not None:
-            return self._note(advice.nothing)
+        notes = [note for note in (advice.nothing, advice.caution, advice.rests) if note]
+        if notes and self._card_height < LOW_CARD:  # one line; the open text has all of it
+            first, _, more = notes[0].text.partition(". ")
+            return escape(first.rstrip(".")) + ". " + (
+                f"<a style='color: {COLOURS['accent']}' href='open:'>More</a>"
+                if more or notes[1:] or notes[0].go else "")
+        if notes:
+            return " ".join(map(self._note, notes))
         if advice.review:
             good = sum(line.good is True for line in advice.review)
             bad = sum(line.good is False for line in advice.review)
@@ -594,7 +609,7 @@ class AdvicePanel(QFrame):
 
     def _note(self, note: Note) -> str:
         words = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster",
-                 Go.STATISTICS: "Open Statistics"}
+                 Go.STATISTICS: "Open Statistics", Go.TOP_PLAYERS: "Use them now"}
         link = (f" <a style='color: {COLOURS['accent']}' href='go:{note.go.value}'>"
                 f"{words[note.go]}</a>" if note.go else "")
         return escape(note.text) + link
@@ -640,6 +655,8 @@ class AdvicePanel(QFrame):
                          f"<a style='color: {COLOURS['opponent']}' href='why:{number}'>{name}</a>")
         parts.append(f"<p style='margin: 0'>{' &nbsp; '.join(links)}</p>")
         contributions = points_text(shown)
+        parts += [self._line(self._note(note), "accent") for note in (
+            advice.caution, advice.rests) if note and self._about is None]
         parts.append(self._title(shown.hero, self._quiet(contributions)))
         if self._about is not None and self._about[1]:
             parts.append(self._line(escape(self._about[1]), "accent"))
@@ -734,20 +751,47 @@ class AdvicePanel(QFrame):
             "No gap is known, in your team or among your ready heroes."))
 
     def _basis(self) -> str:
-        table = ("How it counts: a reviewed entry adds 1 to 3 by its confidence, or takes them "
-                 "away. Clear results of counted matches add or take 1 each, 2 at most. A gap in "
-                 "your team, your playstyle and the protected place add 1 each, 2 at most for "
-                 "playstyles. Only the first two can support a suggestion.")
+        table = ("A reviewed entry adds 6, 4 or 1 by its confidence, or takes them away; 1 if it "
+                 "is uncertain or clearly loses all the same. A clear result of counted matches "
+                 "adds or takes 2, 4 or 6 by its size beyond chance, not by the number of "
+                 "matches; 8 at most each way. A gap in your team, your playstyle and the "
+                 "protected place add 1 each. Only the first two can support a suggestion.")
+        bans = ("A pre-ban also counts how often a hero is picked or pre-banned (up to 4, or minus "
+                "4 if hardly ever), how many of your ready heroes do clearly worse against it, "
+                "whether you have an answer, and whether you could use the hero yourself.")
+        ties = ("At equal points the larger effect comes first, then fully ready before Built. How "
+                "often a hero is picked decides only when all of that is equal.")
         return "".join([self._caption("What the advice rests on"),
                         *(self._line(self._note(note)) for note in self.advice.notes),
-                        self._caption("Points"), self._line(self._quiet(table))])
+                        self._caption("Points"),
+                        *(self._line(self._quiet(text)) for text in (table, bans, ties))])
 
     # What the player does
 
+    def explained(self) -> str | None:
+        """The suggestion the open text is about, if the player can enter it now."""
+        shown = self._explained() if self.advice and self.view is View.WHY else None
+        if shown is None or self.advice.ahead or shown not in self.advice.suggestions:
+            return None
+        return shown.hero
+
+    def step(self, way: int) -> None:
+        """Explain the next suggestion, or the one before."""
+        heroes = [suggestion.hero for suggestion in self.advice.suggestions]
+        if self.view is View.WHY and self._chosen in heroes:
+            self._about = None
+            self._chosen = heroes[(heroes.index(self._chosen) + way) % len(heroes)]
+            self._show()
+
     def _take(self) -> None:
+        """Beside the list the button stays, with the next hero on it. The second half of a
+        double click must not enter that one too."""
         shown = self._explained()
-        if shown is not None:
-            self.wanted.emit(shown.hero)
+        wait = QApplication.doubleClickInterval()
+        if shown is None or self._since.isValid() and self._since.elapsed() < wait:
+            return
+        self._since.start()
+        self.wanted.emit(shown.hero)
 
     def _answer(self, helpful: bool) -> None:
         shown = self._explained()
@@ -758,6 +802,8 @@ class AdvicePanel(QFrame):
         kind, _, value = link.partition(":")
         if kind == "go":
             self.go.emit(Go(value))
+        elif kind == "open":
+            self._press(View.WHY)
         elif kind == "why" and value.isdigit():
             self._chosen = self.advice.suggestions[int(value) - 1].hero
             self._about = None

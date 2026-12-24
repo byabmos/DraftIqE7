@@ -1,7 +1,7 @@
 """What a hero can do in a team, read from facts the app has, never from memory.
 
 The owner fixed the seven roles; a hero may have several. Each rule below is about skill
-texts, listed effects or base stats, and each finding says which of them it rests on. A
+texts or base stats, and each finding says which of them it rests on. A
 role is missed rather than invented: basic attacks do not count, since their side effects
 have small chances, and a hero no rule fits has no known role.
 """
@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from draftiqe7.knowledge.entries import Entry, Role
-from draftiqe7.models.hero import Effect, Hero, HeroCatalog, Skill
+from draftiqe7.models.hero import Hero, HeroCatalog, Skill
 
 HIGH, MIDDLE = 2 / 3, 1 / 2  # places among all heroes of the installed data
 
@@ -23,41 +23,84 @@ class RoleFinding:
     why: str
 
 
-# Effects by the name the hero data gives them.
-_STOPS = {"stun": "stun", "sleep": "sleep", "silence": "silenc", "provoke": "provok",
-          "redirected provoke": "provok", "fear": "fear"}
-_WEAKENS = frozenset({
-    "decrease defense", "decrease attack", "decrease speed", "decrease hit chance", "bleed",
-    "burn", "poison", "bomb", "venom", "unhealable", "cannot buff", "restrict", "target", "seal",
-    "bind", "curse", "frostbite", "magic nail", "rupture", "cannot counterattack", "vampiric touch",
-    "stigma", "collapse"})
-_HELPS = frozenset({
-    "healing", "continuous heal", "cleanse", "barrier", "immunity", "invincible", "immortal",
-    "revive", "resurrect", "skill nullifier", "increase defense", "debuff immunity"})
-_DRAINS = frozenset({"decrease combat readiness", "dispel"})
-_PUSH = "increase combat readiness"
+# What the texts say. Each pattern is looked for in one part of a sentence, so that the
+# effect and the heroes it reaches belong together.
+_ALL_ENEMIES = re.compile(r"\ball (?:the )?(?:other )?enemies\b")
+_ENEMY = re.compile(r"\benem(?:y|ies)\b|\bthe target\b")
+_ALLY = re.compile(r"\ball(?:y|ies)\b(?!['’]s)")
+_ALL_ALLIES = re.compile(r"\ball (?:the )?(?:other )?allies\b")
+_ON_ITSELF = re.compile(  # done to the caster: no strip or stun of an enemy
+    r"\b(?:dispell?ing|inflicting) [^,.]*?\b(?:from|on) the caster(?:,? and inflicting [^,.]*)?")
+_CONDITION = re.compile(  # when something happens, not what the skill does
+    r"^(?:(?:when|whenever|if|upon|while|during|once|for (?:every|each)|at the (?:start|end) of)\b"
+    r"|after (?:being|using|attacking|receiving|suffering|every|an?|the)\b|after \w+(?<!ing)\b)"
+    r"[^,]*,\s*")
+_NOT_DONE = re.compile(
+    r"\b(?:immune to|immunity to (?:stun|sleep|fear|provoke|silence)|unaffected|cannot|"
+    r"not (?:applied|activated))\b")
 
-_ENEMIES = re.compile(r"\ball (?:the )?enemies\b")
-_ALLIES = re.compile(r"\ball (?:the )?(?:other )?allies\b|\b(?:to|of|from) (?:an|the|one) ally\b"
-                     r"|\bally with the\b")
-_ALL_ALLIES = re.compile(r"\bcombat readiness of all (?:the )?(?:other )?allies\b"
-                         r"|\ball (?:the )?(?:other )?allies\b[^.]*\bcombat readiness\b")
+_STOPS = {"stun": r"stuns?\b|stunning", "sleep": r"\bsleep", "silence": r"silenc",
+          "provoke": r"provok", "fear": r"\bfear", "detain": r"\bdetain",
+          "immobilize": r"immobiliz", "freeze": r"\bfreez|\bfrozen",
+          "longer cooldowns": r"increas\w* (?:\w+ )?cooldowns?"}
+_WEAKENS = {
+    "less Defense": r"decreas\w* defense", "less Attack": r"decreas\w* attack",
+    "less Speed": r"decreas\w* speed", "less Hit Chance": r"decreas\w* hit chance",
+    "bleed": r"\bbleed", "burn": r"\bburn", "poison": r"\bpoison\w*(?! mist)", "bomb": r"\bbomb",
+    "venom": r"\bvenom", "no healing": r"unhealable|unable to be healed",
+    "no buffs": r"unable to be buffed|cannot be buffed", "restrict": r"\brestrict",
+    "seal": r"\bseal", "bind": r"\bbind", "curse": r"\bcurse", "beguile": r"beguil",
+    "collapse": r"\bcollapse",
+    "rupture": r"\brupture", "barrier inversion": r"barrier inversion",
+    "target": r"inflict\w* target\b"}
+_HELPS = {
+    "cleanse": r"dispel\w* (?:\w+ )?debuffs?", "healing": r"recover\w* (?:\w+ )?health|\bheal",
+    "barrier": r"\bbarrier\b(?! inversion)", "immunity": r"\bimmunity\b",
+    "invincibility": r"invincib", "immortality": r"immortality", "revival": r"\breviv",
+    "protection from skills": r"nullifier", "Defense": r"increas\w* defense",
+    "less damage": r"damage (?:reduction|limit)|decreas\w* [^,]*damage[^,]* received"}
+_STRIP = re.compile(r"dispel\w* (?:\w+ )?buffs?\b")
+_LOWER = re.compile(r"decreas\w* (?:their )?combat readiness(?! increase)")
+_PUSH = re.compile(r"(?:increas\w* (?:their )?|\band )combat readiness")
 _STURDY_DAMAGE = re.compile(
-    r"damage dealt[^.]*proportional to the caster['’]s (?:max health|defense|lost health)")
+    r"\bdamage\b[^.]*proportional to the caster['’]s (?:max health|defense|lost health)")
 _ATTACKS = re.compile(r"\battack(?:s|ing)\b")
-_NOT_DONE_HERE = r"(?:immun[^.]*|(?:is|are|when|while|from|cannot be) (?:\w+ ){0,3})"
+_HARD = re.compile(  # signs of a hero built to kill, for those with less Attack of their own
+    r"penetrat\w* (?:[\w'’]+ ){0,4}defense|ignor\w* damage (?:sharing|reduction)|"
+    r"as an extra attack|increases attack by \d+%|attack increases by \d+%")
+_COUNTERS = re.compile(r"counterattack(?:s|ing)?\b(?! dealt)")
 
 
-def _known_name(effect: Effect) -> str:
-    """Plain and lower case, so that tests with invented effects use the same rules."""
-    return effect.name.casefold().removeprefix("sample ").split(" (")[0]
+@dataclass(frozen=True)
+class _Text:
+    """One skill, taken apart. Conditions are left out: they say when, not what."""
+
+    slot: int
+    passive: bool
+    whole: str
+    sentences: tuple[str, ...]
+
+    @property
+    def parts(self) -> Iterable[str]:
+        for sentence in self.sentences:
+            yield from re.split(r",|\bbefore\b", sentence)
+
+
+def _taken_apart(skill: Skill) -> _Text:
+    text = skill.description.casefold()
+    sentences = []
+    for sentence in re.split(r"[.:!]+(?:\s|$)", text):
+        sentence = sentence.strip()
+        while (rest := _CONDITION.sub("", sentence, count=1)) != sentence:
+            sentence = rest
+        sentences.append(_ON_ITSELF.sub("", sentence))
+    return _Text(skill.slot, bool(skill.passive), text, tuple(filter(None, sentences)))
 
 
 class RoleReader:
     """Reads the roles of all heroes of one catalogue, once."""
 
     def __init__(self, catalog: HeroCatalog) -> None:
-        self._effects = {effect.id: _known_name(effect) for effect in catalog.effects or ()}
         self._sorted = {stat: sorted(value for hero in catalog.heroes
                                      if (value := _stat(hero, stat)) is not None)
                         for stat in ("Attack", "Health", "Defense", "Speed")}
@@ -81,12 +124,11 @@ class RoleReader:
         rank = self.rank(hero, stat)
         return rank is not None and rank >= share
 
-    def skills(self, hero: Hero) -> Iterable[tuple[Skill, str, frozenset[str]]]:
-        """Every skill but the basic one, with its text and the names of its effects."""
-        for skill in hero.skills or ():
-            if skill.slot > 1 and skill.description:
-                names = frozenset(self._effects.get(effect, "") for effect in skill.effects or ())
-                yield skill, skill.description.casefold(), names
+    @staticmethod
+    def skills(hero: Hero) -> tuple[_Text, ...]:
+        """Every skill but the basic one."""
+        return tuple(_taken_apart(skill) for skill in hero.skills or ()
+                     if skill.slot > 1 and skill.description)
 
 
 def _stat(hero: Hero, name: str) -> float | None:
@@ -94,35 +136,39 @@ def _stat(hero: Hero, name: str) -> float | None:
                  if key.removeprefix("Sample ") == name), None)
 
 
-def _done_here(text: str, stem: str) -> bool:
-    """Whether the skill does it, rather than only speaking of it."""
-    return any(stem in part and not re.search(_NOT_DONE_HERE + stem, part)
-               for part in text.split("."))
+def _named(patterns: dict[str, str], part: str) -> list[str]:
+    return [name for name, pattern in patterns.items() if re.search(pattern, part)]
 
 
 def _opener(reader: RoleReader, hero: Hero) -> str:
     if not reader.at_least(hero, "Speed", HIGH):
         return ""
     fast = f"Base Speed {_stat(hero, 'Speed'):.0f} is in the top third"
-    for skill, text, names in reader.skills(hero):
-        if skill.passive:
-            continue
-        if _PUSH in names and _ALL_ALLIES.search(text):
-            return f"{fast}, and skill {skill.slot} gives all allies Combat Readiness."
-        if names & _DRAINS and _ENEMIES.search(text):
-            what = ("lowers Combat Readiness of" if "decrease combat readiness" in names
-                    else "strips buffs from")
-            return f"{fast}, and skill {skill.slot} {what} all enemies."
+    for skill in reader.skills(hero):
+        for sentence in () if skill.passive else skill.sentences:
+            if _ALL_ALLIES.search(sentence) and _PUSH.search(sentence):
+                return f"{fast}, and skill {skill.slot} gives all allies Combat Readiness."
+            if _ALL_ENEMIES.search(sentence) and _LOWER.search(sentence):
+                return (f"{fast}, and skill {skill.slot} lowers Combat Readiness of all enemies.")
+            if _ALL_ENEMIES.search(sentence) and _STRIP.search(sentence):
+                return f"{fast}, and skill {skill.slot} strips buffs from all enemies."
     return ""
 
 
 def _damage_dealer(reader: RoleReader, hero: Hero) -> str:
-    if not reader.at_least(hero, "Attack", HIGH):
+    skills = reader.skills(hero)
+    attacks = [skill for skill in skills
+               if _ATTACKS.search(skill.whole) and not _STURDY_DAMAGE.search(skill.whole)
+               and not skill.passive]
+    if not attacks:
         return ""
-    for skill, text, _ in reader.skills(hero):
-        if not skill.passive and _ATTACKS.search(text) and not _STURDY_DAMAGE.search(text):
-            return (f"Base Attack {_stat(hero, 'Attack'):.0f} is in the top third, and "
-                    f"skill {skill.slot} attacks.")
+    attack = f"Base Attack {_stat(hero, 'Attack') or 0:.0f} is in the"
+    if reader.at_least(hero, "Attack", HIGH):
+        return f"{attack} top third, and skill {attacks[0].slot} attacks."
+    hard = [skill for skill in skills if _HARD.search(skill.whole)]
+    if hard and reader.at_least(hero, "Attack", 1 - HIGH):
+        return (f"{attack} upper two thirds, skill {attacks[0].slot} attacks, and skill "
+                f"{hard[0].slot} adds an extra attack, more Attack, or gets past protection.")
     return ""
 
 
@@ -130,11 +176,18 @@ def _bruiser(reader: RoleReader, hero: Hero) -> str:
     if not reader.at_least(hero, "Health", MIDDLE):
         return ""
     sturdy = f"Base Health {_stat(hero, 'Health'):.0f} is in the upper half"
-    for skill, text, names in reader.skills(hero):
-        if _STURDY_DAMAGE.search(text):
+    basic = any(skill.slot == 1 and _STURDY_DAMAGE.search((skill.description or "").casefold())
+                for skill in hero.skills or ())
+    for skill in reader.skills(hero):
+        if _STURDY_DAMAGE.search(skill.whole):
             return f"{sturdy}, and damage of skill {skill.slot} grows with Health or Defense."
-        if "counterattack" in names and _done_here(text, "counterattack"):
+        if any(_COUNTERS.search(sentence) and not re.search(
+                r"cannot|activated by|triggered by", sentence)
+               for sentence in re.split(r"\.", skill.whole)):
             return f"{sturdy}, and skill {skill.slot} strikes back when attacked."
+        if basic and any(_PUSH.search(part) and not _ALLY.search(part) for part in skill.parts):
+            return (f"{sturdy}, basic damage grows with Health or Defense, and skill {skill.slot} "
+                    "brings extra turns closer.")
     return ""
 
 
@@ -146,31 +199,45 @@ def _tank(reader: RoleReader, hero: Hero) -> str:
 
 
 def _support(reader: RoleReader, hero: Hero) -> str:
-    for skill, text, names in reader.skills(hero):
-        if names & _HELPS and _ALLIES.search(text):
-            return f"Skill {skill.slot} brings allies {_listed(names & _HELPS)}."
+    for skill in reader.skills(hero):
+        found = [name for part in skill.parts if _ALLY.search(part)
+                 and not _NOT_DONE.search(part) for name in _named(_HELPS, part)]
+        if found:
+            return f"Skill {skill.slot} brings allies {_listed(set(found))}."
+    # The one use of the basic skill: what always reaches the whole team is no side effect.
+    for skill in hero.skills or ():
+        text = _taken_apart(skill) if skill.slot == 1 and skill.description else None
+        found = [name for part in (text.parts if text else ()) if _ALL_ALLIES.search(part)
+                 and "chance" not in part for name in _named(_HELPS, part)]
+        if found:
+            return f"Its basic skill brings all allies {_listed(set(found))}."
     return ""
 
 
 def _debuffer(reader: RoleReader, hero: Hero) -> str:
-    placed: dict[str, int] = {}
-    for skill, text, names in reader.skills(hero):
-        weakening = {name for name in names & _WEAKENS if "enem" in text or "target" in text}
-        if weakening and _ENEMIES.search(text):
-            return f"Skill {skill.slot} puts {_listed(weakening)} on all enemies."
-        placed |= {name: skill.slot for name in weakening}
+    placed: set[str] = set()
+    for skill in reader.skills(hero):
+        for sentence in skill.sentences:
+            if _NOT_DONE.search(sentence) or not _ENEMY.search(sentence):
+                continue
+            weakening = _named(_WEAKENS, sentence)
+            if weakening and _ALL_ENEMIES.search(sentence):
+                return f"Skill {skill.slot} puts {_listed(weakening)} on all enemies."
+            placed.update(weakening)
     if len(placed) > 1:
         return f"Its skills weaken enemies in several ways: {_listed(placed)}."
     return ""
 
 
 def _crowd_control(reader: RoleReader, hero: Hero) -> str:
-    for skill, text, names in reader.skills(hero):
-        found = [name for name in sorted(names & _STOPS.keys()) if _done_here(text, _STOPS[name])]
-        if found and ("enem" in text or "target" in text):
-            return f"Skill {skill.slot} stops enemies from acting freely: {_listed(found)}."
-        if "decrease combat readiness" in names and _ENEMIES.search(text):
-            return f"Skill {skill.slot} pushes all enemies back in the turn order."
+    for skill in reader.skills(hero):
+        for sentence in skill.sentences:
+            if _NOT_DONE.search(sentence) or not _ENEMY.search(sentence):
+                continue
+            if found := _named(_STOPS, sentence):
+                return f"Skill {skill.slot} stops enemies from acting freely: {_listed(found)}."
+            if _ALL_ENEMIES.search(sentence) and _LOWER.search(sentence):
+                return f"Skill {skill.slot} pushes all enemies back in the turn order."
     return ""
 
 

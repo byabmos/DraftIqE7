@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 from draftiqe7.catalog import ANY, HeroIndex
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.feedback import Feedback, from_text, to_text, with_answer
-from draftiqe7.coach.model import Advice, Situation
+from draftiqe7.coach.model import Advice, Go, Situation
 from draftiqe7.db.drafts import LOST, WON, DraftRepository, StoredDraft
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.draft.choices import (
@@ -340,7 +340,7 @@ class DraftPage(QWidget):
         self.panel.wanted.connect(self.enter_suggested)
         self.panel.answered.connect(self._keep_feedback)
         self.panel.group_chosen.connect(self._choose_group)
-        self.panel.go.connect(self.go)
+        self.panel.go.connect(self._follow)
         self.panel.opened.connect(self._make_room)
         self.panel.folded.connect(self._keep_folded)
 
@@ -499,8 +499,8 @@ class DraftPage(QWidget):
         beside = shape in (Shape.WIDE, Shape.VERY_WIDE)
         high = self.height()
         card = (124 if high >= 1000 else 104) if beside else (
-            124 if shape is Shape.PORTRAIT else 48 if high < 640 else 80 if high < 780
-            else 104 if high < 960 else 128)
+            124 if shape is Shape.PORTRAIT else 48 if high < 590 else 110 if high < 720
+            else 124 if high < 960 else 136)
         form = {Shape.WIDE: Form.COLUMN, Shape.VERY_WIDE: Form.BROAD,
                 Shape.PORTRAIT: Form.ROW}.get(shape, Form.STRIP)
         # First its new size, then its place: else the window would keep room for the old one.
@@ -545,6 +545,15 @@ class DraftPage(QWidget):
         for column, share in columns.items():
             body.setColumnStretch(column, share)
         self.panel.show()
+        self._order_keys()
+
+    def _order_keys(self) -> None:
+        """With Tab from the search field to what is most likely wanted next."""
+        chain = [self.search, self.panel.take_button, *self.panel.helpful.values(),
+                 *self.panel.cards, *self.panel.buttons.values(), self.panel.fold_button,
+                 self.element_filter, self.class_filter]
+        for one, after in zip(chain, chain[1:], strict=False):
+            QWidget.setTabOrder(one, after)
 
     def _size_teams(self, shape: Shape) -> None:
         most = {Shape.PORTRAIT: 16777215, Shape.WIDE: WIDER_TEAM,
@@ -730,6 +739,14 @@ class DraftPage(QWidget):
             self.panel.close_text()
             self.enter(hero)
         self.search.setFocus()
+
+    def _follow(self, where: Go) -> None:
+        """A link in the advice. Only one of them is dealt with on this page."""
+        if where is Go.TOP_PLAYERS:
+            self._choose_group(TOP)
+            self._fill_groups()
+        else:
+            self.go.emit(where)
 
     def _explain(self, number: int) -> None:
         if self.advice:
@@ -1274,10 +1291,17 @@ class DraftPage(QWidget):
                   and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
                 self.enter_unlisted()
             elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                self._enter_index(self.grid.currentIndex())
+                if not self.panel.is_open:
+                    self._enter_index(self.grid.currentIndex())
+                elif hero := self.panel.explained():  # never one of the hidden list
+                    self.enter_suggested(hero)
             elif event.key() in ARROWS and not event.modifiers() & (
                     Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier):
-                self.grid.event(event)
+                if self.panel.is_open:
+                    self.panel.step(1 if event.key() in (
+                        Qt.Key.Key_Down, Qt.Key.Key_Right) else -1)
+                else:
+                    self.grid.event(event)
             elif event.key() == Qt.Key.Key_Escape:
                 if self.panel.is_open:
                     self.panel.close_text()

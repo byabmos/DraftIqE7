@@ -36,6 +36,12 @@ class Table:
         """The player's heroes who can be picked at this moment."""
         return self.draft.legal(Kind.PICK, Side.MINE, sorted(self.pool))
 
+    def my_turn(self) -> bool:
+        """Whether the order of picks allows the player one now."""
+        return self.places[Side.MINE] > 0 and not any(
+            problem.rule == "pick_order"
+            for problem in self.draft.check(Action(Kind.PICK, Side.MINE, "any")))
+
     def free(self, side: Side, hero: str) -> bool:
         """Whether this side could still pick the hero, now or at a later turn."""
         key = side, hero

@@ -2,7 +2,17 @@
 
 from dataclasses import replace
 
-from draftiqe7.coach.evidence import Library, Observations, capped, listed, reviewed, weight
+from draftiqe7.coach.evidence import (
+    Library,
+    Observations,
+    beyond_chance,
+    hits_own_side,
+    listed,
+    reviewed,
+    split,
+    tempered,
+    weight,
+)
 from draftiqe7.coach.model import Basis, Reason, Suggestion
 from draftiqe7.coach.shape import STYLE_NAMES, VERSATILE, WANTED, Roles, missing
 from draftiqe7.coach.table import Table
@@ -12,6 +22,7 @@ from draftiqe7.roster import Playstyle
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 MOST_STYLE = 2  # points playstyles can add
+FIELD = 20  # how many of the most picked heroes an early pick is held against
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -34,6 +45,8 @@ class PickJudge:
         risks += worse
         if not self.mine and not self.theirs:
             reasons += self._partners_ready(hero)
+        if not self.theirs and (field := self._open_field(hero)):
+            (reasons if field.points >= 0 else risks).append(field)
         reasons += self._order(joined)
         reasons += self._shape(hero)
         reasons += self._speed(hero)
@@ -53,17 +66,19 @@ class PickJudge:
             judged = replace(judged, reasons=(*judged.reasons, record))
         if judged.risks:
             return judged
-        limits = [Reason(Basis.REVIEWED, limit) for r in judged.reasons if r.points > 0
-                  for limit in r.watch[:1]]
+        limits = [Reason(Basis.REVIEWED, f"{r.subject}: {limit}") for r in judged.reasons
+                  if r.points > 0 and r.subject for limit in r.watch[:1]]
         lost = [pair for pair in self.seen.matchups(judged.hero)
                 if pair.gap < 0 and self.seen.clear(pair)
                 and self.table.free(THEIRS, pair.other)]
-        if lost:  # the one with the most matches comes first
-            limits.append(self.seen.reason(
-                lost[0], f"The opponent can still pick {self.name(lost[0].other)}. Against that "
-                "hero it"))
+        if lost:
+            worst = min(lost, key=lambda pair: (beyond_chance(pair), pair.other))
+            limits.append(replace(self.seen.reason(
+                worst, f"The opponent can still pick {self.name(worst.other)}. Against that "
+                "hero it"), points=0, effect=0.0))
         return replace(judged, risks=tuple(limits) or (Reason(
-            Basis.FACT, "No weakness is on record. That does not mean there is none."),))
+            Basis.FACT, "No weakness is on record. That does not mean there is none.",
+            brief="None is on record"),))
 
     # Reviewed knowledge
 
@@ -72,7 +87,9 @@ class PickJudge:
         left = table.places[MINE] - 1  # picks after this one
         reasons, opens = [], []
         done: set[str] = set()  # each enemy and each partner counts once, by the best entry
-        for item in self.library.does.get(hero, ()):
+        # What is complete comes first: an entry still missing somebody must not use up a partner.
+        for item in sorted(self.library.does.get(hero, ()), key=lambda item: not set(
+                item.entry.heroes) <= {hero, *self.mine}):
             entry = item.entry
             others = [other for other in entry.heroes if other != hero]
             absent = [other for other in others if other not in self.mine]
@@ -86,9 +103,12 @@ class PickJudge:
                 if hit:
                     new = [enemy for enemy in hit if enemy not in done]
                     done.update(new)
+                    worth = {enemy: tempered(item, self.seen, enemy) for enemy in new}
                     reasons.append(reviewed(
-                        item, f"Answers {listed(map(name, hit))}{together}.{later}",
-                        full * len(new), (*hit, *others)))
+                        item, f"Answers {listed(map(name, hit))}{together}.{later}"
+                        + "".join(said for _, said in worth.values()),
+                        sum(min(full, points) for points, _ in worth.values()), (*hit, *others),
+                        "" if absent else f"Against {listed(map(name, hit))}"))
             elif len(absent) == len(others):
                 opens.append((item, others))
             else:
@@ -99,14 +119,39 @@ class PickJudge:
                         else "Part of a team" if absent else "Completes a team")
                 reasons.append(reviewed(
                     item, f"{what} with {listed(map(name, others))}.{later}",
-                    full if new else 0, others))
+                    full if new else 0, others,
+                    "" if absent else f"With {listed(map(name, others))}"))
         if opens:
             item, _ = opens[0]
             partners = list(dict.fromkeys(other for _, others in opens for other in others))
             reasons.append(reviewed(
                 item, f"Can still be combined with {listed(map(name, partners[:3]))}, whom you "
-                "have ready.", 1, partners[:3]))
-        return reasons, self._countered(hero)
+                "have ready.", 0 if self.mine or self.theirs else 1, partners[:3]))
+        return reasons, self._own_side(hero) + self._countered(hero)
+
+    def _own_side(self, hero: str) -> list[Reason]:
+        """Counters between this hero and the player's own picks, whichever way they work.
+
+        Many effects reach only the enemy, so by itself it is a warning. It counts against the
+        hero if the entry says that both sides are hit, or if the pair clearly did worse.
+        """
+        found, name = [], self.name
+        team = {hero, *self.mine}
+        for doer, items in ((d, self.library.does.get(d, ())) for d in (hero, *self.mine)):
+            for item in items:
+                entry = item.entry
+                hit = [ally for ally in entry.against
+                       if ally in team and (doer == hero) != (ally == hero)]
+                if entry.kind is not Kind.COUNTER or not hit or not team.issuperset(entry.heroes):
+                    continue
+                other = hit[0] if doer == hero else doer
+                pair = self.seen.pair(hero, other)
+                bad = hits_own_side(item) or pair is not None and pair.gap < 0
+                text = (f"May also hit your {listed(map(name, hit))}." if doer == hero
+                        else f"Your {name(doer)} may also hit it.")
+                found.append(reviewed(item, f"{text} {entry.claim}",
+                                      -weight(item) if bad else 0, (other,), brief=text))
+        return found
 
     def _countered(self, hero: str) -> list[Reason]:
         """What reviewed entries say against it. A counter nobody has picked costs nothing:
@@ -128,25 +173,30 @@ class PickJudge:
         for item, heroes in open_ones[:2]:
             found.append(reviewed(
                 item, f"The opponent can still answer with {listed(map(name, heroes))}.",
-                0, heroes))
+                0, heroes, brief=f"{listed(map(name, heroes))} can still answer"))
         return found
 
     # Counted matches
 
     def _observed(self, hero: str) -> tuple[list[Reason], list[Reason]]:
         """Clearly better and clearly worse results than expected."""
-        seen, better, worse = self.seen, [], []
+        seen = self.seen
         found = [(seen.matchup(hero, enemy), f"Against {self.name(enemy)} it")
                  for enemy in self.theirs]
         found += [(seen.pair(hero, ally), f"With {self.name(ally)} the team")
                   for ally in self.mine]
-        for pair, text in found:
-            if pair and pair.gap > 0:
-                better.append(seen.reason(pair, text, 1))
-            elif pair:
-                worse.append(seen.reason(pair, text, -1))
+        found = [seen.reason(pair, text) for pair, text in found if pair]
+        known = {other for reason in found if reason.effect for other in reason.heroes}
+        for enemy in self.theirs:  # lost, though no worse than its own results let expect
+            if enemy not in known and (lost := seen.loses(hero, enemy)):
+                found = [reason for reason in found if reason.heroes != (enemy,)]
+                against = f"Against {self.name(enemy)} it"
+                found.append(replace(
+                    seen.reason(lost, f"{against} still lost more often: it"),
+                    points=-1, effect=-0.5, brief=seen.reason(lost, against).brief))
+        better, worse = split(found)
         named = seen.named(hero, self.mine)
-        return capped(better) + ([named] if named else []), capped(worse)
+        return better + ([named] if named else []), worse
 
     def _partners_ready(self, hero: str) -> list[Reason]:
         """For the very first pick, when there is nobody yet to fit or to answer."""
@@ -154,11 +204,29 @@ class PickJudge:
                  if pair.other in self.table.pool and self.table.free(MINE, pair.other)]
         if not pairs:
             return []
-        best = pairs[0]  # the one with the most matches
+        best = max(pairs, key=lambda pair: (beyond_chance(pair), pair.other))
         more = f" {len(pairs) - 1} more of your ready heroes did well with it." if pairs[1:] else ""
         reason = self.seen.reason(
-            best, f"With {self.name(best.other)}, whom you have ready, the team", 1)
-        return [replace(reason, text=reason.text + more)]
+            best, f"With {self.name(best.other)}, whom you have ready, the team")
+        return [replace(reason, text=reason.text + more, points=min(2, reason.points))]
+
+    def _open_field(self, hero: str) -> Reason | None:
+        """Before the opponent has anybody: how it does against those one is likely to meet."""
+        seen = self.seen
+        pairs = [pair for enemy in seen.popular(FIELD) if self.table.free(THEIRS, enemy)
+                 and enemy != hero and (pair := seen.matchup(hero, enemy, clear=False))]
+        if len(pairs) < FIELD // 2:
+            return None
+        effects = [seen.effect(pair) if seen.clear(pair) else 0.0 for pair in pairs]
+        better, worse = sum(e >= 1 for e in effects), sum(e <= -1 for e in effects)
+        share = (better - worse) / len(pairs)
+        size = 4 if abs(share) >= 0.3 else 2 if abs(share) >= 0.1 else 0
+        return Reason(
+            Basis.OBSERVED, f"The opponent can still pick anybody. Of the {len(pairs)} most met "
+            f"heroes it was counted against, it did clearly better against {better} and clearly "
+            f"worse against {worse}.", size if share > 0 else -size,
+            sample=min(pair.win.sample for pair in pairs), day=pairs[0].win.date,
+            source=seen.players, effect=sum(effects) / len(pairs))
 
     # Everything else: it only decides between heroes with evidence
 
