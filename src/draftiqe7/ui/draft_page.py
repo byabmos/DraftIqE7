@@ -8,8 +8,10 @@ from enum import Enum
 
 from PySide6.QtCore import (
     QAbstractListModel,
+    QElapsedTimer,
     QEvent,
     QModelIndex,
+    QPoint,
     QRectF,
     QSize,
     Qt,
@@ -82,6 +84,8 @@ _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if not the league's
 FOLDED = "advice_folded"
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
+MOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick,
+         QEvent.Type.MouseButtonRelease)
 
 
 def _is_typing(event) -> bool:
@@ -331,13 +335,19 @@ class DraftPage(QWidget):
         self.grid.selectionModel().currentChanged.connect(lambda *_: self._pause.start())
         self.lineup = Lineup(pictures, art)
         self.lineup.setMinimumHeight(120)  # low windows also hold the result and the review
-        self.grid.clicked.connect(self._enter_index)
+        self.grid.clicked.connect(self._enter_clicked)
         self.grid.activated.connect(self._enter_index)
         self._entering = False
+        # What a click entered, so that the rest of a double click enters nobody else.
+        self._pressed_at = QPoint()
+        self._entered_at: QPoint | None = QPoint()  # None: by a button, so anywhere counts
+        self._since_entry = QElapsedTimer()
+        self._swallow = False
+        self.grid.viewport().installEventFilter(self)
         self.message = NoticeArea()
         self.message.hide()
         self.panel = AdvicePanel(pictures, self._heroes.get, self._name)
-        self.panel.wanted.connect(self.enter_suggested)
+        self.panel.wanted.connect(self._take_suggested)
         self.panel.answered.connect(self._keep_feedback)
         self.panel.group_chosen.connect(self._choose_group)
         self.panel.go.connect(self._follow)
@@ -740,6 +750,11 @@ class DraftPage(QWidget):
             self.enter(hero)
         self.search.setFocus()
 
+    def _take_suggested(self, hero: str) -> None:
+        """By the button, which gives its place to the list: a second click would land there."""
+        self.enter_suggested(hero)
+        self._arm(None)
+
     def _follow(self, where: Go) -> None:
         """A link in the advice. Only one of them is dealt with on this page."""
         if where is Go.TOP_PLAYERS:
@@ -862,6 +877,29 @@ class DraftPage(QWidget):
             finally:
                 self._entering = False
             self.search.setFocus()
+
+    def _enter_clicked(self, index: QModelIndex) -> None:
+        before = len(self.draft.actions), self.draft.actions
+        self._enter_index(index)
+        if (len(self.draft.actions), self.draft.actions) != before:
+            self._arm(self._pressed_at)
+
+    def _arm(self, where: QPoint | None) -> None:
+        self._entered_at = where
+        self._since_entry.start()
+
+    def _second_click(self, event) -> bool:
+        """The rest of a double click. Its first click has entered a hero, and another one
+        lies under the mouse by now."""
+        if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            self._pressed_at = event.globalPosition().toPoint()
+            reach = 2 * QApplication.startDragDistance()
+            self._swallow = (
+                self._since_entry.isValid()
+                and not self._since_entry.hasExpired(QApplication.doubleClickInterval())
+                and (self._entered_at is None
+                     or (self._pressed_at - self._entered_at).manhattanLength() <= reach))
+        return self._swallow
 
     @staticmethod
     def _same(one: Draft, other: Draft) -> bool:
@@ -1279,6 +1317,8 @@ class DraftPage(QWidget):
 
     def eventFilter(self, watched, event):
         """Everything can be done from the search field without the mouse."""
+        if event.type() in MOUSE and watched is self.grid.viewport():
+            return self._second_click(event)
         if (watched in (self.grid, self.league, self.element_filter, self.class_filter)
                 and event.type() == QEvent.Type.KeyPress and self._type_on(event)):
             return True
