@@ -171,3 +171,20 @@ def test_it_fits_a_small_screen(window):
     QApplication.processEvents()
     size = window.minimumSizeHint()
     assert size.width() <= 1000 and size.height() <= 640
+
+
+def test_an_update_is_prepared_in_three_steps(window, tmp_path, said, monkeypatch):
+    create(window)
+    installer = tmp_path / "DraftIqE7-Setup-0.9.2.exe"
+    installer.write_bytes(b"MZ sample")
+    (tmp_path / "shared").mkdir()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *_: (str(installer), "")))
+    monkeypatch.setattr(QInputDialog, "getMultiLineText", staticmethod(lambda *_: ("New", True)))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *_: str(tmp_path / "shared")))
+    [button] = [b for b in window.findChildren(QAbstractButton) if b.text() == "Prepare an update…"]
+    button.click()
+    assert "Both files" in said[-1]
+    assert {path.name for path in (tmp_path / "shared").iterdir()} == {
+        installer.name, "DraftIqE7-update.json"}

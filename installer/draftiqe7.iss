@@ -67,11 +67,19 @@ Name: "{autodesktop}\{#Product}"; Filename: "{app}\{#Program}.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\{#Program}.exe"; Description: "Start {#Product}"; Flags: nowait postinstall skipifsilent
+; An update started from the app itself is silent and opens the app again. Other silent runs do not.
+Filename: "{app}\{#Program}.exe"; Flags: nowait skipifnotsilent; Check: OpenAgain
 
 [Code]
 const
   ProgramMB = 500;  // the program twice over, for an update
   DataMB = 400;     // hero data and pictures (about 140 MB), the database and copies of it
+
+// The app passes this when it starts an update (src/draftiqe7/app_update/files.py).
+function OpenAgain: Boolean;
+begin
+  Result := ExpandConstant('{param:OPENAGAIN|0}') = '1';
+end;
 
 function DataFolder: String;
 begin

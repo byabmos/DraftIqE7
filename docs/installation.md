@@ -17,7 +17,8 @@ no Java, nothing else to install.
 3. Start the app from the Start menu. On the first start it offers to collect the hero data.
 
 **Updating:** run the newer installer over the old one. Close the app first. Your profiles,
-rosters, drafts, settings and access key stay.
+rosters, drafts, settings and access key stay. The app can also do this itself, from a folder:
+see [below](#the-app-updates-itself-t24).
 
 **Uninstalling:** Windows Settings, Apps, DRAFTIQᴱ⁷, Uninstall. You are asked whether to delete
 your saved data too. The answer is **No** unless you choose Yes.
@@ -128,6 +129,56 @@ The three biggest costs:
 - Deleting the saved data deletes the access key; the owner then has to make a new one.
 - The content check knows the kinds of file that must not be there. It cannot recognise
   third-party text typed into one of the app's own files: the other tests and the review do.
+
+## The app updates itself (T24)
+
+**State:** built and tested automatically with invented installers. It has never run on Windows,
+and it does nothing until the owner has put a public key into the app.
+
+The app reads one folder that you name in Settings, Updates. In it lie the installer and
+`DraftIqE7-update.json`, a small notice signed with the owner's key maker. It says version, date,
+size, checksum and what changed. The internet is not used for this, and the app never writes there.
+
+For the owner, once: set up signing ([access keys](access_keys.md), steps 1 and 2), build, and
+install that version by hand on every PC. **The same public key turns on access keys**, so every PC
+then needs its key first. Then name the folder on every PC.
+
+For each new version:
+
+1. Raise the version, then run `build_windows.bat` and `build_installer.bat`.
+2. Key maker, **App and backup**, **Prepare an update…**: choose the installer, write what changed,
+   choose the update folder. Do not rename the installer.
+3. The apps offer it at their next start.
+
+| Step after **Update now** | If it fails |
+|---|---|
+| The installer is copied to `app_update` in the data folder and the copy is checked | The app goes on and says why |
+| A checked safety copy is saved in `safety_copies` (`before-update-…`, the ten newest stay) | The app goes on and says why |
+| The app saves everything and closes | |
+| The copy is checked once more and started | The app says why and opens again |
+| The installer updates in place, without questions, and opens the app | It shows its message. The next start of the app says that the update did not finish |
+
+| Guard | How |
+|---|---|
+| Another signed file as a notice | The signature covers the purpose `app-update` |
+| Names with paths | Only `DraftIqE7-Setup-<version>.exe`, with the version of the notice, is accepted |
+| Links | A notice, installer or copy that is a link is refused |
+| Half synchronised or changed files | Size and SHA-256 must fit, before the offer and again for the copy |
+| Swapping between check and start | The copy, not the folder, is started. Windows lets nobody change it from the last check until it has started |
+| Huge files | Notice at most 64 KB, installer at most 600 MB, never more read than stated |
+| Slow or missing folder | Read beside the window. Closing never waits for it |
+| An old notice put back | Each notice has a rising number, and the app remembers the highest. Older or equal versions are never offered |
+
+**To try on Windows**, with a version raised only for this test:
+
+| # | By hand | Expected |
+|---|---|---|
+| 9 | Name a folder with a prepared newer version, start the app, **Update now** | No box "is still open"; progress window; the app opens again with the new version; profiles, drafts and access key are there |
+| 10 | The same with the folder in OneDrive or another synchronised folder, and on a network PC that is switched off | Offered once complete; the window stays usable |
+| 11 | Run the installer with `/VERYSILENT` | The app is **not** opened |
+| 12 | End the installer in the Task Manager while it copies, then run it by hand | The program works again; nothing saved is lost |
+
+The run of the tests in `build_windows.bat` also checks that Windows protects the copy.
 
 ## Opening the installer again (owner, 2026-12-24)
 

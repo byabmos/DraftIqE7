@@ -52,14 +52,15 @@ def safety_folder(directory: Path) -> Path:
     return directory / SAFETY_FOLDER
 
 
-def _safety_copy(connection: sqlite3.Connection, directory: Path, now: datetime) -> Path:
+def _safety_copy(connection: sqlite3.Connection, directory: Path, now: datetime,
+                 before: str = "restore") -> Path:
     folder = safety_folder(directory)
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as error:
         raise BackupFileError(
             f"No safety copy could be made, so nothing was changed. ({error})") from error
-    stem, number = f"before-restore-{now:%Y%m%d-%H%M%S}", 1
+    stem, number = f"before-{before}-{now:%Y%m%d-%H%M%S}", 1
     while (path := folder / f"{stem}{'' if number == 1 else f'-{number}'}{SUFFIX}").exists():
         number += 1
     try:
@@ -71,8 +72,8 @@ def _safety_copy(connection: sqlite3.Connection, directory: Path, now: datetime)
     return path
 
 
-def _drop_old_copies(directory: Path, keep: Path) -> None:
-    copies = sorted(safety_folder(directory).glob(f"before-restore-*{SUFFIX}"),
+def _drop_old_copies(directory: Path, keep: Path, before: str = "restore") -> None:
+    copies = sorted(safety_folder(directory).glob(f"before-{before}-*{SUFFIX}"),
                     key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
     for path in copies[KEPT_COPIES:]:
         if path != keep:
@@ -80,6 +81,14 @@ def _drop_old_copies(directory: Path, keep: Path) -> None:
                 path.unlink()
             except OSError:
                 log.warning("An old safety copy could not be removed")
+
+
+def copy_before_update(connection: sqlite3.Connection, directory: Path,
+                       *, now: datetime | None = None) -> Path:
+    """A checked safety copy before the app itself is replaced. BackupFileError if none."""
+    path = _safety_copy(connection, directory, now or datetime.now(), "update")
+    _drop_old_copies(directory, path, "update")
+    return path
 
 
 # ---------------------------------------------------------------- what comes in

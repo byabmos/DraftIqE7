@@ -75,7 +75,7 @@ class Care(QObject):
         self._look.timeout.connect(self._tick)
 
         self.first = _FirstStepsSection(self.show_first_steps)
-        self.backup = BackupSection(window._connection, directory, self._prepare)
+        self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
         self.pictures.changed.connect(self._new_pictures)
@@ -154,7 +154,7 @@ class Care(QObject):
 
     # Backup and restore
 
-    def _prepare(self) -> str | None:
+    def prepare(self) -> str | None:
         """Store what is still only on the screen. Returns why nothing can be done now."""
         window = self._window
         if window.updates.running is not None:

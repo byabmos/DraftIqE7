@@ -22,8 +22,9 @@ You need Windows 10 or 11, 64-bit. You need no Java, no Epic Seven and no other 
 The program is not signed. Windows may warn you at the first start. Choose **More info**, then
 **Run anyway**, but only for a copy that you trust.
 
-Your data is kept apart from the program, in `%LOCALAPPDATA%\DraftIqE7`. To update the app,
-replace the program folder. Your data stays. To remove the app, delete the program folder. To
+Your data is kept apart from the program, in `%LOCALAPPDATA%\DraftIqE7`. To update the app, run
+the newer installer, or let the app do it: see [Updates](#6-updates). If you were given the folder
+instead, replace the folder. Your data stays. To remove the app, delete the program folder. To
 remove your data too, delete the data folder.
 
 Only one copy of the app can run at a time.
@@ -195,6 +196,18 @@ In **Settings, Updates** you can see how old each kind of data is, press **Check
 go back to the version before, or switch automatic updates off. Draft rules, counters and
 synergies come with the app and change only after the owner's review.
 
+**New versions of the app.** In **Settings, Updates, New versions of the app** choose the folder in
+which the owner puts new versions, for example one shared in your household, or a USB stick. The app
+looks there when it starts, only reads, and never shows anything during a draft. If there is a newer
+version signed by the owner, a strip appears above the screens:
+
+- **Update now** copies the installer, saves a safety copy of your data, closes the app, installs
+  and opens the app again. If a step fails, your version goes on working and the strip says why.
+- **Later** hides it until the next start. **Look now** in the settings brings it back.
+
+Without a folder the app never asks. Until the owner has set up signing, the settings say so and
+nothing is looked for.
+
 **Data pack.** To bring hero data to another PC of your household, see
 [hero import](hero_import.md). On that PC press **Import a data pack**.
 
@@ -227,9 +240,9 @@ The file is not encrypted. It holds your profile names and notes.
      those of the file. Reviews are replaced only if the file holds some.
 4. Press **Restore**. A restore happens completely or not at all.
 
-Before each restore the app saves a **safety copy** of what was there. To undo a restore, press
+Before each restore, and before it updates itself, the app saves a **safety copy** of what was there. To undo a restore, press
 **Safety copies…**, choose the newest one and restore it with **Replace everything here**. The
-ten newest are kept, in `%LOCALAPPDATA%\DraftIqE7\safety_copies`.
+ten newest of each kind are kept, in `%LOCALAPPDATA%\DraftIqE7\safety_copies`.
 
 You can also choose a plain database copy, such as `user.db.v3.bak`, or the file made by **Save
 my profiles** when a key is refused. These hold no reviews. A backup from an older version of the
@@ -313,6 +326,7 @@ read it before you pass it on. After a crash, the next start tells you.
 | "Has to be upgraded … no safety copy" | Free some disk space and start again. Nothing was changed |
 | A backup is refused | The message says why. A damaged file cannot be repaired: use another backup |
 | "A restore was cut off" | The app has completed or undone it. Look at your profiles |
+| The app says a version was not installed | The reason follows. Try **Update now** again, or run the installer yourself |
 | Something looks wrong after a restore | Restore the newest safety copy with **Replace everything here** |
 
 ## 14. Known gaps

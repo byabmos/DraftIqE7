@@ -5,6 +5,7 @@ import logging
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -14,6 +15,7 @@ from draftiqe7.access.checking import REVOKED, Access, State  # noqa: E402
 from draftiqe7.access.keys import new_code  # noqa: E402
 from draftiqe7.access.public_keys import parse_public_keys  # noqa: E402
 from draftiqe7.access.signed import OlderFileError, read_signed  # noqa: E402
+from draftiqe7.app_update.files import look  # noqa: E402
 from draftiqe7_keymaker import vault  # noqa: E402
 from draftiqe7_keymaker.maker import PRIVATE, REGISTER, KeyMaker, default_folder  # noqa: E402
 from draftiqe7_keymaker.vault import KeyMakerError, WrongPassphrase  # noqa: E402
@@ -324,3 +326,58 @@ def test_a_file_is_signed_with_a_rising_number(maker):
     for wrong in (REVOKED, "", "Bad Name"):
         with pytest.raises(KeyMakerError):
             maker.sign_file(wrong, b"")
+
+
+# ---------------------------------------------------------------- a new version of the app
+
+PROGRAM = b"MZ sample installer " * 1000
+
+
+@pytest.fixture
+def built(tmp_path):
+    path = tmp_path / "dist" / "DraftIqE7-Setup-0.9.2.exe"
+    path.parent.mkdir()
+    path.write_bytes(PROGRAM)
+    (tmp_path / "shared").mkdir()
+    return path
+
+
+def offered(maker, folder, version="0.9.1", seen=0):
+    return look(folder, parse_public_keys(maker.public_file()), version, seen, Event())
+
+
+def test_a_prepared_update_is_offered_by_the_app(maker, built, tmp_path):
+    notice = maker.prepare_update(built, "  Faster\tstart.\r\n\nNew heroes. ", tmp_path / "shared")
+    found = offered(maker, tmp_path / "shared")
+    assert found.notice == notice and notice.changes == "Faster start.\n\nNew heroes."
+    assert offered(maker, tmp_path / "shared", "0.9.2").notice is None
+    names = {path.name for path in (tmp_path / "shared").iterdir()}
+    assert names == {built.name, "DraftIqE7-update.json"}
+    # Again, from the folder itself: a higher number, and the installer stays whole.
+    maker.prepare_update(tmp_path / "shared" / built.name, "Better words", tmp_path / "shared")
+    again = offered(maker, tmp_path / "shared", seen=found.number + 1)
+    assert again.notice.changes == "Better words" and again.number == found.number + 1
+
+
+def test_a_wrong_choice_announces_nothing(maker, built, tmp_path):
+    shared = tmp_path / "shared"
+    other = built.with_name("setup.exe")
+    other.write_bytes(PROGRAM)
+    text = built.with_name("DraftIqE7-Setup-0.9.3.exe")
+    text.write_bytes(b"not a program")
+    empty = built.with_name("DraftIqE7-Setup-0.9.4.exe")
+    empty.touch()
+    for path, changes in ((other, "x"), (text, "x"), (empty, "x"), (built, " "),
+                          (built, "x" * 2001)):
+        with pytest.raises(KeyMakerError):
+            maker.prepare_update(path, changes, shared)
+    assert list(shared.iterdir()) == []
+    with pytest.raises(KeyMakerError, match="Prepare an update"):
+        maker.sign_file("app-update", b"{}")
+
+
+def test_an_update_needs_the_passphrase(maker, built, tmp_path, clock):
+    locked = KeyMaker(maker.folder, clock)
+    with pytest.raises(KeyMakerError, match="passphrase"):
+        locked.prepare_update(built, "x", tmp_path / "shared")
+    assert list((tmp_path / "shared").iterdir()) == []

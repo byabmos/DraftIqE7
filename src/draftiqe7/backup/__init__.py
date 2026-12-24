@@ -11,6 +11,7 @@ from draftiqe7.backup.problems import BackupFileError
 from draftiqe7.backup.restoring import (
     Mode,
     Restored,
+    copy_before_update,
     finish_interrupted_restore,
     restore,
     safety_folder,
@@ -18,6 +19,6 @@ from draftiqe7.backup.restoring import (
 
 __all__ = [
     "SUFFIX", "Backup", "BackupFileError", "Contents", "Mode", "ProfileSummary", "Restored",
-    "create_backup", "finish_interrupted_restore", "present_contents", "read_backup",
-    "restore", "safety_folder",
+    "copy_before_update", "create_backup", "finish_interrupted_restore", "present_contents",
+    "read_backup", "restore", "safety_folder",
 ]

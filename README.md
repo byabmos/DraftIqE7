@@ -40,6 +40,9 @@ their pictures from [public sources](docs/data_sources.md) onto your PC, for pri
 and then keeps them current by itself. **Settings, Updates** shows how current each kind of data
 is, and has the off switch and the way back to the version before: [docs/updates.md](docs/updates.md).
 
+New versions of the app itself can come from a folder that you name there, once the owner has set up
+signing: [docs/installation.md](docs/installation.md#the-app-updates-itself-t24). Not yet tried on Windows.
+
 A data pack brings the same data to another PC in your own household
 ([data policy](docs/data_sources.md)). Making one, and using your own pictures:
 [docs/hero_import.md](docs/hero_import.md).
