@@ -21,6 +21,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QKeySequence, QPainter, QRegion, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QBoxLayout,
     QButtonGroup,
     QComboBox,
     QFrame,
@@ -66,6 +67,7 @@ from draftiqe7.ui.cards import (
     HeroGrid,
     HeroTile,
     Lineup,
+    name_room,
     Spotlight,
     StageLine,
     TurnTrack,
@@ -89,6 +91,14 @@ TEAM_WIDTH = (224, 380)  # least and most
 WIDER_TEAM = 480  # the most where the advice has a column of its own
 SPOTLIGHT_FROM = 820  # width of the middle at which one hero is shown in full
 TOGETHER = 3700  # on very wide windows the draft stays together in the middle
+# In windows narrower than this things move to second lines. The window's width decides and
+# not the page's: a page not in view may still have the size it was made with.
+NARROW_BELOW = 861
+NARROW_TEAM = (150, 200)  # least and most width of a team there
+LEAST_WIDTH = 600  # the least the page asks for, with text of the usual size
+# The most height it asks for: enough for every arrangement with text of the usual size, and
+# a page not in view, still arranged for another shape, never keeps the window high.
+LEAST_HEIGHT = 460
 LARGE = QSize(2900, 1500)  # from here on text and cards take a step up
 _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if not the league's
@@ -235,6 +245,7 @@ class DraftPage(QWidget):
         self._ask.timeout.connect(self._show_advice)
         self._shape: Shape | None = None
         self._large = False
+        self._narrow = False  # a window narrower than 861
         self._profiles = profiles
         self._drafts = drafts
         self._heroes = {hero.id: hero for hero in catalog.heroes}
@@ -291,11 +302,14 @@ class DraftPage(QWidget):
         for button in self.first.values():
             bar.addWidget(button)
         bar.addWidget(self.league)
-        turn = QVBoxLayout()
+        self._turn = QWidget()
+        turn = QVBoxLayout(self._turn)
+        turn.setContentsMargins(0, 0, 0, 0)
         turn.setSpacing(3)
         turn.addWidget(self.step)
         turn.addWidget(self.stages)
-        bar.addLayout(turn, 1)
+        bar.addWidget(self._turn, 1)
+        self._bar = bar
         for button in (self.undo_button, self.redo_button, self.end_button, self.history_button):
             bar.addWidget(button)
         self._labelled = {}
@@ -327,10 +341,15 @@ class DraftPage(QWidget):
         self.why_button.setFixedHeight(self.where.minimumHeight())
         top = QHBoxLayout()
         top.addWidget(self.where, 1)
+        # Beside the title, or under it where the middle is narrow. A layout and not a widget
+        # of its own: then the list below stands in its new place at once.
+        self._actions = actions = QHBoxLayout()
         for button in (self.why_button, self.typed_button, self.skip_button, self.remove_button,
                        self.cancel_button, self.leave_button):
-            top.addWidget(button)
+            actions.addWidget(button)
             button.hide()
+        top.addLayout(actions)
+        self._top = top
         self.search = QLineEdit(
             placeholderText="Type a hero name, press Enter", objectName="search")
         self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
@@ -398,8 +417,12 @@ class DraftPage(QWidget):
         self.panel.folded.connect(self._keep_folded)
 
         self.result_row = QWidget()
-        result = QHBoxLayout(self.result_row)
+        self._result_lines = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.result_row)
+        self._result_lines.setContentsMargins(0, 0, 0, 0)
+        answers = QWidget()  # the note goes under them where the middle is narrow
+        result = QHBoxLayout(answers)
         result.setContentsMargins(0, 0, 0, 0)
+        self._result_lines.addWidget(answers)
         asked = QLabel("How did the battle go?")
         asked.setMinimumWidth(1)  # with large text it gives way before the window grows
         result.addWidget(asked)
@@ -412,7 +435,7 @@ class DraftPage(QWidget):
         self.note.setMaxLength(500)
         self.note.setAccessibleName("Note about this draft")
         self.note.editingFinished.connect(self._keep)
-        result.addWidget(self.note, 1)
+        self._result_lines.addWidget(self.note, 1)
 
         self.centre = QFrame(objectName="panel")
         middle = QVBoxLayout(self.centre)
@@ -422,8 +445,14 @@ class DraftPage(QWidget):
         looking = QHBoxLayout()
         looking.setSpacing(6)
         looking.addWidget(self.search, 1)
+        self._filter_row = QWidget()  # under the search field where the middle is narrow
+        narrowing = QHBoxLayout(self._filter_row)
+        narrowing.setContentsMargins(0, 0, 0, 0)
+        narrowing.setSpacing(6)
         for control in (self.element_filter, self.class_filter, self.show_all_button):
-            looking.addWidget(control)
+            narrowing.addWidget(control)
+        looking.addWidget(self._filter_row)
+        self._looking = looking
         middle.addLayout(looking)
         self._list = QWidget()  # gives its place to the words of the advice in small windows
         choosing = QHBoxLayout(self._list)
@@ -457,7 +486,7 @@ class DraftPage(QWidget):
 
         # Teams
         self.slots: dict[tuple[Kind, Side, int], HeroCard] = {}
-        self._pre_ban_rows: dict[Side, QHBoxLayout] = {}
+        self._pre_ban_rows: dict[Side, QBoxLayout] = {}
         self._body = QGridLayout()
         self._body.setSpacing(GAP)
         self._panels = {side: self._team(side) for side in Side}
@@ -469,7 +498,10 @@ class DraftPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*PAGE)
         layout.setSpacing(GAP)
-        layout.addLayout(bar)
+        self._above = QVBoxLayout()
+        self._above.setSpacing(6)
+        self._above.addLayout(bar)
+        layout.addLayout(self._above)
         layout.addLayout(self._body, 1)
         layout.addWidget(self.rules_line)
 
@@ -509,7 +541,7 @@ class DraftPage(QWidget):
         column.setSpacing(5)
         column.addWidget(QLabel(TEAM[side], objectName=f"{side.value}Title"))
         column.addWidget(QLabel("PRE-BANS", objectName="caption"))
-        self._pre_ban_rows[side] = QHBoxLayout()
+        self._pre_ban_rows[side] = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self._pre_ban_rows[side].setSpacing(6)
         column.addLayout(self._pre_ban_rows[side])
         column.addWidget(QLabel("PICKS", objectName="caption"))
@@ -534,27 +566,83 @@ class DraftPage(QWidget):
         super().resizeEvent(event)
         for button, text in self._labelled.items():
             button.setText(text if self.width() >= 1130 else "")
+        self._narrow_parts()
         self._arrange()
+        self._fit_to_text()
         self._fit_spotlight()
         self.why_button.setText("Why not this hero?" if self.width() >= 1500 else "Why not?")
 
+    def _narrow_parts(self) -> None:
+        """In a narrow window the turn has a line of its own, and in the three columns,
+        which keep both teams in view even when it is high, parts stand under each other."""
+        narrow = self.window().width() < NARROW_BELOW
+        if narrow == self._narrow:
+            return
+        self._narrow = narrow
+        middle = self.centre.layout()
+        if narrow:
+            self._bar.insertStretch(4, 1)  # the buttons stay at the right
+            self._above.addWidget(self._turn)
+            self._top.removeItem(self._actions)
+            self._actions.setParent(None)
+            middle.insertLayout(1, self._actions)
+            middle.setAlignment(self._actions, Qt.AlignmentFlag.AlignRight)
+            middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
+        else:
+            self._bar.takeAt(4)
+            self._bar.insertWidget(4, self._turn, 1)
+            middle.removeItem(self._actions)
+            self._actions.setParent(None)
+            self._top.addLayout(self._actions)
+            self._looking.addWidget(self._filter_row)
+        for panel in self._panels.values():
+            column = panel.findChild(QScrollArea).widget().layout()
+            column.setContentsMargins(*((5, 4, 5, 6) if narrow else (10, 6, 10, 8)))
+            panel.setMinimumWidth(NARROW_TEAM[0] if narrow else TEAM_WIDTH[0])
+
+    def _fit_to_text(self) -> None:
+        """Under each other where side by side would cut words: narrow windows, and large
+        text in a small one."""
+        if self._shape is Shape.PORTRAIT:
+            team = (self.width() - GAP) // 2
+        else:
+            team = max(self._panels[Side.MINE].minimumWidth(),
+                       min(TEAM_WIDTH[1], round(self.width() * 0.23)))
+        words = (team - 28) // 2 - 45  # beside the face, in half of the column
+        stacked = self._narrow or words < 0.6 * name_room(self.font())
+        for row in self._pre_ban_rows.values():
+            row.setDirection(QBoxLayout.Direction.TopToBottom if stacked
+                             else QBoxLayout.Direction.LeftToRight)
+        # the note about the battle goes under the buttons where it would be a stub
+        middle = self.width() - 2 * team - 2 * GAP - 28
+        answers = self._result_lines.itemAt(0).widget().sizeHint().width()
+        stub = self.note.fontMetrics().horizontalAdvance(self.note.placeholderText()) + 24
+        under = self._narrow or (self._shape is Shape.SMALL and middle - answers - 8 < stub)
+        self._result_lines.setDirection(QBoxLayout.Direction.TopToBottom if under
+                                        else QBoxLayout.Direction.LeftToRight)
+
     def minimumSizeHint(self) -> QSize:
-        """What the arrangement for small windows needs, whatever is shown now.
+        """What the arrangement for the narrowest windows needs, whatever is shown now.
 
         Otherwise a wide arrangement, once on the screen, would keep the window wide.
         """
         left, top, right, bottom = PAGE
-        above, below = self.layout().itemAt(0).minimumSize(), self.rules_line.minimumSizeHint()
+        # the top bar with its buttons as icons, and the turn on a line of its own
+        bar = [self._bar.itemAt(n).widget() for n in range(self._bar.count())]
+        bar = [part for part in bar if part is not None and part is not self._turn]
+        narrow = sum(38 if part in self._labelled else part.minimumSizeHint().width()
+                     for part in bar) + 8 * len(bar)
+        above, below = self._above.minimumSize(), self.rules_line.minimumSizeHint()
         middle = self.centre.minimumSizeHint()
-        width = max(above.width(), 2 * TEAM_WIDTH[0] + 2 * GAP + middle.width())
         teams = [panel.minimumSizeHint().height() for panel in self._panels.values()]
         height = above.height() + below.height() + 2 * GAP + max(middle.height(), *teams)
-        return QSize(width + left + right, height + top + bottom)
+        width = max(LEAST_WIDTH, narrow + left + right)
+        return QSize(width, min(LEAST_HEIGHT, height + top + bottom))
 
     def _arrange(self) -> None:
         """Put teams, list and advice where the shape of the window wants them."""
         large = self.width() >= LARGE.width() and self.height() >= LARGE.height()
-        shape = shape_of(self.size())
+        shape = Shape.SMALL if self._narrow else shape_of(self.size())
         moved = shape is not self._shape
         resized, self._large = large != self._large, large
         self._size_teams(shape)
@@ -625,6 +713,8 @@ class DraftPage(QWidget):
         for (kind, _, _), slot in self.slots.items():
             if kind is Kind.PICK:
                 slot.setMaximumHeight(tallest)
+        if self._narrow:
+            most = NARROW_TEAM[1]
         for panel in self._panels.values():
             panel.setMaximumWidth(round(most * 1.25) if self._large and most < 9999 else most)
         spare = 0
@@ -1287,6 +1377,7 @@ class DraftPage(QWidget):
         self.where.setText(self._where_text(target))
         self.where.setToolTip(self.where.text())
         self.search.setVisible(target is not None)
+        self._filter_row.setVisible(target is not None)  # else it would keep a gap
         for box in (self.element_filter, self.class_filter):  # of five heroes nobody needs one
             box.setVisible(target is not None and target.kind is not Kind.FINAL_BAN)
         self._fit_spotlight()
@@ -1301,6 +1392,8 @@ class DraftPage(QWidget):
         self.stages.show_stage(
             3 if turn is None else (Kind.PRE_BAN, Kind.PICK, Kind.FINAL_BAN).index(turn.kind))
         self.result_row.setVisible(draft.finished)
+        if self._shape is not None:
+            self._fit_to_text()
         confirmed = {rule.enforced for rule in draft.rules.rules.values()
                      if rule.value is not None}
         self.rules_line.setText(

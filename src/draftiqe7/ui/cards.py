@@ -77,6 +77,12 @@ def write(painter: QPainter, box: QRectF, text: str, font: QFont, ink: QColor, m
     return y
 
 
+def name_room(font: QFont) -> float:
+    """The width a long hero's name needs beside a picture, two lines at most. It grows
+    with the text, so that cards give way to large text as they do to narrow windows."""
+    return QFontMetricsF(sized(font, 0.5, True)).horizontalAdvance("Archdemon's")
+
+
 class HeroCard(QAbstractButton):
     """One place in a team: empty, waiting for a hero, or filled with one.
 
@@ -214,8 +220,14 @@ class HeroCard(QAbstractButton):
 
     def _paint_ban(self, painter: QPainter, box: QRectF) -> None:
         side = pick(30, 26)
-        face = QRectF(box.left() + 5, box.center().y() - side / 2, side, side)
-        words = QRectF(face.right() + 7, box.top(), box.right() - face.right() - 12, box.height())
+        edge, gap = 5, 7
+        longest = max(self.name.split(), key=len, default="")
+        word = QFontMetricsF(sized(self.font(), -0.5, True)).horizontalAdvance(longest)
+        if word > box.width() - side - 17:  # a long word would be cut: a smaller face
+            side, edge, gap = pick(24, 22), 3, 4
+        face = QRectF(box.left() + edge, box.center().y() - side / 2, side, side)
+        words = QRectF(face.right() + gap, box.top(), box.right() - face.right() - gap - edge,
+                       box.height())
         if self.name:
             painter.setOpacity(self._enter.value)
             grown = 5 * (1 - self._enter.value)
@@ -226,6 +238,8 @@ class HeroCard(QAbstractButton):
         else:
             icons.draw(painter, "ban", face.adjusted(5, 5, -5, -5), colour("border_strong"))
         font = sized(self.font(), -0.5, bool(self.name))
+        if QFontMetricsF(font).horizontalAdvance(longest) > words.width():
+            font = sized(self.font(), -1.5, True)  # a little smaller, not cut
         metrics = QFontMetricsF(font)
         text = self.name or "Not entered"
         count = len(lines_of(text, metrics, words.width(), 2))
@@ -235,6 +249,9 @@ class HeroCard(QAbstractButton):
     def _paint_pick(self, painter: QPainter, box: QRectF) -> None:
         mine = self._side is Side.MINE
         frame = QSize(round(min(box.width() * 0.52, box.height() * 1.7)), round(box.height()))
+        if box.width() - frame.width() - 6 < name_room(self.font()):
+            self._paint_narrow(painter, box)
+            return
         left = box.left() if mine else box.right() - frame.width()
         enter, ban = self._enter.value, self._ban.value
         corner = QPointF(left + (1 - enter) * (-14 if mine else 14), box.top())
@@ -284,8 +301,36 @@ class HeroCard(QAbstractButton):
                        box.width() - frame.width() - 6, box.height())
         self._paint_words(painter, words)
 
+    def _paint_narrow(self, painter: QPainter, box: QRectF) -> None:
+        """No room for artwork beside the name: the small face, and words in the rest."""
+        side = max(22.0, min(34.0, box.height() - 14))
+        mine = self._side is Side.MINE
+        face = QRectF(box.left() + 4 if mine else box.right() - 4 - side,
+                      box.center().y() - side / 2, side, side)
+        if self._hero:
+            painter.setOpacity(self._enter.value * (1 - 0.6 * self._ban.value))
+            self._pictures.icon(self._hero).paint(painter, face.toRect())
+            painter.setOpacity(1)
+        else:
+            write(painter, QRectF(face.left(), face.center().y() - QFontMetricsF(
+                title_font(16)).height() / 2, side, side), str(self._number), title_font(16),
+                mix(colour("border_strong"), colour("accent"), 0.75 * self._chosen.value),
+                align=Qt.AlignmentFlag.AlignHCenter)
+        if self._ban.value and self._hero:
+            pen = QPen(colour("danger", 210), 2)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(face.bottomLeft(), face.bottomLeft() + QPointF(side, -side)
+                             * self._ban.value)
+        left = face.right() + 6 if mine else box.left() + 8
+        right = box.right() - 4 if mine else face.left() - 6
+        self._paint_words(painter, QRectF(left, box.top(), right - left, box.height()))
+
     def _paint_words(self, painter: QPainter, words: QRectF) -> None:
         name_font, small = sized(self.font(), 0.5, True), sized(self.font(), -1)
+        longest = max(self.name.split(), key=len, default="")
+        if QFontMetricsF(name_font).horizontalAdvance(longest) > words.width():
+            name_font = sized(self.font(), -0.5, True)  # a little smaller, not cut
         name_height, line = QFontMetricsF(name_font).height(), QFontMetricsF(small).height()
         text = self.name or f"Pick {self._number}"
         rows = len(lines_of(text, QFontMetricsF(name_font), words.width(), 2))
@@ -299,6 +344,8 @@ class HeroCard(QAbstractButton):
         widths = [line + 9 + QFontMetricsF(small).horizontalAdvance(word) for _, word, _ in marks]
         side_by_side = sum(widths) - 8 <= words.width()
         rows_of_marks = max(0, min(len(marks), int(room // line), 1 if side_by_side else 2))
+        if 11 + QFontMetricsF(small).horizontalAdvance(facts) > words.width():
+            facts = ""  # half a word says nothing; the name and the marks count more
         facts = facts if room >= line * (rows_of_marks + 1) else ""
         height = rows * name_height + line * (bool(facts) + rows_of_marks)
         words.setTop(words.center().y() - height / 2)
@@ -311,6 +358,11 @@ class HeroCard(QAbstractButton):
             painter.drawEllipse(dot, 3.2, 3.2)
             words.setTop(write(painter, words.adjusted(11, 0, 0, 0), facts, small, colour("muted")))
         if rows_of_marks < 1:
+            if self.protected and not self.name:  # an empty narrow place: beside its word
+                after = words.left() + QFontMetricsF(name_font).horizontalAdvance(text) + 8
+                if after + line <= words.right():
+                    icons.draw(painter, "shield", QRectF(
+                        after, self.height() / 2 - line / 2, line, line), colour("accent"), 2.2)
             if self.protected and self.name:  # no line left: the shield alone, on the artwork
                 x = 7 if self._side is Side.MINE else self.width() - 7 - line
                 icons.draw(painter, "shield", QRectF(x, self.height() - 7 - line, line, line),
@@ -320,7 +372,8 @@ class HeroCard(QAbstractButton):
             last, ink = place == len(marks) - 1, colour(tone)
             icons.draw(painter, emblem,
                        QRectF(words.left() - 1, words.top() + 1, line - 2, line - 2), ink, 2.2)
-            if last or side_by_side or rows_of_marks > 1:
+            said = last or side_by_side or rows_of_marks > 1
+            if said and line + 1 + QFontMetricsF(small).horizontalAdvance(word) <= words.width():
                 write(painter, words.adjusted(line + 1, 0, 0, 0), word, small, ink)
             else:
                 width = line + 3  # only its icon fits beside the last mark
@@ -872,22 +925,26 @@ class Lineup(QWidget):
         painter = QPainter(self)
         painter.setRenderHints(QPainter.RenderHint.Antialiasing
                                | QPainter.RenderHint.SmoothPixmapTransform)
-        middle = 30
+        middle, gap = 30, 10
         height = (self.height() - middle) / 2
+        across = 4 if (self.width() - gap * 3) / 4 >= name_room(self.font()) else 2
         for row, side in enumerate((Side.MINE, Side.THEIRS)):
             team = self._teams.get(side) or []
-            top = row * (height + middle)
-            gap = 10
-            width = min((self.width() - gap * 3) / 4, height * 1.15)
-            x = (self.width() - len(team) * (width + gap) + gap) / 2
+            rows = max(1, ceil(len(team) / across))
+            high = (height - gap * (rows - 1)) / rows
+            width = min((self.width() - gap * (across - 1)) / across, max(
+                high * (1.15 if across == 4 else 2.4), name_room(self.font()) + 12))
             for number, (hero, name) in enumerate(team):
                 share = min(1.0, max(0.0, self._come.value * 1.6 - 0.15 * number))
                 painter.setOpacity(share)
                 rise = 14 * (1 - share) * (1 if row else -1)
+                below, place = divmod(number, across)
+                here = min(across, len(team) - below * across)
+                x = (self.width() - here * (width + gap) + gap) / 2 + place * (width + gap)
+                top = row * (height + middle) + below * (high + gap)
                 self._paint_hero(
-                    painter, QRectF(x, top + rise, width, height).adjusted(1, 1, -1, -1),
+                    painter, QRectF(x, top + rise, width, high).adjusted(1, 1, -1, -1),
                     hero, name, side)
-                x += width + gap
         painter.setOpacity(1)
         y = height + middle / 2
         font = title_font(13)

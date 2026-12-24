@@ -202,11 +202,14 @@ def test_smallest_width_does_not_depend_on_how_wide_the_window_was(open_window):
     window = open_window()
     window.resize(1000, 640)
     QApplication.processEvents()
-    narrow = window.minimumSizeHint().width()
+    narrow = window.minimumWidth()
     window.resize(2200, 1300)
     QApplication.processEvents()
     assert window.draft_page.spotlight.width() == window.draft_page.spotlight.WIDTH
-    assert window.minimumSizeHint().width() == narrow
+    assert window.minimumWidth() == narrow == 640
+    window.resize(640, 700)
+    QApplication.processEvents()
+    assert window.width() == 640
 
 
 def test_roster_filters_wrap_only_when_they_must(open_window):

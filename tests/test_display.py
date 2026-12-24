@@ -10,12 +10,14 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
+    QAbstractScrollArea,
     QApplication,
     QBoxLayout,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -30,6 +32,7 @@ from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui import display_section, motion, profile_stats, theme
 from draftiqe7.ui.cards import HeroTile
+from draftiqe7.ui.controls import keep_on_screen
 from draftiqe7.ui.display_section import (
     ANIMATIONS,
     DENSITY,
@@ -870,3 +873,82 @@ def test_a_half_window_keeps_rows_in_view_above_the_details(start):
     assert page.form is Form.PORTRAIT and page.list.isVisible() and page.panel.isVisible()
     assert page.table.viewport().height() >= 5 * page.table.rowHeight(0)
     assert page.panel.height() >= 300
+
+
+# Narrow windows: half a 1920 screen at 150% scaling is 640 wide
+
+
+def overlaps(parts, page):
+    boxes = [QRect(part.mapTo(page, QPoint(0, 0)), part.size()) for part in parts]
+    return [(a, b) for n, a in enumerate(boxes) for b in boxes[n + 1:] if a.intersects(b)]
+
+
+@pytest.mark.parametrize("size", [(640, 672), (640, 1040), (720, 1240)])
+def test_every_page_fits_a_narrow_window(start, size):
+    window = start(size)
+    window.data_notice.hide()  # about sample data, which no player sees
+    window.draft_page.enter("sample:1")
+    for index in range(window.tabs.count()):
+        window.tabs.setCurrentIndex(index)
+        settle(window)
+        name, page = window.tabs.tabText(index), window.tabs.widget(index)
+        assert window.width() == size[0], name
+        assert page.minimumSizeHint().width() <= page.width(), name
+        for area in page.findChildren(QAbstractScrollArea):
+            if area.isVisible():
+                assert area.horizontalScrollBar().maximum() == 0, (name, area)
+    bar = window.tabs.tabBar()
+    assert bar.sizeHint().width() <= bar.width()  # no page is scrolled out of the tabs
+    for control in (window.profiles, window.delete_button, window.report_button):
+        assert control.isVisible()
+        assert control.mapTo(window, QPoint(control.width(), 0)).x() <= size[0]
+
+
+@pytest.mark.parametrize("size", [(640, 672), (640, 1040), (720, 1240)])
+def test_both_teams_the_search_and_the_advice_stay_in_view_when_narrow(start, size):
+    window = start(size)
+    window.data_notice.hide()
+    page = window.draft_page
+    window.tabs.setCurrentWidget(page)
+    page.enter("sample:1")
+    settle(window)
+    teams = list(page._panels.values())
+    for part in (*teams, page.search, page.grid, page.panel, page.undo_button, page.track):
+        assert part.isVisible()
+        right = part.mapTo(window, QPoint(part.width(), 0)).x()
+        assert right <= size[0], part
+    assert not overlaps([*teams, page.centre], page)
+    assert not overlaps([page.search, page.element_filter, page.class_filter, page.grid], page)
+    assert not overlaps([*page.first.values(), page.league, page.undo_button, page.step], page)
+    if size[1] > 900:  # high enough: no team needs scrolling
+        for panel in teams:
+            area = panel.findChild(QScrollArea)
+            assert area.verticalScrollBar().maximum() == 0
+
+
+def test_the_usual_arrangement_returns_in_a_wider_window(start):
+    window = start((640, 1040))
+    page = window.draft_page
+    window.tabs.setCurrentWidget(page)
+    page.enter("sample:1")
+    settle(window)
+    assert page._narrow and window._tools_above
+    window.resize(1366, 768)
+    settle(window)
+    assert not page._narrow and not window._tools_above
+    assert window.tabs.cornerWidget(Qt.Corner.TopRightCorner) is not None
+    assert page._bar.indexOf(page._turn) == 4
+    assert page.element_filter.parentWidget().y() < page.grid.mapTo(page.centre, QPoint()).y()
+
+
+def test_the_window_is_brought_back_onto_the_screen(start):
+    window = start((1260, 760))
+    room = window.screen().availableGeometry()
+    window.resize(2000, 1500)
+    window.move(room.right() - 100, room.bottom() - 100)  # as after a monitor is unplugged
+    keep_on_screen(window)
+    settle(window)
+    frame = window.frameGeometry()
+    assert frame.width() <= max(room.width(), window.minimumWidth()) + 1
+    assert frame.left() >= room.left() and frame.top() >= room.top()
+    assert frame.right() <= room.right() + 1 or window.width() == window.minimumWidth()

@@ -144,6 +144,7 @@ class ReviewView(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.progress, 1)
         top.addWidget(self.export_button)
+        self._top, self._layout = top, layout
         layout.addLayout(top)
         layout.addWidget(self.guide)
         layout.addWidget(self.panel, 1)
@@ -337,6 +338,20 @@ class ReviewView(QWidget):
         many: list[int] = []
         if self._attempt(lambda: many.append(self.book.reviews.export(path))):
             self.said.emit(f"{counted(many[0], 'decision')} exported")
+
+    def resizeEvent(self, event) -> None:
+        """In a narrow window the count is read whole: the export button goes under it."""
+        super().resizeEvent(event)
+        under = self.window().width() < 861
+        if under == (self._top.indexOf(self.export_button) < 0):
+            return
+        if under:
+            self._top.removeWidget(self.export_button)
+            self._layout.insertWidget(1, self.export_button, 0, Qt.AlignmentFlag.AlignRight)
+        else:
+            self._layout.removeWidget(self.export_button)
+            self._top.addWidget(self.export_button)
+        self.progress.setToolTip(self.progress.text())
 
     def arrange(self, form: Form) -> None:
         stacked = form is Form.PORTRAIT

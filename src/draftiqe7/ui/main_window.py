@@ -70,6 +70,7 @@ from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
 from draftiqe7.updates.service import Updates
 from draftiqe7.updates.statistics import StatsChannel
 
+NARROWEST = 640  # half of a 1920 screen at 150% scaling
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
 FIRST_PROFILE_NAME = "My profile"
@@ -203,6 +204,7 @@ class MainWindow(QMainWindow):
                 directory, self._channels(directory), self.settings, busy=self._busy,
                 fingerprint=lambda: fingerprint(connection), use=self._use, parent=self)
         self._brand, self._tools = brand, tools
+        self._tools_above = False  # in a narrow window they have a line of their own
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
         self.care: Care | None = None  # first steps, backup and the like
@@ -222,6 +224,7 @@ class MainWindow(QMainWindow):
         if self.care is not None:
             layout.addWidget(self.care.guide)
         layout.addWidget(tabs)
+        self._layout = layout
         self.setCentralWidget(central)
         self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
@@ -241,6 +244,7 @@ class MainWindow(QMainWindow):
         # Someone without heroes starts by entering them.
         tabs.setCurrentWidget(self.draft_page if self._repo.roster(self.current_profile_id())
                               else self.roster_page)
+        self._fit_least_width()
         geometry = self.settings.get(GEOMETRY)
         if geometry:
             self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
@@ -448,6 +452,7 @@ class MainWindow(QMainWindow):
         old_art.deleteLater()
         self._say_data(None)
         retidy(self)  # the screens made anew, in a compact density
+        self._fit_least_width()
 
     def _rebuild(self, page: _Page) -> None:
         old, place = page.widget, self.tabs.indexOf(page.widget)
@@ -637,12 +642,35 @@ class MainWindow(QMainWindow):
         if hasattr(self, "_tidy"):
             self._tidy.start()
 
+    def _fit_least_width(self) -> None:
+        """As narrow as NARROWEST, unless large text makes a screen need more."""
+        widest = max(page.widget.minimumSizeHint().width() for page in self._pages)
+        sides = self._layout.contentsMargins()
+        self.setMinimumWidth(max(NARROWEST, widest + sides.left() + sides.right()))
+
+    def _place_tools(self) -> None:
+        """Beside the tabs where all fit; else on a line of their own above them."""
+        bar = self.tabs.tabBar()
+        above = self.width() < self._tools.sizeHint().width() + bar.least_width() + 76
+        if above == self._tools_above:
+            return
+        self._tools_above = above
+        if above:
+            self.tabs.setCornerWidget(None, Qt.Corner.TopRightCorner)  # no room kept for it
+            self._layout.insertWidget(self._layout.indexOf(self.tabs), self._tools, 0,
+                                      Qt.AlignmentFlag.AlignRight)
+        else:
+            self.tabs.setCornerWidget(self._tools, Qt.Corner.TopRightCorner)
+        self._tools.show()
+
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
         self.tabs.tabBar().set_tight(self.width() < 1240)
+        self._place_tools()
+        self.tabs.tabBar().set_tight(self.width() < 1240)  # for the room there is now
         self._word.show()
-        needed = (self._brand.sizeHint().width() + self._tools.sizeHint().width()
-                  + self.tabs.tabBar().sizeHint().width())
+        beside = 0 if self._tools_above else self._tools.sizeHint().width()
+        needed = self._brand.sizeHint().width() + beside + self.tabs.tabBar().sizeHint().width()
         self._word.setVisible(needed <= self.width() - 12)
 
     def closeEvent(self, event):

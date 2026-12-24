@@ -27,6 +27,7 @@ from draftiqe7.models.hero import load_hero_database
 from draftiqe7.migration import migrate_legacy_data
 from draftiqe7.paths import data_dir, legacy_data_dir
 from draftiqe7.ui.access_dialog import AccessDialog, allow_access
+from draftiqe7.ui.controls import watch_screens
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.theme import apply_theme
@@ -160,6 +161,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
                 told.append(True)
                 QTimer.singleShot(0, lambda: _tell_user(window))
 
+        watch_screens(window)  # so that it fits the screen it is on, now and later
         window.show()
         result = 0
         if run_event_loop:

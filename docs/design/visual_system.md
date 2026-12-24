@@ -133,6 +133,14 @@ these screens take a step up (`theme.is_large`, `theme.LARGE_TEXT`). The draft s
 library, statistics, import and settings have their own arrangements; see
 [part I of the vision](../product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen).
 
+## Narrow windows
+The window can be 640 wide: half a 1920 screen, or an upright monitor, at 150% scaling.
+Below 861 the profile tools take a line above the pages; the draft keeps its three columns,
+with teams from 150 wide, and moves its turn, buttons, filters and result note to lines of
+their own; cards show the small face where artwork would cut the name; line-ups stand two
+to a row. Large text is treated like a narrow window: parts ask what their words need
+(`cards.name_room`). `controls.keep_on_screen` keeps the window on the screen it is on.
+
 ## Smoothness
 Every step of a resize paints the whole window, so what has not changed is not made again:
 - Hero tiles at rest are kept pictures (`cards.Kept`, at most 14 MB a grid); only the tile
