@@ -2,15 +2,15 @@
 
 The one place that says where the work on v1.0 stands. What counts as done is in the
 [roadmap](../../ROADMAP.md) and the [release plan](../release_plan.md); how the work is organised is in
-[specialists](specialists.md). **Updated 2026-12-24, 10:30 UTC.**
+[specialists](specialists.md). **Updated 2026-12-24, 12:30 UTC.**
 
 | | |
 |---|---|
 | Version | 0.1.0, on the way to v1.0 |
 | Branch | `claude/nifty-mayer-9yttyt`; `main` is not touched |
 | Order | `R1 → M7 → M8 → M6 → M12 → R3 → M9 → M10 → M11 → M15 → M13A → M13` |
-| Position | Everything up to M13A is in the app. M10 and M11 are being repaired, M13 is being built |
-| v1.0 milestones | 12 in the order: 11 integrated, 1 in progress, **0 accepted** |
+| Position | All milestones are in the app in their first form. Version 0.9 for the owner to try comes next |
+| v1.0 milestones | 12 in the order: 12 integrated, the last one (M13) without game icons, **0 accepted** |
 | Every requirement | [Requirements register](../requirements.md) |
 | Not in v1.0 | M12A, M14, M16, M17 |
 
@@ -35,12 +35,12 @@ Awaiting Abmos, Blocked, Accepted.
 
 | ID | Task | Specialist, model | Status |
 |---|---|---|---|
-| T10 | [Repair M10 and M11](assignments/m10.md) | Coach, Opus | Working |
-| T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Working |
-| T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Working |
+| T10 | [Repair M10 and M11](assignments/m10.md) | Coach, Opus | Integrated `50dfd27` |
+| T13a | [Display settings and layouts](assignments/m13a_display.md) | Display, Sonnet | Integrated `786109b` |
+| T13b | [Backup, first start, guide](assignments/m13b_care.md) | Care, Sonnet | Integrated `9256cd6` |
 | T13c | [Installer, package check, weak PCs](assignments/m13c_installer.md) | Installer, Sonnet | Integrated `df8e3f1`; tried on Windows 11 |
 | T15 | [Planner](assignments/planner.md): team check, who to gear next, next turn, first to act, favourites (owner, 2026-12-24) | Coach, Opus | v1.1 |
-| T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Working |
+| T16 | [Five researchers](assignments/research.md): data, how strong players draft, other tools, first use and live use, unknown rules (owner, 2026-12-24) | Sonnet; the RTA expert Opus | Done |
 | T17 | [Learning from own drafts](assignments/learning.md) (owner, 2026-12-24) | Opus | v1.2 |
 | T18 | [Draft screen improvements](assignments/polish.md) from the research | Sonnet | Collecting; waits for T10, T13a |
 | T13d | Game icons where the sources allow them | – | Queued |
@@ -87,14 +87,24 @@ Decisions, none urgent: does a hero and their Specialty Change version count as 
 owned" keep speed and unavailability?
 
 ## Going on after an interruption
-The owner wants a usage limit to be a pause, not a stop. A timer in the session was tried on 2026-12-24
-and did not survive the pause: the machine starts afresh. After a limit one word from the owner
-("continue") is needed. Everything saved in a commit survives.
+**Checkpoint, 2026-12-24, 12:30 UTC.** Everything but T18 is merged and pushed. Next, in this order:
+1. Take over T18 (faster entry, nicknames): worktree `wt/w4`, branch `work/w4`; read the handover, merge,
+   run the whole suite in parts (`suite.sh` in the scratch folder).
+2. Set the version to 0.9.0 (`src/draftiqe7/__init__.py`), write "what changed" (About), run the suite.
+3. On the PC, only in `build\claude\<commit>`: tests in small parts, build, slim down, self-check, package
+   check, installer (commands in `docs/installation.md`; Inno Setup is installed for this user).
+4. Start the build with a **copy** of the data; let it collect the skill texts live for the first time (T19 has
+   never read its two sources live) and the statistics; compare the real database's SHA-256.
+5. Give the owner the installer and a short list to try: import the optimizer file, mark ready heroes, review
+   the strong entries for own heroes, enter a few drafts. **The owner's own data is upgraded at that first
+   start; a checked copy is made first.** Say so beforehand.
+6. Nothing new before the owner has tried 0.9. Then v1.0, v1.1 (match history by link, planner), v1.2.
 
-1. `git fetch`, then compare the branch with this page. The commits decide, not this page.
-2. In the same session: worktrees `wt/<name>` in the scratch folder, branches `work/<name>`. Look at
-   `git log` and `git status` of each, then resume its specialist.
-3. In a new session the branches are gone. Build what is not integrated from the assignments again.
+Private files, only in the session's scratch folder, never in the repository: the owner's optimizer file,
+96 anonymous matches, collected hero data. The owner plays in Master, so Warfare Rules do not concern them.
+
+After a usage limit one word from the owner ("continue") is needed. Everything in a commit survives. In a new
+session the `work/…` branches are gone: build what is not merged from the assignments again.
 
 ## Limits on the owner's PC (owner, 2026-12-24)
 - Only the project folder. Test copies go to its `build\claude\`, which Git ignores: fetch, then
