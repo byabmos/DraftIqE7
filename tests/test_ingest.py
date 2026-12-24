@@ -15,10 +15,8 @@ from draftiqe7.ingest import images
 from draftiqe7.ingest.adapters import Names, awakenings, clean, day, fill, key, label
 from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing
 from draftiqe7.ingest.merge import originals, specialty_bonuses
-from draftiqe7.ingest.rta import E7META_URL, e7meta_stats
 from draftiqe7.ingest.texts import EffectFinder, fill_holes, refresh, says_the_same, words
 from draftiqe7.models.hero import CatalogError, load_hero_database
-from draftiqe7.models.rta_stats import HeroRecord, StatsSnapshot, check
 from draftiqe7.portraits import FOLDER
 from draftiqe7.roster import Readiness
 from test_hero_ui import png
@@ -95,12 +93,6 @@ def web():
             "id": "c9999", "name": "Unreleased", "rarity": 5, "attribute": "", "role": "",
             "zodiac": ""}},
         "covenant.json": [], "mystic.json": [],
-        "stats.json": {
-            "season": "Test", "players": 10, "since": "2026-05-01", "until": "2026-05-20",
-            "battles": 500, "heroes": {
-                "c1901": {"pick": 300, "played": 250, "win": 150, "ban": 50, "preban": 20,
-                          "first": 10},
-                "m0001": {"pick": 1, "played": 1, "win": 0, "ban": 0, "preban": 0, "first": 0}}},
     }
 
 
@@ -461,33 +453,6 @@ def test_a_pack_moves_everything_to_another_pc(run, tmp_path):
     assert catalog == load_hero_database(run.home)[0] == load_hero_database(other)[0]
     names = {path.name for path in (run.home / FOLDER).iterdir()}
     assert {path.name for path in (other / FOLDER).iterdir()} == names
-
-
-# RTA statistics
-
-
-def test_match_statistics_are_read_and_monsters_left_out(fetcher):
-    snapshot = e7meta_stats(fetcher, frozenset({"e7:c1901"}))
-    assert snapshot.battles == 500
-    record = snapshot.heroes["e7:c1901"]
-    rate, margin = record.win_rate()
-    assert rate == 0.6 and 0.05 < margin < 0.07
-    assert E7META_URL.startswith("https://")
-
-
-@pytest.mark.parametrize("record", [
-    HeroRecord(10, 10, 11, 0, 0, 0), HeroRecord(10, 5, 1, 1, 0, 0),
-    HeroRecord(10, 10, 1, 0, 0, 11), HeroRecord(10, 10, -1, 0, 0, 0),
-    HeroRecord(5000, 5000, 1, 0, 0, 0),
-])
-def test_impossible_statistics_are_refused(record):
-    snapshot = StatsSnapshot("s", "season", "players", TODAY, TODAY, 100, {"e7:c1": record})
-    with pytest.raises(CatalogError):
-        check(snapshot, frozenset({"e7:c1"}))
-
-
-def test_a_small_sample_has_no_win_rate():
-    assert HeroRecord(50, 50, 40, 0, 0, 0).win_rate() is None
 
 
 def test_picture_addresses_use_the_official_server():
