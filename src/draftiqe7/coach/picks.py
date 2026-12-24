@@ -1,7 +1,9 @@
 """Judging one hero as the player's next pick."""
 
+import math
 from dataclasses import replace
 
+from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
     MIN_BATTLES,
@@ -17,7 +19,7 @@ from draftiqe7.coach.evidence import (
     tempered,
     weight,
 )
-from draftiqe7.coach.model import Basis, Reason, Suggestion
+from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.shape import STYLE_NAMES, VERSATILE, WANTED, Roles, missing
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
@@ -41,8 +43,10 @@ class PickJudge:
         self.place = len(self.mine) + 1
         self.protected = self.place in (table.draft.rules["protected_picks"].value or [])
         self.styles = table.situation.playstyles
+        self.cover = Cover(table, library, seen)
 
     def judge(self, hero: str) -> Suggestion:
+        self._shares = self._adds(hero)
         reasons, risks = self._reviewed(hero)
         joined = any(r.points > 0 and r.heroes and set(r.heroes) <= set(self.mine)
                      for r in reasons)
@@ -58,12 +62,62 @@ class PickJudge:
         reasons += self._order(joined)
         reasons += self._shape(hero)
         reasons += self._speed(hero)
+        reasons = self._for_the_team(hero, reasons)
         risks = sorted(risks, key=lambda r: r.points)
-        reasons.sort(key=lambda r: (-r.points, list(Basis).index(r.basis)))
+        reasons.sort(key=lambda r: (not r.leads, -r.points, list(Basis).index(r.basis)))
         return Suggestion(
             hero, tuple(reasons), tuple(risks), self._unknown(hero, reasons, risks),
             not_reviewed=tuple(item.entry.claim for item in self.library.waiting.get(hero, ())
                                if set(item.entry.named) & {*self.mine, *self.theirs}))
+
+    # The team as a whole
+
+    def _adds(self, hero: str) -> dict[str, float]:
+        """What part of its answer to each enemy my team does not have yet."""
+        shares = {enemy: self.cover.share(hero, enemy) for enemy in self.theirs}
+        answered = [enemy for enemy in self.theirs if self.cover.answer(hero, enemy) > 1]
+        if len(answered) == 1 and len(self.cover.beaten_by(hero)) > 1:
+            shares[answered[0]] = 0.0  # one answer does not make up for two who beat it
+        return shares
+
+    def _for_the_team(self, hero: str, reasons: list[Reason]) -> list[Reason]:
+        """The first line says what the hero does for the team, before the single matchups."""
+        held = [self.cover.held[enemy] for enemy in self.theirs
+                if self._shares[enemy] and self.cover.answer(hero, enemy) > 1]
+        new = sorted((h for h in held if not h.answers), key=lambda h: -len(h.beats))
+        spare = [h for h in held if len(h.answers) == 1]
+        if new:
+            first, others = new[0], [self.name(h.enemy) for h in new[1:]]
+            who = self.name(first.enemy)
+            text = f"Nobody of yours answers {who} yet" + (
+                f", who beats {listed(map(self.name, first.beats))}" if first.beats else "")
+            text += f". {self.name(hero)} does" + (
+                f", and {listed(others)} too." if others else ".")
+            return [*reasons, self._leading(
+                first.enemy, text, f"First answer to {listed([who, *others])}", reasons,
+                OPEN_THREAT if first.open_threat else 0)]
+        whole = [r for r in reasons if r.basis is Basis.REVIEWED and r.points > 1
+                 and r.heroes and set(r.heroes) <= set(self.mine)]
+        filled = [r for r in reasons if r.basis is Basis.FACT and r.points > 0]
+        if lead := (whole or filled)[:1]:
+            return [replace(r, leads=r is lead[0]) for r in reasons]
+        if spare:
+            only = self.name(spare[0].answers[0][1])
+            who = listed(self.name(h.enemy) for h in spare)
+            return [*reasons, self._leading(
+                spare[0].enemy, f"A second answer to {who}, should {only} be banned.",
+                f"Second answer to {who}", reasons, 0)]
+        return reasons
+
+    @staticmethod
+    def _leading(enemy: str, text: str, short: str, reasons: list[Reason], points: int
+                 ) -> Reason:
+        """Counted with the kind of evidence it rests on."""
+        rests = max((r for r in reasons if enemy in r.heroes and r.basis in EVIDENCE),
+                    key=lambda r: r.points)
+        return Reason(rests.basis, text, points, (enemy,), confidence=rests.confidence,
+                      sample=rests.sample, day=rests.day, source=rests.source, brief=short,
+                      leads=True)
 
     def completed(self, judged: Suggestion) -> Suggestion:
         """The same with a weakness named, or the plain word that none is on record.
@@ -115,7 +169,8 @@ class PickJudge:
                     reasons.append(reviewed(
                         item, f"Answers {listed(map(name, hit))}{together}.{later}"
                         + "".join(said for _, said in worth.values()),
-                        sum(min(full, points) for points, _ in worth.values()), (*hit, *others),
+                        sum(math.ceil(min(full, points) * self._shares[enemy])
+                            for enemy, (points, _) in worth.items()), (*hit, *others),
                         "" if absent else f"Against {listed(map(name, hit))}"))
             elif len(absent) == len(others):
                 opens.append((item, others))
@@ -237,9 +292,16 @@ class PickJudge:
                 found.append(replace(
                     seen.reason(lost, f"{against} still lost more often: it"),
                     points=-1, effect=-0.5, brief=seen.reason(lost, against).brief))
+        found = [self._scaled(reason) for reason in found]
         better, worse = split(found)
         named = seen.named(hero, self.mine)
         return better + ([named] if named else []), worse
+
+    def _scaled(self, reason: Reason) -> Reason:
+        """An observed answer counts by what it adds to the team. Partners always count."""
+        share = self._shares.get(reason.heroes[0], 1.0) if reason.effect > 0 else 1.0
+        return reason if share == 1 else replace(
+            reason, points=math.ceil(reason.points * share), effect=reason.effect * share)
 
     def _partners_ready(self, hero: str) -> list[Reason]:
         """For the very first pick, when there is nobody yet to fit or to answer."""

@@ -109,7 +109,7 @@ def test_cards_appear_with_every_step_and_say_everything_to_a_screen_reader(scre
     begin(page, drafted(THEIRS, picks=(2,)))
     assert shown(page)[0] == sid(1) and len(page.advice.suggestions) == 5
     said = page.panel.cards[0].accessibleName()
-    for part in ("Sample Hero 01", "Reviewed +6", "Answers Sample Hero 02", "Weakness",
+    for part in ("Sample Hero 01", "Reviewed +6", "Nobody of yours answers Sample Hero 02 yet", "Weakness",
                  "High confidence"):
         assert part in said
     page.enter(sid(1))

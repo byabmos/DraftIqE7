@@ -32,7 +32,7 @@ def record(n):
 def test_it_shows_a_gain_only_where_the_other_half_agrees():
     for teammates, sign in ((0, 1), (1, -1)):
         tally = tool.simulate(world.CATALOG, snapshot(0, teammates),
-                              (tool.MATCHUPS,), (tool.TEAMMATES,), 12)
+                              (tool.MATCHUPS,), (tool.TEAMMATES,), 24)
         duel = tally.against[tool.RANDOM]
         assert sum(duel.picks) > 20 and sign * sum(a - b for a, b in duel.effects) > 0
         assert "points beyond chance" in tally.text()

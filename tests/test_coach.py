@@ -140,8 +140,11 @@ def test_on_the_opponents_turn_it_looks_ahead_and_says_so(coach):
 def test_reasons_name_their_kind_and_what_each_added(coach):
     advice = ask(coach, drafted(THEIRS, picks=(2,)), playstyles=frozenset({Playstyle.CONTROL}))
     best = advice.suggestions[0]
-    assert best.hero == sid(1) and "Answers Sample Hero 02" in best.reasons[0].text
-    assert best.reasons[0].why and best.reasons[0].watch == ("Needs to act first.",)
+    assert best.hero == sid(1) and best.reasons[0].text == (
+        "Nobody of yours answers Sample Hero 02 yet. Sample Hero 01 does.")
+    counter = best.reasons[1]
+    assert "Answers Sample Hero 02" in counter.text and counter.watch == ("Needs to act first.",)
+    assert counter.why
     # Reviewed 6 for the counter. The partner who is still free counts nothing any more.
     assert best.contributions == ((Basis.REVIEWED, 6, -1), (Basis.STYLE, 1, 0))
     assert best.confidence is Confidence.HIGH and best.sample is None and best.day
@@ -258,7 +261,7 @@ def test_observed_results_support_only_when_clear_and_counted(tmp_path):
     assert suggested(advice) == [sid(11)]
     best = advice.suggestions[0]
     assert best.observed_only and best.confidence is Confidence.LOW and best.sample == 2_000
-    assert "55% of 2,000 matches" in best.reasons[0].text and "counter" not in best.reasons[0].text
+    assert "55% of 2,000 matches" in best.reasons[1].text and "counter" not in texts(best.reasons)
     assert best.reasons[0].source == "Top players" and best.day == TODAY
 
 
@@ -268,7 +271,7 @@ def test_observations_add_at_most_eight_points(tmp_path):
         tmp_path, enemies={(11, n): clear for n in (2, 6, 7)}, partners={(11, 5): clear}))
     best = one(ask(coach, drafted(THEIRS, picks=(2, 5, 8, 6, 7)), group="top"), 11)
     assert best.points(Basis.OBSERVED) == 8
-    assert sum(bool(r.heroes) for r in best.reasons if r.basis is Basis.OBSERVED) == 4
+    assert sum(bool(r.effect) for r in best.reasons) == 4
 
 
 def test_popularity_alone_suggests_nothing(tmp_path):
@@ -701,3 +704,86 @@ def test_an_entry_on_the_same_matches_is_not_counted_twice(tmp_path, url, expect
         matches(tmp_path, enemies={(1, 2): (2_000, 0.56, 0.08)}))
     judged = about(coach, drafted(THEIRS, picks=(2,)), 1, group="top")
     assert (judged.points(Basis.REVIEWED), judged.points(Basis.OBSERVED)) == expected
+
+
+# A pick is for the whole team
+
+GOOD, BAD = (2_000, 0.60, 0.10), (2_000, 0.40, -0.10)
+
+
+def both(pairs):
+    """Matchups as the statistics hold them: seen from either side."""
+    return pairs | {(b, a): (n, round(1 - win, 4), -gap) for (a, b), (n, win, gap) in pairs.items()}
+
+
+def observed(judged):
+    return sum(r.points for r in judged.reasons if r.effect)
+
+
+def test_an_enemy_nobody_answers_counts_more_than_one_already_answered(tmp_path):
+    # Mine: 5 answers their 2. Candidate 11 answers 2 again, 12 answers 6, whom nobody does.
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(5, 2): GOOD, (11, 2): GOOD, (12, 6): GOOD})))
+    draft = drafted(MINE, picks=(5, 2, 6))
+    assert suggested(ask(coach, draft, group="top")) == [sid(12), sid(11)]
+    first, second = ask(coach, draft, group="top").suggestions
+    assert (observed(first), observed(second)) == (6, 3)
+    assert first.reasons[0].text == (
+        "Nobody of yours answers Sample Hero 06 yet. Sample Hero 12 does.")
+    assert second.reasons[0].text == (
+        "A second answer to Sample Hero 02, should Sample Hero 05 be banned.")
+
+
+def test_a_third_answer_and_a_second_to_a_protected_one_add_little(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(n, 2): GOOD for n in (5, 7, 11)})))
+    draft = drafted(MINE, picks=(5, 2, 6, 7))
+    assert observed(about(coach, draft, 11, group="top")) == 2
+    protected = drafted(MINE, picks=(20, 2, 6, 21, 5))  # hero 5 is the third pick
+    assert observed(about(coach, protected, 11, group="top")) == 2
+
+
+def test_a_better_answer_counts_by_what_it_adds(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(5, 2): (2_000, 0.55, 0.035), (11, 2): GOOD})))  # 2 points, and 6
+    judged = about(coach, drafted(MINE, picks=(5, 2, 6)), 11, group="top")
+    assert observed(judged) == 5  # the 4 that are new, and half of the rest
+
+
+def test_the_one_answer_to_several_enemies_is_worth_backing_up(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(5, 2): GOOD, (5, 6): GOOD, (11, 2): GOOD})))
+    judged = about(coach, drafted(MINE, picks=(5, 2, 6)), 11, group="top")
+    assert observed(judged) == 5  # three quarters
+
+
+def test_an_answer_that_others_beat_leaves_room_for_a_better_one(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(5, 2): GOOD, (6, 5): GOOD, (11, 2): GOOD})))
+    judged = about(coach, drafted(MINE, picks=(5, 2, 6)), 11, group="top")
+    assert observed(judged) == 5  # hero 5 counts 3 of 6; 3 are new, and half of the rest
+
+
+def test_the_enemy_who_hurts_several_of_mine_weighs_more_and_is_named(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(2, 5): GOOD, (2, 7): GOOD, (11, 2): GOOD, (12, 6): GOOD})))
+    advice = ask(coach, drafted(MINE, picks=(5, 2, 6, 7)), group="top")
+    assert suggested(advice) == [sid(11), sid(12)]
+    assert advice.suggestions[0].reasons[0].text == (
+        "Nobody of yours answers Sample Hero 02 yet, who beats Sample Hero 05 and Sample Hero 07. "
+        "Sample Hero 11 does.")
+    assert advice.suggestions[0].total == advice.suggestions[1].total + 2
+
+
+def test_one_answer_does_not_make_up_for_two_who_beat_it(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(
+        {(11, 2): GOOD, (6, 11): GOOD, (20, 11): GOOD, (12, 2): (2_000, 0.55, 0.035)})))
+    draft = drafted(THEIRS, picks=(2, 5, 7, 6, 20))
+    assert suggested(ask(coach, draft, group="top")) == [sid(12)]
+    assert observed(about(coach, draft, 11, group="top")) == 0
+
+
+def test_a_combination_or_a_missing_part_leads_where_nothing_is_open():
+    coach = Coach(CATALOG, library(reviewed("synergy-a", (1, 5))))
+    judged = about(coach, drafted(THEIRS, picks=(2, 5, 7)), 1)
+    assert judged.reasons[0].leads and "Works with Sample Hero 05" in judged.reasons[0].text

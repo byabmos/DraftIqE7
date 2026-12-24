@@ -21,7 +21,7 @@ from pathlib import Path
 from statistics import fmean, stdev
 
 from draftiqe7.coach.engine import Coach
-from draftiqe7.coach.evidence import MIN_BATTLES, beyond_chance
+from draftiqe7.coach.evidence import MIN_BATTLES, STEPS, Observations, beyond_chance
 from draftiqe7.coach.model import Situation
 from draftiqe7.draft.choices import next_target
 from draftiqe7.draft.rules import current_rules
@@ -38,6 +38,9 @@ SPLITS = (("Choose by matchups, judge by teammates", (MATCHUPS,), (TEAMMATES,)),
           ("Choose by teammates, judge by matchups", (TEAMMATES,), (MATCHUPS,)),
           ("Circular, for comparison only: choose and judge by both",
            (MATCHUPS, TEAMMATES), (MATCHUPS, TEAMMATES)))
+
+
+CLEAR = STEPS[-1][0]  # from this effect on a matchup counts
 
 
 class OneSnapshot:
@@ -101,6 +104,14 @@ def _book(snapshot: StatsSnapshot, keep: Sequence[str]) -> StatsBook:
     return StatsBook(OneSnapshot(replace(snapshot, **empty)), lambda: snapshot.until)
 
 
+def _roster(chance: random.Random, often: list[str]) -> dict[str, RosterEntry]:
+    """Most of a real roster is what many people use: two thirds from the 75 most picked."""
+    size = chance.randint(40, 80)
+    ready = chance.sample(often[:75], min(75, len(often), size * 2 // 3))
+    ready += chance.sample(often[75:], min(len(often[75:]), size - len(ready)))
+    return {hero: RosterEntry(hero, Readiness.READY) for hero in ready}
+
+
 class Judge:
     """What the figures say about a hero in a situation: the mean over the heroes there."""
 
@@ -126,18 +137,14 @@ def simulate(catalog: HeroCatalog, snapshot: StatsSnapshot, choose: Sequence[str
         Measure.PICK, scope) if share.hero in catalog.ids()}
     often = sorted(rates, key=rates.__getitem__, reverse=True)
     for number in range(drafts):
-        # Most of a real roster is what many people use: two thirds from the 75 most picked.
-        size = chance.randint(40, 80)
-        ready = [*chance.sample(often[:75], min(75, len(often), size * 2 // 3))]
-        ready += chance.sample(often[75:], min(len(often[75:]), size - len(ready)))
-        roster = {hero: RosterEntry(hero, Readiness.READY) for hero in ready}
+        roster = _roster(chance, often)
         draft = Draft(current_rules(), list(Side)[number % 2])
         # A third of the drafts goes on with each choice, so none makes all the situations.
         leads = CHOICES[number // 2 % 3]
         found: dict[str, list[tuple[float, float, float, float]]] = {c: [] for c in CHOICES[1:]}
         while (target := next_target(draft)) and target.kind is not Kind.FINAL_BAN:
             mine = target.kind is Kind.PICK and target.side is Side.MINE
-            legal = draft.legal(target.kind, target.side, sorted(ready if mine else rates))
+            legal = draft.legal(target.kind, target.side, sorted(roster if mine else rates))
             taken = chance.choices(legal, [rates[hero] for hero in legal])[0]
             if mine:
                 advice = coach.advise(Situation(draft, roster, group=snapshot.group))
@@ -171,6 +178,56 @@ def _compare(tally: Tally, judge: Judge, draft: Draft, chosen: dict[str, str],
                                           for pairs in (ours, other))))
 
 
+def whole_teams(catalog: HeroCatalog, snapshot: StatsSnapshot, drafts: int, seed: int = 1
+                ) -> dict[str, list[float]]:
+    """Five picks by one kind of choice alone, against the same opponents' habits.
+
+    Per draft: their heroes with a clear answer in my team, their heroes who clearly beat most
+    of mine, those who clearly lose to most of mine, and all clearly won and lost matchups.
+    Chosen and judged by the same figures, so this shows how a team is put together, not that
+    it wins.
+    """
+    book, scope = _book(snapshot, (MATCHUPS, TEAMMATES)), Scope(snapshot.group)
+    coach, seen = Coach(catalog, None, book), Observations(book, snapshot.group, {})
+    rates = {share.hero: share.figure.value for share in book.ranking(Measure.PICK, scope)
+             if share.hero in catalog.ids()}
+    result = {}
+    for choice in CHOICES:
+        rows = []
+        for number in range(drafts):
+            chance = random.Random(f"{seed}-{number}")  # the same rosters for every choice
+            roster = _roster(chance, sorted(rates, key=rates.__getitem__, reverse=True))
+            draft = Draft(current_rules(), list(Side)[number % 2])
+            while (target := next_target(draft)) and target.kind is not Kind.FINAL_BAN:
+                mine = target.kind is Kind.PICK and target.side is Side.MINE
+                legal = draft.legal(target.kind, target.side, sorted(roster if mine else rates))
+                taken = chance.choices(legal, [rates[hero] for hero in legal])[0]
+                if mine and choice != RANDOM:
+                    taken = max(legal, key=rates.__getitem__)
+                    if choice == OURS and (found := coach.advise(Situation(
+                            draft, roster, group=snapshot.group)).suggestions):
+                        taken = found[0].hero
+                elif mine:
+                    taken = chance.choice(legal)
+                draft = draft.add(Action(target.kind, target.side, taken))
+            clear = {enemy: [seen.effect(pair) if (pair := seen.matchup(hero, enemy)) else 0.0
+                             for hero in draft.picks(Side.MINE)]
+                     for enemy in draft.picks(Side.THEIRS)}
+            won = [sum(effect >= CLEAR for effect in row) for row in clear.values()]
+            lost = [sum(effect <= -CLEAR for effect in row) for row in clear.values()]
+            rows.append((sum(n > 0 for n in won), sum(n > 2 for n in lost),
+                         sum(n > 2 for n in won), sum(won), sum(lost)))
+        result[choice] = [fmean(column) for column in zip(*rows, strict=True)]
+    return result
+
+
+def teams_text(found: dict[str, list[float]]) -> str:
+    return "\n".join(
+        f"  {choice:21} answers {row[0]:.2f} of their five; {row[1]:.2f} beat most of mine, "
+        f"{row[2]:.2f} lose to most of mine; {row[3]:.1f} matchups clearly won, {row[4]:.1f} lost"
+        for choice, row in found.items())
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("folder", type=Path)
@@ -188,6 +245,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     print(f"{snapshot.players}, until {snapshot.until}, {snapshot.battles:,} battles")
     for title, choose, judge_by in SPLITS:
         print(f"\n{title}\n{simulate(catalog, snapshot, choose, judge_by, given.drafts).text()}")
+    print("\nWhole teams of five, chosen and judged by the same figures\n"
+          f"{teams_text(whole_teams(catalog, snapshot, given.drafts // 3))}")
     return 0
 
 
