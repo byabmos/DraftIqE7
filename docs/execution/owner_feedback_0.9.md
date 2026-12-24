@@ -25,8 +25,12 @@ First one: won, "a very good pick"; one hero died through play and not through t
 | F18 | Guess the opponent's usual builds and what may happen | Only as "usually built", never as fact | Needs a source |
 | F19 | Statistics page strains | Simpler | Collected |
 | F20 | Icons of the gear; gear shown much as in the game | As far as sources and rules allow; the file is never packaged | Needs a source |
-| F21 | The owner's name as developer in the app | In About; which name was asked | Open question |
+| F21 | The owner's name as developer in the app | In About. Answered "Atmos" by dictation; whether that or "Abmos" is meant was asked back | Spelling open |
 | F22 | A version for friends to test: zip with installer and readme, guide inside | After most of the above. **Conflicts with "household only" in CLAUDE.md; the owner has to decide** | Decision |
 | F23 | What the app needs must come with it, and it should update itself | Everything is in the installer already; own updates are built (T24) and need a key | Mostly done |
 | F24 | An assistant that gets to know the player | From results, notes and own drafts, on this PC only | v1.2, `assignments/learning.md` |
 | F25 | Better integration of the parts | Import, roster, playstyle, draft and review as one path | Collected |
+| F26 | Under Won/Lost, invite the player to write how it went, with an example ("I sent my hero into that one, and it died") | A visible field with an example and a word on what it is for | Collected |
+| F27 | Learn from that note: was the matchup bad, which own hero would have been better, which passive mattered | The app finds the hero names in the note, then shows the skill texts and figures of that matchup and better own heroes. What the opponent wore stays "possible". It does not claim to understand more than the names and a few plain words | Collected |
+| F28 | Testers' bug reports reach the owner by themselves | Possible with a place that receives them, without a password in the app. The tester sees what is sent and presses Send; no notes or names without consent. Today the app sends nothing | Needs a receiving place; part of F22 |
+| F29 | Testers can send wishes | The same way, "Suggest something" beside "Report a Bug" | Part of F22 |
