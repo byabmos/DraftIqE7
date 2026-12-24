@@ -23,14 +23,22 @@ from PySide6.QtWidgets import (
 from draftiqe7.catalog import HeroIndex
 from draftiqe7.db.drafts import LOST, WON, DraftRepository, StoredDraft
 from draftiqe7.db.repositories import ProfileRepository
-from draftiqe7.draft.choices import Choice, Target, choices, next_target
+from draftiqe7.draft.choices import (
+    Choice,
+    Target,
+    choices,
+    common_reason,
+    left_out,
+    means_refused,
+    next_target,
+)
 from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Side
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import HeroCard, HeroGrid, HeroTile, Lineup, Spotlight, TurnTrack
-from draftiqe7.ui.controls import Button, Empty, FadeLabel, Notice, colour, paint_halo
+from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea, colour, paint_halo
 from draftiqe7.ui.draft_history import DraftHistory
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import SLOW, Blend
@@ -43,6 +51,7 @@ log = logging.getLogger("draftiqe7")
 TEAM = {Side.MINE: "My team", Side.THEIRS: "Opponent"}
 WHOSE = {Side.MINE: "Your", Side.THEIRS: "Opponent's"}
 STEP = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "final ban"}
+DONE = {Kind.PRE_BAN: "pre-banned", Kind.PICK: "picked", Kind.FINAL_BAN: "banned"}
 TEAM_WIDTH = (224, 380)  # least and most
 SPOTLIGHT_FROM = 820  # width of the middle at which one hero is shown in full
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
@@ -175,6 +184,9 @@ class DraftPage(QWidget):
         self.grid.setModel(self.model)
         self.empty = Empty("search")
         self.empty.hide()
+        self.refused = QLabel(objectName="muted")  # why a hero with the typed name is not listed
+        self.refused.setWordWrap(True)
+        self.refused.hide()
         self.spotlight = Spotlight(pictures, art)
         # Waits for a pause in typing, so that heroes only typed past are not loaded.
         self._pause = QTimer(self, singleShot=True, interval=150)
@@ -184,7 +196,7 @@ class DraftPage(QWidget):
         self.grid.clicked.connect(self._enter_index)
         self.grid.activated.connect(self._enter_index)
         self._entering = False
-        self.message = Notice()
+        self.message = NoticeArea()
         self.message.hide()
         self.advice = QLabel(objectName="muted")
         self.advice.setText(
@@ -216,6 +228,7 @@ class DraftPage(QWidget):
         finding = QVBoxLayout()
         finding.setSpacing(8)
         finding.addWidget(self.search)
+        finding.addWidget(self.refused)
         finding.addWidget(self.grid, 1)
         finding.addWidget(self.empty, 1)
         choosing.addLayout(finding, 1)
@@ -544,6 +557,8 @@ class DraftPage(QWidget):
         self.where.setText(self._where_text(target))
         self.search.setVisible(target is not None)
         self._fit_spotlight()
+        if target is None:
+            self.grid.hide()  # never beside the line-ups, which would push the window taller
         self.lineup.setVisible(target is None)
         if target is None:
             self.lineup.show_teams(*(
@@ -625,11 +640,14 @@ class DraftPage(QWidget):
         slot.setChecked(here)
 
     def _show_problems(self) -> None:
-        """Steps that break a rule stay marked until they are corrected."""
+        """Steps that break a rule stay marked until they are corrected. All are listed."""
+        newest_first = sorted(self.draft.problems(), key=lambda entry: -entry[0])
         found = [f"{self._name(self.draft.actions[place].hero)}: {problem.message}"
-                 for place, problem in self.draft.problems()]
+                 for place, problem in newest_first]
+        if len(found) > 1:
+            found.insert(0, f"{len(found)} violations, newest first:")
         if found:
-            self.message.say("\n".join(found[:3]), "warning")
+            self.message.say("\n".join(found), "warning")
         else:
             self.message.hide()
 
@@ -641,7 +659,17 @@ class DraftPage(QWidget):
         choosing, some = self.target is not None, bool(self.model.items)
         self.grid.set_large(
             choosing and self.target.kind is Kind.FINAL_BAN and self.target.place is None)
-        if typed:
+        refused = left_out(self.draft, self.target, self._index, typed) if typed or not some else []
+        self.refused.setText(self._why(refused, 2) if some else "")
+        self.refused.setVisible(bool(self.refused.text()))
+        if refused and not typed:
+            self.empty.say("No hero can be entered here now", common_reason(refused))
+        elif refused:
+            who = refused[0].hero.name if len(refused) == 1 else "These heroes"
+            self.empty.say(
+                f"{who} cannot be {DONE[self.target.kind]}",
+                refused[0].remark if len(refused) == 1 else self._why(refused, 3))
+        elif typed:
             self.empty.say(f"No hero fits “{typed}”", "Check the spelling, or press Esc to clear it.")
         else:
             self.empty.say("No heroes to choose from", "Use Import hero data to add them.")
@@ -649,11 +677,18 @@ class DraftPage(QWidget):
         self.empty.setVisible(choosing and not some)
         self._show_problems()
         # Nothing is preselected before a name is typed, so that pressing Enter once
-        # too often cannot enter a hero.
-        if typed and self.model.items:
+        # too often cannot enter a hero, nor when the name means a hero who is refused.
+        if typed and self.model.items and not means_refused(self.model.items, refused):
             self.grid.setCurrentIndex(self.model.index(0))
         self.grid.scrollToTop()
         self._pause.start()
+
+    @staticmethod
+    def _why(refused: list[Choice], most: int) -> str:
+        lines = [f"{choice.hero.name}: {choice.remark}" for choice in refused[:most]]
+        if len(refused) > most:
+            lines.append(f"And {len(refused) - most} more. Type more of the name.")
+        return "\n".join(lines)
 
     def _show_spotlight(self) -> None:
         """The marked hero, or else the one entered last."""

@@ -30,7 +30,7 @@ Three kinds of evidence, kept apart:
 | R3 Knowledge base | Planned | None collected |
 | M6 Updates | Planned; parts exist in the importer | Validation, last good release, offline cache, loss check: Tests |
 | M7 Draft rules engine | Built, not accepted: its rules wait for R1. Until then it warns and does not forbid | Tests, both pick sides and all leagues |
-| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted: the owner's review of the look, the Windows check and ten real drafts are missing | Tests; tried with all 394 heroes on Linux |
+| M8 Live draft screen, with the [visual system](docs/design/visual_system.md) | Built, not accepted. Missing: the owner's look at the corrected warnings, ten real drafts, and advice that updates at once, which needs M10 | Tests; Owner: Windows build, data intact and look of `4f26a64` approved, ten drafts with deliberate rule breaks |
 | M9 to M11, M13A | Planned | No code |
 | M12 Statistics | Planned; format and one reader exist | Tests; one real season read once; not used by the app |
 | M12A to M17 | Planned | Research only |

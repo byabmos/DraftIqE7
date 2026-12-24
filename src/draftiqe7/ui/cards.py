@@ -126,10 +126,14 @@ class HeroCard(QAbstractButton):
             self._leaving = self._picture if self._hero and not name else None
         self.what, self.name, self._hero = what, name, hero
         self.banned, self.protected = banned, protected
-        self.remark = "Banned" if banned else "Protected" if protected else ""
+        self.remark = ", ".join(filter(None, (
+            "Protected" if protected else "", "Banned" if banned else "")))
         tip = (f"{what}: {name}. Click to change it." if name
                else f"{what}: click to enter it now.")
-        self.setToolTip(f"{tip} The final ban cannot take this pick." if protected else tip)
+        if protected:
+            tip += (" It is protected, yet a final ban was entered for it." if banned
+                    else " The final ban cannot take this pick.")
+        self.setToolTip(tip)
         self.setAccessibleName(", ".join(filter(None, (what, name or "empty", self.remark))))
         self._ban.to(banned)
         if changed:
@@ -276,10 +280,15 @@ class HeroCard(QAbstractButton):
         facts = " · ".join(filter(None, (
             self._hero.element, self._hero.hero_class))) if self._hero else ""
         room = words.height() - rows * name_height - 6
-        # Low cards show what matters most: the name, then the remark, then the facts.
-        remark = bool(self.remark) and room >= line
-        facts = facts if room >= line * (2 if remark else 1) else ""
-        height = rows * name_height + line * (bool(facts) + remark)
+        # Low cards show what matters most: the name, then the marks, then the facts.
+        marks = [mark for on, mark in (
+            (self.protected, ("shield", "Protected", "accent")),
+            (self.banned, ("ban", "Banned", "danger"))) if on]
+        widths = [line + 9 + QFontMetricsF(small).horizontalAdvance(word) for _, word, _ in marks]
+        side_by_side = sum(widths) - 8 <= words.width()
+        rows_of_marks = max(0, min(len(marks), int(room // line), 1 if side_by_side else 2))
+        facts = facts if room >= line * (rows_of_marks + 1) else ""
+        height = rows * name_height + line * (bool(facts) + rows_of_marks)
         words.setTop(words.center().y() - height / 2)
         ink = colour("muted" if self.banned or not self.name else "text")
         words.setTop(write(painter, words, text, name_font, ink, 2))
@@ -289,11 +298,24 @@ class HeroCard(QAbstractButton):
             painter.setBrush(element_colour(self._hero.element))
             painter.drawEllipse(dot, 3.2, 3.2)
             words.setTop(write(painter, words.adjusted(11, 0, 0, 0), facts, small, colour("muted")))
-        if remark:
-            ink = colour("danger" if self.banned else "accent")
-            icons.draw(painter, "ban" if self.banned else "shield",
+        if rows_of_marks < 1:
+            if self.protected and self.name:  # no line left: the shield alone, on the artwork
+                x = 7 if self._side is Side.MINE else self.width() - 7 - line
+                icons.draw(painter, "shield", QRectF(x, self.height() - 7 - line, line, line),
+                           colour("accent"), 2.2)
+            return
+        for place, ((emblem, word, tone), width) in enumerate(zip(marks, widths, strict=True)):
+            last, ink = place == len(marks) - 1, colour(tone)
+            icons.draw(painter, emblem,
                        QRectF(words.left() - 1, words.top() + 1, line - 2, line - 2), ink, 2.2)
-            write(painter, words.adjusted(line + 1, 0, 0, 0), self.remark, small, ink)
+            if last or side_by_side or rows_of_marks > 1:
+                write(painter, words.adjusted(line + 1, 0, 0, 0), word, small, ink)
+            else:
+                width = line + 3  # only its icon fits beside the last mark
+            if rows_of_marks > 1:
+                words.setTop(words.top() + line)
+            else:
+                words.setLeft(words.left() + width)
 
 
 class TurnTrack(QWidget):

@@ -52,14 +52,14 @@ A screen takes colours from `COLOURS` and never writes its own colour for a comm
 
 | Part | Use | States |
 |---|---|---|
-| Hero card | One place in a team | Empty with its number, waiting (gold), filled, hover or focus (purple), protected, banned (grey) |
+| Hero card | One place in a team | Empty with its number, waiting (gold), filled, hover or focus (purple), protected, banned (grey). A pick that is both shows both marks; low cards show the shield alone |
 | Hero tile | Choosing from many heroes | Normal, hover, marked (gold), dimmed with the reason written below |
 | Large hero tile | Choosing from up to five, at the final ban | The same, with full artwork |
 | Team panel | A whole side | Lit from behind while it is that side's turn |
 | Button | Every action | Normal, hover, pressed, focus (purple ring), chosen (gold), disabled; gold for the main action, frameless for tools |
-| Message | Inside a page | Info (purple), warning (gold), error (red), each with its icon |
+| Message | Inside a page | Info (purple), warning (gold), error (red), each with its icon. Nothing is left out: a long one scrolls, newest first |
 | Confirmation | Something was kept | Appears below for under 3 seconds, takes no clicks |
-| Empty state | A list with nothing to show | Says why, and what to do |
+| Empty state | A list with nothing to show | Says why, and what to do. For a hero who cannot be chosen, the actual reason |
 | Wrapping row | Filters above a list | One line, or two where the width or the text size asks for it |
 | Line-up | Two teams face to face | – |
 | Spotlight | One hero in full | Shown when the middle is at least 820 wide |

@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QTabBar,
     QWidget,
 )
@@ -242,11 +244,64 @@ class Notice(QLabel):
         painter.setClipPath(shape)
         painter.fillRect(QRectF(box.left(), box.top(), 3, box.height()), colour(tone))
         painter.restore()
-        icons.draw(painter, name, QRectF(12, box.center().y() - 9, 18, 18), colour(tone))
+        middle = min(box.center().y(), box.top() + 27)  # in view when a long one is scrolled
+        icons.draw(painter, name, QRectF(12, middle - 9, 18, 18), colour(tone))
         painter.setPen(colour("text"))
         painter.setFont(self.font())
         painter.drawText(QRectF(self.contentsRect()), int(Qt.AlignmentFlag.AlignVCenter)
                          | int(Qt.TextFlag.TextWordWrap), self.text())
+
+
+class NoticeArea(QScrollArea):
+    """A message of any length. It takes the height it needs where there is room.
+
+    Otherwise it is scrolled, so it never pushes the page or the window apart.
+    """
+
+    LINES = (3, 9)  # in view when it is tight, and at most
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._notice = Notice()
+        self.setWidget(self._notice)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+
+    def text(self) -> str:
+        return self._notice.text()
+
+    def say(self, text: str, kind: str) -> None:
+        if self.isHidden():
+            self._notice.hide()  # so that it comes into view again as a new one
+        if text != self.text():
+            self.verticalScrollBar().setValue(0)
+        self._notice.say(text, kind)
+        self.setVisible(True)
+        self._fit()
+
+    def _height(self, lines: int) -> int:
+        """Of this many lines, or of the whole message if it is shorter."""
+        margins = self._notice.contentsMargins()
+        return min(self._notice.heightForWidth(self.width()),
+                   lines * self._notice.fontMetrics().lineSpacing()
+                   + margins.top() + margins.bottom())
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), self._height(self.LINES[1]))
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(super().minimumSizeHint().width(), self._height(self.LINES[0]))
+
+    def _fit(self) -> None:
+        self.updateGeometry()
+        # Reachable by keyboard only when there is something to scroll.
+        whole = self._notice.heightForWidth(self.width()) <= self.height()
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus if whole else Qt.FocusPolicy.TabFocus)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
 
 
 class Toast(QWidget):
