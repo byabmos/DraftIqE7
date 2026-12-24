@@ -1,7 +1,7 @@
 # What the owner found while using 0.9.0 (from 2026-12-24)
 
 Being collected. **Nothing here is built before the owner says "I'm done".** The owner plays ten real drafts with it.
-Second one: lost. First one: won, "a very good pick"; one hero died through play and not through the draft.
+After three games: one won, two lost. First one: won, "a very good pick"; one hero died through play and not through the draft.
 
 | # | Finding or wish | Meant solution | State |
 |---|---|---|---|
@@ -37,6 +37,10 @@ Second one: lost. First one: won, "a very good pick"; one hero died through play
 | F30 | "Why don't you put who to ban?" The final ban advice was not noticed | Replayed in 0.9.0 at 1080x1880: "Whom to ban" stands at the bottom, small, and opened with "Nothing speaks clearly for any of these bans". Wanted: one large "BAN THIS" with one reason, at the place where the ban is entered; if it is close, say so in a word and still name one | Confirmed fault of the screen |
 | F31 | Keeping up is hard: a live mode with one large screen for each step | Pre-bans (mine, then theirs), picks in turn order with the side in large words and colour, my final ban, theirs. One tap enters the hero for whoever's turn it is and goes on by itself. Best suggestions largest on my turn, the most met heroes first on theirs, search always there, one large Undo. The order of steps exists already; this is a new face for it. The full screen stays for afterwards | Collected, high priority |
 | F32 | Second draft: lost, "everything was good" about the draft itself | Look at the record together with the other games | Collected |
+| F33 | A hero without gear was suggested in a match | All 77 were marked Ready in the import, on the director's own advice, so the app could not know. F1 has to prevent this: without gear never Ready by itself, and the import says so. The results of games 1 to 3 are to be read with this in mind | Confirmed; highest priority |
+| F34 | A tap on a suggestion should enter it at once | Now a tap only explains, and "Enter this hero" enters. Turn it round: tap enters, a small "?" explains, Undo is large | Collected, with F31 |
+| F35 | The words under the names in the suggestions cannot be read whole | One short reason that always fits, larger; the rest behind "?" | Collected; a screenshot was asked for |
+| F36 | The gear optimizer in version 1 | Director's advice: readiness from the gear (F1) and "who to gear next" first, since they repair what went wrong here; the optimizer (M16) after v1.0, since it is a large part of its own and Fribbels does it meanwhile | The owner decides at the end |
 
 ## Research for F1, F4, F5, F11, F17, F18, F20 (2026-12-24, reported by one specialist, not yet tried in the app)
 
