@@ -345,6 +345,7 @@ and the gear optimiser (M16) stay the next steps after v1.0, because each is a m
 | Q4 | What a hero the player does not own would bring to this roster | **v1.0**, with M10. Never advice to spend |
 | Q5 | Favourite heroes | **v1.0**, with M10 |
 | Q6 | What a suggestion would lead to in the next turn | **v1.0**, with M10 |
+| Q7 | A playstyle that fits the account: ready heroes, speeds, imported gear, later own results. An offer, never a change by itself (owner, 12-24) | **v1.0**, with the planner; the linked account data (M12A) makes it better |
 
 ## 5. What needs the owner
 

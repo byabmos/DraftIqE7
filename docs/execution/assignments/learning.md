@@ -7,4 +7,5 @@ You own: src/draftiqe7/learning/, new ui/learning_view.py, docs/learning.md, tes
 4. Feedback (helpful, not helpful) and whether a suggestion was followed: shown as a summary; it does not change scores.
 5. "Forget what was learned" and the switch take effect at once. Every learned version can be put back, as the store allows.
 6. A view "What your drafts show" in My drafts or the Planner: with too few matches it encourages entering results, without pretending. The result question at the end of a draft must take one click.
+7. The playstyle offer of the planner also uses own results once enough drafts per style exist (which style a line-up belonged to follows from its heroes' roles), with the numbers beside it, under the same thresholds.
 Tests with simulated matches; a simulation proves that pure chance produces no claims and that a real, strong effect is found after a realistic number of matches. State that number honestly.
