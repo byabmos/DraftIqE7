@@ -1,7 +1,7 @@
 """The library screen, with invented heroes and entries."""
 
 import json
-import os
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt, QUrl
@@ -538,5 +538,4 @@ def test_arrow_keys_move_in_the_list_from_the_search_field(library):
 
 
 def test_no_colours_of_its_own():
-    content = open(library_page.__file__, encoding="utf-8").read()
-    assert '"#' not in content and os.path.basename(library_page.__file__) == "library_page.py"
+    assert '"#' not in Path(library_page.__file__).read_text(encoding="utf-8")
