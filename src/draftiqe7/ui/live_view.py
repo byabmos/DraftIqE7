@@ -111,7 +111,7 @@ def _pick_step(draft: Draft, target: Target, done: int, name, plan) -> Step:
         if protected_place(draft, done + 1):
             note = "This is your third pick: nobody can ban it."
         elif left > 1 and protected_place(draft, done + 2):
-            note = (f"Tap {name(third)} next: nobody can ban a third pick."
+            note = (f"After this, tap {name(third)}: nobody can ban a third pick."
                     if third else "The next one is your third pick: nobody can ban it.")
         elif plan and plan.fixed:
             note = "They cannot lose this one any more: " + ", ".join(map(name, plan.fixed)) + "."

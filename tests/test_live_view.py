@@ -254,7 +254,7 @@ def test_the_hero_for_the_third_place_comes_at_the_third_tap(screen):
     first, second, *_ = page.advice.suggestions
     advice = advise(page, plan=Plan(third=first.hero))
     assert [o.hero_id for o in page.live.board.options[:2]] == [second.hero, first.hero]
-    assert page.live.step.note.startswith("Tap Sample Hero 01 next")
+    assert page.live.step.note.startswith("After this, tap Sample Hero 01:")
     QTest.keyClick(page.search, Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
     assert page.draft.picks(MINE) == (sid(20), second.hero)  # the number seen is the number meant
     settle(page)
