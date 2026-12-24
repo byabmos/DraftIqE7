@@ -71,7 +71,7 @@ def summary(reader: Reader, account: Account, catalog: HeroCatalog) -> list[str]
     lines += ["", "Remarks about the file:"]
     for remark in account.remarks:
         words = f" ({', '.join(remark.words)})" if remark.words else ""
-        lines.append(f"  [{remark.kind.replace('_', ' ')}] {remark.count} {remark.text}{words}")
+        lines.append(f"  [{remark.kind.replace('_', ' ')}] {remark.text}: {remark.count}{words}")
     if not account.remarks:
         lines.append("  none; everything in it was understood")
     lines += ["", "This format never says: " + "; ".join(reader.never_in_file) + "."]
