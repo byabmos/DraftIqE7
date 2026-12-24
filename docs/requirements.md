@@ -4,13 +4,16 @@ Everything the owner asked for, decided, corrected, rejected or postponed, in on
 **what** was asked, **where** it stands and **what is missing**. How each step is built and accepted
 stays in the [roadmap](../ROADMAP.md), the scope of v1.0 in the [release plan](release_plan.md).
 
-State of 2026-12-24, development branch at `e5ef51c`; work of the specialists as committed that day.
+State of 2026-12-24, 04:20 UTC, development branch at `133f836`. M6, M12, M9, R3, M15 and M13A are
+unfinished in separate worktrees, so they are In progress whatever their branch already holds.
 Whoever finishes a step updates its line here. Lines are never deleted: a dropped one moves to
 [section 6](#6-rejected-withdrawn-excluded).
 
-**Sources.** `12-23 18:27` is a message of the owner in the first session (2026-12, UTC).
-`Now 7` is point 7 of the coordinator's record of the current session. `RC` = release criterion,
-`Row` = "Added acceptance criteria" in the roadmap, `Table` = its milestone table.
+**Sources.** `12-23 18:27` is a message of the owner in the first session (2026-12, UTC). `Now 7` is
+point 7 of the [record of the current session](execution/assignments/session_digest.md) by the
+coordinator, `Now+` what the owner added on 2026-12-24 as passed on by the coordinator. `RC` =
+release criterion, `Row` = "Added acceptance criteria" in the roadmap, `Table` = its milestone
+table.
 
 **Status words**
 
@@ -27,9 +30,31 @@ Whoever finishes a step updates its line here. Lines are never deleted: a droppe
 
 ## 1. Requirements of v1.0
 
-"Checked" says who, other than the builder, has verified it. "Running" is the independent check of
-M7 and M8 that was under way on 2026-12-24. Test names are files in `tests/`, code is in
-`src/draftiqe7/`. A name like `work/m9` is a specialist's branch, not integrated yet.
+"Checked" says who, other than the builder, has verified it. "Faults found" means the independent
+check of M7 and M8 on 2026-12-24, whose findings are B17 to B26 in [section
+3](#3-defects-and-corrections). Test names are files in `tests/`, code is in `src/draftiqe7/`. A
+name like `work/m9` is a specialist's branch, not integrated yet.
+
+### 1.0 The features at a glance
+What each does for the player. Details and tests follow in 1.1 to 1.6.
+
+| Feature | What it does | What the player sees | Needs | Left for v1.0 |
+|---|---|---|---|---|
+| Profiles and roster | Keeps owned heroes, readiness, unavailability and speed per person | Roster table, profile box | Hero database | Layouts, filters (I5, J3) |
+| Hero database | Facts of 394 heroes with sources and gaps | Details beside the roster | Approved sources | Icons (M13-4), 38 doubtful texts |
+| Playstyle | Sets what matters more in advice | Six cards with explanations | – | Used by nothing until M10 |
+| Draft and rules | Records a draft, knows the turn, refuses illegal steps | Draft screen with both teams | Confirmed rules | B17 to B26; ten real drafts |
+| My drafts | Keeps drafts, results, notes, consent | List of ended drafts | Draft | Feedback (C1), layouts (I5) |
+| Updates | Keeps hero data and pictures current, goes back if wrong | Updates in the settings screen | Hero database | Finish M6; 14-day trial |
+| Statistics | Rates with league, sample and date | Statistics screen, charts | Updates | Finish M12 |
+| Library | Counters, synergies, compositions with evidence | Library screen, review one by one | R3, the owner's review | Finish R3 and M9; review |
+| Suggestions | Five explained picks from ready heroes | Cards in the draft screen | Roster, library, statistics | All (M10) |
+| Ban advice | Legal pre-bans and final ban with reasons | Same place, at the ban steps | Suggestions | All (M11) |
+| Fribbels import | Brings in owned heroes and gear after a preview | Import screen with undo | A real file | Finish M15; real file |
+| Access keys | Opens the app only with a key for this PC | One question at first start | The owner's key maker | Finish M13A; real key pair |
+| Report a Bug | Private report after a fault or a crash | Review screen, ZIP | – | Nothing |
+| Settings and screen shapes | One place for choices; fits every monitor | Settings screen | All screens | Most (1.4) |
+| Installation | Installs, guides the first start, backs up | Installer, guidance, guide | All above | All (1.6) |
 
 ### 1.1 The 21 release criteria
 Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 come from 12-23 18:02,
@@ -37,15 +62,15 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 
 | ID | Short | Step | Where | Test | Checked | Status |
 |---|---|---|---|---|---|---|
-| RC1 | Ten real drafts entered, mistakes correctable | M7, M8 | `draft/`, `ui/draft_page.py` | `test_draft_ui`, `test_draft_state` | Running | Awaiting owner |
-| RC2 | Rules with source, date, owner's check, both pick sides | R1, M7 | `draft/draft_rules.json` | `test_draft_rules`, `test_draft_enforcement` | Rules confirmed by the owner; code running | Automated tests passed |
+| RC1 | Ten real drafts entered, mistakes correctable | M7, M8 | `draft/`, `ui/draft_page.py` | `test_draft_ui`, `test_draft_state` | Faults found: not every mistake can be corrected (B17 to B20) | In progress: faults first, then ten drafts |
+| RC2 | Rules with source, date, owner's check, both pick sides | R1, M7 | `draft/draft_rules.json` | `test_draft_rules`, `test_draft_enforcement` | Owner confirmed the rules; random use of the engine found no contradiction | Automated tests passed |
 | RC3 | Never an ineligible, banned or picked hero suggested | M10 | Only the rule: `roster.py` | `test_roster` (rule only) | – | Not started |
 | RC4 | Reasons, weakness, age, sample, unknowns | M10 | – | – | – | Not started |
 | RC5 | Suggestions sensible in 8 of 10 drafts | M10 | – | Owner's judgement | – | Not started |
 | RC6 | Advice within half a second | M10 | – | – | – | Not started |
 | RC7 | Updates without Python; trial passed | M6 | `work/m6` | – | – | In progress |
 | RC8 | Whole draft offline | M8, M10 | App has no network code yet | `test_robustness`, `test_hero_ui`; no test drives a whole draft with the network off | Owner: offline start (M4R) | In progress |
-| RC9 | Fribbels import, if included | M15 | `work/m15` | On the branch, invented files | – | Blocked: no current export file |
+| RC9 | Fribbels import, if included | M15 | `work/m15` | On the branch, invented files | – | In progress; acceptance blocked without a current file |
 | RC10 | Install, update, uninstall on Windows 10 and 11 | M13 | – | – | – | Not started |
 | RC11 | Backup restored on another PC | M13 | – | – | – | Not started |
 | RC12 | First use with only the guide | M13 | – | Someone from the household | – | Not started |
@@ -69,10 +94,10 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | M2-2 | A failed save is reported; one running copy; database copied before an upgrade | 12-23 00:05 | `ui/saving.py`, `db/database.py` | `test_robustness` | Owner (M4R) | Automated tests passed |
 | M3 | First Windows program | Table | `build_windows.bat` | – | Owner | Built and smoke-tested |
 | M4 | Report a Bug: steps, versions, logs, crash details, optional picture, privacy filter, review, ZIP; nothing sent | Table; 12-22 20:30 | `diagnostics.py`, `privacy.py`, `ui/report_dialog.py` | `test_diagnostics`, `test_privacy`, `test_report_ui` | Owner, both crashes | Independently verified |
-| M4-1 | Draft in the report, without the note | Table (M8) | `draft/report.py` | `test_draft_ui` | Running | Automated tests passed |
+| M4-1 | Draft in the report, without the note | Table (M8) | `draft/report.py` | `test_draft_ui` | – | Automated tests passed |
 | M4R | New name and dark look; old data copied, old folder untouched | 12-23 03:47, 03:57 | `branding.py`, `migration.py` | `test_rebrand` | Owner, all Windows checks | Independently verified |
 | M5 | Checked hero format, stable IDs, skills, awakenings, search, attribution; "data not ready" | Table | `models/hero.py`, `catalog.py`, `ingest/` | `test_hero_data`, `test_ingest`, `test_hero_search` | Owner, 12-23 18:02 | Independently verified |
-| M5-1 | All playable heroes and versions, no monsters or unreleased ones | 12-23 14:01 | `ingest/merge.py` | `test_ingest` | Owner; count compared with six references | Independently verified |
+| M5-1 | All playable heroes and versions, no monsters or unreleased ones | 12-23 14:01 | `ingest/merge.py` | `test_ingest` | Owner | Independently verified |
 | M5-2 | Artifacts, exclusive equipment, imprints, effects, enhancements; unknown ones named | Row; 12-23 06:21 | `models/hero.py`, `ui/hero_panel.py` | `test_hero_data`, `test_hero_ui` | – | Automated tests passed, with [known gaps](data_sources.md#coverage-checked-record-by-record-2026-12-23) |
 | M5-3 | Portrait of every hero, by ID, cached, counted when missing | Row; 12-23 00:18 | `portraits.py`, `ui/pictures.py` | `test_hero_ui`, `test_ingest` | Owner; which heroes were compared was not named | Independently verified |
 | M5-4 | One details panel for every hero, nothing left out | 12-23 15:12 | `ui/hero_panel.py` | `test_hero_ui` | Owner | Independently verified |
@@ -87,10 +112,10 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | ID | Requirement | Source | Step | Where | Test | Checked | Status |
 |---|---|---|---|---|---|---|---|
 | R1 | Each rule with source, date, label and the owner's check | Table | R1 | [Rules](draft_rules.md) | `test_draft_rules` | Owner: recording and statement, Now 5, 8, 10 | Awaiting owner (acceptance) |
-| M7-1 | Versioned rules; a draft keeps its version; unverified ones not enforced; first and second pick apart | Table | M7 | `draft/` | `test_draft_state`, `test_draft_enforcement` | Running | Awaiting owner |
-| M7-2 | Overlapping pre-bans allowed, both count, shown twice, no warning | Now 8 | M7 | `draft/state.py` | `test_draft_enforcement`, `test_draft_warnings` | Running | Awaiting owner |
-| M8-1 | Both teams, pre-bans, final bans, undo, keyboard search | Table | M8 | `ui/draft_page.py` | `test_draft_ui`, `test_draft_choices` | Owner: build, data and look of `4f26a64` | Awaiting owner: ten real drafts, corrected warnings |
-| M8-2 | Results recorded; own history switched off and deleted | Row | M8 | `ui/draft_history.py` | `test_draft_ui`, `test_drafts_db` | Running | Automated tests passed |
+| M7-1 | Versioned rules; a draft keeps its version; unverified ones not enforced; first and second pick apart | Table | M7 | `draft/` | `test_draft_state`, `test_draft_enforcement` | Turn order and versions held; B18, B21 found | In progress |
+| M7-2 | Overlapping pre-bans allowed, both count, shown twice, no warning | Now 8 | M7 | `draft/state.py` | `test_draft_enforcement`, `test_draft_warnings` | Owner confirmed the rule | Awaiting owner |
+| M8-1 | Both teams, pre-bans, final bans, undo, keyboard search | Table | M8 | `ui/draft_page.py` | `test_draft_ui`, `test_draft_choices` | Owner: build, data and look of `4f26a64`; faults found since | In progress: B17 to B26, then ten real drafts |
+| M8-2 | Results recorded; own history switched off and deleted | Row | M8 | `ui/draft_history.py` | `test_draft_ui`, `test_drafts_db` | – | Automated tests passed |
 | M8-3 | **Feedback** recorded | Row; 12-23 06:21 | M8, M10 | Only a free note per draft | – | – | Not started, see C1 |
 | M8-4 | A change of draft, ban, roster or build updates the advice at once | Row; 12-23 06:21 | M8, M10 | Roster changes already reach the list | `test_draft_ui` (list only) | – | Not started |
 | M8-5 | Premium dark look, large artwork, light animations, cohesive screens | 12-23 19:00, 19:38 | M8 | `ui/theme.py`, `controls.py`, `cards.py`, `motion.py` | `test_visuals`, `test_motion` | Owner: look approved, Now 4 | Independently verified |
@@ -117,7 +142,7 @@ Full text: [release plan](release_plan.md#v10-acceptance-criteria). RC1 to 15 co
 | M12-5 | Charts as reusable parts, exact values by mouse and keyboard, gaps as gaps | Row | M12 | – | – | – | In progress |
 | RNK | Found, chosen, target rank and comparison bracket kept apart; the right league's statistics | Row; 12-23 15:12 B | M10 to M12 | `work/m12` `stats/rank.py` | On the branch | – | In progress; own results against the league: see K6 |
 | M13A | Separate key maker; key per installation; expiry; revocation; offline; profiles never lost | Table; 12-23 18:27 | M13A | `work/m13a` ([design](access_keys.md)) | On the branch | – | In progress |
-| M15 | Fribbels file read, previewed, undone; unknown content reported; nothing chosen by hand overwritten; only tested versions named | Table, Row; 12-23 18:16 | M15 | `work/m15` | On the branch | – | Blocked: a real, current `autosave.json` |
+| M15 | Fribbels file read, previewed, undone; unknown content reported; nothing chosen by hand overwritten; only tested versions named | Table, Row; 12-23 18:16 | M15 | `work/m15` | On the branch | – | In progress; acceptance blocked without a real, current `autosave.json` |
 | M15-1 | Imported builds apart from experimental ones; correction by hand | 12-23 18:02 | M15 | `work/m15` | On the branch | – | In progress |
 | M13-1 | Installer without administrator rights, progress, clear errors | Row; 12-23 18:02 | M13 | – | – | – | Not started |
 | M13-2 | First-start guidance, help, user guide with troubleshooting | Row | M13 | – | – | – | Not started |
@@ -168,6 +193,17 @@ Each has a proposed home. None of them changes an existing criterion.
 | C9 | The installer finds an older installation, a running copy and too little space | 12-23 18:02 | M13 | In the release plan, not in the criteria | Not started |
 | C10 | Main dashboard | 12-23 19:00 | M12A | Placed with analytics, since it needs real matches | Not in v1.0 |
 
+### 1.6 Installation (12-23 18:02, Now+)
+
+| ID | Wish | v1.0 or later | Today and what is missing | Status |
+|---|---|---|---|---|
+| IN1 | System check: Windows version, 64-bit, free space, running copy, older version | v1.0, M13 | Only a second copy is refused at start | Not started |
+| IN2 | Prerequisites found, and installed only when needed | v1.0 needs none: Python, Qt and the C++ runtime are inside the program | To confirm on a Windows PC that never had development tools. Installing parts from the internet: later, only if one is ever needed | Not started |
+| IN3 | No Python for the player | v1.0, M6 | True for the program; collecting hero data still needs it | In progress |
+| IN4 | First-start guidance | v1.0, M13; offering the hero data: M6 | A line of text when no data is there | Not started |
+| IN5 | Safe creation and upgrade of the database | v1.0, done | All or nothing, copy before an upgrade: `test_database`, `test_robustness` | Automated tests passed |
+| IN6 | Updating over an older version and uninstalling keep the profiles | v1.0, M13 | Data stands apart from the program | Not started |
+
 ## 2. Confirmed decisions
 
 | ID | Decision | Date and source |
@@ -211,6 +247,18 @@ Each has a proposed home. None of them changes an existing criterion.
 | D37 | On the owner's PC only the project folder; no search in personal folders; the real database is never a test database | Now 13 |
 | D38 | Passwords, tokens and private keys are never asked for or stored in the repository | 12-22 20:40 |
 
+### 2.1 The owner as a player (Now+)
+Starting points from the owner's earlier description, **not rules**: never written into the code, always
+changeable per profile. They were not in any document or in the first session.
+
+| ID | Point | Step | Today and what is missing | Status |
+|---|---|---|---|---|
+| P1 | Late game, PvP and RTA first, standard playstyle, decent gear, little very fast gear | M10, M13 | Playstyle and speed can be entered. Suggestions must not count on speed the player has not entered | Not started |
+| P2 | Hero roles: opener, damage dealer, bruiser, tank, support, debuffer, crowd control; **a hero may have several** | R3, M9, M10 | `work/m9` holds one free text per hero and entry. Missing: this fixed list, several per hero, reviewed like other knowledge | Not started |
+| P3 | The app teaches why: kits, counters, synergies, drafting | M9, M10 | Skill texts and playstyle explanations exist | In progress |
+| P4 | Account first: the player's own heroes decide | M10 | One eligibility rule in `roster.py`; nothing uses it for advice yet | Not started |
+| P5 | Sources named: Epic7Tools, Epic7RTAStats | R2 | Checked, both not used: the first forbids copying into an app, the second offers no data access ([register](data_sources.md)) | Implemented |
+
 ## 3. Defects and corrections
 
 | ID | Reported | Problem | Fixed | Tested | Checked, accepted |
@@ -223,7 +271,7 @@ Each has a proposed home. None of them changes an existing criterion.
 | B6 | 12-23 15:12 owner | A different large pop-up per hero; checks limited to a few heroes | `9e48e37` | `test_hero_ui`, `test_ingest` | Owner |
 | B7 | 12-23, comparison | 232 skill texts out of date | `9e48e37`. **Open:** 38 texts are doubtful and say so | `test_ingest` | Not accepted singly |
 | B8 | 12-23 20:41 owner | Windows build stopped: window too wide with large text (real defect), three tests assumed animations | `4f26a64` | `test_visuals`, `test_motion` | Owner built it, Now 4 |
-| B9 | 12-24 owner's test drafts | Only three warnings shown, oldest first | `a99cbfd` | `test_draft_warnings` | Running; not yet seen by the owner |
+| B9 | 12-24 owner's test drafts | Only three warnings shown, oldest first | `a99cbfd` | `test_draft_warnings` | Not yet seen by the owner |
 | B10 | 12-24, same | Protected mark lost after a ban | `a99cbfd` | `test_draft_warnings` | As B9 |
 | B11 | 12-24, same | "No hero fits" instead of the reason; wrong text out of turn | `a99cbfd` | `test_draft_warnings` | As B9 |
 | B12 | 12-24, same | A similar name was marked for a refused hero | `a99cbfd` | `test_draft_warnings` | As B9 |
@@ -231,34 +279,52 @@ Each has a proposed home. None of them changes an existing criterion.
 | B14 | 12-24 owner | "Protected heroes can't be banned": a ban was only warned about | `107399d`, new drafts refuse it | `test_draft_enforcement` | As B9 |
 | B15 | 12-24 owner | One pre-ban below Champion, from a fan page | Two everywhere, `107399d` | `test_draft_rules` | Owner confirmed the rule |
 | B16 | 12-22 audit | "Not owned" erases speed and unavailability, with no way back | **Open**, never decided | – | – |
+| B17 | 12-24 independent check, serious | After a mouse click on Undo, the spaces of the next typed name undo more picks; the league box can swallow a name | **Open** | – | – |
+| B18 | Same, serious | Two heroes entered on the wrong sides cannot be exchanged in new drafts | **Open** | – | – |
+| B19 | Same, serious | An opponent's hero missing from the data stops the draft unless a wrong one is entered | **Open** | – | – |
+| B20 | Same, serious | Correcting a step widens a small window for many real names; it stays wide | **Open** | – | – |
+| B21 | Same | "Remove it" is often refused for an earlier extra pick | **Open** | – | – |
+| B22 | Same | A double click enters two heroes | **Open** | – | – |
+| B23 | Same | Ctrl+Z after a wrong correction removes the newest pick instead | **Open** | – | – |
+| B24 | Same | A failed save during a draft is not reported | **Open** | – | – |
+| B25 | Same | A late pre-ban looks like a broken rule to the end | **Open** | – | – |
+| B26 | Same, small | Misleading text for pre-banned or picked; ended drafts cannot be corrected; tight layout at 1000×640 and with 150% text; a damaged saved draft can stop the start | **Open** | – | – |
+
+B17 to B26 come from the checker's working notes. They are not closed until fixed, tested and looked
+at again.
 
 The ten saved drafts with broken rules were a deliberate test (Now 6). They are not the ten real
 drafts of RC1 and are never changed.
 
 ## 4. After v1.0, and ideas
 
-| Item | Home |
-|---|---|
-| Match history from STOVE, checking and changing the link, own statistics ([A](product_vision.md#a-account-and-match-history-m12a)) | M12A |
-| Performance analytics with six named charts, ten reference pictures described ([H](product_vision.md#h-performance-analytics-m12-m12a)) | M12A |
-| Rank found automatically; own results against the league | M12A |
-| Learning from own drafts; judging past suggestions | v1.x, more of M12 |
-| Guild War assistant: two defences in, two attacks out, no hero twice ([F](product_vision.md#f-guild-war-intelligence-m14), [rules](guild_war.md)) | M14, R4 |
-| Whole-roster gear optimiser, gear competition between heroes, regear checklist ([D](product_vision.md#d-whole-roster-gear-optimiser-m16)) | M16 |
-| Account and gear analysis from the Fribbels file | M16, on M15 |
-| Aria and other files | Any release, each with a real file and the owner's agreement |
-| Everything connected ([G](product_vision.md#g-one-connected-intelligence-system-m17)) | M17 |
-| League points, promotion and decay | R5, for M12A |
-| Permission for In-progress heroes as an experiment | Idea, no milestone |
-| Coaching text by a language model; video analysis; mobile apps | Ideas, no milestone |
-| Advanced machine learning | Idea; only with enough data and proof |
-| Season bans of heroes and artifacts, time limits, timeouts in the draft | Once their rules are known |
+The owner's larger vision, checked against the records. "Recorded" links to the full wish.
+
+| Item | Home | Recorded |
+|---|---|---|
+| Guild War assistant: two enemy defences in, two attack teams out, no hero twice; buildings, rounds, history | M14, rules in R4 | [F](product_vision.md#f-guild-war-intelligence-m14), [rules](guild_war.md) |
+| RTA match history from STOVE; checking and changing the link; matches beyond the last 100 | M12A | [A](product_vision.md#a-account-and-match-history-m12a) |
+| Personal pick, ban and win rates; analytics with six named charts | M12A | [H](product_vision.md#h-performance-analytics-m12-m12a) |
+| Rank found by itself; own results against the league | M12A | [B](product_vision.md#b-rank-aware-rta-intelligence) |
+| Meta trends | v1.0 in M12 for one season; more later in M12 | [H](product_vision.md#h-performance-analytics-m12-m12a) |
+| Learning from own drafts; judging past suggestions | v1.x, more of M12 | [Learning](learning.md) |
+| More from the Fribbels file: gear and account analysis | M16, on M15 | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
+| Aria and other files | Rest of M15, each with a real file and the owner's agreement | [C](product_vision.md#c-fribbels-and-aria-importing-m15) |
+| Account optimisation, gear competition between heroes, regear lists | M16 | [D](product_vision.md#d-whole-roster-gear-optimiser-m16) |
+| Judging readiness from real gear | M16 (targets), M17 (in advice). The player's mark stays the player's | [G](product_vision.md#g-one-connected-intelligence-system-m17), only in part |
+| Everything connected | M17 | [G](product_vision.md#g-one-connected-intelligence-system-m17) |
+| Screen shapes and display settings | v1.0, see 1.4 | [I](product_vision.md#i-every-screen-shape-m10-m13-and-every-new-screen), [J](product_vision.md#j-display-and-experience-settings-m13-and-each-screen-with-filters) |
+| Diagnostics | v1.0, done in M4 | Section 1.2 |
+| League points, promotion, decay | R5, for M12A | [B](product_vision.md#b-rank-aware-rta-intelligence) |
+| Season bans, time limits and timeouts in the draft | Idea, once their rules are known | [Rules](draft_rules.md#unknown-or-not-built-in) |
+| In-progress heroes in advice, as an experiment | Idea, no milestone | 12-22 20:19 |
+| Coaching text by a language model; video analysis; mobile apps; advanced machine learning | Idea, no milestone | [Release plan](release_plan.md#releases) |
 
 ## 5. What needs the owner
 
 | What | For |
 |---|---|
-| Look at the corrected warnings; accept R1 and M7 | R1, M7, M8 |
+| Look at the corrected warnings; accept R1, M7, M8, once B17 to B26 are dealt with | R1, M7, M8 |
 | Ten real drafts, five as first pick and five as second | RC1, later RC5 and RC16 |
 | Mark the real heroes as owned and ready; the database holds only two invented ones (Now 14) | M10 can suggest nothing before |
 | One current Fribbels `autosave.json` | M15 |
@@ -277,13 +343,15 @@ drafts of RC1 and are never changed.
 | Light theme and theme choice | Asked 12-22 21:03, withdrawn 12-23 03:57 |
 | Friends as users | Planned 12-23 14:01 and 18:16, withdrawn 18:27, not to be reopened |
 | Public release, sale, public data repository, publishing job with its own signing key | Follows from 12-23 18:27; parked in the roadmap |
-| Playing for the user, reading game traffic, contact with the game | `CLAUDE.md`, 12-23 15:12 |
+| Game automation: playing for the user, reading game traffic, contact with the game | `CLAUDE.md`, 12-23 15:12 |
 | Getting around logins, paywalls, encryption or technical barriers; unpacking game files | 12-23 14:01, 18:27 |
-| Epic7Tools, E7 RTA Bot, slendy.gg, asset ripper, e7codex, gacha-data | Specific reasons in the [register](data_sources.md) |
+| Epic7Tools, E7 RTA Bot, slendy.gg, asset ripper, e7codex, gacha-data as data sources | Specific reasons in the [register](data_sources.md) |
 | CeciliaBot's API | Forbidden without permission; only its public files are used |
 | Other players' match histories | Privacy, [vision A](product_vision.md#a-account-and-match-history-m12a) |
 | Aria in v1.0 | No file to study |
 | Six bundled sample heroes | Replaced by real data, 12-23 14:01 |
+| The ChatGPT workflow files | They belong to another project and are not missing requirements (Now+) |
+| Epic7RTAStats as a data source | No data access offered. Its start page is evidence for one draft rule only |
 | Scores without a shown calculation | [Vision H](product_vision.md#h-performance-analytics-m12-m12a) |
 
 ## 7. Conflicts, and what is unclear
@@ -301,11 +369,9 @@ drafts of RC1 and are never changed.
 | K9 | Heroes In progress: excluded by D15, while an import proposes In progress for new heroes | No conflict: imported heroes stay out of advice until marked ready |
 
 **Could not be recovered**
-- Points 1 to 9 of the owner's message of 12-23 15:12. Only point 10 arrived; it was asked for twice.
+- Points 1 to 9 of the owner's message of 12-23 15:12. Only point 10 arrived; Claude asked twice.
 - Pictures of monitor layouts named on 12-23 19:50. All ten pictures received show statistics.
-- Four working methods the owner named on 2026-12-24 (harness playbook, project builder, two
-  workflow notes) are not in this workspace; only the skill `understanding` is.
-- The text of the current session: read only through the coordinator's record.
+- The current session's own text: access was refused, so it is known only through the coordinator.
 
 ## 8. In the code without a request of their own
 Small helpers, none of them a new feature. Listed so that nothing is hidden.
