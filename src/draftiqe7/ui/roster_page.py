@@ -3,6 +3,9 @@
 The list can be narrowed by name, element, class, readiness, rarity and ownership. All but
 the typed name is remembered for each profile. The list and the hero details are laid out
 for the shape of the window.
+
+A roster can be entered by keyboard alone: type a name, press Enter, choose the readiness
+with its first letter, and type the next name.
 """
 
 import json
@@ -41,7 +44,7 @@ from draftiqe7.ui.library_parts import Form, form_of, row_of
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save, save_quietly
-from draftiqe7.ui.theme import COLOURS, GAP, LARGE_TEXT, PAGE, is_large, pick
+from draftiqe7.ui.theme import COLOURS, GAP, LARGE_TEXT, PAGE, is_large, pick, retidy
 
 READINESS_LABELS = {
     Readiness.READY: "Ready",
@@ -123,6 +126,7 @@ def _padded(control: QWidget) -> QWidget:
     layout = QHBoxLayout(holder)
     layout.setContentsMargins(0, 6, 0, 6)  # the stylesheet already pads the sides
     layout.addWidget(control)
+    retidy(holder)
     return holder
 
 
@@ -179,6 +183,9 @@ class RosterPage(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(140)
         self.search.textChanged.connect(self._searched)
+        self.search.returnPressed.connect(self._to_readiness)
+        self._quick: QComboBox | None = None  # reached from the search; goes back there
+        self._stepping = False  # arrow keys on that box: not yet a choice
         self.owned_only = QCheckBox("Owned only")
         self.owned_only.toggled.connect(self._filters_changed)
         self.include_built = QCheckBox("Also recommend Built heroes")
@@ -308,6 +315,7 @@ class RosterPage(QWidget):
         combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         combo.setAccessibleName(f"Readiness of {hero.name}")
         combo.currentIndexChanged.connect(lambda _, h=hero.id: self._set_readiness(h))
+        combo.activated.connect(lambda _, c=combo: self._chosen_in(c))
 
         box = QCheckBox()
         box.setAccessibleName(f"{hero.name} temporarily unavailable")
@@ -377,12 +385,9 @@ class RosterPage(QWidget):
         combo.deleteLater()
         spin.deleteLater()
 
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(
-                self, "content"):
-            self._fit_table()
-            self._arrange()
+    def fit_density(self) -> None:
+        self._fit_table()
+        self._arrange()
 
     def minimumSizeHint(self) -> QSize:
         """What the smallest arrangement needs; that of now must not keep the window wide."""
@@ -392,7 +397,9 @@ class RosterPage(QWidget):
         super().resizeEvent(event)
         large = is_large(self.width(), self.height())
         if large != bool(self.styleSheet()):
-            self.setStyleSheet(LARGE_TEXT if large else "")  # changeEvent does the rest
+            self.setStyleSheet(LARGE_TEXT if large else "")
+            self.panel.fit_density()
+            self._fit_table()
         self.form = form_of(self.width(), self.height())
         self._arrange()
 
@@ -455,9 +462,69 @@ class RosterPage(QWidget):
             self.table.setColumnHidden(column, column not in shown)
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.Resize:
+        if watched is self._quick:
+            if event.type() == QEvent.Type.KeyPress and self._quick_key(event):
+                return True
+            if event.type() == QEvent.Type.FocusOut and not watched.view().isVisible() and (
+                    event.reason() not in (Qt.FocusReason.PopupFocusReason,
+                                           Qt.FocusReason.ActiveWindowFocusReason)):
+                self._leave_quick()  # gone elsewhere by Tab or mouse: an ordinary box again
+        elif watched is self.table.viewport() and event.type() == QEvent.Type.Resize:
             self._build_visible()
         return super().eventFilter(watched, event)
+
+    # Entering a roster by keyboard
+
+    def _to_readiness(self) -> None:
+        """Enter in the search box: on to the readiness of the first hero in view."""
+        hero = next((hero for row, hero in enumerate(self._catalog.heroes)
+                     if not self.table.isRowHidden(row)), None)
+        if hero is None:
+            return
+        if self.list.isHidden():  # the details cover the list in a small window
+            self._open_panel(False)
+        row = self._rows[hero.id]
+        self.table.scrollToItem(self.table.item(row, NAME))
+        self.table.setCurrentCell(row, NAME)
+        self._leave_quick()
+        self._quick, self._stepping = self.readiness[hero.id], False
+        self._quick.installEventFilter(self)
+        self._quick.setFocus(Qt.FocusReason.TabFocusReason)
+
+    def _quick_key(self, event) -> bool:
+        """A first letter or Enter is a choice; arrows only step through the lines."""
+        combo = self._quick
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self._back_to_search()
+            return True
+        letter = event.text().casefold()
+        if len(letter) == 1 and letter.isalpha():
+            place = next((n for n in range(combo.count())
+                          if combo.itemText(n).casefold().startswith(letter)), None)
+            if place is not None:
+                combo.setCurrentIndex(place)
+                self._back_to_search()
+            return True
+        self._stepping = event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Home,
+                                         Qt.Key.Key_End, Qt.Key.Key_PageUp,
+                                         Qt.Key.Key_PageDown)
+        return False
+
+    def _chosen_in(self, combo: QComboBox) -> None:
+        """A line was picked in the opened list, by mouse or keyboard."""
+        if combo is self._quick and not self._stepping:
+            self._back_to_search()
+        self._stepping = False
+
+    def _leave_quick(self) -> None:
+        if self._quick is not None:
+            self._quick.removeEventFilter(self)
+            self._quick = None
+
+    def _back_to_search(self) -> None:
+        self._leave_quick()
+        self.search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.search.selectAll()  # the next name replaces this one
 
     def show_hero(self, hero_id: str) -> None:
         """Show a hero in the panel beside the list."""

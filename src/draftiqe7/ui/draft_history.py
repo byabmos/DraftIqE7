@@ -43,7 +43,7 @@ from draftiqe7.ui.library_parts import Form, form_of
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, pick
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, pick, retidy
 
 HEADERS = ["Started", "League", "First pick", "My team", "Opponent", "Result", "Note"]
 STARTED, LEAGUE, FIRST, MY_TEAM, THEIR_TEAM, RESULT, NOTE = range(len(HEADERS))
@@ -125,6 +125,7 @@ class _Card(QWidget):
         entry.addWidget(result)
         entry.addWidget(note, 1)
         layout.addLayout(entry)
+        retidy(self)
 
     def height_at(self, width: int) -> int:
         layout = self.layout()
@@ -171,6 +172,7 @@ class _Chosen(QScrollArea):
         layout.addStretch()
         self.text = "\n".join(said)
         self.setAccessibleDescription(self.text)
+        retidy(body)
         self.setWidget(body)
 
     def _team(self, draft: Draft, side: Side, name, hero, said: list[str]) -> QWidget:
@@ -292,6 +294,7 @@ class DraftHistory(QDialog):
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.resize(self._opening_size(parent))
         self._set_form(form_of(self.width(), self.height()), again=True)
+        retidy(self)
         close.setFocus()
 
     def _opening_size(self, parent) -> QSize:
@@ -331,11 +334,6 @@ class DraftHistory(QDialog):
         if form is not self.form or large != bool(self.styleSheet()):
             self._set_form(form)
         self._fit_rows()
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.StyleChange and self.entries:
-            self._fit_rows()
 
     def showEvent(self, event):
         super().showEvent(event)

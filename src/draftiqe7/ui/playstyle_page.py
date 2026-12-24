@@ -170,10 +170,8 @@ class PlaystylePage(QWidget):
             self.setStyleSheet(LARGE_TEXT if large else "")
         self._arrange(form_of(self.width(), self.height()))
 
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.StyleChange and hasattr(self, "content"):
-            self._arrange(self.form)
+    def fit_density(self) -> None:
+        self._arrange(self.form)
 
     def minimumSizeHint(self) -> QSize:
         """What one card to a row needs; more columns must not keep the window wide."""

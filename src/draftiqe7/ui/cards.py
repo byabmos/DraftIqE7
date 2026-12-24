@@ -4,7 +4,7 @@ Shadows and glows are drawn as gradients and borders: Qt's own effects redraw a 
 card on the processor each time, which older PCs would feel.
 """
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -101,18 +101,13 @@ class HeroCard(QAbstractButton):
             QSizePolicy.Policy.Expanding if number else QSizePolicy.Policy.Fixed)
         if number:
             self.setMaximumHeight(140)
-        self._fit()
+        self.fit_density()
 
-    def _fit(self) -> None:
+    def fit_density(self) -> None:
         if self._number:
             self.setMinimumHeight(pick(50, 44))
         else:
             self.setFixedHeight(pick(40, 34))
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.StyleChange:  # the density may have changed
-            self._fit()
 
     def sizeHint(self) -> QSize:
         return QSize(120, pick(66, 54) if self._number else pick(40, 34))
@@ -438,12 +433,9 @@ class HeroGrid(QListView):
     def _fit_height(self) -> None:
         self.setMinimumHeight(self.itemDelegate().cell(self.font()).height() + 8)
 
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and isinstance(
-                self.itemDelegate(), HeroTile):  # other sizes for the tiles
-            self._fit_height()
-            self.fit()
+    def fit_density(self) -> None:
+        self._fit_height()
+        self.fit()
 
     def setModel(self, model) -> None:
         super().setModel(model)

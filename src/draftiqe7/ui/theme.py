@@ -2,14 +2,18 @@
 
 Two densities share one look. Comfortable is the app as designed. Compact puts less room
 between and inside things; it never makes text smaller. A part with a size of its own asks
-`pick(comfortable, compact)` and asks again when its style changes (QEvent.StyleChange).
-Gaps and margins of layouts need no code: they are tightened here, in one place.
+`pick(comfortable, compact)`, and again in a method `fit_density` when the choice changes.
+Gaps and margins of layouts need no code: they are tightened here, in one place. A part that
+is made later calls `retidy` on itself once it is complete.
+
+Nothing here is called by Qt while a stylesheet is being set (no event filter on the
+application, no override of the style's polish): PySide crashed now and then with either.
 """
 
 from enum import StrEnum
 from string import Template
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -340,9 +344,11 @@ def _tidy(layout: QLayout, tight: bool) -> None:
     """
     now = _values(layout)
     full = layout.property(_FULL)
-    if full is None or list(layout.property(_SET)) != now:
+    if full is None:
         full = now
-    full = list(full)
+    else:  # value by value: a screen may set its gap anew and leave its margins
+        full = [new if new != done else old
+                for old, done, new in zip(full, layout.property(_SET), now, strict=True)]
     wanted = [tighten(value) for value in full] if tight else full
     if wanted != now:
         _set_values(layout, wanted)
@@ -364,30 +370,11 @@ def _tidy_widget(widget: QWidget, tight: bool) -> None:
         _tidy(layout, tight)
 
 
-class _Tidier(QObject):
-    """In the Compact density: tightens screens that are made or rearranged later."""
-
-    _WHEN = (QEvent.Type.Polish, QEvent.Type.Show, QEvent.Type.LayoutRequest)
-
-    def eventFilter(self, watched, event) -> bool:
-        if event.type() in self._WHEN and isinstance(watched, QWidget):
-            _tidy_widget(watched, True)
-        return False
-
-
-_tidier: _Tidier | None = None
-
-
-def _watch_layouts(app: QApplication) -> None:
-    """Comfortable is the app as designed: then nothing watches and nothing is touched."""
-    global _tidier
-    tight = _density is Density.COMPACT
-    if tight and _tidier is None:
-        _tidier = _Tidier(app)
-        app.installEventFilter(_tidier)
-    elif not tight and _tidier is not None:
-        app.removeEventFilter(_tidier)
-        _tidier = None
+def retidy(root: QWidget) -> None:
+    """For a part made or rearranged after the density was chosen."""
+    if _density is Density.COMPACT:
+        for widget in (root, *root.findChildren(QWidget)):
+            _tidy_widget(widget, True)
 
 
 def set_density(app: QApplication, chosen: Density) -> None:
@@ -396,10 +383,12 @@ def set_density(app: QApplication, chosen: Density) -> None:
     if Density(chosen) is _density:
         return
     _density = Density(chosen)
-    _watch_layouts(app)
     app.setStyleSheet(stylesheet())  # every widget is told that its style changed
     for widget in app.allWidgets():
         _tidy_widget(widget, _density is Density.COMPACT)
+        fit = getattr(widget, "fit_density", None)
+        if fit is not None:  # sizes of its own
+            fit()
 
 
 def apply_theme(app: QApplication) -> None:
@@ -425,5 +414,4 @@ def apply_theme(app: QApplication) -> None:
             QColor(c["disabled"]),
         )
     app.setPalette(palette)
-    _watch_layouts(app)
     app.setStyleSheet(stylesheet())

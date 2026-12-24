@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPoint, QRect, Qt
+from PySide6.QtCore import QByteArray, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -56,7 +56,7 @@ from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.settings_page import SettingsPage
-from draftiqe7.ui.theme import apply_theme
+from draftiqe7.ui.theme import apply_theme, retidy
 from draftiqe7.ui.updates_section import UpdatesSection
 from draftiqe7.updates.channel import Channel, Included, Release
 from draftiqe7.updates.fingerprint import fingerprint
@@ -212,6 +212,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
+        # Screens rearrange themselves for a new shape; a compact density is applied after.
+        self._tidy = QTimer(self, singleShot=True, interval=0)
+        self._tidy.timeout.connect(lambda: retidy(self))
+        tabs.currentChanged.connect(lambda _: self._tidy.start())
         if self.updates is not None:
             self.updates.said.connect(self.toast.say)
             self.updates.changed.connect(self._show_attention)
@@ -401,6 +405,7 @@ class MainWindow(QMainWindow):
         old_art.finish()
         old_art.deleteLater()
         self._say_data(None)
+        retidy(self)  # the screens made anew, in a compact density
 
     def _rebuild(self, page: _Page) -> None:
         old, place = page.widget, self.tabs.indexOf(page.widget)
@@ -585,6 +590,8 @@ class MainWindow(QMainWindow):
         for button, text in self._labelled.items():  # words where there is room for them
             button.setText(text if self.width() >= 1240 else "")
         self._fit_header()
+        if hasattr(self, "_tidy"):
+            self._tidy.start()
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""

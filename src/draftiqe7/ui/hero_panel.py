@@ -3,7 +3,7 @@
 from html import escape
 from itertools import groupby
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBitmap,
     QColor,
@@ -359,7 +359,7 @@ class HeroPanel(QFrame):
         layout.addWidget(self.banner)
         layout.addLayout(columns, 1)
         self._two = False
-        self._fit()
+        self.fit_density()
 
     def set_width(self, width: int | None) -> None:
         """A width of its own beside the list, or None: whatever its place gives it."""
@@ -382,9 +382,9 @@ class HeroPanel(QFrame):
             self.second.layout().removeWidget(build)
             self.tabs.insertTab(1, build, "Build")
         self.second.setVisible(two)
-        self._fit()
+        self.fit_density()
 
-    def _fit(self) -> None:
+    def fit_density(self) -> None:
         """Sizes that follow the density and the size of the text, the same for every hero."""
         small = pick(28, 26)
         self.close_button.setFixedSize(small, small)
@@ -398,13 +398,7 @@ class HeroPanel(QFrame):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if (event.size().width() >= WIDE_FROM) != (self.heading.width() == WIDE_HEADING):
-            self._fit()
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and hasattr(
-                self, "_two"):
-            self._fit()
+            self.fit_density()
 
     def show_hero(self, hero: Hero, portrait: QImage | None) -> None:
         """Fill the panel. The tab in use stays, so heroes can be compared."""
