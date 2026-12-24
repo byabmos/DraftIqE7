@@ -1,8 +1,10 @@
 """Roles are read from skill texts, effects and base stats of invented heroes."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from draftiqe7.coach.roles import Role, RoleReader, reviewed_roles
+from draftiqe7.coach.roles import Role, RoleReader, _heals, reviewed_roles
 from draftiqe7.knowledge.entries import parse_entries
 from draftiqe7.models.hero import parse_catalog
 from hero_datasets import dataset, effect, hero
@@ -119,3 +121,21 @@ def test_reviewed_entries_add_roles_and_a_hero_left_out_is_unknown():
     [item] = parse_entries(file(entry(roles={"sample:1": ["support", "tank"]})))
     assert set(reviewed_roles(item, "sample:1")) == {Role.TANK, Role.SUPPORT}
     assert reviewed_roles(item, "sample:2") == ()
+
+
+@pytest.mark.parametrize(("text", "heals"), [
+    ("Grants a barrier to the ally with the lowest Health for 2 turns.", False),
+    ("Grants a barrier (proportional to the caster's max Health) to all allies.", False),
+    ("Attacks all enemies, before recovering the caster's Health and increasing Defense of all "
+     "allies for 2 turns.", False),
+    ("Recovers Health of all allies.", True),
+    ("Dispels one debuff from all allies before recovering Health proportional to the caster's "
+     "max Health.", True),
+    ("Grants all allies immunity and continuous healing for 2 turns.", True),
+    ("All allies recover 20% Health when an enemy dies.", True),
+])
+def test_the_word_health_alone_makes_nobody_a_healer(text, heals):
+    """Found with real heroes: "the ally with the lowest Health" was read as healing."""
+    skill = SimpleNamespace(slot=2, description=f"Sample {text}")
+    assert _heals(SimpleNamespace(skills=(skill,))) is heals
+    assert ("healing" in roles_of(text).get(Role.SUPPORT, "")) <= heals

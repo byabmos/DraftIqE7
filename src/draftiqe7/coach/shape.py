@@ -116,8 +116,8 @@ def said_plainly(need: Need, findings: Iterable[RoleFinding]) -> str:
     """What a hero brings, as the player says it. Not everybody who helps allies is a healer."""
     if need.roles != (Role.SUPPORT,):
         return need.plain
-    why = next(finding.why for finding in findings if finding.role is Role.SUPPORT)
-    return "a healer" if "healing" in why or "revival" in why else "help for your allies"
+    heals = any(finding.heals for finding in findings if finding.role is Role.SUPPORT)
+    return "a healer" if heals else "help for your allies"
 
 
 def weaknesses(eligible: Iterable[str], roles: Roles, library: Library, seen: Observations,

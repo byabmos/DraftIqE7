@@ -21,6 +21,7 @@ HIGH, MIDDLE = 2 / 3, 1 / 2  # places among all heroes of the installed data
 class RoleFinding:
     role: Role
     why: str
+    heals: bool = False  # of help for allies: whether it gives Health back, with any skill
 
 
 # What the texts say. Each pattern is looked for in one part of a sentence, so that the
@@ -53,8 +54,9 @@ _WEAKENS = {
     "collapse": r"\bcollapse",
     "rupture": r"\brupture", "barrier inversion": r"barrier inversion",
     "target": r"inflict\w* target\b"}
+_HEALING = r"recover\w* (?:[\w'’%]+ ){0,4}health|\bheal(?:s|ed|ing)?\b"  # and not "Health"
 _HELPS = {
-    "cleanse": r"dispel\w* (?:\w+ )?debuffs?", "healing": r"recover\w* (?:\w+ )?health|\bheal",
+    "cleanse": r"dispel\w* (?:\w+ )?debuffs?", "healing": _HEALING,
     "barrier": r"\bbarrier\b(?! inversion)", "immunity": r"\bimmunity\b",
     "invincibility": r"invincib", "immortality": r"immortality", "revival": r"\breviv",
     "protection from skills": r"nullifier", "Defense": r"increas\w* defense",
@@ -111,7 +113,8 @@ class RoleReader:
         return self._found.get(hero_id, ())
 
     def _read(self, hero: Hero) -> tuple[RoleFinding, ...]:
-        return tuple(RoleFinding(role, why) for role, rule in _RULES if (why := rule(self, hero)))
+        return tuple(RoleFinding(role, why, role is Role.SUPPORT and _heals(hero))
+                     for role, rule in _RULES if (why := rule(self, hero)))
 
     def rank(self, hero: Hero, stat: str) -> float | None:
         """The share of heroes with a lower base value, or None if it is unknown."""
@@ -212,6 +215,18 @@ def _support(reader: RoleReader, hero: Hero) -> str:
         if found:
             return f"Its basic skill brings all allies {_listed(set(found))}."
     return ""
+
+
+def _heals(hero: Hero) -> bool:
+    """Whether any skill, the basic one too, gives Health back to an ally."""
+    for skill in hero.skills or ():
+        for sentence in re.split(r"[.:]", (skill.description or "").casefold()):
+            for part in re.split(r",|\bbefore\b|\band (?=dispel|grant|increas)", sentence):
+                part = re.sub(r"\bproportional to .*", "", part)  # how much, not whom
+                if re.search(_HEALING, part) and not _NOT_DONE.search(part) and (
+                        _ALLY.search(part) or _ALLY.search(sentence) and "caster" not in part):
+                    return True
+    return False
 
 
 def _debuffer(reader: RoleReader, hero: Hero) -> str:
