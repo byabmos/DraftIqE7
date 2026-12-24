@@ -15,7 +15,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | Being built |
 | 0.11 | [New, simpler look](docs/execution/assignments/redesign.md) with the guide inside, plan for the fight, placing the heroes, usual builds | Design being drawn; the owner sees pictures first |
 | Tester version | Zip with installer and readme, for people of the household; reports and wishes from inside the app | After 0.11 |
-| v1.0 | What testing shows put right, final check of every requirement, 14-day update trial | After that |
+| v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
 | Later | v1.1 own match history and planner, v1.2 learning, v1.3 gear optimizer | [Release plan](docs/release_plan.md) |
 
 ## Status (reconciled 2026-12-24)
