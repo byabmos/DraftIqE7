@@ -10,7 +10,7 @@
    "against": [
     "e7:c2186"
    ],
-   "claim": "Hecate stops Lisette from bringing fallen allies back.",
+   "claim": "Hecate weakens Lisette: fallen allies stay dead.",
    "why": "Lisette's second skill revives allies when they die. Hecate's second skill forbids every revival while she fights, so that defence is lost.",
    "limits": [
     "Lisette's healing and time rewind still work.",
@@ -26,7 +26,7 @@
      "support"
     ]
    },
-   "confidence": "high",
+   "confidence": "medium",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -91,6 +91,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -103,7 +108,7 @@
    "against": [
     "e7:c2186"
    ],
-   "claim": "Briar Witch Iseria stops Lisette's revivals.",
+   "claim": "Briar Witch Iseria weakens Lisette by ending her revivals.",
    "why": "Her second skill forbids revival for both teams, which switches off the main part of Lisette's second skill.",
    "limits": [
     "Lisette's healing and time rewind still work.",
@@ -118,7 +123,7 @@
      "support"
     ]
    },
-   "confidence": "high",
+   "confidence": "medium",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -183,6 +188,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -195,7 +205,7 @@
    "against": [
     "e7:c2186"
    ],
-   "claim": "Sinful Angelica stops Lisette's revivals without hurting her own team's.",
+   "claim": "Sinful Angelica weakens Lisette: her revivals fail, those of the own team still work.",
    "why": "Her second skill forbids revival only for the enemy team, so Lisette's second skill has no effect on deaths.",
    "limits": [
     "Lisette's healing and time rewind still work.",
@@ -268,6 +278,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -280,7 +295,7 @@
    "against": [
     "e7:c2186"
    ],
-   "claim": "Mei Lin's finishing blow keeps the victim dead despite Lisette.",
+   "claim": "Mei Lin weakens Lisette: who falls to her finishing blow stays dead.",
    "why": "A kill with Mei Lin's second skill leaves extinction, an effect that rules out revival, so Lisette cannot bring that ally back.",
    "limits": [
     "Only the enemy killed by that skill stays dead.",
@@ -296,7 +311,7 @@
      "support"
     ]
    },
-   "confidence": "high",
+   "confidence": "low",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -358,6 +373,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -649,6 +669,87 @@
    ]
   },
   {
+   "id": "counter-hecate-arbiter-vildred",
+   "kind": "counter",
+   "heroes": [
+    "e7:c1178"
+   ],
+   "against": [
+    "e7:c2007"
+   ],
+   "claim": "Hecate makes Arbiter Vildred's first death his last.",
+   "why": "His second skill brings him back from death with full Health and a new big attack. Hecate's second skill forbids every revival while she fights.",
+   "limits": [
+    "His first big attack is not affected.",
+    "Hecate's own team cannot revive either.",
+    "Better than expected, but still less than half of the counted battles were won.",
+    "The statistics do not clearly support it: the gap could be chance."
+   ],
+   "roles": {
+    "e7:c1178": [
+     "damage dealer"
+    ],
+    "e7:c2007": [
+     "damage dealer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "community",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Hecate",
+     "url": "https://epic7db.com/heroes/hecate",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: While she fights, nobody revives and nobody becomes immortal."
+    },
+    {
+     "name": "Current skill text of Arbiter Vildred",
+     "url": "https://epic7db.com/heroes/arbiter-vildred",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: Returns from death with full Health, full Focus and a full turn gauge; full Focus readies his big attack."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Hecate against Arbiter Vildred, 12 to 22 December, about 900 battles: the side with Hecate did not do provably better than both heroes' own results predict."
+    },
+    {
+     "name": "Official banner notice for Hecate, copy on Epic7DB",
+     "url": "https://epic7db.com/news/hecate-tome-of-lifes-end-limited-drop-rate-up",
+     "seen": "2026-12-24",
+     "published": "2025-12-17",
+     "says": "Presents Hecate as strong against revival and immortality."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c1178",
+     "skill": 2,
+     "fingerprint": "924ecb99c1c5bb867f1cfeded3a1e04fbf43db2e347a249173a36fabaae68ee3"
+    },
+    {
+     "hero": "e7:c2007",
+     "skill": 2,
+     "fingerprint": "9dfdd64d4bb1d34a5fe047ceee4696c094dcc7bc694cd0f969783ae5eed73d89"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
+    }
+   ]
+  },
+  {
    "id": "counter-hecate-maid-chloe",
    "kind": "counter",
    "heroes": [
@@ -673,7 +774,7 @@
      "support"
     ]
    },
-   "confidence": "medium",
+   "confidence": "low",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -735,6 +836,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -762,7 +868,7 @@
      "support"
     ]
    },
-   "confidence": "medium",
+   "confidence": "low",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -824,6 +930,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -930,7 +1041,7 @@
    "limits": [
     "Your own Soulburns trigger her as well, so do not use them.",
     "Her immortality at the start of the battle remains.",
-    "Souls from before Belian acts, and other sources of Souls, are not covered."
+    "A Warfare Rule of this season gives 10 Souls at the start (Champion and above, if it is the rule of the match), enough for a first Soulburn."
    ],
    "roles": {
     "e7:c1117": [
@@ -976,6 +1087,13 @@
      "seen": "2026-12-24",
      "published": "2026-05-13",
      "says": "Says Belian's Soul block cuts off Soulburn strategies."
+    },
+    {
+     "name": "Official update notes of 10 December, copy on Epic7DB",
+     "url": "https://epic7db.com/news/1210-thu-version-88-1st-update-content",
+     "seen": "2026-12-24",
+     "published": "2026-12-10",
+     "says": "Lists the season's Warfare Rules, one of which gives Souls at the start."
     }
    ],
    "rests_on": [
@@ -1000,6 +1118,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -1016,7 +1139,8 @@
    "why": "In her normal form Psyche turns Souls into her own Mana, so the shepherd's trigger is missing. Her third skill removes all buffs from every enemy.",
    "limits": [
     "The Soul lock is gone while Psyche is in her changed form.",
-    "The shepherd is immortal for the first turn of the battle anyway."
+    "The shepherd is immortal for the first turn of the battle anyway.",
+    "A Warfare Rule of this season gives 10 Souls at the start (Champion and above, if it is the rule of the match), enough for a first Soulburn."
    ],
    "roles": {
     "e7:c2188": [
@@ -1069,6 +1193,13 @@
      "seen": "2026-12-24",
      "published": "2026-12-20",
      "says": "Says Aether has the advantage over Dark heroes."
+    },
+    {
+     "name": "Official update notes of 10 December, copy on Epic7DB",
+     "url": "https://epic7db.com/news/1210-thu-version-88-1st-update-content",
+     "seen": "2026-12-24",
+     "published": "2026-12-10",
+     "says": "Lists the season's Warfare Rules, one of which gives Souls at the start."
     }
    ],
    "rests_on": [
@@ -1102,6 +1233,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -1285,6 +1421,7 @@
    "claim": "Belian leaves Aubade Ludwig without the Souls his damage is made of.",
    "why": "His follow-up attack burns Souls for extra damage and his passive needs Souls to move him up. Belian's second skill cuts the enemy's Soul gain completely.",
    "limits": [
+    "The Warfare Rule that gives 10 Souls at the start (Champion and above, if it is the rule of the match) leaves a first supply.",
     "Block and silence from his third skill still land.",
     "Belian must be alive while the Souls would be earned."
    ],
@@ -1361,6 +1498,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -1377,6 +1519,7 @@
    "why": "Frieren's protection against skill damage needs and spends Souls. Belian's second skill cuts the Soul gain of her whole team.",
    "limits": [
     "Frieren's own bonus raises resource gains by two fifths. How that adds up with Belian's cut is unknown, so some Souls may remain.",
+    "The Warfare Rule that gives 10 Souls at the start (Champion and above, if it is the rule of the match) leaves a first supply.",
     "Frieren's strip and damage are not affected."
    ],
    "roles": {
@@ -1450,6 +1593,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -1466,6 +1614,7 @@
    "why": "Frieren needs four Souls for each use of her protection. In her normal form Psyche converts Souls into her own Mana.",
    "limits": [
     "The lock pauses while Psyche is in her changed form.",
+    "The Warfare Rule that gives 10 Souls at the start (Champion and above, if it is the rule of the match) leaves a first supply.",
     "Frieren, an Earth hero, has the elemental advantage over Aether."
    ],
    "roles": {
@@ -1539,6 +1688,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -1555,6 +1709,7 @@
    "why": "His extra damage burns Souls and his passive pushes him when Souls are there. Psyche's normal form converts Souls and cancels pushes.",
    "limits": [
     "The lock pauses while Psyche is in her changed form.",
+    "The Warfare Rule that gives 10 Souls at the start (Champion and above, if it is the rule of the match) leaves a first supply.",
     "His block and silence still work.",
     "As an Ice hero he has the elemental advantage."
    ],
@@ -1631,6 +1786,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -2057,7 +2217,7 @@
     {
      "hero": "e7:c5089",
      "skill": 3,
-     "fingerprint": "109d571e5278281cf7fe1de0b02c0aa273cd66caae235b44c8bdc026fe1df266"
+     "fingerprint": "1dda7754bfed17aa6b3d7d7f6b7c5f6e964233bde2edc3f92538b8a05ca15ade"
     },
     {
      "effect": "Ferocious Stand (Undispellable)",
@@ -2074,6 +2234,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
@@ -2207,7 +2372,7 @@
      "url": "https://epic7db.com/heroes/monarch-of-the-sword-iseria",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 1: Her counterattack version pushes herself and the front ally and adds injuries. Skill 2: High Penetration Resistance, doubled counter chances, and the front ally counters with her."
+     "says": "Skill 1: Her counterattack version pushes herself and the front ally and adds injuries. Skill 2: More Hit Chance and Penetration Resistance, doubled counter chances, and the front ally counters with her."
     },
     {
      "name": "e7meta matchup and partner table",
@@ -2238,7 +2403,7 @@
     {
      "hero": "e7:c6024",
      "skill": 2,
-     "fingerprint": "f80937fc97a909e77a5c1d8c4e69c1b7fb52ab038da08cb95095c54c7ba63757"
+     "fingerprint": "0ad3c58756bd3e3a606bf4618c936ad0ca7155a1eb305aaab020645ee2cc76eb"
     }
    ],
    "history": [
@@ -2251,6 +2416,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
@@ -2535,7 +2705,7 @@
    "why": "Hecate's hits rely on ignoring most Defense and cannot be critical. Iseria's second skill gives her high Penetration Resistance and more counterattacks.",
    "limits": [
     "Only Iseria herself has the Resistance.",
-    "Her second skill was reported changed on 17 September; the text we hold does not show it.",
+    "Hecate can still strike Iseria's allies.",
     "Only match results support it; no guide or note was found that does."
    ],
    "roles": {
@@ -2558,7 +2728,7 @@
      "url": "https://epic7db.com/heroes/monarch-of-the-sword-iseria",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 2: High Penetration Resistance, doubled counter chances, and the front ally counters with her."
+     "says": "Skill 2: More Hit Chance and Penetration Resistance, doubled counter chances, and the front ally counters with her."
     },
     {
      "name": "Current skill text of Hecate",
@@ -2579,7 +2749,7 @@
     {
      "hero": "e7:c6024",
      "skill": 2,
-     "fingerprint": "f80937fc97a909e77a5c1d8c4e69c1b7fb52ab038da08cb95095c54c7ba63757"
+     "fingerprint": "0ad3c58756bd3e3a606bf4618c936ad0ca7155a1eb305aaab020645ee2cc76eb"
     },
     {
      "hero": "e7:c1178",
@@ -2597,6 +2767,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -2760,92 +2935,6 @@
      "hero": "e7:c5033",
      "skill": 2,
      "fingerprint": "d7fe5d6f00d9b35eb9e3869043cbb4e5093af88de6871f4333b72da5969dd08b"
-    }
-   ],
-   "history": [
-    {
-     "day": "2026-12-24",
-     "change": "added",
-     "note": "First proposal, not reviewed."
-    },
-    {
-     "day": "2026-12-24",
-     "change": "corrected",
-     "note": "Roles and effect definitions added."
-    }
-   ]
-  },
-  {
-   "id": "counter-harsetti-kawerik",
-   "kind": "counter",
-   "heroes": [
-    "e7:c1153"
-   ],
-   "against": [
-    "e7:c1073"
-   ],
-   "claim": "Harsetti's speed limit lowers Kawerik's damage and turn frequency.",
-   "why": "In the text we hold, Kawerik's basic and third skill grow with his own Speed. Harsetti's second skill caps it below hers.",
-   "limits": [
-    "Kawerik was reported reworked on 17 September and our text may be older; read his skills in the game first.",
-    "Pushes still help him outside her turn."
-   ],
-   "roles": {
-    "e7:c1153": [
-     "debuffer"
-    ]
-   },
-   "confidence": "low",
-   "trust": "uncertain",
-   "status": "proposed",
-   "reviewed_on": null,
-   "season": "Spring 2027",
-   "checked_on": "2026-12-24",
-   "sources": [
-    {
-     "name": "Current skill text of Harsetti",
-     "url": "https://epic7db.com/heroes/harsetti",
-     "seen": "2026-12-24",
-     "published": null,
-     "says": "Skill 2: Caps everyone else's Speed below her own and stops pushes during her turn."
-    },
-    {
-     "name": "Current skill text of Kawerik",
-     "url": "https://epic7db.com/heroes/kawerik",
-     "seen": "2026-12-24",
-     "published": null,
-     "says": "Skill 1: Damage follows his own Speed. Skill 3: Silences all enemies; damage follows his own Speed."
-    },
-    {
-     "name": "e7meta matchup and partner table",
-     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
-     "seen": "2026-12-24",
-     "published": "2026-12-23",
-     "says": "Harsetti against Kawerik, 12 to 22 December, about 800 battles: the side with Harsetti did better than both heroes' own results predict."
-    },
-    {
-     "name": "All Things How: balance patch of 17 September",
-     "url": "https://allthings.how/epic-seven-9-17-balance-patch-kawerik-rework-and-frida-buff/",
-     "seen": "2026-12-24",
-     "published": "2026-09-05",
-     "says": "Reports a rework of Kawerik with Fighting Spirit and a Mana Field."
-    }
-   ],
-   "rests_on": [
-    {
-     "hero": "e7:c1153",
-     "skill": 2,
-     "fingerprint": "bb02cb5884ba2fabc6f96ace53cf233e48e58c08f93728ca4ac01b5e890a7d1d"
-    },
-    {
-     "hero": "e7:c1073",
-     "skill": 1,
-     "fingerprint": "46cbe4ad316df6f7da3ac9f8d7432eb8a6e0a6695acaf1d5b59c301855a8d61a"
-    },
-    {
-     "hero": "e7:c1073",
-     "skill": 3,
-     "fingerprint": "856b39ab690c2be02fb21865fd9f33c4b7e9580ab2c5f252087db9231684f9a3"
     }
    ],
    "history": [
@@ -3118,14 +3207,19 @@
    "against": [
     "e7:c2181"
    ],
-   "claim": "Kawerik can delay Notos's change of the battlefield.",
-   "why": "Notos starts with a full cooldown on his third skill. Kawerik's second skill, in the text we hold, lengthens the target's cooldowns up to twice.",
+   "claim": "Kawerik can send Notos's change of the battlefield back to the start.",
+   "why": "Notos begins with a full cooldown on his third skill and waits for it. Kawerik's second skill sets the cooldowns of its target to full again.",
    "limits": [
-    "Kawerik was reported reworked on 17 September and our text may be older; read his skills in the game first.",
-    "Effect Resistance can stop it.",
-    "Better than expected, but still less than half of the counted battles were won."
+    "Effect Resistance can stop it unless Souls are burned.",
+    "It comes too late once Notos has changed the battlefield.",
+    "Better than expected, but still less than half of the counted battles were won.",
+    "Only match results support it; no guide or note was found that does."
    ],
    "roles": {
+    "e7:c1073": [
+     "damage dealer",
+     "debuffer"
+    ],
     "e7:c2181": [
      "bruiser"
     ]
@@ -3142,7 +3236,7 @@
      "url": "https://epic7db.com/heroes/kawerik",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 2: Strips two buffs and may lengthen the target's cooldowns twice."
+     "says": "Skill 2: Strips two buffs, then sets the target's cooldowns to full."
     },
     {
      "name": "Current skill text of Notos",
@@ -3157,20 +3251,13 @@
      "seen": "2026-12-24",
      "published": "2026-12-23",
      "says": "Kawerik against Notos, 12 to 22 December, about 3,000 battles: the side with Kawerik did better than both heroes' own results predict."
-    },
-    {
-     "name": "All Things How: balance patch of 17 September",
-     "url": "https://allthings.how/epic-seven-9-17-balance-patch-kawerik-rework-and-frida-buff/",
-     "seen": "2026-12-24",
-     "published": "2026-09-05",
-     "says": "Reports a rework and says his second skill lengthens cooldowns."
     }
    ],
    "rests_on": [
     {
      "hero": "e7:c1073",
      "skill": 2,
-     "fingerprint": "40b49761cf38640bb225532d25ca9d177f1e67bd1e23356ee387be519df9b397"
+     "fingerprint": "c5e6fc51f911057de3894aa8e54a0fdff916febdc80d8b272cd2a7c77e544f86"
     },
     {
      "hero": "e7:c2181",
@@ -3188,6 +3275,249 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
+    }
+   ]
+  },
+  {
+   "id": "counter-kawerik-mei-lin",
+   "kind": "counter",
+   "heroes": [
+    "e7:c1073"
+   ],
+   "against": [
+    "e7:c1191"
+   ],
+   "claim": "Kawerik can undo the waiting Mei Lin does for her third skill.",
+   "why": "Mei Lin's third skill begins on full cooldown and her basic attack shortens it. Kawerik's second skill sets the cooldowns of its target to full again.",
+   "limits": [
+    "Effect Resistance can stop it unless Souls are burned.",
+    "Mei Lin's second skill has a short cooldown and soon returns.",
+    "Only match results support it; no guide or note was found that does."
+   ],
+   "roles": {
+    "e7:c1073": [
+     "damage dealer",
+     "debuffer"
+    ],
+    "e7:c1191": [
+     "damage dealer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "uncertain",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Kawerik",
+     "url": "https://epic7db.com/heroes/kawerik",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: Strips two buffs, then sets the target's cooldowns to full."
+    },
+    {
+     "name": "Current skill text of Mei Lin",
+     "url": "https://epic7db.com/heroes/mei-lin",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 1: Each use pushes her and shortens her cooldowns. Skill 3: Begins on full cooldown."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Kawerik against Mei Lin, 12 to 22 December, about 1,000 battles: the side with Kawerik did much better than both heroes' own results predict."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c1073",
+     "skill": 2,
+     "fingerprint": "c5e6fc51f911057de3894aa8e54a0fdff916febdc80d8b272cd2a7c77e544f86"
+    },
+    {
+     "hero": "e7:c1191",
+     "skill": 1,
+     "fingerprint": "f5e97440032052671c2cf4d73b7fa9cf3b19df488e0140a6193e56a6fdcfc8f9"
+    },
+    {
+     "hero": "e7:c1191",
+     "skill": 3,
+     "fingerprint": "423ad241190451745c9228e806343b5130c1ec7754174f4c2e24eaa34a11a1ed"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
+    }
+   ]
+  },
+  {
+   "id": "counter-elvira-kawerik",
+   "kind": "counter",
+   "heroes": [
+    "e7:c1148"
+   ],
+   "against": [
+    "e7:c1073"
+   ],
+   "claim": "Elvira keeps Kawerik from refilling the gauge that protects him.",
+   "why": "Kawerik starts with full Fighting Spirit and spends it on his field against skill damage, extra attacks and his third skill. Elvira's second skill lets none come back.",
+   "limits": [
+    "His full gauge from the start of the battle still has to be used up.",
+    "Elvira must stay alive and unsealed.",
+    "Only match results support it; no guide or note was found that does."
+   ],
+   "roles": {
+    "e7:c1148": [
+     "damage dealer",
+     "debuffer"
+    ],
+    "e7:c1073": [
+     "damage dealer",
+     "debuffer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "uncertain",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Elvira",
+     "url": "https://epic7db.com/heroes/elvira",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: The enemy team gains no Fighting Spirit; her extra attack needs immortality."
+    },
+    {
+     "name": "Current skill text of Kawerik",
+     "url": "https://epic7db.com/heroes/kawerik",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 1: Pushes himself; with his field active it adds an attack paid with Fighting Spirit. Skill 3: Costs Fighting Spirit; he starts with a full gauge, which also pays for blocking skill damage."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Elvira against Kawerik, 12 to 22 December, about 500 battles: the side with Elvira did much better than both heroes' own results predict."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c1148",
+     "skill": 2,
+     "fingerprint": "dc51d52413bb0daf0480ecbae1e07d3e6d0b454aa8efead0c14dbd2821503c31"
+    },
+    {
+     "hero": "e7:c1073",
+     "skill": 1,
+     "fingerprint": "b7975c1aead36bd4a36ae62000ed5b98496d69091d2bd8144deac699f0d631d2"
+    },
+    {
+     "hero": "e7:c1073",
+     "skill": 3,
+     "fingerprint": "cc9c82ae1bc1990708f79cdc409f7cc21394fad12f7b5bf65219baa95cb91a03"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
+    }
+   ]
+  },
+  {
+   "id": "counter-monarch-of-the-sword-iseria-setsuka",
+   "kind": "counter",
+   "heroes": [
+    "e7:c6024"
+   ],
+   "against": [
+    "e7:c1176"
+   ],
+   "claim": "Monarch of the Sword Iseria hits through the evasion Setsuka gives her team.",
+   "why": "Setsuka lives from dodged attacks. Iseria's second skill adds much Hit Chance to all she does, counterattacks included.",
+   "limits": [
+    "Hit Chance lowers the number of dodges, it does not end them.",
+    "Setsuka's big attack still comes when Fighting Spirit is full."
+   ],
+   "roles": {
+    "e7:c6024": [
+     "bruiser"
+    ],
+    "e7:c1176": [
+     "bruiser"
+    ]
+   },
+   "confidence": "medium",
+   "trust": "community",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Monarch of the Sword Iseria",
+     "url": "https://epic7db.com/heroes/monarch-of-the-sword-iseria",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: More Hit Chance and Penetration Resistance, doubled counter chances, and the front ally counters with her."
+    },
+    {
+     "name": "Current skill text of Setsuka",
+     "url": "https://epic7db.com/heroes/setsuka",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: Evasion for everyone; a dodge by an ally brings her counterattack."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Monarch of the Sword Iseria against Setsuka, 12 to 22 December, about 900 battles: the side with Monarch of the Sword Iseria did much better than both heroes' own results predict."
+    },
+    {
+     "name": "All Things How: balance patch of 17 September",
+     "url": "https://allthings.how/epic-seven-9-17-balance-patch-kawerik-rework-and-frida-buff/",
+     "seen": "2026-12-24",
+     "published": "2026-09-05",
+     "says": "Says the Hit Chance added in September is aimed at teams that stack evasion."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c6024",
+     "skill": 2,
+     "fingerprint": "0ad3c58756bd3e3a606bf4618c936ad0ca7155a1eb305aaab020645ee2cc76eb"
+    },
+    {
+     "hero": "e7:c1176",
+     "skill": 2,
+     "fingerprint": "16f3ad7d01f59de3a36dd1fefb3a41515cc04520122f541a87bb169e8f62d860"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
     }
    ]
   },
@@ -3203,7 +3533,7 @@
    "claim": "Setsuka's evasion makes Rhianna and Luciella's hits miss and answers them.",
    "why": "Setsuka's second skill gives the whole team evasion and counters each dodge by an ally. Erosion is set off only by a critical hit, which a miss never is.",
    "limits": [
-    "Evasion is chance.",
+    "Evasion is chance, and a Warfare Rule of this season lowers it by 30% (Champion and above, if it is the rule of the match).",
     "Mort or a seal switches the counterattacks off.",
     "Only match results support it; no guide or note was found that does."
    ],
@@ -3243,6 +3573,13 @@
      "seen": "2026-12-24",
      "published": "2026-12-23",
      "says": "Setsuka against Rhianna and Luciella, 12 to 22 December, about 2,000 battles: the side with Setsuka did much better than both heroes' own results predict."
+    },
+    {
+     "name": "Official update notes of 10 December, copy on Epic7DB",
+     "url": "https://epic7db.com/news/1210-thu-version-88-1st-update-content",
+     "seen": "2026-12-24",
+     "published": "2026-12-10",
+     "says": "Lists the season's Warfare Rules, one of which lowers Evasion."
     }
    ],
    "rests_on": [
@@ -3272,6 +3609,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -3665,7 +4007,7 @@
     {
      "hero": "e7:c5089",
      "skill": 3,
-     "fingerprint": "109d571e5278281cf7fe1de0b02c0aa273cd66caae235b44c8bdc026fe1df266"
+     "fingerprint": "1dda7754bfed17aa6b3d7d7f6b7c5f6e964233bde2edc3f92538b8a05ca15ade"
     }
    ],
    "history": [
@@ -3678,6 +4020,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
@@ -3738,7 +4085,7 @@
     {
      "hero": "e7:c5089",
      "skill": 3,
-     "fingerprint": "109d571e5278281cf7fe1de0b02c0aa273cd66caae235b44c8bdc026fe1df266"
+     "fingerprint": "1dda7754bfed17aa6b3d7d7f6b7c5f6e964233bde2edc3f92538b8a05ca15ade"
     },
     {
      "hero": "e7:c2001",
@@ -3761,6 +4108,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
@@ -3774,9 +4126,9 @@
     "e7:c2007"
    ],
    "claim": "Bunny Girl Mafia Yufine halves the big attack of Arbiter Vildred.",
-   "why": "Vildred's third skill relies on one big attack against everyone. Yufine's second skill halves hits that would cost an ally much Health.",
+   "why": "Vildred's third skill first raises his Attack and then strikes everyone at once. Yufine's second skill halves hits that would cost an ally much Health.",
    "limits": [
-    "Each use costs Fighting Spirit, and a guide reports a cooldown, so a second wave can get through.",
+    "Each use costs Fighting Spirit, and a guide reports a cooldown, so the second attack after his return can get through.",
     "It protects allies from big hits only.",
     "Only match results support it; no guide or note was found that does."
    ],
@@ -3808,7 +4160,7 @@
      "url": "https://epic7db.com/heroes/arbiter-vildred",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 3: An attack on all enemies, doubled in worth by full Focus."
+     "says": "Skill 3: Raises his Attack and strikes all enemies; a kill readies it again."
     },
     {
      "name": "e7meta matchup and partner table",
@@ -3827,7 +4179,7 @@
     {
      "hero": "e7:c2007",
      "skill": 3,
-     "fingerprint": "9b6bbce9b5c58339225a29116ae24c997f2f7d3acf30a514af2e8601e4bcc7b4"
+     "fingerprint": "c83de1d91b09b8c9cbbe09381ff1db7b1abf93e9c8479eff8759013d00ea825a"
     }
    ],
    "history": [
@@ -3840,6 +4192,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -5520,10 +5877,10 @@
     "e7:c1192"
    ],
    "against": [],
-   "claim": "Schniel's cleanse gives Haru the buff that resets the anchor shot.",
-   "why": "Haru starts a turn with any buff and is cleansed, with the anchor shot ready again. Schniel's cleanse hands out immunity and indomitable to all.",
+   "claim": "Schniel gives Haru the buff that resets the anchor shot.",
+   "why": "Haru starts a turn with any buff and is cleansed, with the anchor shot ready again. Schniel's third skill puts a barrier on all allies; her automatic cleanse adds more buffs.",
    "limits": [
-    "Schniel's cleanse needs an enemy that uses poison or venom; Haru's own barrier also counts.",
+    "Haru's own barrier from the basic attack also counts.",
     "A strip before Haru's turn prevents it.",
     "Only match results support it; no guide or note was found that does."
    ],
@@ -5547,7 +5904,7 @@
      "url": "https://epic7db.com/heroes/schniel",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 2: An enemy that lands poison or venom sets off a full cleanse with immunity and indomitable."
+     "says": "Skill 2: An enemy that lands poison or venom sets off a full cleanse with immunity and indomitable. Skill 3: Damage to all that lands even on a miss, and a barrier for every ally."
     },
     {
      "name": "Current skill text of Haru",
@@ -5571,6 +5928,11 @@
      "fingerprint": "5e4da4b2f9fc05132ef7fca7ea993ab14cccae95868be0c99bc95ef756ee659d"
     },
     {
+     "hero": "e7:c1060",
+     "skill": 3,
+     "fingerprint": "ccdedd4fd59f1b3878ce83815ad7dc0f8e1583e9a1d247d9ea84f2b9b4037ace"
+    },
+    {
      "hero": "e7:c1192",
      "skill": 2,
      "fingerprint": "6b9a6c08c29d2d90abf0b733731740720c3039c7fceb5b2c0a28e0be202169b7"
@@ -5586,6 +5948,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -6281,7 +6648,7 @@
      "debuffer"
     ]
    },
-   "confidence": "medium",
+   "confidence": "low",
    "trust": "community",
    "status": "proposed",
    "reviewed_on": null,
@@ -6344,6 +6711,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -6704,11 +7076,12 @@
     "e7:c2007"
    ],
    "against": [],
-   "claim": "Bunny Girl Mafia Yufine strengthens and pushes Arbiter Vildred for his big attack.",
-   "why": "Yufine's third skill gives one ally more Attack, a cleanse and a push. Vildred attacks all enemies, and his return from death gives him a second try.",
+   "claim": "Arbiter Vildred's one death may also wake Bunny Girl Mafia Yufine.",
+   "why": "Vildred returns from death ready to act and with full Focus. Yufine is readied and pushed when an ally dies, and can push him with her third skill.",
    "limits": [
-    "One ally at a time.",
-    "It is not confirmed that his return also counts as a death for Yufine.",
+    "It is not confirmed that his death counts for Yufine although he returns; check it in the game.",
+    "He raises his own Attack, so that part of her third skill adds nothing.",
+    "Hecate prevents his return.",
     "Only match results support it; no guide or note was found that does."
    ],
    "roles": {
@@ -6732,14 +7105,14 @@
      "url": "https://github.com/Motokochi/Meowtoko-E7-Tool",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 3: Cleanses, strengthens and pushes one ally."
+     "says": "Skill 2: Halves big hits on allies while Fighting Spirit lasts; an ally's death readies and pushes her. Skill 3: Cleanses, strengthens and pushes one ally."
     },
     {
      "name": "Current skill text of Arbiter Vildred",
      "url": "https://epic7db.com/heroes/arbiter-vildred",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 2: Returns once with full Health, ready to act and with his big attack available. Skill 3: An attack on all enemies, doubled in worth by full Focus."
+     "says": "Skill 2: Returns from death with full Health, full Focus and a full turn gauge; full Focus readies his big attack. Skill 3: Raises his Attack and strikes all enemies; a kill readies it again."
     },
     {
      "name": "e7meta matchup and partner table",
@@ -6752,18 +7125,23 @@
    "rests_on": [
     {
      "hero": "e7:c7016",
+     "skill": 2,
+     "fingerprint": "0b687900aedf1fca27b92a5e281b2d595d3105cda286920ce61e8c4756a9e7da"
+    },
+    {
+     "hero": "e7:c7016",
      "skill": 3,
      "fingerprint": "eaf710803c7299479d9433c54271a4f9abf80f9068f78c0837431ab46aac67a2"
     },
     {
      "hero": "e7:c2007",
      "skill": 2,
-     "fingerprint": "9476f0a6c3615674da1bd8e47d9cfa5b433180481d9326072a7272a9d75a0a6c"
+     "fingerprint": "9dfdd64d4bb1d34a5fe047ceee4696c094dcc7bc694cd0f969783ae5eed73d89"
     },
     {
      "hero": "e7:c2007",
      "skill": 3,
-     "fingerprint": "9b6bbce9b5c58339225a29116ae24c997f2f7d3acf30a514af2e8601e4bcc7b4"
+     "fingerprint": "c83de1d91b09b8c9cbbe09381ff1db7b1abf93e9c8479eff8759013d00ea825a"
     }
    ],
    "history": [
@@ -6776,6 +7154,11 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Reasons, limits or labels corrected after an independent check. Not yet the owner's review."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -7016,6 +7399,263 @@
      "day": "2026-12-24",
      "change": "corrected",
      "note": "Roles and effect definitions added."
+    }
+   ]
+  },
+  {
+   "id": "counter-jenua-psyche",
+   "kind": "counter",
+   "heroes": [
+    "e7:c1055"
+   ],
+   "against": [
+    "e7:c2188"
+   ],
+   "claim": "Jenua's penetration goes through the Defense that Psyche is built on.",
+   "why": "Psyche's damage grows with her Defense, so she is geared for it. Jenua's third skill penetrates Defense, and Fire has the advantage over Aether.",
+   "limits": [
+    "Her third skill was changed in July and our text may be older, but both versions penetrate.",
+    "Jenua's own push at half Health is lost to Psyche's lock.",
+    "Psyche's third skill fills her Health again.",
+    "Only match results support it; no guide or note was found that does."
+   ],
+   "roles": {
+    "e7:c1055": [
+     "damage dealer"
+    ],
+    "e7:c2188": [
+     "bruiser",
+     "debuffer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "uncertain",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Jenua",
+     "url": "https://epic7db.com/heroes/jenua",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 3: One piercing hit that also hurts the other enemies."
+    },
+    {
+     "name": "Current skill text of Psyche",
+     "url": "https://github.com/Motokochi/Meowtoko-E7-Tool",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 1: Hits everyone; in the changed form it also pushes herself. Skill 2: In the normal form nobody gains Combat Readiness from effects and Souls turn into her Mana."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Jenua against Psyche, 12 to 22 December, about 4,000 battles: the side with Jenua did much better than both heroes' own results predict."
+    },
+    {
+     "name": "Official update notes of 10 December, copy on Epic7DB",
+     "url": "https://epic7db.com/news/1210-thu-version-88-1st-update-content",
+     "seen": "2026-12-24",
+     "published": "2026-12-10",
+     "says": "Says Aether is at a disadvantage against Fire, Ice and Earth."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c1055",
+     "skill": 3,
+     "fingerprint": "b3ee2fe95adcd8f1bd10cc726b52452fe97ccb045776326eb60328a8515d6a30"
+    },
+    {
+     "hero": "e7:c2188",
+     "skill": 1,
+     "fingerprint": "913338df17298ac769c69834c4a0c5f21fd24526d6721424c8132c4a44a65cf3"
+    },
+    {
+     "hero": "e7:c2188",
+     "skill": 2,
+     "fingerprint": "03d2d869121c409ff10a0715e89742adddf218a2beda98d30ee05f1ed1621beb"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
+    }
+   ]
+  },
+  {
+   "id": "counter-swift-flagbearer-sigret-psyche",
+   "kind": "counter",
+   "heroes": [
+    "e7:c5072"
+   ],
+   "against": [
+    "e7:c2188"
+   ],
+   "claim": "Swift Flagbearer Sigret sets the pace with means that Psyche's lock does not touch.",
+   "why": "Psyche cancels gains of Combat Readiness only. Sigret pushes enemies back, speeds up her team and lets all allies attack at once. Fire is strong against Aether.",
+   "limits": [
+    "Psyche clears her own debuffs, fear included, when her Mana is full.",
+    "Sigret's push for herself is lost.",
+    "Only match results support it; no guide or note was found that does."
+   ],
+   "roles": {
+    "e7:c5072": [
+     "debuffer",
+     "crowd control"
+    ],
+    "e7:c2188": [
+     "bruiser",
+     "debuffer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "uncertain",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Swift Flagbearer Sigret",
+     "url": "https://epic7db.com/heroes/swift-flagbearer-sigret",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 1: May silence, and then pushes the target back. Skill 2: Strips one enemy and calls all allies to attack it. Skill 3: Strips and pushes back all enemies, may bring fear, and speeds up her team."
+    },
+    {
+     "name": "Current skill text of Psyche",
+     "url": "https://github.com/Motokochi/Meowtoko-E7-Tool",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: In the normal form nobody gains Combat Readiness from effects and Souls turn into her Mana."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Swift Flagbearer Sigret against Psyche, 12 to 22 December, about 3,000 battles: the side with Swift Flagbearer Sigret did much better than both heroes' own results predict."
+    },
+    {
+     "name": "Official update notes of 10 December, copy on Epic7DB",
+     "url": "https://epic7db.com/news/1210-thu-version-88-1st-update-content",
+     "seen": "2026-12-24",
+     "published": "2026-12-10",
+     "says": "Says Aether is at a disadvantage against Fire, Ice and Earth."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c5072",
+     "skill": 1,
+     "fingerprint": "c6f61b0039060b9aea094e8ce1bf1437fd0fbcbf2e4874720e3372a14deb75c8"
+    },
+    {
+     "hero": "e7:c5072",
+     "skill": 2,
+     "fingerprint": "9c2d362c7fe823cfc96dd73f717c5d8191a287ac5e253db7641005cd95d4daed"
+    },
+    {
+     "hero": "e7:c5072",
+     "skill": 3,
+     "fingerprint": "510b4847ac106d75ce854cb76d94c2abae4ce7408a3c9db8db82de298589e1c7"
+    },
+    {
+     "hero": "e7:c2188",
+     "skill": 2,
+     "fingerprint": "03d2d869121c409ff10a0715e89742adddf218a2beda98d30ee05f1ed1621beb"
+    },
+    {
+     "effect": "Fear",
+     "fingerprint": "8a3977bb20a77c57b592fe06a62d9d7378e6fa4fc5810ed9a4e65fa6c23d22da"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
+    }
+   ]
+  },
+  {
+   "id": "counter-sea-phantom-politis-psyche",
+   "kind": "counter",
+   "heroes": [
+    "e7:c2112"
+   ],
+   "against": [
+    "e7:c2188"
+   ],
+   "claim": "Sea Phantom Politis slows the Mana that Psyche needs for her extra turns.",
+   "why": "Psyche gains Mana, also from every Soul, and acts again when it is full. Politis's second skill halves the resources the enemy team gains.",
+   "limits": [
+    "Assumes that Mana counts as a resource here; check it in the game.",
+    "The gain shows only against expectation: the battles counted were even.",
+    "Only match results support it; no guide or note was found that does."
+   ],
+   "roles": {
+    "e7:c2112": [
+     "debuffer"
+    ],
+    "e7:c2188": [
+     "bruiser",
+     "debuffer"
+    ]
+   },
+   "confidence": "low",
+   "trust": "uncertain",
+   "status": "proposed",
+   "reviewed_on": null,
+   "season": "Spring 2027",
+   "checked_on": "2026-12-24",
+   "sources": [
+    {
+     "name": "Current skill text of Sea Phantom Politis",
+     "url": "https://epic7db.com/heroes/sea-phantom-politis",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: Halves what the enemy team gains in resources; she hides in stealth each turn."
+    },
+    {
+     "name": "Current skill text of Psyche",
+     "url": "https://github.com/Motokochi/Meowtoko-E7-Tool",
+     "seen": "2026-12-24",
+     "published": null,
+     "says": "Skill 2: In the normal form nobody gains Combat Readiness from effects and Souls turn into her Mana."
+    },
+    {
+     "name": "e7meta matchup and partner table",
+     "url": "https://raw.githubusercontent.com/Joordy18/e7meta/main/public/data/rta/table.json",
+     "seen": "2026-12-24",
+     "published": "2026-12-23",
+     "says": "Sea Phantom Politis against Psyche, 12 to 22 December, about 20,000 battles: the side with Sea Phantom Politis did much better than both heroes' own results predict."
+    }
+   ],
+   "rests_on": [
+    {
+     "hero": "e7:c2112",
+     "skill": 2,
+     "fingerprint": "62e030d66cc0b9809c0e4b7462cd084b40da4f9b36dac4a9f90053abfcfc8ac4"
+    },
+    {
+     "hero": "e7:c2188",
+     "skill": 2,
+     "fingerprint": "03d2d869121c409ff10a0715e89742adddf218a2beda98d30ee05f1ed1621beb"
+    }
+   ],
+   "history": [
+    {
+     "day": "2026-12-24",
+     "change": "added",
+     "note": "Added after the skill texts were brought up to date, not reviewed."
     }
    ]
   },
@@ -7525,7 +8165,7 @@
    "limits": [
     "The seal lasts one turn.",
     "Without immortality it can be resisted.",
-    "Schniel can still cleanse one ally with the basic attack.",
+    "Her pushes, barriers and damage are not affected.",
     "Only match results support it; no guide or note was found that does."
    ],
    "roles": {
@@ -7587,6 +8227,11 @@
      "day": "2026-12-24",
      "change": "added",
      "note": "Added to close a gap, not reviewed."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -7783,7 +8428,7 @@
      "url": "https://epic7db.com/heroes/zio",
      "seen": "2026-12-24",
      "published": null,
-     "says": "Skill 1: In deified form a second, piercing attack follows on his turn. Skill 2: A push at the start; effects that shrink his own pushes do not count."
+     "says": "Skill 1: In deified form a second, piercing attack follows on his turn. Skill 2: A push at the start; effects that shrink pushes do not count for him."
     },
     {
      "name": "Current skill text of Psyche",
@@ -7816,7 +8461,7 @@
     {
      "hero": "e7:c1133",
      "skill": 2,
-     "fingerprint": "3d231411d4e28e94b728a6631df51581b493e9d12cb0a0f9d14333d406bbf4ee"
+     "fingerprint": "bcfc9ea9b7507c35abd5eae51060bde0a673c3e77cfa8f8a21e4266fe7d9da01"
     },
     {
      "hero": "e7:c2188",
@@ -7829,6 +8474,11 @@
      "day": "2026-12-24",
      "change": "added",
      "note": "Added to close a gap, not reviewed."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
@@ -7844,7 +8494,7 @@
    "why": "Psyche's third skill can lower the Hit Chance of all enemies. Setsuka gives the whole team evasion and counters when an ally dodges.",
    "limits": [
     "Psyche's debuff is a chance and lasts two turns.",
-    "Attacks that need no hit, a seal, and Mort all break the plan."
+    "Attacks that need no hit, a seal, Mort, and the Warfare Rule that lowers Evasion all work against the plan."
    ],
    "roles": {
     "e7:c2188": [
@@ -7912,6 +8562,11 @@
      "day": "2026-12-24",
      "change": "added",
      "note": "Added to close a gap, not reviewed."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts and match results; reasons, limits or confidence corrected."
     }
    ]
   },
@@ -8371,7 +9026,7 @@
     {
      "hero": "e7:c5089",
      "skill": 3,
-     "fingerprint": "109d571e5278281cf7fe1de0b02c0aa273cd66caae235b44c8bdc026fe1df266"
+     "fingerprint": "1dda7754bfed17aa6b3d7d7f6b7c5f6e964233bde2edc3f92538b8a05ca15ade"
     },
     {
      "hero": "e7:c5147",
@@ -8388,6 +9043,11 @@
      "day": "2026-12-24",
      "change": "added",
      "note": "Added to close a gap, not reviewed."
+    },
+    {
+     "day": "2026-12-24",
+     "change": "corrected",
+     "note": "Read again against the current skill texts; the entry still holds."
     }
    ]
   },
