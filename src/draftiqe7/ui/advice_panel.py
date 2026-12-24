@@ -334,7 +334,8 @@ class AdvicePanel(QFrame):
             if form is Form.STRIP:
                 self.view = None
             elif self.view is None or form is Form.BROAD:
-                self.view = View.WHY
+                self._turned = self.advice is not None and self.advice.target is None
+                self.view = View.TEAM if self._turned else View.WHY
         self._place()
 
     @property
@@ -515,7 +516,8 @@ class AdvicePanel(QFrame):
         if text:
             self._fill_text(explained)
         if self.form is Form.BROAD and not folded:
-            self._write(self.second, self._enemy() + self._team())
+            self._write(self.second, self._enemy() + (
+                "" if self.view is View.TEAM else self._team()))
         self._fit()
 
     def _message(self) -> str:

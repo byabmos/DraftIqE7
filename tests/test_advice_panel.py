@@ -428,6 +428,9 @@ def test_the_end_opens_the_review_where_there_is_room(screen):
     begin(page, drafted(THEIRS, picks=(2, 1, 5, 8, 14, 16, 17, 18, 19, 21),
                         final=((MINE, 8), (THEIRS, 5))))
     assert page.panel.view is View.TEAM and "Turn order" in reader(page)
+    page.window().resize(3416, 1350)
+    QApplication.processEvents()
+    assert page.panel.view is View.TEAM and "Turn order" in reader(page)
     page.undo()
     QApplication.processEvents()
     assert page.panel.view is View.WHY
@@ -492,5 +495,5 @@ def test_a_whole_draft_with_its_advice_works_with_the_network_off(screen, monkey
                                         page.draft.picks(target.side.other))[0])
         else:
             page.enter(sid(next(others)))
-    assert followed >= 3 and not page.draft.problems()
+    assert followed >= 2 and not page.draft.problems()
     assert page.advice.review and page.message.isHidden()

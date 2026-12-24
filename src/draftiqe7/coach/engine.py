@@ -148,7 +148,7 @@ class Coach:
 
     def _gaps(self, table: Table) -> tuple[Gap, ...]:
         mine = table.draft.lineup(MINE)
-        if len(mine) < 2:
+        if len(mine) < 2 or not table.places[MINE]:
             return ()
         free = [hero for hero in sorted(table.pool, key=lambda h: self._names[h])
                 if table.free(MINE, hero)]
