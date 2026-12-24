@@ -230,9 +230,9 @@ rate against the other choice:
 | | 0.10 | 56.0 ± 0.3% | 3.83 | 0.01 | 0.11 |
 
 **What that shows.** It is no worse than 0.9 by these measures, never silent, and leaves hardly a need open.
-**What it does not show.** Nearly all of the gain comes from counting a hero's own results, and those
-are in both halves of the evidence. Without them the pairs won were 54.6% and 50.3%, about as in
-0.9. Beyond what the heroes' own results explain, neither version chose better than the most picked
+**What it does not show.** Most of the gain comes from counting a hero's own results, and those
+are in both halves of the evidence. Without them the pairs won were 54.6% and 50.3% in a smaller
+run, about as in 0.9. Beyond what the heroes' own results explain, neither version chose better than the most picked
 hero on the other half (+0.07 ± 0.08 and −0.26 ± 0.09 points). Both halves were counted in the same
 matches, the opponents pick by habit and do not react, and no simulated draft was played. Whether
 the three needs, the third place and the playstyles win matches is not shown at all. A real test
