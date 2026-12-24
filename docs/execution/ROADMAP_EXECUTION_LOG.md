@@ -177,3 +177,13 @@ session the `work/…` branches are gone: build what is not merged from the assi
   update that fetches itself needs a private place to load it from; proposed for v1.0, not decided.
 - **2026-12-24** The owner's screens: a 1080p monitor turned upright, and a 4K monitor. Resizing is made smoother
   (T22); ordinary monitors come first.
+- **2026-12-24** 0.9.0 is installed on the owner's PC and opened without errors; not yet used in a draft.
+- **2026-12-24** 0.9.1 (`dc69f69`, installer script of `8b8be9d`) built on Windows; installer in
+  `build\0.9.1 to try\`. With separate test installers on Windows 11: 0.9.1 went over 0.9.0 in the same folder,
+  a damaged installation was repaired, and choosing Uninstall removed it. Those runs were silent: the question
+  "Repair or Uninstall" itself has not been looked at yet. 1,308 tests passed there, all 40 of the draft screen
+  among them; `test_display` did not finish within the time limit (30 passed, none failed) and has to be
+  repeated. On Linux 0.9.0 and 0.9.1 are equally fast in the same tests.
+- **2026-12-24** T24, the app's own updates, merged after reading the code. Does nothing until a public key is in
+  the app and a folder is named. Never run on Windows. The same public key also turns on access keys: tell the
+  owner before they make it. T23, narrow windows, is being worked on.
