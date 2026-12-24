@@ -382,6 +382,26 @@ def test_the_note_comes_into_view_in_a_low_window(library):
     assert page.review.note.visibleRegion().boundingRect() == page.review.note.rect()
 
 
+def test_the_owners_words_can_be_hidden_in_a_report(library):
+    page = library()
+    page.open_hero("sample:2")
+    page.sections[Section.COUNTERS].cards[0].button.click()
+    assert page.private() == [page.review.note]
+    page.book.reviews.set_note("counter-a", "A private thought")
+    page.book.reviews.set_note("counter-d", "Another")
+    page.set_data(heroes(), page.book.renewed())
+    page.open_view("review")
+    page.review.decide(Verdict.APPROVED)
+    page.review.set_book(page.book, stay="counter-d")
+    page.open_view("heroes")
+    card = next(c for c in page.sections[Section.COUNTERS].cards if c.item.id == "counter-a")
+    card.button.click()
+    hidden = page.private()
+    assert "A private thought" in card.evidence.text()
+    for widget in (page.review.evidence, page.changes, page.history, card.evidence):
+        assert widget in hidden
+
+
 def test_a_held_key_decides_only_once(library):
     page = library()
     page.open_view("review")

@@ -1472,6 +1472,19 @@ class LibraryPage(QWidget):
         else:
             open_link(address)
 
+    def private(self) -> list[QWidget]:
+        """Everything that may show the owner's own words, to be hidden in a problem report."""
+        found = [self.review.note]
+        if self.review.item is not None and self.review.item.note:
+            found.append(self.review.evidence)
+        if any(decision.note for decision in self.book.reviews.decisions):
+            found += [self.changes, self.history]
+        for section, widget in self.sections.items():
+            if section is not Section.HISTORY:
+                found += [card.evidence for card in widget.cards
+                          if card.evidence is not None and card.item.note]
+        return found
+
     # Layout
 
     def minimumSizeHint(self) -> QSize:
