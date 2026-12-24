@@ -380,7 +380,9 @@ def test_every_state_looks_the_same_without_animations(start, tmp_path):
         previous = window.grab().toImage()
         for name, step in draft_states(page):
             step()
-            QTest.qWait(200)  # the pause before the hero beside the list changes
+            # The pause before the hero beside the list changes, and Qt's own fade of the
+            # search field's clear button, which takes its time on a busy machine.
+            QTest.qWait(500)
             settle(window)
             page.search.clearFocus()
             window.toast.hide()
