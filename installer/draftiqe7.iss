@@ -178,8 +178,8 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep <> usPostUninstall) or not DirExists(DataFolder) then
     Exit;
-  if SuppressibleMsgBox('Also delete your saved data?' + #13#10#13#10 + DataFolder +
-    #13#10#13#10 + 'It holds your profiles, rosters, drafts, settings, hero data and access ' +
+  if SuppressibleMsgBox('Also delete your saved data?' + #13#10#13#10 + DataFolder + #13#10#13#10 +
+    'It holds your profiles, rosters, drafts, settings, hero data and access ' +
     'key. This cannot be undone. Choose No to keep it for a later installation.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     if not DelTree(DataFolder, True, True, True) then

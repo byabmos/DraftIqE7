@@ -201,3 +201,9 @@ def test_the_app_and_the_installer_agree_on_the_mark_of_a_running_app():
     script = (ROOT / "installer" / "draftiqe7.iss").read_text(encoding="utf-8-sig")
     mark = re.search(r'#define Running "([^"]+)"', script)[1]
     assert f'CreateMutexW(None, False, "{mark}")' in entry
+
+
+def test_no_line_of_the_script_starts_like_an_unknown_directive():
+    """A character code such as #13 at the start of a line stops the compiler."""
+    script = (ROOT / "installer" / "draftiqe7.iss").read_text(encoding="utf-8-sig")
+    assert not re.findall(r"^\s*#(?!define|include|if|error|endif|else)\S*", script, re.M)
