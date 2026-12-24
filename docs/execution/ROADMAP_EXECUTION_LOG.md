@@ -144,3 +144,8 @@ and did not survive the pause: the machine starts afresh. After a limit one word
   counted after that day (newer figures minus those). The daily update of the app delivers them; no other
   access is needed. Attaching the source's project to look into its history was refused, and is not needed.
 - **2026-12-24** 53 heroes had skill texts from before a patch (T19). Repair in progress, before 0.9.
+- **2026-12-24** The owner gave a real `autosave.json`. All heroes, pieces, substats, sets, wearers, speeds and
+  artifacts were read the same as a separate program reads them, every name was recognised, and undoing
+  left the test database as before. The file stays private in the session's scratch folder. Speeds are
+  Fribbels' own figures. Its version is still to be asked, so no version is named as tested yet.
+- **2026-12-24** T13a (display) and T19 (skill texts) integrated; 2,032 tests passed on Linux.
