@@ -34,7 +34,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from draftiqe7.catalog import ANY, HeroIndex
+from draftiqe7 import nicknames
+from draftiqe7.catalog import ANY, MIDDLE, HeroIndex, fold
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.feedback import Feedback, from_text, to_text, with_answer
 from draftiqe7.coach.model import Advice, Go, Situation
@@ -65,6 +66,7 @@ from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea, colour, 
 from draftiqe7.ui.draft_history import DraftHistory
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import SLOW, Blend
+from draftiqe7.ui.nickname_dialog import NicknameDialog
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.theme import GAP, PAGE, RADIUS
@@ -195,6 +197,8 @@ class DraftPage(QWidget):
         settings: AppSettings | None = None,
     ) -> None:
         super().__init__(parent)
+        self._catalog = catalog
+        self._nicknames: dict[str, str] = {}  # the player's own, folded, with hero IDs
         self._coach = Coach(catalog, book, stats)
         self._stats, self._settings = stats, settings
         self._playstyles: frozenset = frozenset()
@@ -323,6 +327,11 @@ class DraftPage(QWidget):
             "For a hero the data does not have yet, for example a new one (Ctrl+Enter)")
         self.unlisted_button.clicked.connect(self.enter_unlisted)
         self.unlisted_button.hide()
+        self.nickname_button = Button("")
+        self.nickname_button.setToolTip("Say which hero you mean, once, and the app knows it")
+        self.nickname_button.clicked.connect(
+            lambda _=False: self.edit_nicknames(self.search.text()))
+        self.nickname_button.hide()
         self.empty = Empty("search")
         self.empty.hide()
         self.refused = QLabel(objectName="muted")  # why a hero with the typed name is not listed
@@ -392,6 +401,7 @@ class DraftPage(QWidget):
         finding.addWidget(self.grid, 1)
         finding.addWidget(self.empty, 1)
         finding.addWidget(self.unlisted_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        finding.addWidget(self.nickname_button, 0, Qt.AlignmentFlag.AlignHCenter)
         choosing.addLayout(finding, 1)
         choosing.addWidget(self.spotlight)
         middle.addWidget(self._list, 1)
@@ -406,7 +416,7 @@ class DraftPage(QWidget):
         for button in (*self.first.values(), self.undo_button, self.redo_button,
                        self.end_button, self.history_button, self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
-                       self.typed_button, self.leave_button,
+                       self.typed_button, self.leave_button, self.nickname_button,
                        self.show_all_button,
                        *self.results.values()):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -559,7 +569,7 @@ class DraftPage(QWidget):
 
     def _order_keys(self) -> None:
         """With Tab from the search field to what is most likely wanted next."""
-        chain = [self.search, self.panel.take_button, *self.panel.helpful.values(),
+        chain = [self.search, self.nickname_button, self.panel.take_button, *self.panel.helpful.values(),
                  *self.panel.cards, *self.panel.buttons.values(), self.panel.fold_button,
                  self.element_filter, self.class_filter]
         for one, after in zip(chain, chain[1:], strict=False):
@@ -683,6 +693,12 @@ class DraftPage(QWidget):
         """Playstyle and league, which are chosen on other pages."""
         if self._profile_id is None:
             return
+        if self._settings is not None:
+            try:
+                self._nicknames = {fold(name): hero for name, hero
+                                   in nicknames.load(self._settings, self._profile_id).items()}
+            except sqlite3.Error:
+                log.warning("Could not read the nicknames", exc_info=True)
         try:
             self._playstyles = self._profiles.playstyles(self._profile_id)
             if self._settings is not None:
@@ -692,6 +708,23 @@ class DraftPage(QWidget):
         except (sqlite3.Error, ValueError):
             log.warning("Could not read what the advice depends on", exc_info=True)
         self._fill_groups()
+
+    # Nicknames
+
+    def nickname_dialog(self, typed: str = "") -> NicknameDialog:
+        def keep(names: dict[str, str]) -> bool:
+            return save(self, lambda: nicknames.save(self._settings, self._profile_id, names))
+
+        return NicknameDialog(self._catalog, nicknames.load(self._settings, self._profile_id),
+                              keep, typed, self)
+
+    def edit_nicknames(self, typed: str = "") -> None:
+        if self._settings is None or self._profile_id is None:
+            return
+        self.nickname_dialog(typed).exec()
+        self._read_preferences()
+        self._show_choices()
+        self.search.setFocus()
 
     # Advice
 
@@ -1242,7 +1275,7 @@ class DraftPage(QWidget):
 
     def _show_choices(self) -> None:
         found = choices(self.draft, self.target, self._index, self.search.text(), self._roster,
-                        self._include_built)
+                        self._include_built, self._nicknames)
         typed = self.search.text().strip()
         element, hero_class = self._filters()
         filtered = ((element, hero_class) != (ANY, ANY) and self.target is not None
@@ -1257,7 +1290,8 @@ class DraftPage(QWidget):
         choosing, some = self.target is not None, bool(self.model.items)
         self.grid.set_large(
             choosing and self.target.kind is Kind.FINAL_BAN and self.target.place is None)
-        refused = left_out(self.draft, self.target, self._index, typed) if typed or not some else []
+        refused = (left_out(self.draft, self.target, self._index, typed, self._nicknames)
+                   if typed or not some else [])
         self.refused.setText(self._why(refused, 2) if some else "")
         self.refused.setVisible(bool(self.refused.text()))
         if refused and not typed:
@@ -1285,10 +1319,16 @@ class DraftPage(QWidget):
             shown = typed if len(typed) <= 24 else f"{typed[:23]}…"
             self.unlisted_button.setText(f"Enter “{shown}” without hero data")
         self.unlisted_button.setVisible(unknown)
+        named = unknown and self._settings is not None
+        if named:
+            self.nickname_button.setText(f"“{shown}” is a nickname…")
+        self.nickname_button.setVisible(named)
         self._show_problems()
         # Nothing is preselected before a name is typed, so that pressing Enter once
-        # too often cannot enter a hero, nor when the name means a hero who is refused.
-        if typed and self.model.items and not means_refused(self.model.items, refused):
+        # too often cannot enter a hero, nor when the name means a hero who is refused, nor
+        # when one or two letters are only found in the middle of a name.
+        if (typed and self.model.items and not means_refused(self.model.items, refused)
+                and (len("".join(typed.split())) > 2 or self.model.items[0].fit < MIDDLE)):
             self.grid.setCurrentIndex(self.model.index(0))
         self.grid.scrollToTop()
         self._pause.start()

@@ -50,6 +50,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import apply_system_effects, reveal
+from draftiqe7.ui.nickname_dialog import NicknameSection
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.profile_stats import ProfileStatsPage
@@ -250,6 +251,8 @@ class MainWindow(QMainWindow):
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
             self.updates_section = UpdatesSection(self.updates)
             self.settings_page.add_section("Updates", self.updates_section)
+            self.settings_page.add_section(
+                "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()))
             self.care = Care(self)
 
     def add_page(self, name: str, build: Callable[[], QWidget],
