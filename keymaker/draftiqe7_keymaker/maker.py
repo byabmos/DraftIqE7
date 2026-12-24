@@ -131,15 +131,25 @@ class KeyMaker:
             raise KeyMakerError("There is a key pair already")
         private = Ed25519PrivateKey.generate()
         locked = vault.lock(private, passphrase)
+        self._set_register_aside()
         self._save()
         write_safely(self.folder / PRIVATE, locked)
         self._private = private
+
+    def _set_register_aside(self) -> None:
+        """Without its private key a list of keys is of no use here, but it is not deleted."""
+        old = self.folder / REGISTER
+        if old.exists():
+            os.replace(old, self.folder / f"replaced {self._now():%Y-%m-%d %H%M%S}.json")
 
     def unlock(self, passphrase: str) -> None:
         self._private = vault.unlock((self.folder / PRIVATE).read_bytes(), passphrase)
 
     def replace_pair(self, passphrase: str) -> None:
-        """A new pair. The old public key is remembered, and nothing is deleted."""
+        """A new pair. The old public key is remembered, and nothing is deleted.
+
+        The old passphrase is not needed, since it may be the reason for this.
+        """
         private = Ed25519PrivateKey.generate()
         locked = vault.lock(private, passphrase)
         write_safely(self.folder / f"replaced {self._now():%Y-%m-%d %H%M%S}.key",
@@ -231,8 +241,8 @@ class KeyMaker:
         if channel == REVOKED:
             raise KeyMakerError("The list of revoked keys is made from the keys themselves")
         self._seal(b"")
-        number = self._next_number(channel)
         try:
+            number = self._next_number(channel)
             data = self._signed(SignedFile(channel, number, self._now().date(), content))
         except ValueError as error:
             raise KeyMakerError(str(error)) from None
@@ -299,7 +309,9 @@ class KeyMaker:
         except OSError:
             raise KeyMakerError("This folder holds no backup of the key maker") from None
         vault.public_of(private)
-        self._register = _read_register(register)
+        restored = _read_register(register)
+        self._set_register_aside()
+        self._register = restored
         write_safely(self.folder / REGISTER, register)
         write_safely(self.folder / PRIVATE, private)
 

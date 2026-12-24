@@ -28,7 +28,8 @@ def main() -> int:
         window = KeyMakerWindow(KeyMaker(folder))
     except (KeyMakerError, OSError) as error:
         QMessageBox.critical(None, TITLE, f"The key maker cannot start.\n\n{error}\n\n"
-                                          f"Its files are in {folder}")
+                                          "To use a backup, copy both of its files into this "
+                                          f"folder:\n{folder}")
         return 1
     window.show()
     return app.exec()

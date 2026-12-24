@@ -4,7 +4,8 @@ Everything is kept in the folder "access" of the user data folder, apart from th
 A key that does not fit changes nothing: profiles are not read, locked or deleted here.
 
 Honest limits, also in docs/access_keys.md: whoever can change the files of this PC can get
-around any check made on it, for example by deleting the list of revoked keys.
+around any check made on it, for example by deleting the list of revoked keys, or by copying
+this folder to another PC together with the installation code in it.
 """
 
 import json
@@ -127,17 +128,19 @@ class Access:
         """
         if len(data) > MAX_LIST:
             raise SignedFileError("The file is too large")
-        keys = self._keys()
-        new = read_signed(data, REVOKED, keys=keys)
-        _revoked_ids(new)
-        current = self._newest_list(keys)
-        if current is not None:
-            if new.number < current.number:
-                raise OlderFileError("This list is older than the one in use")
-            if new.number == current.number:
-                return current
         try:
+            keys = self._keys()
+            new = read_signed(data, REVOKED, keys=keys)
+            _revoked_ids(new)
+            current = self._newest_list(keys)
+            if current is not None:
+                if new.number < current.number:
+                    raise OlderFileError("This list is older than the one in use")
+                if new.number == current.number:
+                    return current
             write_safely(self._list, data)
+        except PublicKeysError as error:
+            raise SignedFileError(str(error)) from error
         except OSError as error:
             raise SignedFileError(f"The list could not be saved: {error.strerror}") from error
         return new
@@ -291,7 +294,7 @@ def _read(path: Path, limit: int) -> bytes | None:
 def write_safely(path: Path, content: bytes) -> None:
     """Replace a file completely or not at all."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
+    temporary = path.with_name(path.name + ".part")
     try:
         with temporary.open("wb") as file:
             file.write(content)

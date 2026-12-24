@@ -197,6 +197,9 @@ class AccessPanel(QWidget):
 
 def copy_profiles(connection: sqlite3.Connection, target: Path) -> None:
     """A complete copy of the user's database. A failure leaves no half-written file."""
+    original = connection.execute("PRAGMA database_list").fetchone()[2]
+    if original and target.exists() and os.path.samefile(original, target):
+        raise OSError("This is the file the app itself uses")
     partial = target.with_name(target.name + ".part")
     partial.unlink(missing_ok=True)
     try:
@@ -249,4 +252,5 @@ def allow_access(directory: Path, connection: sqlite3.Connection,
                 parent, TITLE, f"The report could not be made ({type(error).__name__}).")
 
     dialog = AccessDialog(access, status, lambda parent: _ask_copy(connection, parent), report)
-    return dialog.exec() == QDialog.DialogCode.Accepted
+    # Asked again, since the key can also have become valid while the dialog was open.
+    return dialog.exec() == QDialog.DialogCode.Accepted or access.check().opens

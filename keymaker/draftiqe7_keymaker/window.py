@@ -128,7 +128,16 @@ class KeyMakerWindow(QMainWindow):
         self.passphrase.returnPressed.connect(self.unlock)
         go = Button("Continue", objectName="primary")
         go.clicked.connect(self.unlock)
-        return _page(_caption("YOUR PASSPHRASE"), self.passphrase, _row(go), None)
+        replace = Button("Replace the key pair…")
+        replace.clicked.connect(self._ask_replace)
+        return _page(
+            _caption("YOUR PASSPHRASE"), self.passphrase, _row(go),
+            _caption("PASSPHRASE LOST"),
+            _text("Nobody can recover it. A new key pair takes over the list of keys made. The "
+                  "keys already given out go on working if you choose so."), _row(replace),
+            _caption("FILES DAMAGED"),
+            _text("Close this program and copy both files of your newest backup into "
+                  f"{self._maker.folder}"), None)
 
     def _work(self) -> QWidget:
         tabs = QTabWidget()
@@ -209,7 +218,9 @@ class KeyMakerWindow(QMainWindow):
             _text("For draft rules or strategy knowledge you have checked yourself."),
             button("Sign a file…", self._ask_sign),
             _caption("REPLACE THE KEY PAIR"),
-            _text("Only if the private key was copied or the passphrase is known to someone."),
+            _text("Only if the private key was copied or the passphrase is known to someone. "
+                  "Then give everybody a new key and take the tick above away: until you do, "
+                  "whoever has the old private key can still make keys."),
             button("Replace…", self._ask_replace), None)
 
     # ---------------------------------------------------------------- what is shown
