@@ -114,7 +114,6 @@ class ArtLoader(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # older PCs need the other cores for the game
         self._loaded.connect(self._keep)
-        self.destroyed.connect(self._pool.clear)
 
     def get(self, hero: Hero) -> Artwork | None:
         """The artwork if it is here. If not, `ready` tells when to ask again."""

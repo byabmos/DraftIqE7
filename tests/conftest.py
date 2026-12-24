@@ -1,7 +1,13 @@
 import os
+import sys
 
 # Lets interface tests run without a screen.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform == "win32":
+    # Without a screen Qt finds no fonts on Windows. Text would be measured as boxes twice as
+    # wide as what a player sees.
+    os.environ.setdefault(
+        "QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts"))
 
 import pytest  # noqa: E402
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402

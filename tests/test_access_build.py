@@ -24,7 +24,8 @@ ALLOWED_FROM_LIBRARY = {
 
 def files(folder):
     return [path for path in folder.rglob("*")
-            if path.is_file() and not {"__pycache__", ".venv", "build", "dist"} & set(path.parts)]
+            if path.is_file() and not {"__pycache__", ".venv", "build", "dist"}
+            & set(path.relative_to(folder).parts)]
 
 
 def faults(folder):
