@@ -11,7 +11,6 @@ import math
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import cache
 from itertools import combinations_with_replacement
 
 from draftiqe7.coach.evidence import listed
@@ -65,7 +64,8 @@ class Planner:
         self._mixes = [  # how many of each kind come later, and who then meets each need
             (Counter(kinds), tuple(sum(kind[n] for kind in kinds) for n in range(len(NEEDS))))
             for kinds in combinations_with_replacement(self._classes, most)]
-        self._teams, self._lacks = cache(self._team), cache(self._lack)
+        self._teams: dict[tuple[Meets, int | None], Lack] = {}
+        self._lacks: dict[tuple[tuple[int, ...], tuple[int, ...], Meets], Lack] = {}
         lacks = [self.lack(hero) for hero in worth]
         self._least = min((lack.cost for lack in lacks), default=0)
         self._pressing = {need for lack in lacks if lack.cost > self._least
@@ -78,7 +78,10 @@ class Planner:
     def lack(self, hero: str) -> Lack:
         meets = self.meets(hero)
         best = self._classes.get(meets, [])[:self._later]
-        return self._teams(meets, best.index(hero) if hero in best else None)
+        key = meets, best.index(hero) if hero in best else None
+        if key not in self._teams:
+            self._teams[key] = self._team(*key)
+        return self._teams[key]
 
     def _team(self, meets: Meets, place: int | None) -> Lack:
         """The best team with a hero who meets these needs. Heroes who meet the same ones
@@ -95,8 +98,10 @@ class Planner:
         for counts, later in self._mixes:
             if any(count >= len(sums[kind]) for kind, count in counts.items()):
                 continue  # there are not so many of that kind
-            lack = self._lacks(tuple(min(2, h + n) for h, n in zip(have, later, strict=True)),
-                               have, meets)
+            key = tuple(min(2, h + n) for h, n in zip(have, later, strict=True)), have, meets
+            if key not in self._lacks:
+                self._lacks[key] = self._lack(*key)
+            lack = self._lacks[key]
             value = sum(sums[kind][count] for kind, count in counts.items()) - lack.cost
             if value > best or value == best and lack.cost < found.cost:
                 best, found = value, lack
