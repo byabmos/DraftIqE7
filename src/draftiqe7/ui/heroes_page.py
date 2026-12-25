@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from draftiqe7 import nicknames
 from draftiqe7.account.readiness import Proposal
 from draftiqe7.catalog import ANY, HeroIndex, fold, without_gear_words
+from draftiqe7.coach.builds import Builds
 from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.repositories import AppSettings, Profile, ProfileRepository
 from draftiqe7.knowledge.nicknames import common
@@ -99,6 +100,7 @@ def played_words(book: StatsBook | None, league: str | None, hero_id: str
     if book is None:
         return (), ""
     said, dates = [], []
+    usual = Builds(book, league, str).usual(hero_id)
     for group in dict.fromkeys((league or TOP, TOP)):
         scope = Scope(group)
         found = book.hero(hero_id, scope)
@@ -110,7 +112,8 @@ def played_words(book: StatsBook | None, league: str | None, hero_id: str
             if found.ban is not None:
                 words += f", then banned in {percent(found.ban.value)} of those"
             lines.append(f"{words}.")
-        for title, worn in (("Usual sets", found.sets), ("Usual Artifact", found.artifacts)):
+        for title, worn in (("Usual sets", () if usual.builds else found.sets),
+                            ("Usual Artifact", found.artifacts)):
             if worn:
                 lines.append(f"{title}{'' if group != TOP else ' of top players'}: "
                              f"{', '.join(worn[0].names)} ({percent(worn[0].figure.value)}).")
@@ -119,6 +122,9 @@ def played_words(book: StatsBook | None, league: str | None, hero_id: str
             fresh = book.freshness(scope)
             dates.append(f"{group_name(group)}: until {found.origin.until:%d %b %Y}"
                          + ("" if fresh.usable else f". {fresh.text}"))
+    if usual.text:
+        said.append(f"Usually built: {usual.text}")
+        dates.append(usual.origin)
     return tuple(said), "\n".join(dates)
 
 

@@ -10,11 +10,15 @@ from pathlib import Path
 from draftiqe7.ingest import rta
 from draftiqe7.ingest.builds import A_DAY, Read, in_turn, read_builds
 from draftiqe7.ingest.fetch import FetchError
-from draftiqe7.models.hero import CatalogError
+from draftiqe7.models.hero import CatalogError, HeroCatalog
 from draftiqe7.stats import TOP, Measure, Scope, StatsStore, group_name
 from draftiqe7.stats.book import StatsBook
 from draftiqe7.stats.builds import BuildStore, HeroBuild
 from draftiqe7.updates.channel import FAULT, UNREACHABLE, Changes, Found, Release, Task, UpdateError
+
+
+def base_speeds(catalog: HeroCatalog) -> dict[str, float]:
+    return {hero.id: dict(hero.stats or ()).get("Speed") or 0.0 for hero in catalog.heroes}
 
 
 class BuildsChannel:

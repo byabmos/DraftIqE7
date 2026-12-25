@@ -1,7 +1,8 @@
 """The plan for the fight, once both final bans are made: a few lines to read in ten seconds.
 
-Three kinds of proof only: the words of a skill, counted matches, and base stats. A line without
-one of them is left out. Nobody knows the opponent's gear, so nothing here says who is faster.
+Four kinds of proof only: the words of a skill, counted matches, base stats, and how others build a
+hero. A line without one of them is left out. Nobody knows this opponent's gear, so nothing here
+says who is faster, only who usually is.
 """
 
 from draftiqe7.coach.battle import (
@@ -64,8 +65,8 @@ class Fight:
         first = self._first(danger.hero if danger else "")
         leave = self._leave(first.hero if first else "")
         careful = self._careful(next((p.hero for spot, p in places if spot is Spot.FRONT), ""))
-        return FightPlan(places, danger, first, leave, self._start(),
-                         careful[:MOST - len(leave)])
+        start, why = self._start()
+        return FightPlan(places, danger, first, leave, start, careful[:MOST - len(leave)], why)
 
     def _attackers(self) -> list[Hero]:
         """Those of mine who are there to deal damage."""
@@ -199,9 +200,10 @@ class Fight:
 
     # The start
 
-    def _start(self) -> str:
-        """Who of my own four moves first by their Speed, and what changes the order. The
-        opponent's Speed is not known, so nobody is called faster than they are."""
+    def _start(self) -> tuple[str, str]:
+        """Who of my own four moves first by their Speed, what changes the order, and who of
+        theirs is usually faster still, with the figures behind that."""
+        why = ""
         roster, found = self._enemies.table.situation.roster, []
         for hero in (*self._mine, *self._theirs):
             if any(fact.what is What.FORBIDS and fact.thing.startswith("be faster than")
@@ -221,10 +223,14 @@ class Fight:
             elif len(first) == 2:
                 found.append(f"Of your four, {either(map(self._name, first))} moves first: too "
                              "close to tell.")
+            if self._enemies.table.builds:
+                said, why = self._enemies.table.builds.start(
+                    first[0], speeds[self._reader.heroes[first[0]]], [e.id for e in self._theirs])
+                found += [said] * bool(said)
         ahead = [hero for hero in self._theirs if any(
             fact.what is What.PUSH and fact.when is When.BATTLE_START for fact in facts(hero))]
         found += [f"{hero.name} starts ahead of its Speed." for hero in ahead[:1]]
-        return " ".join(found)
+        return " ".join(found), why
 
     def _healing_fades(self) -> Point | None:
         """Battle Frenzy matters to a team that wants to outlast: healing and more help of that

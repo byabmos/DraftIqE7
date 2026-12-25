@@ -11,6 +11,7 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from draftiqe7.models.rta_stats import GROUPS, TOP, HeroRates, HeroRecord, Meeting, StatsSnapshot
+from draftiqe7.stats.builds import BuildBook, BuildStore
 from draftiqe7.stats.store import StatsStore
 
 MIN_GAMES = 100  # below this a hero's win or ban rate is not worth showing

@@ -2,8 +2,10 @@
 
 import math
 from dataclasses import replace
+from functools import cached_property
 
 from draftiqe7.coach.battle import WEAK_ELEMENT, certainly_faster, weak_element
+from draftiqe7.coach.builds import Faster
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
@@ -46,6 +48,10 @@ NOTHING = Reason(Basis.FACT, "Nothing on record speaks for it in this draft. It 
 # The heroes they may still pick who would fit how their team looks: from how many of them on, and
 # from what lead on it counts, and what. Little, since both are a guess.
 THEIR_STYLE = (4, 0.25, 1)
+# What it costs an opener that one of theirs is usually faster, and what it is then worth to
+# need no first turn. As little as one step of an observed result, since nobody knows the gear
+# of this opponent.
+OUTRUN = (-2, 1)
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
@@ -103,6 +109,8 @@ class PickJudge:
         good, bad = self._skills(hero)
         reasons += good
         risks += bad
+        if start := self._first_turn(hero):
+            (reasons if start.points > 0 else risks).append(start)
         reasons += self._order(joined)
         reasons += self._shape(hero, loses)
         reasons += self._speed(hero)
@@ -530,6 +538,52 @@ class PickJudge:
                   and certainly_faster(own.speed, entry.speed)]
         order = f" In your team {listed(faster)} would move before it." if faster else ""
         return [Reason(Basis.FACT, f"You entered {entry.speed} Speed for it.{order}")]
+
+    def _first_turn(self, hero: str) -> Reason | None:
+        """Whether the race for the first turn is usually lost, as others build the opponent's
+        openers and with the Speed of the player's own. That is against a hero who lives from
+        going first, and for one who can take a turn. Counted matches between the two know
+        only average builds, so it is told beside them and counts little. A habit of others: it
+        never supports a hero by itself."""
+        if self.table.builds is None or not self.theirs:
+            return None
+        roles, name = self.roles.set(hero), self.name
+        if Role.OPENER in roles:
+            if lost := self._outrun(hero):
+                return Reason(
+                    Basis.MET, f"{name(lost.enemy)} is usually faster than your {name(hero)} "
+                    f"({lost.often}), who lives from going first.", OUTRUN[0], (lost.enemy,),
+                    why=lost.why, sample=lost.sample, day=lost.day, source=lost.league,
+                    brief=f"Usually slower than {name(lost.enemy)}")
+        elif roles & {Role.TANK, Role.BRUISER}:
+            if self._start_lost and (lost := self._start_lost[1]):
+                return Reason(
+                    Basis.MET, f"Need not go first. {name(lost.enemy)} is usually faster "
+                    f"than your {name(self._start_lost[0])} ({lost.often}).", OUTRUN[1],
+                    (lost.enemy,), why=lost.why, sample=lost.sample, day=lost.day,
+                    source=lost.league, brief=f"Need not outrun {name(lost.enemy)}")
+        return None
+
+    def _outrun(self, hero: str) -> Faster | None:
+        """The opponent's opener who is most often faster than this hero of the player."""
+        entry = self.table.situation.roster.get(hero)
+        if entry is None or not entry.speed:
+            return None
+        found = [faster for enemy in self.theirs if Role.OPENER in self.roles.set(enemy)
+                 and (faster := self.table.builds.faster(entry.speed, enemy)) and faster.usually]
+        return max(found, key=lambda faster: (faster.least, faster.enemy), default=None)
+
+    @cached_property
+    def _start_lost(self) -> tuple[str, Faster | None] | None:
+        """The player's fastest opener, picked or still to be had, and who outruns it."""
+        roster = self.table.situation.roster
+        ready = [one for one in self.mine if Role.OPENER in self.roles.set(one)] or [
+            one for one in self.table.candidates() if Role.OPENER in self.roles.set(one)]
+        speeds = {one: roster[one].speed for one in ready if one in roster and roster[one].speed}
+        if not speeds:
+            return None
+        fastest = max(speeds, key=lambda one: (speeds[one], one))
+        return fastest, self._outrun(fastest)
 
     def _unknown(self, hero: str, reasons: list[Reason], risks: list[Reason]) -> tuple[str, ...]:
         found = []
