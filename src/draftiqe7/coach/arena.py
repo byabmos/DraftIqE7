@@ -1,0 +1,230 @@
+"""A team of four against a fixed defence in the Arena: what the skill texts, the elements and
+the base stats say, and nothing else.
+
+There are no public results of attacking teams, and World Arena is another game with other
+teams, so its figures are not used here. Nothing in this module may be called a chance to win.
+docs/arena.md says what is known about the mode.
+"""
+
+import re
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from itertools import combinations
+
+from draftiqe7.coach.battle import strong_element, weak_element
+from draftiqe7.coach.evidence import listed
+from draftiqe7.coach.model import Point, Spot
+from draftiqe7.coach.passives import (
+    forbids_revival,
+    makes_immortal,
+    revives,
+    sentences,
+    strikes_back,
+    when_attacked,
+)
+from draftiqe7.coach.places import place
+from draftiqe7.coach.roles import Role, RoleReader
+from draftiqe7.coach.shape import NEEDS, WANTED, Roles
+from draftiqe7.models.hero import Hero
+from draftiqe7.roster import Playstyle
+
+TEAM = 4
+TRIED = 22  # how many of the best single heroes are combined, to stay quick
+TEAMS = 3  # the best one, and others with at least DIFFERENT heroes changed
+DIFFERENT = 2
+ANSWER, LACK, LINK, STYLE = 3, 4, 1, 1  # what each counts; a team without damage is no team
+HITS = {Role.DAMAGE, Role.BRUISER}
+
+
+def _says(hero: Hero, pattern: str, without: str = "") -> bool:
+    return any(re.search(pattern, text) and not (without and re.search(without, text))
+               for _, _, text in sentences(hero))
+
+
+def _strips(hero: Hero) -> bool:
+    return _says(hero, r"\bdispel\w* [^.,]*\bbuffs?\b[^.]*", without=(
+        r"\bdispel\w* [^.,]*\bbuffs? (?:granted to|from) (?:the caster|allies|all allies)"))
+
+
+@dataclass(frozen=True)
+class Danger:
+    """Something this defence can do, and who of one's own takes it away."""
+
+    text: str  # with {who}
+    several: str  # the same of more than one hero
+    does: Callable[[Hero], bool]
+    answers: Callable[[Hero], bool]
+    how: str  # how the answer is said, with {who} for the enemies
+    # Whose own rule for all heroes takes it from the others of the defence.
+    spoils: Callable[[Hero], bool] = lambda hero: False
+
+
+def _forbids_counters(hero: Hero) -> bool:
+    return _says(hero, r"\ball heroes except for the caster cannot counterattack")
+
+
+def _forbids_immortality(hero: Hero) -> bool:
+    return _says(hero, r"\ball heroes [^.]*\bcannot be granted immortality")
+
+
+DANGERS = (
+    Danger("{who} can revive others.", "{who} can revive others.", revives,
+           lambda hero: forbids_revival(hero, False), "stops the revival by {who}",
+           lambda hero: forbids_revival(hero, True)),
+    Danger("{who} grants Immortality.", "{who} grant Immortality.", makes_immortal,
+           lambda hero: _forbids_immortality(hero) or _strips(hero),
+           "can take away the Immortality from {who}", _forbids_immortality),
+    Danger("{who} counterattacks.", "{who} counterattack.", strikes_back, _forbids_counters,
+           "stops the counterattacks of {who}", _forbids_counters),
+    Danger("{who} heals the team.", "{who} heal the team.", lambda hero: False, lambda hero: _says(
+        hero, r"\bunhealable\b|\bunable to be healed\b"), "can stop the healing of {who}"),
+)
+HEALING = DANGERS[-1]  # who heals is known from the roles, not from one pattern
+
+
+@dataclass(frozen=True)
+class Member:
+    hero: str
+    why: tuple[str, ...]  # the strongest first; empty: it only completes the team
+
+
+@dataclass(frozen=True)
+class ArenaTeam:
+    members: tuple[Member, ...]
+    lacks: tuple[str, ...]  # what no one in it brings
+    places: tuple[tuple[Spot, Point], ...]
+
+
+@dataclass(frozen=True)
+class ArenaAdvice:
+    teams: tuple[ArenaTeam, ...]  # the best first
+    dangers: tuple[tuple[str, tuple[str, ...]], ...]  # each with one's own heroes who answer it
+    leave: tuple[Point, ...]  # whom not to hit first, by its own skill
+    nothing: str = ""  # why there is no team
+
+
+class Arena:
+    def __init__(self, reader: RoleReader, roles: Roles) -> None:
+        self._reader, self._roles, self._both = reader, roles, roles.interplay
+        self._can: dict[tuple[int, str], bool] = {}
+
+    def advise(self, defence: Iterable[str], pool: Iterable[str],
+               styles: Iterable[Playstyle] = ()) -> ArenaAdvice:
+        """`pool`: the player's geared heroes. The same hero may stand on both sides."""
+        heroes: Mapping[str, Hero] = self._reader.heroes
+        theirs = tuple(heroes[one] for one in dict.fromkeys(defence) if one in heroes)
+        mine = [one for one in sorted(set(pool)) if one in heroes]
+        dangers = self._dangers(theirs)
+        told = tuple(((danger.several if who[1:] else danger.text).format(
+            who=listed(h.name for h in who)), tuple(
+            one for one in mine if self._answers(danger, one))) for danger, who in dangers)
+        leave = tuple(Point(hero.id, reactions[0].text.format(enemy=hero.name), True,
+                            reactions[0].why)
+                      for hero in theirs if (reactions := when_attacked(hero)))
+        if not theirs:
+            return ArenaAdvice((), (), (), "Enter the heroes of the defence.")
+        if len(mine) < TEAM:
+            return ArenaAdvice((), told, leave, "You need four heroes marked Ready.")
+        wanted = {role for style in styles for role in WANTED.get(style, ())}
+        judged = {one: self._judged(one, theirs, dangers, wanted) for one in mine}
+        best = sorted(mine, key=lambda one: (-judged[one][0], heroes[one].name))[:TRIED]
+        best = self._with_every_need(best, mine, judged)
+        ranked = sorted(((self._worth(team, judged), team) for team in combinations(best, TEAM)),
+                        key=lambda entry: (-entry[0], entry[1]))
+        chosen: list[tuple[str, ...]] = []
+        for _, team in ranked:
+            if all(len(set(team) - set(other)) >= DIFFERENT for other in chosen):
+                chosen.append(team)
+                if len(chosen) == TEAMS:
+                    break
+        return ArenaAdvice(tuple(self._team(team, theirs, judged) for team in chosen),
+                           told, leave)
+
+    # The defence
+
+    def _dangers(self, theirs: tuple[Hero, ...]) -> list[tuple[Danger, tuple[Hero, ...]]]:
+        found = [(danger, tuple(hero for hero in theirs if (
+            any(f.heals for f in self._roles.of(hero.id)) if danger is HEALING
+            else danger.does(hero)) and not any(
+                other is not hero and danger.spoils(other) for other in theirs)))
+            for danger in DANGERS]
+        return [(danger, who) for danger, who in found if who]
+
+    def _answers(self, danger: Danger, hero: str) -> bool:
+        key = DANGERS.index(danger), hero
+        if key not in self._can:
+            self._can[key] = danger.answers(self._reader.heroes[hero])
+        return self._can[key]
+
+    # One hero against it
+
+    def _judged(self, one: str, theirs: tuple[Hero, ...],
+                dangers: list[tuple[Danger, tuple[Hero, ...]]], wanted: set[Role]
+                ) -> tuple[float, tuple[str, ...], frozenset[int]]:
+        """What it adds by itself, why, and which dangers it answers."""
+        hero, roles = self._reader.heroes[one], self._roles.set(one)
+        said: list[tuple[float, str]] = []
+        answers = frozenset(n for n, (danger, _) in enumerate(dangers)
+                            if self._answers(danger, one))
+        for n in answers:
+            danger, who = dangers[n]
+            said.append((ANSWER, danger.how.format(who=listed(h.name for h in who))))
+        points = 0.0
+        if roles & HITS:
+            good = [h.name for h in theirs if strong_element(hero, h)]
+            bad = [h.name for h in theirs if weak_element(hero, h)]
+            points += len(good) - len(bad)
+            if good:
+                said.append((len(good), f"has the better element against {listed(good)}"))
+        for enemy in theirs:
+            if enemy.id == one:
+                continue
+            # What a rule for all heroes forbids is one of the dangers already.
+            if (link := self._both.reacts(one, enemy.id)) and link.points < 2:
+                points += link.points
+                said.append((link.points, link.text.rstrip(".")))
+            if link := self._both.reacts(enemy.id, one):
+                points -= link.points
+        points += STYLE * bool(roles & wanted)
+        said.sort(key=lambda entry: -entry[0])
+        return points, tuple(text for _, text in said), answers
+
+    def _with_every_need(self, best: list[str], mine: list[str], judged: Mapping) -> list[str]:
+        """The best few might all deal damage, so the two best for each need are tried too."""
+        for need in NEEDS:
+            able = [one for one in mine if self._roles.set(one) & set(need.roles)]
+            able.sort(key=lambda one: -judged[one][0])
+            best += [one for one in able[:2] if one not in best]
+        return best
+
+    # Four together
+
+    def _lacks(self, team: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(need.name for need in NEEDS
+                     if not any(self._roles.set(one) & set(need.roles) for one in team))
+
+    def _worth(self, team: tuple[str, ...], judged: Mapping) -> float:
+        answered = frozenset().union(*(judged[one][2] for one in team))
+        links = sum(max(-2, min(2, sum(link.points for link in self._beside(a, b))))
+                    for a, b in combinations(team, 2))
+        return (sum(judged[one][0] for one in team) + ANSWER * len(answered)
+                - LACK * len(self._lacks(team)) + LINK * links)
+
+    def _beside(self, one: str, other: str):
+        return self._both.beside(one, other)
+
+    def _team(self, team: tuple[str, ...], theirs: tuple[Hero, ...], judged: Mapping
+              ) -> ArenaTeam:
+        heroes = self._reader.heroes
+        members = []
+        for one in sorted(team, key=lambda one: -judged[one][0]):
+            why = [text[:1].upper() + text[1:] for text in judged[one][1]]
+            why += [link.text.rstrip(".") for other in team if other != one
+                    for link in self._beside(one, other) if link.points > 0]
+            why += [f"Brings {need.name}" for need in NEEDS
+                    if self._roles.set(one) & set(need.roles) and not any(
+                        self._roles.set(other) & set(need.roles) for other in team
+                        if other != one)]
+            members.append(Member(one, tuple(dict.fromkeys(why))))
+        return ArenaTeam(tuple(members), self._lacks(team), place(
+            tuple(heroes[one] for one in team), theirs, self._reader))

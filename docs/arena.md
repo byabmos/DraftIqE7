@@ -21,6 +21,12 @@ invincibility, cleansing); the own geared heroes; the player's own recorded resu
 the player copies from the Strategy Guide. **Never claimed:** a chance to win, "this beats that", the enemy's speed or the order of turns.
 World Arena figures are not used for it: other rules, other teams.
 
+**Built (2026-12-25, `coach/arena.py`):** each geared hero is judged by itself, then the best 22, and the two best for each need, are
+combined to fours. Counted: 3 for each answer to a danger, and 3 once more for each danger the team answers; 1 for each enemy
+with the weaker element and −1 for each with the stronger, only for heroes who deal damage; what skills set off, for and against; −4 for each of
+damage, front line and help that nobody brings; 1 for the playstyle. **These numbers are our own judgement and were never held against
+results**, since there are none. What a defence forbids itself by a rule for all heroes is no danger.
+
 **To see in the game (owner):** the league and server, and a picture of the Strategy Guide; what the attack screen shows of the defence;
 the help text (turn limit, bonuses, flags, reset).
 
