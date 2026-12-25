@@ -16,11 +16,13 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | 0.11 | Warfare Rules, Battle Rules of a Mock Battle, the playstyle as the base of everything, the opponent's playstyle, reasons everywhere, Team Formation and how to play it ([plan](docs/execution/assignments/v011.md)) | **Handed to the owner** (2026-12-25), checked on Windows with a copy of their data and over 0.10.0 |
 | 0.11.1 | Skills and passives count before every pick and final ban, and Ban Protection goes to the hero the team rests on ([G18 to G20](docs/execution/owner_feedback_0.10.md)) | **Used by the owner** since 2026-12-25; checked on Windows with a copy of their data and over 0.10.0. Research on how heroes are played: 109 of 394, not in the app yet |
 | 0.12 | Arena mode, [new, simpler look](docs/design/redesign.md) with the startup guide and a practice draft, news, the hour of the figures, nicknames ([plan](docs/execution/assignments/v012.md)) | **Built** (2026-12-25), version 0.12.0. **Handed to the owner** (2026-12-25), checked on Windows with a copy of their data and over 0.11.1 |
+| 0.12.1 | Arena by places and for Auto, every hero in the list drawn, first part of "every skill of every hero is understood" ([findings](docs/execution/owner_feedback_0.12.md)) | **Being built** (2026-12-25) |
 | 0.12, tester version | The same program as a zip with installer and readme, for people of the household; reports, questions and wishes go to a private channel ([difference](docs/execution/assignments/v012.md)) | After the owner has used the normal 0.12 |
-| 0.13 | Usual builds and how good the own gear is (F18, F57), RTA terms (F55) | After 0.12 and the tester version |
+| 0.13 | All skills understood and used in every mode; the mathematics of a battle; learning from own drafts, Arena results and the own last matches; usual builds and how good the own gear is (F18, F57); RTA terms (F55) | After the tester version |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
 | Later: phones and web | Web page first, then Android and iOS, for the household only | Idea recorded, to be planned after 1.x |
-| Later | v1.1 own match history and planner, v1.2 learning, v1.3 gear optimizer | [Release plan](docs/release_plan.md) |
+| Beside the versions | The gear optimizer (M16), begun on the owner's word on 2026-12-25; it joins a version when it is good | **Begun** |
+| Later | Planner (v1.1), more analysis | [Release plan](docs/release_plan.md) |
 
 ## Status (reconciled 2026-12-24)
 
