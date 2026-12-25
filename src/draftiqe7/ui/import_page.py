@@ -6,6 +6,7 @@ and what the player set by hand stays unless the player ticks it.
 """
 
 import logging
+import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7.account.changes import Changes
 from draftiqe7.account.groups import InUse, in_use
 from draftiqe7.account.model import Account, Choices, ImportRefused, Kind, Speeds
 from draftiqe7.account.preview import Preview, after, gear_words, make_preview
@@ -52,6 +54,7 @@ from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui.controls import Button, FadeLabel, Notice, WrapRow
 from draftiqe7.ui.gear_view import GearView
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.import_changes import ChangesView
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.roster_page import READINESS_LABELS
 from draftiqe7.ui.saving import save
@@ -238,6 +241,14 @@ class ImportPage(QWidget):
         self.last_panel, inside = _panel("Last import of this profile")
         self.last = _text()
         inside.addWidget(self.last)
+        self.changes_button = Button("What changed")
+        self.changes_button.setCheckable(True)
+        self.changes_button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.last_changes = ChangesView()
+        self.last_changes.hide()
+        self.changes_button.toggled.connect(self.last_changes.setVisible)
+        inside.addWidget(self.changes_button)
+        inside.addWidget(self.last_changes)
         self.undo_button = Button(icon("undo"), "Undo this import…")
         self.undo_button.clicked.connect(self.ask_undo)
         self.gear_button = Button(icon("search"), "Show the gear")
@@ -256,6 +267,9 @@ class ImportPage(QWidget):
         panel, inside = _panel("What happened")
         self.outcome = _text()
         inside.addWidget(self.outcome)
+        changed, within = _panel("What changed")
+        self.outcome_changes = ChangesView()
+        within.addWidget(self.outcome_changes)
         self.done_button = Button("Done", objectName="primary")
         self.done_button.clicked.connect(lambda: self._show(self._start, self.choose_button))
         self.undo_result_button = Button(icon("undo"), "Undo this import…")
@@ -264,7 +278,7 @@ class ImportPage(QWidget):
         row.addWidget(self.done_button)
         row.addWidget(self.undo_result_button)
         row.addStretch()
-        return self._centred([title, panel, row])
+        return self._centred([title, panel, changed, row])
 
     def _centred(self, parts: list[QWidget | QHBoxLayout]) -> QScrollArea:
         """A column that is easy to read in a window of any width."""
@@ -490,8 +504,19 @@ class ImportPage(QWidget):
             self.views.setCurrentWidget(self._start)
         self._show_last(self.load(profile_id) if loaded is None else loaded)
 
+    def _changes(self, view: ChangesView) -> Changes | None:
+        found: list[Changes | None] = [None]
+        try:
+            found.append(self._imports.changes(self._profile_id))
+        except sqlite3.Error:
+            log.warning("The summary of the import could not be read", exc_info=True)
+        view.show_changes(found[-1], {hero.id: hero.name for hero in self._catalog.heroes})
+        return found[-1]
+
     def _show_last(self, summary: ImportSummary | None) -> None:
         self.last_panel.setVisible(summary is not None)
+        self.changes_button.setChecked(False)
+        self.changes_button.setVisible(self._changes(self.last_changes) is not None)
         repaired = bool(self._repair and self._repair.undoable(self._profile_id))
         self.repair_undo_button.setVisible(repaired)
         if summary is not None:
@@ -604,7 +629,10 @@ class ImportPage(QWidget):
         rosters: list[dict[str, RosterEntry]] = []
         by_hand: list[set[str]] = []
 
+        speeds: list[dict[str, int]] = []
+
         def read() -> None:
+            speeds.append(self._imports.speeds(self._profile_id))
             rosters.append(self._profiles.roster(self._profile_id))
             by_hand.append(self._imports.by_hand(self._profile_id, rosters[0]))
 
@@ -614,7 +642,7 @@ class ImportPage(QWidget):
         if keep_ticks:
             ticks = self._ticks()
             was_new = {line.hero_id: line.is_new for line in self._preview.lines}
-        self._preview = make_preview(self._found.account, self._catalog, rosters[0])
+        self._preview = make_preview(self._found.account, self._catalog, rosters[0], speeds[0])
         self._by_hand = by_hand[0]
         # All ticked, except what the player set by hand. A tick the player changed is kept
         # while it still means the same.
@@ -718,7 +746,7 @@ class ImportPage(QWidget):
         found = {}
         for line in self._preview.lines:
             new = after(line.entry, line.hero_id, line.speed, choices,
-                        line.proposal.readiness)
+                        line.proposal.readiness, line.speed_before)
             if new is not None:
                 found[line.hero_id] = new
         return found
@@ -781,11 +809,14 @@ class ImportPage(QWidget):
                 words = words.replace(f"{bare} Planned", f"{bare} Planned (no gear)")
             from_gear = choices.readiness is None and not choices.chosen
             said.append(("From their gear: " if from_gear else "Readiness: ") + words + ".")
-        speeds = sum(results[line.hero_id].speed not in (
-            None, line.entry.speed if line.entry else None)
-            for line in lines if line.hero_id in results)
-        if speeds:
-            said.append(f"{_some(speeds, 'speed', 'speeds')} filled in.")
+        changed = [(line.entry.speed if line.entry else None, results[line.hero_id].speed)
+                   for line in lines if line.hero_id in results]
+        filled = sum(old is None and new is not None for old, new in changed)
+        updated = sum(old is not None and new != old for old, new in changed)
+        if filled:
+            said.append(f"{_some(filled, 'speed', 'speeds')} filled in.")
+        if updated:
+            said.append(f"{_some(updated, 'speed', 'speeds')} updated.")
         kept = sum(line.hero_id in self._by_hand
                    and line.hero_id not in choices.replace_readiness for line in lines)
         if kept:
@@ -956,6 +987,7 @@ class ImportPage(QWidget):
         self._forget()
         self.problem.hide()
         self._show_last(self.load(self._profile_id))
+        self._changes(self.outcome_changes)
         self._show(self._result, self.done_button)
         self.kept.emit("Import stored")
         self.changed.emit()

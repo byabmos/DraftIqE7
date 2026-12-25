@@ -31,23 +31,22 @@ Only one copy of the app can run at a time.
 
 ## 2. First start
 
-At the first start a strip called **First steps** appears above the screens. It has five steps.
-A tick means done. A ring means open. Press a step to go to the right screen.
+At the first start, and for every new profile, the app asks three things. Everything is kept as
+you choose it. **Skip for now** leaves at any time.
 
-1. **Hero data.** Press **Collect hero data**. It downloads about 140 MB, once. You need the
-   internet and about 400 MB of free space. If another PC in your household has the data, press
-   **Import a data pack** instead.
-2. **Your heroes.** Open **Roster**. For each hero you have geared, choose **Ready**. A team needs
-   five.
-3. **Playstyle.** Open **Playstyle** and tick how you like to win. This is optional.
-4. **League.** Open **Statistics** and set **Your league now**.
-5. **First draft.** Open **Draft** and do what the large words say.
+1. **Which heroes do you have?** **Choose the file** reads the save file of the Fribbels
+   optimizer (see [Import](#import)); afterwards press **Next: how you like to win** at the top.
+   Or press **Show me the heroes** and tap each one you have geared: it counts as **Ready**.
+   Those used in RTA now come first. Tapping again takes back what you just tapped; heroes you
+   had before are changed on **Roster**.
+2. **How do you like to win?** Tap one or more styles, each with one sentence. They change the
+   order of suggestions and never hide a hero. You can change the style in every draft.
+3. **Which league are you in?** **Done** opens the draft.
 
-Press **Leave** to close the strip at any time. It never blocks anything. Get it back from
-**Settings, First steps**, **Show the first steps**.
+Without hero data the first screen offers **Collect hero data** (about 140 MB, once; about
+400 MB of free space) or **Import a data pack** from another PC of your household.
 
-While another notice is shown above the screens, the strip has one row only. Point at a step to
-read what it says.
+To go through it again: **Settings, First start, Start it again**.
 
 ### Why there may be no suggestions yet
 
@@ -84,8 +83,11 @@ Every hero, with search by name and filters for element and class. **Owned only*
 In a hero's details, **I can't use this hero right now** switches it off for a while.
 Switching it back brings back its readiness. After an import the details also say what the gear
 suggests.
-**Speed** is optional. It is shown to you and does not change the order of suggestions. A hero
-without gear and without your own speed shows its base speed, marked "no gear".
+**Speed** is optional. A hero without gear and without your own speed shows its base speed,
+marked "no gear". Tap the **Speed** heading, or use the box beside the filters, for fastest
+first, slowest first or the usual order. **Speed … to …** shows only heroes with a speed in that
+range; **No gear** shows those who wear nothing. Heroes without gear always stand after those
+with a speed.
 
 Click a hero, or press Enter, to see skills, build, portrait and where each fact comes from.
 Esc closes it. Facts that are missing are marked unknown.
@@ -147,10 +149,6 @@ helpful** are kept with the draft. Nothing learns from them.
 **End draft** moves the draft to **My drafts**. There you set **Won** or **Lost**, write a note,
 open a draft again to correct it, or delete it.
 
-### Playstyle
-
-Tick any number of six styles. They change the order of suggestions. They never hide a hero.
-
 ### Library
 
 Counters, synergies and compositions, each with its reason, its limits and its sources.
@@ -190,6 +188,10 @@ Reads the save file of the Fribbels Epic 7 Optimizer. Tried with one real, curre
 3. Press **Yes, take them**, or **Change details** first.
 4. **Undo this import…** takes the last import back.
 
+After each import, and later under **What changed**, the app says how many heroes are new, have
+changed gear, speed or readiness, or are not in the file any more, and what it could not read.
+Tap a line to see who.
+
 If you imported with 0.9, the app offers once to set readiness and speeds from the gear it
 already holds. It asks first and can be undone.
 
@@ -200,7 +202,7 @@ No other program's file is read. More: [account import](account_import.md).
 | Section | For |
 |---|---|
 | Updates | Keeping hero data and statistics current |
-| First steps | Showing the first steps again |
+| First start | Going through the first start again |
 | Backup and restore | Keeping your data safe or moving it |
 | Your own pictures | Using your pictures of heroes |
 | Signed files | Opening knowledge the owner has signed |

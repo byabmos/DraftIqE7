@@ -97,7 +97,7 @@ def test_a_new_hero_appears_in_the_open_window_unowned_with_its_portrait(
         window, server, clock):  # noqa: F811
     roster = window.roster_page
     roster.readiness["e7:c1901"].setCurrentIndex(1)
-    window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
+    window._repo.set_playstyles(window.current_profile_id(), [Playstyle.CONTROL])
     before = "\n".join(window._connection.iterdump())
     file = window._directory / "user.db"
     content = file.read_bytes()
@@ -109,7 +109,7 @@ def test_a_new_hero_appears_in_the_open_window_unowned_with_its_portrait(
     assert page.table.item(row, 5).text() == "No: not owned"
     assert "no portrait" not in page.table.item(row, 0).toolTip()
     assert page.readiness["e7:c1901"].currentData() == Readiness.READY.value
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
     window.draft_page.search.setText("newc")
     assert [choice.hero.name for choice in window.draft_page.model.items] == ["Newcomer"]
     assert window.art is window.draft_page._art and window.pictures is page.pictures
@@ -142,7 +142,7 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     assert page._chosen == chosen and page.search.text() == "nov"
     assert page.note.text() == "not stored yet"
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
-        "Draft", "Roster", "Playstyle", "Library", "Statistics", "Import", "Settings"]
+        "Draft", "Roster", "Library", "Statistics", "Import", "Settings"]
 
 
 def test_the_new_data_waits_for_the_draft_on_the_screen(window, server, clock):  # noqa: F811

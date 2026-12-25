@@ -1,4 +1,4 @@
-"""The screens of M13: first steps, backup and restore, own pictures, signed files, About.
+"""The screens of M13: backup and restore, own pictures, signed files, About.
 
 Invented heroes and entries only. No test opens a file dialog or a message box.
 """
@@ -21,8 +21,7 @@ from draftiqe7.knowledge.entries import KnowledgeError
 from draftiqe7.knowledge.reviews import Reviews, Verdict
 from draftiqe7.models.hero import NO_DATA, parse_catalog
 from draftiqe7.roster import Playstyle, Readiness
-from draftiqe7.stats.rank import RankChoice, save_rank
-from draftiqe7.ui import about_section, backup_section, welcome
+from draftiqe7.ui import about_section, backup_section
 from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import dataset, hero
 from test_access_keys import Owner
@@ -60,95 +59,6 @@ def ready(window, *numbers):
         window._repo.set_readiness(window.current_profile_id(), f"sample:{number}",
                                    Readiness.READY)
     window.roster_page.changed.emit()
-
-
-def done(window):
-    window.care.guide.refresh()
-    return [step.done for step in window.care.guide.steps]
-
-
-# ---------------------------------------------------------------- first steps
-
-
-def test_a_fresh_installation_is_led_and_an_old_one_is_not(start):
-    window = start()
-    assert window.care.guide.isHidden()  # the constructor alone shows nothing
-    window.care.offer_first_steps()
-    assert window.care.guide.isVisible()
-    assert done(window) == [True, False, False, False, False]
-    ready(window, 1)
-    window.care.leave_first_steps()
-    window.settings.set(welcome.SETTING, "")  # as before the guide existed
-    assert window.settings.get(welcome.SETTING) == ""
-
-    old = start("old")
-    ready(old, 1)
-    old.care.offer_first_steps()
-    assert old.care.guide.isHidden() and old.settings.get(welcome.SETTING) is None
-
-
-def test_each_step_shows_when_it_is_done(start):
-    window = start()
-    window.care.offer_first_steps()
-    ready(window, 1, 2, 3, 4)
-    assert done(window)[1] is False
-    ready(window, 5)
-    assert done(window)[1] is True
-    profile = window.current_profile_id()
-    window._repo.set_playstyles(profile, [Playstyle.CONTROL])
-    save_rank(window.settings, profile, RankChoice(chosen="champion"))
-    window.tabs.setCurrentWidget(window.draft_page)
-    QTest.keyClicks(window.draft_page.search, "07")
-    QTest.keyClick(window.draft_page.search, Qt.Key.Key_Return)
-    QTest.qWait(900)  # the strip looks for itself
-    assert [step.done for step in window.care.guide.steps] == [True] * 5
-    button = window.care.guide.buttons[welcome.DRAFT]
-    assert button.text().startswith("✓") and "done" in button.accessibleName()
-    assert "All steps are done" in window.care.guide.text.text()
-
-
-def test_without_hero_data_the_first_step_says_what_to_do(start):
-    window = start(catalog=NO_DATA)
-    window.care.offer_first_steps()
-    step = window.care.guide.steps[0]
-    assert not step.done and "Collect hero data" in step.text
-    window.care.guide.buttons[welcome.DATA].click()
-    assert window.tabs.currentWidget() is window.settings_page
-
-
-def test_the_steps_lead_to_their_screens(start):
-    window = start()
-    window.care.offer_first_steps()
-    for key, page in ((welcome.HEROES, window.roster_page),
-                      (welcome.PLAYSTYLE, window.playstyle_page),
-                      (welcome.LEAGUE, window.stats_page),
-                      (welcome.DRAFT, window.draft_page)):
-        window.care.guide.buttons[key].setFocus()
-        QTest.keyClick(window.care.guide.buttons[key], Qt.Key.Key_Space)
-        assert window.tabs.currentWidget() is page
-
-
-def test_leaving_lasts_and_settings_brings_the_steps_back(start):
-    window = start()
-    window.care.offer_first_steps()
-    window.care.guide.leave_button.click()
-    assert window.care.guide.isHidden()
-    window.care.offer_first_steps()
-    assert window.care.guide.isHidden()
-    window.care.first.button.click()
-    assert window.care.guide.isVisible()
-    assert window.settings.get(welcome.SETTING) == welcome.OPEN
-
-
-@pytest.mark.parametrize("catalog", [world.CATALOG, NO_DATA])
-def test_the_smallest_window_stays_as_small_with_the_steps(start, catalog):
-    window = start(catalog=catalog, size=(1000, 640))
-    window.care.offer_first_steps()
-    window.tabs.setCurrentWidget(window.draft_page)
-    QTest.qWait(WAIT)
-    assert window.minimumSizeHint().width() <= 1000
-    assert window.minimumSizeHint().height() <= 640
-    assert window.height() == 640 and window.care.guide.isVisible()
 
 
 # ---------------------------------------------------------------- backup and restore
@@ -243,7 +153,7 @@ def test_replacing_shows_the_restored_profiles_everywhere(start, monkeypatch, tm
     profile = window.current_profile_id()
     assert sorted(window._repo.roster(profile)) == ["sample:3", "sample:4", "sample:5"]
     assert not page.draft.actions and page.note.text() == ""
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
     assert "safety_copies" in section.said.text() and section.preview.isHidden()
     for tab in range(window.tabs.count()):  # visiting every screen writes nothing old back
         window.tabs.setCurrentIndex(tab)

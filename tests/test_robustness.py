@@ -16,6 +16,7 @@ from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.models.hero import CatalogError, parse_catalog
 from draftiqe7.roster import Playstyle, Readiness
 from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.playstyle_page import StyleCards
 from hero_datasets import load_sample_catalog
 
 SRC = Path(__file__).resolve().parent.parent / "src"
@@ -57,11 +58,11 @@ def test_failed_readiness_save_is_reported_and_not_shown_as_saved(window, locked
 
 
 def test_failed_playstyle_save_is_reported_and_reverted(window, locked, messages):
-    box = window.playstyle_page.boxes[Playstyle.CONTROL]
-    box.setChecked(True)
+    cards = StyleCards(window._repo)
+    cards.show_profile(window.current_profile_id())
+    cards.boxes[Playstyle.CONTROL].setChecked(True)
     assert len(messages) == 1
-    assert not box.isChecked()
-    assert window.playstyle_page.descriptions[Playstyle.CONTROL].isHidden()
+    assert not cards.boxes[Playstyle.CONTROL].isChecked()
 
 
 def test_failed_include_built_save_is_reverted(window, locked, messages):
@@ -270,10 +271,12 @@ def lock_out(tmp_path, window):
 
 
 def test_screen_reverts_even_when_it_cannot_be_reread(window, lock_out, messages):
+    cards = StyleCards(window._repo)
+    cards.show_profile(window.current_profile_id())
     lock_out()
     combo = window.roster_page.readiness["sample:1"]
     combo.setCurrentIndex(1)
-    box = window.playstyle_page.boxes[Playstyle.CONTROL]
+    box = cards.boxes[Playstyle.CONTROL]
     box.setChecked(True)
     assert len(messages) == 2
     assert combo.currentData() is None
