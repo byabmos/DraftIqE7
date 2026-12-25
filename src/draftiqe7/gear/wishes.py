@@ -34,8 +34,8 @@ class Rules:
     keep_locks: bool = True  # also those locked in the other program
     give: frozenset[int] = frozenset()  # keys of heroes outside the plan who may lose gear
     most_exchanges: int | None = None
-    # An exchange that brings the hero less than this is not worth the trouble (0.002: 0.2%).
-    worth: float = 0.002
+    # An exchange that brings the hero less than this is not worth the trouble (0.003: 0.3%).
+    worth: float = 0.003
     speed_loss: float = SPEED_LOSS
     other_loss: float = OTHER_LOSS
 

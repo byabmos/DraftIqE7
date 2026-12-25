@@ -143,7 +143,7 @@ class _Table:
         """Give whoever loses a piece to these builds another build out of what is left."""
         taken = {place for build in builds.values() for place in build}
         losers = [key for key in self.keys
-                  if key not in builds and not taken.isdisjoint(self.worn[key]) ]
+                  if key not in builds and not taken.isdisjoint(self.worn[key])]
         left = (self.free | {place for key in (*builds, *losers)
                              for place in self.loose(key)}) - taken - {EMPTY}
         for key in losers:
@@ -255,11 +255,13 @@ class _Table:
 
     # Few exchanges
 
-    def exchanges(self, builds: Mapping[int, Build] | None = None) -> int:
-        """How many pieces have a new wearer, with these builds instead of those now."""
-        worn = self.worn if builds is None else self.worn | builds
-        return sum(new not in (old, EMPTY) for key in self.keys
-                   for old, new in zip(self.first[key], worn[key], strict=True))
+    def exchanges(self) -> int:
+        """How many pieces have a new wearer."""
+        return sum(self._moved(key, build) for key, build in self.worn.items())
+
+    def _moved(self, key: int, build: Build) -> int:
+        return sum(new != old and new != EMPTY
+                   for old, new in zip(self.first[key], build, strict=True))
 
     def gained(self) -> float:
         return sum(self.weight[key] * (self.values[key] - self.judges[key].now_value)
@@ -272,7 +274,7 @@ class _Table:
             self.check()
             self.tell(turn / len(self.keys) / 2, "Looking for good builds")
             targets[key] = [build for _, build in self.builders[key].search(
-                self.pool(key, self.free), [self.worn[key]])]
+                self.pool(key, self.free), [self.worn[key]], most=TRIED)]
         steps = [(0, 0.0)]
         while self._one_step(targets, most):
             self.check()
@@ -308,12 +310,13 @@ class _Table:
 
     def _one_step(self, targets: Mapping[int, Sequence[Build]], most: int) -> bool:
         """The change with the most gain for each exchange that still fits, if there is one."""
-        already = self.exchanges()
+        moved = {key: self._moved(key, build) for key, build in self.worn.items()}
+        already = sum(moved.values())
         best: tuple[float, dict[int, Build], dict[int, float]] | None = None
 
         def consider(builds: dict[int, Build]) -> None:
             nonlocal best
-            more = self.exchanges(builds) - already
+            more = sum(self._moved(key, build) - moved[key] for key, build in builds.items())
             if already + more > most:
                 return
             values = {key: self.builders[key].value(build) for key, build in builds.items()}
@@ -330,17 +333,18 @@ class _Table:
         for key in self.keys:
             worn, builder = self.worn[key], self.builders[key]
             usable = self.free | set(worn)
+            parts = {worn}
             for build in targets[key]:
                 differs = [slot for slot in range(6)
                            if build[slot] != worn[slot] and build[slot] in usable]
                 for chosen in range(1, 1 << len(differs)):
-                    if chosen.bit_count() + already > most + 6:
-                        continue
                     part = list(worn)
                     for at, slot in enumerate(differs):
                         if chosen >> at & 1:
                             part[slot] = build[slot]
-                    consider({key: tuple(part)})
+                    if (whole_part := tuple(part)) not in parts:
+                        parts.add(whole_part)
+                        consider({key: whole_part})
             pool = self.pool(key, self.free)
             for slot in range(6):
                 if (key, slot) in self.fixed:
