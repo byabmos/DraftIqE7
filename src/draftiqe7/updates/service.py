@@ -84,6 +84,7 @@ class _Job:
     channel: Channel
     by: str
     pack: Path | None = None
+    extra: bool = False  # a look during a day that has had its check
 
 
 class Updates(QObject):
@@ -180,7 +181,8 @@ class Updates(QObject):
 
     def next_check(self, channel: Channel) -> datetime | None:
         """When the app checks by itself again. None: at the next opportunity."""
-        return due_at(self._past(channel), daily=channel.daily)
+        return due_at(self._past(channel), daily=channel.daily,
+                      again=getattr(channel, "again", False))
 
     def why_no_trial(self) -> str | None:
         if not self.packaged:
@@ -265,9 +267,12 @@ class Updates(QObject):
         for channel in self.channels:
             if not channel.automatic or channel.needs_consent():
                 continue
-            if is_due(self._past(channel), self._now(), daily=channel.daily,
-                      launch=channel.id not in self._launched):
-                self._add(_Job(CHECK, channel, BY_APP))
+            past, launch = self._past(channel), channel.id not in self._launched
+            again = getattr(channel, "again", False)
+            if is_due(past, self._now(), daily=channel.daily, launch=launch, again=again):
+                extra = again and not is_due(
+                    past, self._now(), daily=channel.daily, launch=launch)
+                self._add(_Job(CHECK, channel, BY_APP, extra=extra))
 
     def _past(self, channel: Channel) -> Past:
         status = self.of(channel)
@@ -297,6 +302,7 @@ class Updates(QObject):
         self._mail = mail = queue.SimpleQueue()
         self._task = task = Task(
             lambda *what: mail.put(("say", what)), self._asking, self._now)
+        task.extra = job.extra
         # Asked by hand, a release that was given up is taken, unless one button does that.
         status = self.of(job.channel)
         held = status.held if job.by == BY_APP or status.gone_back else ""

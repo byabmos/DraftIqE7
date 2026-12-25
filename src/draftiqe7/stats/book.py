@@ -7,7 +7,7 @@ another. Lookups are prepared once per snapshot, so a whole draft's worth is ins
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from draftiqe7.models.rta_stats import GROUPS, TOP, HeroRates, HeroRecord, Meeting, StatsSnapshot
@@ -51,6 +51,7 @@ class Origin:
     since: date
     until: date
     battles: int | None  # None: the source does not say
+    stamp: datetime | None = None  # as the source wrote it, without a time zone
 
     @property
     def source_name(self) -> str:
@@ -242,7 +243,7 @@ def interval(hits: int, total: int) -> tuple[float, float]:
 
 def origin_of(s: StatsSnapshot) -> Origin:
     return Origin(s.source, s.group, s.season, s.season_code, s.players, s.since, s.until,
-                  s.battles)
+                  s.battles, s.stamp)
 
 
 def comparable(a: StatsSnapshot, b: StatsSnapshot) -> bool:
@@ -393,6 +394,13 @@ class StatsBook:
     def origin(self, scope: Scope) -> Origin | None:
         page = self._page(scope)
         return page.origin if page else None
+
+    def looked(self, group: str) -> datetime | None:
+        """When this group's source was last asked and answered, by this PC's clock."""
+        try:
+            return datetime.fromisoformat(self._store.looks()["groups"][group])
+        except (KeyError, TypeError, ValueError):
+            return None
 
     def freshness(self, scope: Scope) -> Freshness:
         origin = self.origin(scope)

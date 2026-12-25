@@ -78,6 +78,8 @@ class Task:
                  now: Callable[[], datetime] = lambda: datetime.now().astimezone()) -> None:
         self._say, self._asking, self._now = say, asking, now
         self._stopped = threading.Event()
+        # A further look on a day that has had its check, for a source that moves in the day.
+        self.extra = False
 
     def say(self, text: str, done: int = 0, total: int = 0) -> None:
         """Show progress. Without a total the length is unknown."""

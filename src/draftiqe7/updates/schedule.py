@@ -15,11 +15,13 @@ class Past:
     failures: int = 0  # in a row, up to now
 
 
-def due_at(past: Past, *, daily: bool, launch: bool = False) -> datetime | None:
+def due_at(past: Past, *, daily: bool, launch: bool = False,
+           again: bool = False) -> datetime | None:
     """When to check next by itself. None means now.
 
     launch is True until the first check after the app was opened: then a failure of last
-    time waits only the shortest time.
+    time waits only the shortest time. again is True while a daily source is seen to move
+    during the day: then it is also asked EVERY few hours, which is four times a day at most.
     """
     if past.tried is None:
         return None
@@ -30,11 +32,13 @@ def due_at(past: Past, *, daily: bool, launch: bool = False) -> datetime | None:
     if not daily:
         return None if launch else past.tried + EVERY
     midnight = (past.tried + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return midnight if launch else max(past.tried + EVERY, midnight)
+    due = midnight if launch else max(past.tried + EVERY, midnight)
+    return min(due, past.tried + EVERY) if again else due
 
 
-def is_due(past: Past, now: datetime, *, daily: bool, launch: bool = False) -> bool:
+def is_due(past: Past, now: datetime, *, daily: bool, launch: bool = False,
+           again: bool = False) -> bool:
     if past.tried is not None and past.tried > now + timedelta(minutes=5):
         return True  # the clock was set back; waiting for the old time could take years
-    at = due_at(past, daily=daily, launch=launch)
+    at = due_at(past, daily=daily, launch=launch, again=again)
     return at is None or now >= at
