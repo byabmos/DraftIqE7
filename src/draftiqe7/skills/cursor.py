@@ -34,7 +34,8 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:the )?two (?:random )?allies(?: with the lowest health)?|(?:all )?(?:fire|ice|earth|"
      r"light|dark) elemental allies", Who.SOME_ALLIES),
     (r"all enemies except for the target", Who.SOME_ENEMIES),
-    (r"debuffed allies", Who.SOME_ALLIES),
+    (r"debuffed allies|allies inflicted with debuffs", Who.SOME_ALLIES),
+    (r"an ally inflicted with a debuff", Who.ALLY),
     (r"the enemy target|the enemy caster", Who.ENEMY),
     (r"all remaining enemies", Who.ENEMIES), (r"the targeted ally|the ally target", Who.ALLY),
     (r"(?:an|one|each|the) ally except for the caster", Who.OTHER_ALLY),
@@ -440,7 +441,7 @@ class Cursor:
         r"(?:current |lost |consumed |remaining )?"
         rf"(?:{'|'.join(sorted(STATS, key=len, reverse=True))}|combat readiness|level|"
         r"fighting spirit|soul|focus|injuries)(?: ratio| inflicted| consumed)?|"
-        r"(?:the )?damage (?:dealt|suffered)|(?:the )?caster and the target's speed|"
+        r"(?:the )?damage (?:dealt|suffered)|(?:the )?caster and (?:the target|enemy)'s speed|"
         r"(?:the )?number of (?:buffs|debuffs|bleeding effects|critical hits made|attacks|"
         r"[a-z ]+? stacks|attacked allies)(?: (?:inflicted on|granted to) (?:the |an |all )?"
         r"(?:caster|target|enemy|enemies|allies))?|the difference|"
@@ -550,6 +551,8 @@ class Cursor:
             self.whens += tuple(when for when in found.whens if when not in self.whens)
             self.state = ", ".join(filter(None, (self.state, found.state)))
         self.named = found.about or self.named
+        if found.state == "for allies that are not dead":
+            self.first = Who.ALLIES, ""
         self.take(",")
         if self.word() == "and" and self.word(1) in STARTS:
             self.i += 1

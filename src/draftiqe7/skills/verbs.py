@@ -170,10 +170,11 @@ class Verbs(Cursor):
     def _do_ignore(self) -> None:
         things = []
         while found := self.take(
-                "effect resistance", "damage sharing effects", "damage sharing", "damage share",
+                "effect resistance", "damage sharing effects", "damage sharing effect", "damage sharing",
+                "damage share",
                 "damage reduction effects", "damage reduction", "elemental disadvantage"):
             things.append({"damage share": "damage sharing", "effect resistance":
-                           "Effect Resistance"}.get(found, found.removesuffix(" effects")))
+                           "Effect Resistance"}.get(found, found.removesuffix("s").removesuffix(" effect")))
             if not (self.at("and") and self.word(1) in ("damage", "effect")):
                 break
             self.i += 1
@@ -192,7 +193,7 @@ class Verbs(Cursor):
         one = self.add(What.HEAL, who=Who.SELF, grows="damage dealt")
         if self.words[self.i - 1] == "allies":
             one.who = Who.ALLIES
-        self.modifiers([one], ())
+        self.modifiers([one], ("to",))
 
     def _do_detonate(self) -> None:
         self.take("any", "all")
@@ -309,9 +310,13 @@ class Verbs(Cursor):
             return self.drafts[count:]
         self.take("a a", "a", "an", "the")
         if value := self.percent():
-            if self.take("damage reduction"):
+            if self.take("damage reduction", "additional damage reduction"):
                 return [self.add(What.LESS_DAMAGE, amount=value, percent=True, helps=True)]
-            if self.take("damage sharing from the damage received by the ally",
+            if self.take("damage share from the damage received by the ally in the back row"):
+                return [self.add(What.DAMAGE_SHARE, amount=value, percent=True, helps=True,
+                                 who=Who.BACK_ALLY)]
+            if self.take("damage share from the damage received by the ally",
+                         "damage sharing from the damage received by the ally",
                          "damage sharing"):
                 return [self.add(What.DAMAGE_SHARE, amount=value, percent=True, helps=True,
                                  who=Who.OTHER_ALLIES)]
@@ -658,6 +663,9 @@ class Verbs(Cursor):
             self.take("the")
         if (value := self.percent()) is not None:
             one.amount, one.percent = value, True
+            if self.take("of the caster's max health"):  # its own, as what follows shows
+                one.who = Who.SELF
+                return self.modifiers([one])
         if self.take("focus"):
             one.what, one.thing, one.who = What.GAIN, "Focus", Who.SELF
             return self.modifiers([one], ())

@@ -19,7 +19,12 @@ _CALLED = re.compile(
     r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*(?!Attacks|Grants|Increases)"
     r"[A-Z][\w'\-]*[!?]?)*)")
 _MISSPELT = (("lncinerate", "Incinerate"),
-             ("extra attack, counterattack, or", "extra attack or counterattack or"))
+             ("extra attack, counterattack, or", "extra attack or counterattack or"),
+             ("arandom", "a random"), ("casterfor", "caster for"))
+# Other ways to write the same: "30.0%", "(Greater)to", and a target with its condition behind it.
+_REWRITTEN = ((re.compile(r"(\d)\.0(?=%)"), r"\1"), (re.compile(r"\)(?=[a-z])"), ") "),
+              (re.compile(r"\bagainst a target (?=inflicted with )"), "when the target is "),
+              (re.compile(r", which enhances (?=[A-Z])[\w' ]+(?=\.)"), ""))
 _NO_SKILLS = {*STATS, *RESOURCES, *BUFFS, *DEBUFFS, "soulburn", "dual attack"}
 _ENDS = re.compile(r"(?<=[.!])\s+|\n+")
 
@@ -71,7 +76,9 @@ class _Names:
     """Names of skills become one word each, so that nothing in them is taken for an effect."""
 
     def __init__(self, text: str, known: set[str]) -> None:
-        text = re.sub(r"(\d),(\d{3})", r"\1\2", text.replace("’", "'").replace("§", ""))
+        text = re.sub(r"(\d),(\d{3})", r"\1\2", re.sub("[’‘]", "'", text).replace("§", ""))
+        for pattern, same in _REWRITTEN:
+            text = pattern.sub(same, text)
         for wrong, right in _MISSPELT:
             text = text.replace(wrong, right)
         found = {match[1].strip() for match in _HEAD.finditer(text)}
@@ -228,6 +235,9 @@ def _limited(parts: list[_Part], what: str, often: str) -> bool:
         for one in what.split(" and "):
             if one.startswith("§"):
                 here = [draft for draft, _ in everything if draft.thing == one]
+            elif named := [draft for draft, _ in everything if draft.what is What.BUFF
+                           and draft.thing.casefold() == one]:
+                here = named
             else:
                 here = next(([draft for draft, quote in everything if fits(draft, quote)]
                              for pattern, fits in _MEANT if re.fullmatch(pattern, one.strip())),

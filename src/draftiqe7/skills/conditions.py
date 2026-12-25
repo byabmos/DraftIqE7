@@ -42,7 +42,9 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the end of (?:someone's|a) turn", When.ANY_TURN_END),
     (r"(?:when|after|after being|when being) attacked(?: by (?:a hero|an enemy(?: inflicted with"
      r" [a-z ]+)?))?|at the moment (?:of being|the caster is) attacked", When.ATTACKED),
-    (r"(?:when|after) suffering an attack that targets all allies", When.ATTACKED_WITH_ALL),
+    # "all enemies" is said from the attacker's side.
+    (r"(?:when|after) suffering an attack that targets all (?:allies|enemies)",
+     When.ATTACKED_WITH_ALL),
     (r"(?:when|after) suffering a critical hit|(?:when|at the moment) the caster suffers a "
      r"critical hit", When.CRIT_SUFFERED),
     (r"(?:upon receiving|when the caster receives) lethal damage", When.LETHAL),
@@ -59,9 +61,10 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"(?:when|after|every time) (?:using this skill|this skill is used)", When.USE),
     (rf"(?:when|after|every time|at the moment) {_ALLY} is attacked"
      r"(?: by (?:a single attack|a dual attack|an enemy who has a buff|an enemy "
-     r"inflicted with [a-z ]+))?|after every attack suffered by an ally",
+     r"inflicted with [a-z ]+))?|after every attack suffered by an ally(?: except "
+     r"for the caster)?",
      When.ALLY_ATTACKED),
-    (rf"(?:when|after) {_ALLY} suffers an attack that targets all allies",
+    (rf"(?:when|after) {_ALLY} suffers an attack that targets all (?:allies|enemies)",
      When.ATTACKED_WITH_ALL),
     (rf"(?:when|after) {_ALLY} suffers a critical hit", When.ALLY_CRIT_SUFFERED),
     (rf"(?:when|after) {_ALLY} suffers a counterattack", When.ALLY_COUNTERED),
@@ -177,7 +180,10 @@ _STATES = tuple(map(re.compile, (
     r"when dispelling the target's buff",
     r"when using this skill",
     r"when the enemy is not a hero",
+    r"when the enemy is not an elite or boss monster(?: and the caster is granted [a-z ]+)?",
     r"during battle",
+    r"on the next attack",
+    r"for allies that are not dead",
     r"with fewer enemies|as enemies become fewer|with a critical hit|with (?:the )?caster's lost "
     r"health",
     r"per (?:critical hit|target|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
@@ -222,6 +228,8 @@ _DOES = frozenset({
 
 
 def _about(text: str) -> Who | None:
+    if text == "for allies that are not dead":
+        return Who.ALLIES
     if text.startswith(("for ", "per ")):
         return None  # that is how often, not whom
     return next((who for pattern, who in _ABOUT if pattern.search(text)), None)
