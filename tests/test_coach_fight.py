@@ -249,6 +249,17 @@ def test_the_one_the_start_counts_on_is_not_called_easiest_to_spare():
     assert dict(plan.places)[Spot.FRONT].hero != sid(2)
 
 
+def test_no_hero_is_spared_as_the_opener_when_the_opponent_slows_everybody():
+    """The owner's match of 19:46: the only healer stood in front for an opener without a start."""
+    texts = {2: "Increases Combat Readiness of all allies by 30%.", 8: TAKES_AWAY}
+    speeds = {1: 200, 2: 270, 3: 210, 4: 180}.items()
+    free = fight(world({**texts, 1: REVIVES, 3: REVIVES}), speeds=speeds)
+    assert dict(free.places)[Spot.FRONT].hero != sid(2)
+    slowed = fight(world({**texts, 1: REVIVES, 3: REVIVES,
+                          9: "All Heroes cannot be faster than the caster."}), speeds=speeds)
+    assert "keeps everybody else slower" in slowed.start and "moves first:" not in slowed.start
+
+
 def test_a_skill_that_works_only_in_front_still_stands_there():
     only = "At the start of battle, when the caster is in the front row, grants a stance."
     at = dict(fight(world({1: f"{REVIVES} {only}", 8: TAKES_AWAY})).places)

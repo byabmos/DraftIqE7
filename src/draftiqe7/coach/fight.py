@@ -199,8 +199,16 @@ class Fight:
 
     # The start
 
+    def _slowed(self) -> list[Hero]:
+        """Who keeps everybody else slower, on either side. Then own Speed decides nothing."""
+        return [hero for hero in (*self._mine, *self._theirs) if any(
+            fact.what is What.FORBIDS and fact.thing.startswith("be faster than")
+            for fact in facts(hero))]
+
     def _starts(self) -> str:
         """The one of mine who is clearly the fastest and has something to open with."""
+        if self._slowed():
+            return ""
         roster = self._enemies.table.situation.roster
         speeds = {hero.id: roster[hero.id].speed for hero in self._mine
                   if hero.id in roster and roster[hero.id].speed}
@@ -213,13 +221,10 @@ class Fight:
     def _start(self) -> str:
         """Who of my own four moves first by their Speed, and what changes the order. The
         opponent's Speed is not known, so nobody is called faster than they are."""
-        roster, found = self._enemies.table.situation.roster, []
-        for hero in (*self._mine, *self._theirs):
-            if any(fact.what is What.FORBIDS and fact.thing.startswith("be faster than")
-                   for fact in facts(hero)):
-                found.append(f"{hero.name} keeps everybody else slower, so "
-                             + ("yours" if hero in self._mine else "it")
-                             + " probably moves first.")
+        roster = self._enemies.table.situation.roster
+        found = [f"{hero.name} keeps everybody else slower, so "
+                 + ("yours" if hero in self._mine else "it") + " probably moves first."
+                 for hero in self._slowed()]
         speeds = {hero: roster[hero.id].speed for hero in self._mine
                   if hero.id in roster and roster[hero.id].speed}
         if not found and len(speeds) == len(self._mine) and speeds:
