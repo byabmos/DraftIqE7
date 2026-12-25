@@ -122,7 +122,7 @@ def test_pre_bans_stay_and_picks_are_free_again_in_round_mode(first):
     drafts, now = series(USUAL[ROUND_MODE], first, [WON])
     draft = replace(Draft.for_round(now, RANKED), first=first)
     gone, used = drafts[0].chosen(Kind.PRE_BAN, THEIRS)[0], drafts[0].picks(THEIRS)[0]
-    said = [(Severity.WARNING, "earlier_pre_bans", "Pre-banned in Round 1")]
+    said = [(Severity.WARNING, "earlier_pre_bans", "Pre-ban, Round 1")]
     assert marks(draft, Kind.PRE_BAN, MINE, gone) == said
     assert marks(draft, Kind.PRE_BAN, MINE, used) == []
     draft = enter(draft, (Kind.PRE_BAN, MINE, "a"), (Kind.PRE_BAN, THEIRS, "b"))
@@ -149,7 +149,7 @@ def test_the_ten_picked_heroes_are_gone_for_one_round_in_lunatic_draft(first):
 def test_a_hero_both_pre_banned_counts_once_later():
     before = Played(True, ("x", "x", "y"), ("p", "q"))
     assert Round("m", USUAL[ROUND_MODE], (before,)).earlier_pre_bans == {
-        "x": "Pre-banned in Round 1", "y": "Pre-banned in Round 1"}
+        "x": "Pre-ban, Round 1", "y": "Pre-ban, Round 1"}
 
 
 @both_sides

@@ -234,7 +234,7 @@ class Round:
         if self.room.battle_rules in IN_ROUNDS:
             for number, played in enumerate(self.before, 1):
                 for hero in played.pre_bans:  # one both had pre-banned counts once
-                    found.setdefault(hero, f"Pre-banned in Round {number}")
+                    found.setdefault(hero, f"Pre-ban, Round {number}")
         return found
 
     @property
