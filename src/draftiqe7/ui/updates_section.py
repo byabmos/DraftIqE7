@@ -442,8 +442,9 @@ class UpdatesSection(QWidget):
         self.automatic.blockSignals(False)
         self.about.setText(
             f"{PRODUCT} looks for new heroes, balance changes and pictures when it starts and "
-            "every six hours while it is open. Each source is asked once a day at most. Your "
-            "heroes, readiness, playstyles, drafts and settings are never changed."
+            "every six hours while it is open. Each source is asked once a day at most; skill "
+            "texts and usual builds come one hero at a time, slowly. Your heroes,"
+            " readiness, playstyles, drafts and settings are never changed."
             if updates.automatic else
             "Switched off: nothing is checked or downloaded unless you press Check for updates.")
         first = heroes is not None and heroes.needs_consent()

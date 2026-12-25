@@ -93,7 +93,8 @@ def test_how_often_stays_known_where_the_page_leaves_it_out():
 
 
 def test_a_skill_without_turns_is_not_surely_active():
-    data = dataset(hero(("Poke", "Attacks the enemy."), ("Wait", "When attacked, grants immunity.")))
+    data = dataset(hero(("Poke", "Attacks the enemy."),
+                        ("Wait", "When attacked, grants immunity.")))
     for one in data["heroes"][0]["skills"]:
         one |= {"passive": False, "cooldown": 2}
     forms.join(data, {"sample:1": page(two=skill("When attacked, grants immunity.", slot=2))})

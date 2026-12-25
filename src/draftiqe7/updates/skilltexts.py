@@ -78,8 +78,9 @@ class SkillTexts(QObject):
 
     def release(self) -> Release | None:
         have, all_ = self._count()
-        return Release(f"{have} of {all_} heroes", None, SOURCE,
-                       "with all enhancements, after the third awakening") if have else None
+        return Release("of the hero pages", None, SOURCE,
+                       f"{have} of {all_} heroes, with all enhancements and after the third "
+                       "awakening") if have else None
 
     def needs_consent(self) -> bool:
         return False

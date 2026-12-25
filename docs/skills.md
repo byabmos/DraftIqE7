@@ -33,12 +33,12 @@ Each hero is read when first asked for and kept (`reader.facts`). All 394 take a
 
 | | Older texts | Texts as in World Arena, same rules as before | With the rules added for them |
 |---|---|---|---|
-| Skill texts read whole | 1,144 of 1,182 | 1,089 | 1,151 |
-| In part, not at all | 37, 1 | 82, 11 | 30, 1 |
-| Sentences read | 98.2% | 96.1% | 98.8% (2,599 of 2,631) |
-| Heroes read whole | 360 of 394 | 308 | 365 |
+| Skill texts read whole | 1,144 of 1,182 | 1,075 | 1,151 |
+| In part, not at all | 37, 1 | 92, 15 | 30, 1 |
+| Sentences read | 98.2% | 95.7% | 98.8% (2,599 of 2,631) |
+| Heroes read whole | 360 of 394 | 296 | 365 |
 
-The middle column was counted with 286 of the 394 pages. The passives, counted with the older texts:
+The passives, counted with the older texts:
 
 | | Number |
 |---|---|

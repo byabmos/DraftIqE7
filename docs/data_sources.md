@@ -141,7 +141,7 @@ differ once, by an apostrophe. Aether is an element, added in December 2026 with
 | Field | Known | Gaps |
 |---|---|---|
 | Name, class, element, rarity, zodiac, stats, awakenings, icon, portrait | 394 | |
-| Skill descriptions | 394 | See the check below. The improved form a skill gets at awakening step 3 is not collected for any hero |
+| Skill descriptions | 394 | See the check below. With all enhancements and after the third awakening from the hero pages, see "Skill texts as in World Arena" |
 | Skill names | 393 | Nil, until the publisher's guide lists it |
 | Cooldowns, soulburn, enhancements | 387 | The 5 newest heroes, Lisette and Renoa |
 | Skill tree bonuses | All 27 specialty changes | From November 2025 |
