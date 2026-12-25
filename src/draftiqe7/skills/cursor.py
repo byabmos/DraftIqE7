@@ -51,6 +51,7 @@ _NEXT_WHO = re.compile("|".join(f"(?P<g{n}>(?:{pattern})(?![\\w'\\-]))"
                                 for n, (pattern, _) in enumerate(_WHO)))
 _WHOSE = {"caster's": Who.SELF, "enemy's": Who.ENEMY, "ally's": Who.ALLY, "allies'": Who.ALLIES,
           "enemies'": Who.ENEMIES}
+_WEAPONS = frozenset({"bomb", "target", "seal", "poison", "burn", "curse"})  # here only things
 MEANT = "meant"  # "the target" or "them": whoever was named before
 
 
@@ -79,6 +80,7 @@ class Draft:
     helps: bool | None = None  # meant for one's own side, for the other, or for nobody
     people: tuple[Person, ...] = ()  # everybody named with it
     foe: Person | None = None  # the enemy this sentence named last before it
+    hit: bool = False  # an attack said in other words
     own: bool = False  # has a condition of its own
     group: int = 0  # what a mere "and" joins shares its turns and whom it reaches
     whens: tuple[When, ...] = ()
@@ -91,6 +93,7 @@ class Context:
     """What the sentences before it in the same skill were about."""
 
     foe: Person | None = None
+    friend: Person | None = None  # whom of one's own side a skill was used on
     drafts: list[Draft] = field(default_factory=list)
 
 
@@ -103,7 +106,7 @@ class Cursor:
     def __init__(self, text: str, about: Context) -> None:
         self.raw, self.words = _TOKENS.findall(text), tokens(text)
         self.i, self.end = 0, len(self.words)
-        self.foe = about.foe
+        self.about, self.foe = about, about.foe
         self.here: Person | None = None  # the enemy named in this sentence
         self.friend: Person | None = None  # the last one named in this sentence
         self.first: Person | None = None  # the one named before any action
@@ -308,7 +311,8 @@ class Cursor:
                 one.grows = grows
             return True
         if self.take("instead of soul", "instead") or self.take("based on the target's class"):
-            said = "instead" if self.words[self.i - 1] == "instead" else "by the target's class"
+            said = {"instead": "instead", "soul": "instead of Soul"}.get(
+                self.words[self.i - 1], "by the target's class")
             for one in made:
                 one.if_ = ", ".join(filter(None, (one.if_, said)))
             return True
@@ -471,7 +475,8 @@ class Cursor:
             if word in (",", "before", "when", "if", "after") or word == "to" and (
                     after in VERBS or after in ADVERBS) or word == "by" and after in EFFECTIVE:
                 break
-            if word == "and" and (after in VERBS or after in ADVERBS or after in STARTS):
+            if word == "and" and (after in VERBS and after not in _WEAPONS or after in ADVERBS
+                                  or after in STARTS):
                 break
             if word in ("with", "has", "a", "an") and (after.endswith("%") or after in (
                     "a", "an") and n + 2 < self.end and self.words[n + 2].endswith("%")):
@@ -505,13 +510,19 @@ class Cursor:
 
     def lead(self) -> bool:
         """A condition that stands before what happens, with its comma."""
+        start = self.i
         if self.word() not in STARTS or (found := self.condition()) is None:
             return False
-        if found.whens:
-            self.whens, self.state = found.whens, found.state
-        elif self.drafts:
-            self.state = found.state
+        if self.about.friend and not self.about.foe and "target" in self.words[start:self.i]:
+            self.first = self.first or self.about.friend  # used on an ally: that is the target
+        if self.drafts:  # a new condition for what follows; what set it all off stays
+            self.whens, self.state = found.whens or self.whens, found.state
         else:
+            if found.whens == (When.EVADES,):
+                self.whens = ()  # "when attacked, if the caster successfully evades"
+            if self.whens and found.whens and self.words[start - 1] != "and":
+                raise NotRead("two triggers")
+            self.whens += tuple(when for when in found.whens if when not in self.whens)
             self.state = ", ".join(filter(None, (self.state, found.state)))
         self.named = found.about or self.named
         self.take(",")

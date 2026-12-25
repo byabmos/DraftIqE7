@@ -59,7 +59,8 @@ class Sentence(Cursor):
         while self.lead():
             pass
         self.take("additionally ,")
-        if self.word() == "after" and self.form(1) == "ing":
+        if self.word() == "after" and self.form(1) == "ing" and self.word(1) not in (
+                "using", "attacking", "suffering", "evading"):
             self.i += 1
         if not self.colour():
             self.action()
@@ -129,7 +130,7 @@ class Sentence(Cursor):
         to = self.take("to")
         foe = person and (person[0] == MEANT or person[0] is not MEANT and person[0].hostile)
         if word in HITS and foe and not (to and self.word() in ("attack", "attacks")):
-            one = self.add(What.ATTACK, helps=False)
+            one = self.add(What.ATTACK, helps=False, hit=True)
             one.who, one.whom = person if person[0] != MEANT else self.foe or (Who.ENEMY, "")
             self.foe = self.here = one.who, one.whom
             self.last = [one]
@@ -261,7 +262,10 @@ class Sentence(Cursor):
     # Attacks and damage
 
     def _do_attack(self) -> None:
-        one = self.add(What.ATTACK, helps=False)
+        if self.last and self.last[0].hit and self.last[0] is self.drafts[-1]:
+            one = self.last[0]  # "pierces through the enemy before attacking" is one attack
+        else:
+            one = self.add(What.ATTACK, helps=False)
         self.last = [one]
         self._attack_whom(one)
 
@@ -1088,8 +1092,10 @@ class Sentence(Cursor):
 
     @staticmethod
     def _can_last(one: Draft) -> bool:
-        return one.what in (What.BUFF, What.DEBUFF, What.BARRIER) or (
-            one.what in (What.STAT_UP, What.STAT_DOWN) and one.amount is None and not one.grows)
+        return one.what in (What.BUFF, What.DEBUFF, What.BARRIER) and (
+            "Nullifier" not in one.thing) or (
+            one.what in (What.STAT_UP, What.STAT_DOWN) and one.amount is None and not one.grows
+            and one.thing != "damage dealt")
 
     @staticmethod
     def _name_change(one: Draft) -> None:

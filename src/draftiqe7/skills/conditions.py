@@ -52,7 +52,8 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
      r"(?: an enemy)?", When.ATTACKS),
     (r"when (?:the|an|a) (?:enemy|target) is defeated", When.KILLS),
     (r"when counterattacking|when triggered as a counterattack", When.COUNTERS),
-    (r"after using a skill", When.USES_SKILL),
+    (r"after using (?:a skill|§\d+)", When.USES_SKILL),
+    (r"when using soulburn", When.SOULBURN),
     (r"after using a basic skill", When.USES_BASIC),
     (r"(?:when|after|every time) (?:using this skill|this skill is used)", When.USE),
     (rf"(?:when|after|every time|at the moment) {_ALLY} is attacked"
@@ -97,7 +98,8 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the start of every turn", When.TURN_START),
     (r"when an enemy dies", When.ENEMY_DIES),
     # Rare ones, which keep their words
-    (r"after attacking (?:[a-z]+|\d+) times|when a mission is complete|"
+    (r"when focus is at \d+ after attacking or being attacked|"
+     r"after attacking (?:[a-z]+|\d+) times|when a mission is complete|"
      r"at the end of every \d+ ally turns|at the moment of every [a-z]+ attack suffered|"
      r"when an ally's health decreases|when a dual attack is triggered|"
      r"at the start of [a-z]+(?: and [a-z]+)? elemental allies' turns|when dispelled",
@@ -111,7 +113,7 @@ _KEEPS_WORDS = re.compile(
     r"\bexcept for the caster\b|\bever(?:y|ything)\b|\beach time\b|\ban ally uses a soulburn\b|"
     r"\bwith an extra attack\b|\btriggered as\b|\bbasic skill\b|\bgranted\b|§|"
     r"\bsuffering a counterattack\b|\btimes\b|\bmission\b|\bevery \d|\bfourth\b|"
-    r"\bdecreases\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
+    r"\bdecreases\b|\bwhen using soulburn\b|\bor being attacked\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
 
 _SOMEBODY = (r"(?:the caster(?: and the target)?|the target|the enemy|an enemy|an ally|all allies|"
              r"the ally(?: in the back row)?|the foremost ally|the penetration target|"
@@ -170,8 +172,7 @@ _STATES = tuple(map(re.compile, (
     r"while in the §\d+ state",
     r"on the caster's turn",
     r"when dispelling the target's buff",
-    r"when focus is at \d+ after attacking or being attacked",
-    r"when using (?:this skill|soulburn)",
+    r"when using this skill",
     r"when the enemy is not a hero",
     r"during battle",
     r"with fewer enemies|as enemies become fewer|with a critical hit|with (?:the )?caster's lost "

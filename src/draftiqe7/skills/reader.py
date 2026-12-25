@@ -111,9 +111,42 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
             continue
         parts[-1].drafts += [(draft, quote) for draft in drafts]
         about.drafts = drafts
+        about.friend = next(((Who.ALLY, "") for one in drafts if one.helps and one.who in (
+            Who.ALLY, Who.OTHER_ALLY, Who.DEAD_ALLY)), about.friend)
         about.foe = next((
             (one.who, one.whom) for one in drafts if one.what is What.ATTACK), about.foe)
+    if _is_passive(skill):
+        _standing(parts)
     return list(_facts(skill, parts, names)), unread, count
+
+
+def _is_passive(skill: Skill) -> bool:
+    """The data does not mark all of them. A skill nobody can use has no cooldown to name, and
+    its text begins with what it waits for or with what it raises."""
+    if skill.passive is not None:
+        return skill.passive
+    return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|at the (?:start|end|moment)|upon|every time|increases "
+                         r"(?:[\w ]+?) by \d+%|immune)\b", (skill.description or "").casefold()))
+
+
+def _standing(parts: list[_Part]) -> None:
+    """In a passive skill nothing is "used": what names no trigger holds all the time, and "an
+    additional 10%" comes with whatever the sentence before it waits for."""
+    before: tuple[When, ...] = ()
+    for draft, quote in ((d, q) for part in parts if not part.name for d, q in part.drafts):
+        if draft.whens:
+            before = draft.whens
+        elif draft.what is What.REPLACE:
+            draft.whens = (When.USE,)
+        elif draft.if_.startswith("if the attack hits"):
+            draft.whens = (When.ATTACKS,)
+        elif draft.if_.endswith("at the end of the turn"):
+            draft.whens, draft.if_ = (When.TURN_END,), draft.if_.removesuffix(
+                "at the end of the turn").rstrip(", ")
+        elif before and ("additional" in quote or draft.what in (What.GROWS, What.CHANGE)):
+            draft.whens = before
+        else:
+            draft.whens = (When.ALWAYS,)
 
 
 # "The Barrier effect can only be activated once per turn": which facts are meant.
@@ -165,6 +198,9 @@ def _last(parts: list[_Part]) -> list[Draft]:
     return []
 
 
+_WHILE_READY = re.compile(r"\bavailable according to|\b(?:is|is not) on cooldown\b")
+_HOLDS = (What.IMMUNE, What.FORBIDS, What.DAMAGE_CAP, What.DAMAGE_SHARE)
+_CAN_HOLD = (What.LESS_DAMAGE, What.STAT_UP, What.STAT_DOWN)
 _SAYS_MORE = (Who.ALLY_BY_STAT, Who.ENEMY_BY_STAT, Who.SOME_ALLIES, Who.SOME_ENEMIES)
 
 
@@ -182,7 +218,10 @@ def _facts(skill: Skill, parts: list[_Part], names: _Names) -> Iterator[Fact]:
                     names.back(draft.thing), draft.amount, draft.most, draft.percent, draft.turns,
                     draft.chance, draft.times, draft.grows,
                     names.back(", ".join(filter(None, (
-                        part.form and f"as {part.form}", more, draft.if_)))),
+                        part.form and f"as {part.form}", more,
+                        # Of several triggers only the unusual one keeps its words.
+                        draft.if_ if When.OTHER not in draft.whens or when is When.OTHER
+                        else "")))),
                     draft.limit or often,
                     draft.whom if draft.who in _SAYS_MORE else "", part.name)
 
@@ -191,7 +230,9 @@ def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str
     """When something happens: a follow-up skill comes when it is set off, and so does all that
     it does."""
     if not by:
-        for when in draft.whens or (When.USE,):
+        for when in draft.whens or (
+                (When.ALWAYS,) if draft.what in _HOLDS or draft.what in _CAN_HOLD and (
+                    _WHILE_READY.search(draft.if_)) else (When.USE,)):
             yield when, "", ""
         return
     for start in by:
@@ -200,6 +241,7 @@ def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str
             said = ", ".join(filter(None, (start.if_, chance)))
             if draft.whens:  # it waits for something of its own as well
                 for own in draft.whens:
-                    yield own, ", ".join(filter(None, (when.value, said))), start.limit
+                    yield own, ", ".join(filter(None, (
+                        "" if when is When.USE else when.value, said))), start.limit
             else:
                 yield when, said, start.limit
