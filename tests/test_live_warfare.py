@@ -8,8 +8,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from coach_world import sid
+from draftiqe7.db.database import open_database
 from draftiqe7.draft.warfare import NONE_SHOWN, OTHER, RuleList, WarfareRule
+from draftiqe7.models.hero import NO_DATA
 from draftiqe7.ui.live_view import Stage
+from draftiqe7.ui.main_window import MainWindow
 from test_advice_panel import screen  # noqa: F401
 
 RULES = (WarfareRule("Sample One", "Decreases Evasion by 30%.", "Sample Season"),
@@ -122,3 +125,16 @@ def test_a_mock_battle_says_its_battle_rules_in_live_and_bars_earlier_heroes(pag
     gone = {sid(1), sid(2), sid(20)}
     assert gone <= set(page.draft.barred())
     assert not gone & {suggestion.hero for suggestion in page.advice.suggestions}
+
+
+def test_the_window_gives_the_draft_page_the_list_the_channel_holds(tmp_path):
+    """Found on the owner's PC: the list was there, and the page never asked for it."""
+    connection = open_database(tmp_path / "user.db")
+    window = MainWindow(connection, NO_DATA, tmp_path)
+    try:
+        assert window.draft_page.warfare_rules == window.warfare_channel.current
+        assert window.draft_page.warfare_rules().unknown  # nothing was read yet, and it says so
+    finally:
+        window.close()
+        window.deleteLater()
+        connection.close()

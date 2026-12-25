@@ -334,6 +334,8 @@ class MainWindow(QMainWindow):
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
         self.draft_page = page
+        if self.updates is not None:  # then the channels are there
+            page.warfare_rules = self.warfare_channel.current
         return page
 
     def _mock_page(self) -> MockPage:
