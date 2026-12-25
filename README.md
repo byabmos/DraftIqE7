@@ -51,8 +51,10 @@ A data pack brings the same data to another PC in your own household
 
 ## Entering a draft
 Open **Draft**. Live mode says in large words what to do now, and a tap on a picture enters the
-hero. Typing part of a name and pressing Enter works at every step. **Details** shows everything
-at once, with these ways:
+hero. Typing part of a name and pressing Enter works at every step; element and class beside it
+narrow the list. Your playstyles, one or several, are ticked at the top. A tap on a hero in the
+two rows says why it is there. After the bans comes the plan for the fight, then Won or Lost.
+**Details** shows everything at once, with these ways:
 
 | To | Do |
 |---|---|

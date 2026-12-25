@@ -423,6 +423,9 @@ class LiveView(QWidget):
         self._layout.insertWidget(self._notice_at, page.message)
         self._noting.addWidget(page.note)
         page.search.setPlaceholderText("Type a name, press Enter")
+        chain = (page.search, *page.filter_boxes, page.show_all_button, self.board.cards[0])
+        for one, after in zip(chain, chain[1:], strict=False):
+            QWidget.setTabOrder(one, after)
         page.empty.setMaximumHeight(240)  # what can be done about it stands right below
         self._dress()
 
@@ -831,7 +834,8 @@ class LiveView(QWidget):
         for caption, text, why in paragraphs:
             head = (f"<span style='color: {COLOURS['accent']}; font-weight: 700'>{escape(caption)}"
                     "</span><br>" if caption else "")
-            more = f"<br><span style='color: {COLOURS['muted']}'>{escape(why)}</span>" if why else ""
+            more = (f"<br><span style='color: {COLOURS['muted']}'>{escape(why)}</span>"
+                    if why else "")
             parts.append(f"<p style='margin: 10px 0'>{head}{escape(text)}{more}</p>")
         self._write("".join(parts))
         self.enter_button.hide()

@@ -456,9 +456,8 @@ class Option:
         def font(points: float) -> QFont:
             return sized(base, points - base.pointSizeF(), True)
 
-        least = min(most, base.pointSizeF())
-        for tag in (self.tag, *self.shorter):
-            for lines in (1, 2):  # smaller letters rather than a second line
+        for tag in (self.tag, *self.shorter):  # a little smaller first, then on two lines
+            for lines, least in ((1, most - 1.5), (2, min(most, base.pointSizeF()))):
                 chosen, high = fitted(tag, font, most, least, width, 999, lines)
                 if _whole(tag, chosen, width, high):
                     return tag, chosen, high

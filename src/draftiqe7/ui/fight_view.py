@@ -302,8 +302,8 @@ class PlanLine(QAbstractButton):
         words = QRectF(4 + side + 14, 0, box.width() - side - 26, 0)
         rows = _rows(line.text, metrics, words.width())
         words.setTop(box.center().y() - (small + rows * metrics.height()) / 2)
-        icons.draw(painter, line.emblem, QRectF(words.left(), words.top() + 1, small - 2, small - 2),
-                   colour(line.tone), 2.2)
+        sign = QRectF(words.left(), words.top() + 1, small - 2, small - 2)
+        icons.draw(painter, line.emblem, sign, colour(line.tone), 2.2)
         words.setTop(write(painter, words.adjusted(small + 4, 0, 0, 0), line.caption, caption,
                            colour(line.tone)))
         write(painter, words, line.text, text, colour("text"), rows)

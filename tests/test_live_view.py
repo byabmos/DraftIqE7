@@ -778,7 +778,8 @@ def test_an_empty_part_of_the_plan_is_left_out(screen, fight, title, shown):
             fight.start)
 
 
-@pytest.mark.parametrize("size", [(1080, 1880), (1260, 700), (2400, 1200), (3400, 1300), (700, 900)])
+@pytest.mark.parametrize("size", [
+    (1080, 1880), (1260, 700), (2400, 1200), (3400, 1300), (700, 900)])
 def test_details_show_the_same_plan_also_for_an_old_draft(screen, size):
     one = screen()
     page = one.show(*size)
@@ -880,3 +881,37 @@ def test_the_filters_stand_beside_the_search_field(screen, size):
     page.show_live(False)
     settle(page)
     assert page.centre.isAncestorOf(page.element_filter) and page.element_filter.isVisible()
+
+
+def test_tab_leads_from_the_search_field_to_the_filters_and_the_best_choice(screen):
+    page = screen().show(1080, 1880)
+    page.window().activateWindow()
+    begin(page, drafted(THEIRS, picks=(2,)))
+    page.search.setFocus()
+    met = []
+    for _ in range(3):
+        press(page, Qt.Key.Key_Tab)
+        met.append(QApplication.focusWidget())
+    assert met == [page.element_filter, page.class_filter, page.live.board.cards[0]]
+
+
+def test_details_say_why_a_hero_is_there(screen):
+    page = screen().show(1260, 700)
+    page.show_live(False)
+    begin(page, drafted(MINE, picks=(20, 2, 21)))
+    banned = page.draft.chosen(Kind.PRE_BAN, THEIRS)[0]
+    real = page._coach.advise
+    page._coach.advise = lambda situation: replace(real(situation), entered={
+        sid(2): "Probably: often picked first", banned: "Probably: often banned"},
+        their_style=GUESS)
+    page.refresh()
+    settle(page)
+    slot = page.slots[Kind.PICK, THEIRS, 0]
+    assert "often picked first" in slot.accessibleName() and "often picked" in slot.toolTip()
+    page.panel.choose(0)
+    QTest.mouseClick(page.panel.buttons[View.ENEMY], LEFT)
+    settle(page)
+    said = page.panel.reader.toPlainText()
+    assert "Looks like Control, probably" in said and "stuns all enemies" in said
+    tap(page, page.slots[Kind.PRE_BAN, THEIRS, 0])
+    assert "Probably: often banned." in page.panel.message.text()
