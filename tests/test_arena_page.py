@@ -5,9 +5,9 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from draftiqe7.db.arena import Week
 from draftiqe7.db.database import open_database
@@ -603,3 +603,19 @@ def test_it_says_that_the_team_is_for_auto_and_who_is_hit_first(start):
     assert "They probably hit Sample Hero" in said(page)
     assert "Your first target: Your team probably hits Sample Hero" in said(page)
     assert "Leave alone" not in said(page)
+
+
+def test_no_part_is_ever_a_window_of_its_own(start):
+    """One that was shown before it had its place took the keys away from the main window."""
+    window = start()
+    shown = []
+    watch = type("Watch", (QObject,), {"eventFilter": lambda self, one, event: bool(
+        event.type() == QEvent.Type.Show and one.isWidgetType() and one.isWindow()
+        and shown.append(type(one).__name__))})()
+    QApplication.instance().installEventFilter(watch)
+    try:
+        window.use_catalog(CATALOG)
+        enter(window.arena_page, *DEFENCE)
+    finally:
+        QApplication.instance().removeEventFilter(watch)
+    assert shown == []

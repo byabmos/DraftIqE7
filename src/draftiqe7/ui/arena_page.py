@@ -216,6 +216,7 @@ class ArenaPage(QWidget):
         self._grid.setHorizontalSpacing(GAP + 4)
         self._grid.setVerticalSpacing(8)
         self._columns = 0
+        self._set_columns(1)  # a part shown before it has its place would be a window of its own
         self.area = Area(content)
 
         self.more_button = Button()
@@ -1087,8 +1088,9 @@ class ArenaPage(QWidget):
         there = 0 if self.defence_view.isHidden() else max(204, min(
             460, round(room * (0.44 if beside else 0.25 if own else 0.3))))
         self.defence_view.setFixedHeight(max(1, there))
-        # A name in a narrow place has three lines.
-        self.so_far.set_row(74 if (wide / 2 if beside else wide) < 620 else 58)
+        # A long name in a narrow place has three lines.
+        column = wide / 2 if beside else wide
+        self.so_far.set_row(74 if 520 < column < 620 else 58)  # and a very narrow one a small face
         grid, least = self._grid, 0
         if beside:
             self.team_view.setMinimumHeight(240)
