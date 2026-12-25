@@ -20,6 +20,10 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.11.1", "to try, 2026-12-25", (
+        "Skills and passives of both teams count for every pick and final ban.",
+        "Ban Protection goes to the hero your team rests on, and the app says why.",
+    )),
     ("0.11.0", "to try, 2026-12-25", (
         "Warfare Rules: from Champion on the match begins with its rule, and the advice follows it.",
         "Mock Battle with all Battle Rules: Standard, Round Mode, Lunatic Draft, Draft Mode and No "
