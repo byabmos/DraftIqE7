@@ -13,7 +13,7 @@ from draftiqe7.db.arena import Week
 from draftiqe7.db.database import open_database
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.roster import Readiness
-from draftiqe7.ui.arena_page import What
+from draftiqe7.ui.arena_page import STRONGER, What
 from draftiqe7.ui.main_window import MainWindow
 from stats_samples import sid
 from test_coach_fight import world
@@ -89,7 +89,7 @@ def test_from_the_first_defender_to_the_next_defence(start):
     enter(page, 2, 3, 4)
     assert page.picker.isHidden() and page.won_button.isVisible()
     assert "Sample Hero 02 counterattacks. None of your Ready heroes has an answer." in said(page)
-    assert "Leave alone at first: Sample Hero 02 may counterattack" in said(page)
+    assert f"{STRONGER}: Sample Hero 02 may counterattack" in said(page)
     assert page.next_button.isHidden()
     used = team(page)
     page.won_button.click()
@@ -115,12 +115,12 @@ def test_a_result_taken_back_is_gone(start):
 def test_a_defender_can_be_corrected(start):
     page = start().arena_page
     enter(page, 5, 2)
-    page.defenders[0].click()
+    page.defence_view.seats[0].click()
     assert page.picker.title.text() == "Who is it instead of Sample Hero 05?"
     enter(page, 1)
     assert page.fight.defence == (sid(1), sid(2))
     assert page.asking == (What.DEFENDER, 2)  # and on with the third
-    page.defenders[1].click()
+    page.defence_view.seats[1].click()
     QTest.keyClick(page.picker.search, Qt.Key.Key_Escape)
     assert page.asking == (What.DEFENDER, 2) and page.fight.defence == (sid(1), sid(2))
 
@@ -237,7 +237,7 @@ def test_the_week_is_asked_quietly_and_once(start):
 def test_the_own_defense_team_is_kept_at_its_places(start):
     page = start().arena_page
     page.home_button.click()
-    assert page.title.text() == "My Defense Team" and page.defence_row.isHidden()
+    assert page.title.text() == "My Defense Team" and page.defence_view.isHidden()
     page.team_view.seats[2].click()
     assert page.picker.title.text() == "Who stands at the place Bottom?"
     enter_one = page.picker.chosen.emit
@@ -312,6 +312,7 @@ def test_the_filters_and_heroes_met_before(start):
     assert page.picker.element.currentIndex() == 0  # an old filter would hide heroes
     assert {hero.id for hero in page.picker.found()[:4]} == {sid(n) for n in (37, 38, 39, 40)}
     page.picker.tiles.tapped.emit(page.picker.tiles.item(0))
+    page.defence_view.seats[0].click()
     assert page.fight.defence == (sid(37),)
     assert sid(37) not in {hero.id for hero in page.picker.found()}
 
@@ -379,14 +380,15 @@ def test_everything_is_in_reach_in_every_window(start, size):
     def nothing_sticks_out():
         QTest.qWait(1)
         assert (window.width(), window.height()) == size
-        for part in (*page.defenders, page.picker, page.body, page.won_button, page.lost_button,
+        for part in (page.defence_view, page.so_far, page.picker, page.body, page.won_button, page.lost_button,
                      page.more_button, page.next_button, page.week, page.week_keep):
             if part.isVisible():
                 right = part.mapTo(page, part.rect().bottomRight())
                 assert right.x() <= page.width() and right.y() <= page.height()
         if page.body.isVisible():
             assert page.body.widget().width() <= page.body.viewport().width()
-            assert page.team_view.width() >= 280 and page.team_view.height() >= 230
+        assert page.area.verticalScrollBar().maximum() == 0
+        assert page.defence_view.width() >= 280 and page.defence_view.height() >= 200
 
     nothing_sticks_out()
     for number in DEFENCE:
@@ -401,12 +403,13 @@ def test_everything_is_in_reach_in_every_window(start, size):
 def test_every_control_has_a_name_and_a_line_says_where_it_comes_from(start):
     page = start().arena_page
     enter(page, *DEFENCE)
-    for control in (*page.defenders, *page.team_view.seats, *page.attackers, page.win_rate,
+    for control in (*page.defence_view.seats, *page.team_view.seats, *page.attackers, page.win_rate,
                     page.matches, page.week_won, page.week_lost, page.picker.search):
         assert control.accessibleName()
-    assert page.defenders[0].accessibleName() == "Defender 1: Sample Hero 01"
+    assert page.defence_view.seats[0].accessibleName() == (
+        "Front: Sample Hero 01. Take it up to move or correct it")
     assert page.team_view.seats[0].accessibleName().startswith("Front: Sample Hero")
-    line = next(line for line in page.lines.lines if line.line.caption == "Leave alone at first")
+    line = next(line for line in page.lines.lines if line.line.caption == STRONGER)
     line.click()
     assert page.lines.why.isVisible() and COUNTERS in page.lines.why.text()
     line.click()
@@ -471,3 +474,132 @@ def test_no_defence_is_suggested_with_fewer_than_four_ready(start):
     page = start(ready=range(11, 14)).arena_page
     page._show_home(True)
     assert page.suggest_button.isHidden() and "four Ready heroes" in page.sentence.text()
+
+
+# The defenders at their places (owner, on 0.12.0)
+
+
+def tap(page, number):
+    """In the list, as with the mouse."""
+    tiles = page.picker.tiles
+    tiles.tapped.emit(next(tiles.item(row) for row in range(tiles.count())
+                           if tiles.item(row).data(Qt.ItemDataRole.UserRole) == sid(number)))
+
+
+def test_a_hero_is_tapped_then_its_place(start):
+    page = start().arena_page
+    tap(page, 5)
+    assert page.fight.defence == () and page.title.text() == "Where does Sample Hero 05 stand?"
+    assert page.defence_view.seats[3].accessibleName() == "Back: empty. Put Sample Hero 05 here"
+    tap(page, 5)  # a second tap puts it back
+    assert page.hand == "" and page.title.text() == "Who defends?"
+    tap(page, 5)
+    tap(page, 6)  # or another one instead
+    page.defence_view.seats[3].click()
+    assert page.fight.places == (None, None, None, sid(6)) and page.hand == ""
+    tap(page, 7)
+    page.defence_view.seats[3].click()  # a filled place: the new one stands there
+    assert page.fight.places == (None, None, None, sid(7))
+    page.undo_button.click()
+    assert page.fight.places == (None, None, None, sid(6))
+
+
+def test_a_placed_hero_is_moved_exchanged_and_put_back(start):
+    page = start().arena_page
+    enter(page, 1, 2)
+    seats = page.defence_view.seats
+    seats[0].click()
+    assert page.hand == sid(1) and "in your hand" in seats[0].accessibleName()
+    assert "Change places with Sample Hero 01" in seats[1].accessibleName()
+    seats[0].click()
+    assert page.hand == "" and page.fight.places == (sid(1), sid(2), None, None)
+    seats[0].click()
+    seats[1].click()
+    assert page.fight.places == (sid(2), sid(1), None, None)
+    seats[1].click()
+    seats[3].click()
+    assert page.fight.places == (sid(2), None, None, sid(1))
+    seats[3].click()
+    page.undo_button.click()  # only puts it back
+    assert page.hand == "" and page.fight.places == (sid(2), None, None, sid(1))
+    page.undo_button.click()
+    assert page.fight.places == (sid(2), sid(1), None, None)
+
+
+def test_whoever_is_typed_goes_to_the_next_free_place(start):
+    page = start().arena_page
+    page.defence_view.seats[1].click()  # or to the one that was tapped first
+    assert page.picker.title.text() == "Who stands at the place Top?"
+    enter(page, 2)
+    enter(page, 1, 3, 4)
+    assert page.fight.places == (sid(1), sid(2), sid(3), sid(4)) and page.picker.isHidden()
+
+
+def test_places_by_keyboard_alone(start):
+    page = start().arena_page
+    page.picker.search.setFocus()
+    QTest.keyClick(page.picker.search, Qt.Key.Key_Down)
+    assert page.picker.tiles.hasFocus()
+    QTest.keyClick(page.picker.tiles, Qt.Key.Key_Return)
+    seats = page.defence_view.seats
+    assert page.hand and seats[0].hasFocus()
+    QTest.keyClick(seats[0], Qt.Key.Key_Right)
+    QTest.keyClick(seats[1] if seats[1].hasFocus() else seats[2], Qt.Key.Key_Right)
+    assert seats[3].hasFocus()
+    held = page.hand
+    QTest.keyClick(seats[3], Qt.Key.Key_Return)
+    assert page.fight.places == (None, None, None, held) and page.picker.search.hasFocus()
+    seats[3].setFocus()
+    QTest.keyClick(seats[3], Qt.Key.Key_Space)
+    assert page.hand == held and seats[3].hasFocus()  # ready for the arrow keys
+    QTest.keyClick(seats[3], Qt.Key.Key_Escape)
+    assert page.hand == ""
+    seats[0].setFocus()
+    QTest.keyClick(seats[0], Qt.Key.Key_S)
+    assert page.picker.search.hasFocus() and page.picker.search.text().casefold() == "s"
+
+
+def test_a_kept_defence_is_not_moved(start):
+    page = start().arena_page
+    enter(page, *DEFENCE)
+    page.won_button.click()
+    assert not any(seat.isEnabled() for seat in page.defence_view.seats)
+
+
+def test_the_same_four_at_other_places_are_the_same_defence_and_stand_as_last_time(start):
+    page = start().arena_page
+    enter(page, *DEFENCE)
+    page.defence_view.seats[0].click()
+    page.defence_view.seats[3].click()
+    stood = page.fight.places
+    assert stood == (sid(4), sid(2), sid(3), sid(1))
+    page.advice
+    page.won_button.click()
+    page.next_button.click()
+    enter(page, 2, 1, 4, 3)
+    assert page.fight.places == stood and "stand as last time" in page.sentence.text()
+    assert [(one.won, one.lost) for one in page._records] == [(1, 0)]
+    page.next_defence()
+    tap(page, 1)
+    page.defence_view.seats[1].click()  # placed by hand now, so nothing is moved
+    enter(page, 2, 3, 4)
+    assert page.fight.places == (sid(2), sid(1), sid(3), sid(4))
+    assert "last time" not in page.sentence.text() and page._records
+
+
+def test_damaged_places_are_no_reason_to_fail(start):
+    page = start().arena_page
+    for text in ("no json", "[]", '{"a": 1}'):
+        page._settings.set(f"arena_places:{page._profile_id}", text)
+        page.next_defence()
+        enter(page, *DEFENCE)
+        assert page.fight.places == tuple(sid(n) for n in DEFENCE)
+
+
+def test_it_says_that_the_team_is_for_auto_and_who_is_hit_first(start):
+    page = start().arena_page
+    enter(page, *DEFENCE)
+    assert page.sentence.text().startswith("The Arena is fought on Auto, so this team is chosen")
+    assert "They probably hit Sample Hero" in said(page)
+    assert "Your first target: Your team probably hits Sample Hero" in said(page)
+    assert "Leave alone" not in said(page)

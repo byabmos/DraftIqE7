@@ -1,8 +1,9 @@
 """The Arena: who defends, which own four to attack with, and how it went.
 
 One question at a time. The defenders are put at their places first, and the advice
-(coach/arena.py) is there from the first of them on. After the battle one tap keeps the result, with the team really
-used. Everything is entered by hand and kept apart from the drafts; see db/arena.py.
+(coach/arena.py) is there from the first of them on. After the battle one tap keeps the result,
+with the team really used. Everything is entered by hand and kept apart from the drafts; see
+db/arena.py.
 """
 
 import logging
@@ -66,6 +67,7 @@ log = logging.getLogger("draftiqe7")
 
 GUIDE = "What does the game's Attack Guide say?"
 MY_DEFENCE = "My Defense Team"
+STRONGER = "Dangerous on Auto: gets stronger when hit"
 AUTO = "The Arena is fought on Auto, so this team is chosen for that."
 _SIDE_BY_SIDE = 860  # from this width on the advice stands beside what is entered
 _LEAST_WORDS = 140  # height of the advice below the teams; in a lower window the page scrolls
@@ -734,9 +736,11 @@ class ArenaPage(QWidget):
         fight = self.fight
         if self.at_home:
             if self._drafts:
-                return "By skills and elements, not by results. Your own team stays until you take it."
+                return ("By skills and elements, not by results. Your own team stays until you "
+                        "take it.")
             if len(self._pool) < TEAM:
-                return "Tap a place to choose who stands there. A suggestion needs four Ready heroes."
+                return ("Tap a place to choose who stands there. A suggestion needs four Ready "
+                        "heroes.")
             return "Tap a place to choose who stands there. It is kept at once."
         if fight.kept is not None:
             return "The result is kept."
@@ -825,7 +829,7 @@ class ArenaPage(QWidget):
             yield line("Danger", "report", "danger", f"{text} {answer}",
                        "From the skill texts in the hero data. An answer is a skill that forbids "
                        "or takes away exactly this. Whether it comes in time is not said.")
-        for caption, points in (("Dangerous on Auto: gets stronger when hit", advice.stronger),
+        for caption, points in ((STRONGER, advice.stronger),
                                 ("Hard to bring down", advice.tough)):
             for point in points:
                 yield line(caption, "bolt", "opponent", point.text, f"{point.why} Nobody aims "
@@ -1083,7 +1087,8 @@ class ArenaPage(QWidget):
         there = 0 if self.defence_view.isHidden() else max(204, min(
             460, round(room * (0.44 if beside else 0.25 if own else 0.3))))
         self.defence_view.setFixedHeight(max(1, there))
-        self.so_far.set_row(58 if wide >= _SIDE_BY_SIDE else 74)  # a narrow name has 3 lines
+        # A name in a narrow place has three lines.
+        self.so_far.set_row(74 if (wide / 2 if beside else wide) < 620 else 58)
         grid, least = self._grid, 0
         if beside:
             self.team_view.setMinimumHeight(240)

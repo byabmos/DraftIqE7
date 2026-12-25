@@ -167,8 +167,9 @@ class TeamView(Formation):
             seat.setGeometry(boxes[spot].toAlignedRect())
 
     def _lines(self) -> int:
-        """Of the reason. In a narrow window it needs one more."""
-        return super()._lines() and (3 if self.width() < 700 else 2)
+        """Of the reason. The narrower the window, the more it needs."""
+        wide = self.width()
+        return super()._lines() and (4 if wide < 500 else 3 if wide < 700 else 2)
 
     def _words_high(self) -> float:
         """With another line for the names if one is too long for the width it will have."""
@@ -646,4 +647,5 @@ def _in_hand(face: QIcon, size: QSize) -> QIcon:
     return made
 
 
-__all__ = ["SPOTS", "Advised", "Area", "DefenceView", "SoFar", "HeroPicker", "Lines", "Place", "TeamView"]
+__all__ = ["SPOTS", "Advised", "Area", "DefenceView", "HeroPicker", "Lines", "Place", "SoFar",
+           "TeamView"]

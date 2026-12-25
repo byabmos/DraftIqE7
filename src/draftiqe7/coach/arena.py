@@ -101,8 +101,8 @@ HEALING = DANGERS[-1]  # who heals is known from the roles, not from one pattern
 
 # What Auto makes of a hero
 
-_FOR_SOULBURN = re.compile(r"\b(?:using|uses?|for|activate\w*) (?:a |the )?(?:caster's )?(?:first )?"
-                           r"soulburn\b|\bwhen soul is \d+", re.IGNORECASE)
+_FOR_SOULBURN = re.compile(r"\b(?:using|uses?|for|activate\w*) (?:a |the )?(?:caster's )?"
+                           r"(?:first )?soulburn\b|\bwhen soul is \d+", re.IGNORECASE)
 _BY_ITSELF = re.compile(r"\s*(?:when\b|while\b|upon\b|at the (?:start|end|moment)\b|"
                         r"after (?:being|an? (?:ally|enemy)|someone)\b)", re.IGNORECASE)
 
