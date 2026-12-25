@@ -75,6 +75,10 @@ def test_a_skill_with_an_unread_part_attacks_nobody_only_if_the_enhancements_say
         known = replace(hero, skills=(hero.skills[0], replace(
             hero.skills[1], enhancements=(line,))))
         assert passives.skill_without_attack(known) == slot
+    attacks = one("Grants all allies a barrier. Attacks all enemies with a juggling chance.")
+    known = replace(attacks, skills=(attacks.skills[0], replace(
+        attacks.skills[1], enhancements=("+5% barrier strength",))))
+    assert passives.skill_without_attack(known) == 0
 
 
 def test_who_only_comes_back_itself_revives_nobody():
