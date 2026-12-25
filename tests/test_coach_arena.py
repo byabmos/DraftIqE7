@@ -217,11 +217,20 @@ def test_the_better_element_leads_the_hits_then_whoever_takes_the_least():
     assert first.hero == sid(13) and "takes the least" in first.text
 
 
+def _auto_worth(asked, team):
+    theirs = asked._known(DEFENCE)
+    return arena_module._Auto(asked, theirs, team, {one: (0, (), {}) for one in team}).worth(
+        tuple(team))
+
+
 def test_whom_my_team_hits_first_by_the_same_rule():
     asked = arena({3: HIT}, {3: "Earth", 11: "Fire"}, {11: FRAGILE})
-    target = asked.judge(MINE[:4], DEFENCE).target
+    team = asked.judge(MINE[:4], DEFENCE)
+    target = team.target
     assert target.hero == sid(3) and "Sample Hero 11 has the better element" in target.text
-    assert "Hits give Sample Hero 03 Combat Readiness." in target.text
+    calm = arena(None, {3: "Earth", 11: "Fire"}, {11: FRAGILE})
+    worth = [_auto_worth(one, MINE[:4]) for one in (asked, calm)]
+    assert worth[0] == worth[1] - arena_module.FED  # the hits feed hero 3
 
 
 def test_a_sturdy_hero_who_draws_their_hits_is_bait():

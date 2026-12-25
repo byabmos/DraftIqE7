@@ -636,10 +636,7 @@ class _Auto:
                 if self._aim[one] == hit.id and strong_element(self.heroes[one], hit)]
         why = (f"{listed(good)} {'have' if good[1:] else 'has'} the better element" if good
                else "it takes the least to bring down")
-        text = f"Your team probably hits {hit.name} first: {why}."
-        if feeds := self._stronger(hit.id):
-            text += f" {feeds.text.format(enemy=hit.name)}"
-        return Point(hit.id, text, False, RULE)
+        return Point(hit.id, f"Your team probably hits {hit.name} first: {why}.", False, RULE)
 
     def _stronger(self, hero: str) -> Reaction | None:
         feeds = self._feeds[hero]
