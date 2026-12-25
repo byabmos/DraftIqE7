@@ -185,7 +185,8 @@ class Interplay:
             plain = f"Moves right after your {mate}" if mine else (
                 f"Your {mate} moves right after it")
         broken = f"Without {names['ally']}, {names['hero']} starts slowly" if soon else ""
-        return Link(_chained(chain).format(**names), chain.step.why, AT_ONCE if soon else 1,
+        return Link(_chained(chain).format(**names), chain.step.why,
+                    AT_ONCE if soon and not chain.step.every else 1,
                     plain, chain.hero, broken)
 
     def _waiting(self, hero: str) -> tuple[tuple[str, Callable[[str], bool], str, int], ...]:

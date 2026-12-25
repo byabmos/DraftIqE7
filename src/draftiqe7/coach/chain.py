@@ -185,9 +185,10 @@ def _attacks(read: _Read, slot: int) -> bool | None:
 
 
 def _usable(read: _Read, skill: Skill) -> bool:
-    """A skill the player chooses on a turn. The data does not mark all passives."""
+    """A skill the player chooses on a turn. The data does not mark all passives: one that does
+    nothing by itself, only what it sets off later, is none."""
     return skill.slot > 1 and not skill.passive and skill.slot in read.active and any(
-        fact.what is not What.NOTE for fact in read.active[skill.slot])
+        fact.what is not What.NOTE and not fact.skill for fact in read.active[skill.slot])
 
 
 def usable(hero: Hero) -> tuple[int, ...]:
@@ -513,8 +514,8 @@ class _Board:
             return bool(self.on[theirs])
         if wanted := _wanted(part):
             had = self.has.get(read.id, set())
-            if wanted == "a buff":
-                return bool(had) and not self.no_buffs
+            if wanted == "a buff":  # later on, whoever can give itself one has it
+                return bool(had or self.later and read.gives) and not self.no_buffs
             if wanted in had:
                 return not self.no_buffs
             if wanted in read.gives or wanted in BUFFS or wanted == "barrier":
@@ -890,7 +891,8 @@ class Chains:
                 usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
             for slot in usable(giver):
                 for key, step in _gets(giver, slot, hero).items():
-                    if key not in usual and step.sure and (kind := _kind(step)):
+                    if key not in usual and (step.sure or step.does is Does.FILLS and replace(
+                            step, every=False).sure) and (kind := _kind(step)):
                         found.append(Chain(kind, giver.id, slot, hero.id, step))
         return min(found, key=lambda chain: _RANK.index(chain.kind), default=None)
 
@@ -948,8 +950,6 @@ def _asked(hero: Hero) -> Iterator[str]:
             if part in ("when the target does not have a buff", "when the target had no prior "
                         "buffs"):
                 yield "bare"
-            elif _FOR_EACH_DEBUFF.fullmatch(part):
-                yield "a debuff"
             elif them := _asked_of_them(part):
                 yield from them
             elif wanted := _wanted(part):
@@ -978,7 +978,7 @@ def _offered(hero: Hero) -> Iterator[str]:
         elif fact.what is What.NOTE and fact.thing == "always makes a critical hit":
             yield "critical"
         elif fact.what is What.DEBUFF:
-            yield from (fact.thing.casefold(), "a debuff")
+            yield fact.thing.casefold()
         elif _is_buff(fact) and fact.who in (Who.ALLIES, Who.OTHER_ALLIES, Who.EVERYBODY):
             yield from (_name(fact), "a buff")
 
@@ -1006,6 +1006,8 @@ def _gets(giver: Hero, slot: int, hero: Hero, beside: tuple[Hero, ...] = (),
     skill next, and when the hero takes its turn."""
     foe = _plain_hero(2, hero)
     board = _Board((giver, hero, *beside), (foe, *against), later=True)
+    if giver.id in {plain.id for plain in _PLAIN.values()}:
+        board.on[OTHER].add("some debuff")  # which almost every team places
     board.use(giver.id, slot)
     steps = list(board.steps)
     theirs = board.copy()
