@@ -383,7 +383,8 @@ class FightView(QScrollArea):
         left = round(wide * 0.48) if beside else wide
         column = wide - left - 24 if beside else wide
         title = self._body.title_high(wide) if placed and shown else 0
-        least = self._lines_high(shown, column, LEAST_TEXT) + title
+        smallest = max(LEAST_TEXT, self.font().pointSizeF())  # large text stays large
+        least = self._lines_high(shown, column, smallest) + title
         if not placed:
             formation = 0
         elif beside or not shown:
@@ -392,7 +393,8 @@ class FightView(QScrollArea):
             formation = max(250, min(Formation.height_for(wide), high - least - 10))
         room = max(0, high - title - (0 if beside or not placed else formation + 10))
         points = 19.0 if wide >= 1000 or beside and wide >= 1500 else 16.0
-        while points > LEAST_TEXT and self._lines_high(shown, column, points) > room:
+        points = max(points, smallest)
+        while points > smallest and self._lines_high(shown, column, points) > room:
             points -= 0.5
         spare = room - self._lines_high(shown, column, points)
         pad = max(0, min(26, spare // max(1, len(shown))))

@@ -669,6 +669,17 @@ GUESS = StyleGuess((Playstyle.CONTROL,), "Looks like Control", Confidence.MEDIUM
                    (Point(sid(2), "stuns all enemies", True, "Third skill"),))
 
 
+@pytest.mark.parametrize("size", SIZES[:4])
+def test_the_line_about_their_playstyle_has_its_own_room(text_size, screen, size):
+    page = screen().show(*size)
+    begin(page, drafted(MINE, picks=(20, 2, 21)))
+    advise(page, their_style=GUESS)
+    row = page.live.teams[THEIRS]
+    assert row.guess.isVisible() and row.guess.height() >= row.guess.fontMetrics().height()
+    assert row.guess.width() >= row.guess.width_for()
+    assert not any(row.guess.geometry().intersects(f.geometry()) for f in row.picks)
+
+
 def test_their_playstyle_stands_beside_them_and_a_tap_says_why(screen):
     page = screen().show(1080, 1880)
     begin(page, drafted(MINE, picks=(20, 2, 21)))

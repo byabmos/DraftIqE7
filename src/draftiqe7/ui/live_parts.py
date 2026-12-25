@@ -386,7 +386,9 @@ class TeamRow(QWidget):
         return "YOU" if self._side is Side.MINE else "THEM"
 
     def _head(self) -> int:
-        return round(QFontMetricsF(self._title_font()).height()) + 1 if self.headed else 0
+        """Room for the title and for the line beside it, also with large text."""
+        fonts = self._title_font(), self.guess.font()
+        return round(max(QFontMetricsF(font).height() for font in fonts)) + 1 if self.headed else 0
 
     def _place(self) -> None:
         head = self._head()
