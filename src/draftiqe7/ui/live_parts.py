@@ -60,6 +60,12 @@ def fitted(text: str, font: Callable[[float], QFont], most: float, least: float,
         points -= 1
 
 
+def _whole(text: str, font: QFont, width: float, height: float) -> bool:
+    metrics = QFontMetricsF(font)
+    lines = wrapped(text, metrics, width)
+    return lines is not None and len(lines) * metrics.height() <= height
+
+
 def _put(painter: QPainter, box: QRectF, text: str, font: QFont, ink, align) -> float:
     rows = max(1, round(box.height() / QFontMetricsF(font).height()))
     return write(painter, box, text, font, ink, rows, align)
@@ -192,13 +198,19 @@ class Face(QAbstractButton):
         elif not self.why:
             self._write_name(painter, beside, ink)
         else:  # of a banned hero the reason tells more than the name, which goes above it
-            line = QFontMetricsF(sized(base, -1, True)).height()
+            bold = sized(base, -1, True)
+            line = QFontMetricsF(bold).height()
+            if (QFontMetricsF(bold).horizontalAdvance(self.name) > beside.width()
+                    or not _whole(self.why, sized(base, -1), beside.width(),
+                                  beside.height() - line)) and self._hero is not None:
+                line = 0.0  # the picture says who it is
             font, high = fitted(
-                self.why, lambda p: sized(base, p - base.pointSizeF()), base.pointSizeF(),
-                LEAST_POINTS, beside.width(), beside.height() - line, 3)
+                self.why, lambda p: sized(base, p - base.pointSizeF()), base.pointSizeF() + 0.5,
+                LEAST_POINTS, beside.width(), beside.height() - line, 4)
             beside.setTop(box.center().y() - (line + high) / 2)
-            write(painter, beside, self.name, sized(base, -1, True), ink)
-            beside.setTop(beside.top() + line)
+            if line:
+                write(painter, beside, self.name, bold, ink)
+                beside.setTop(beside.top() + line)
             beside.setHeight(high)
             _put(painter, beside, self.why, font, colour("muted"), Qt.AlignmentFlag.AlignLeft)
         painter.setOpacity(1)

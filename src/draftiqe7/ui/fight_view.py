@@ -104,16 +104,19 @@ class Formation(QWidget):
         return round(min(700.0, width * 0.78))
 
     def _words_high(self) -> float:
-        """Below a hexagon: the name, and two lines why."""
+        """Below a hexagon: the name, and why if anybody has a reason."""
         return (QFontMetricsF(title_font(self._name_points())).height()
-                + 2 * QFontMetricsF(sized(self.font(), self._more())).height() + 14)
+                + self._lines() * QFontMetricsF(sized(self.font(), self._more())).height() + 14)
 
     def _name_points(self) -> float:
         return 11.0 if self.width() < 460 or self.height() < 330 else (
             13.0 if self.width() < 700 else 17.0)
 
+    def _lines(self) -> int:
+        return 2 if any(point.text for _, point, _, _ in self._places) else 0
+
     def _more(self) -> float:
-        return 0.0 if self._name_points() < 13 else 1.0 if self._name_points() < 17 else 2.5
+        return 0.0 if self._name_points() < 13 else 1.0 if self._name_points() < 17 else 4.0
 
     def boxes(self) -> dict[Spot, QRectF]:
         """The hexagon of each place. Top and Bottom stand one above the other, between Back
@@ -415,7 +418,7 @@ class FightView(QScrollArea):
 
 class _Body(QWidget):
     def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
+        super().__init__(parent, objectName="scrollBody")
         self.title_at = QRect()
 
     @staticmethod

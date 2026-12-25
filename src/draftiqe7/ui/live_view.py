@@ -31,8 +31,7 @@ from draftiqe7.db.drafts import LOST, WON
 from draftiqe7.draft.choices import Target
 from draftiqe7.draft.outcome import ANSWERS, offered
 from draftiqe7.draft.state import Draft, Kind, Side
-from draftiqe7.roster import Playstyle
-from draftiqe7.ui.advice_panel import Reader, brief, guess_text
+from draftiqe7.ui.advice_panel import Reader, brief, guess_text, headings
 from draftiqe7.ui.cards import Lineup, sized
 from draftiqe7.ui.controls import Button, FadeLabel
 from draftiqe7.ui.fight_view import (
@@ -169,20 +168,8 @@ def in_order(advice: Advice, draft: Draft) -> tuple[Suggestion, ...]:
     return (others[0], keep, *others[1:]) if found[0] is keep and others else found
 
 
-def headings(kind: Kind, styles: Iterable[Playstyle]) -> tuple[str, ...]:
-    """What the first suggestion is called: with the names of the chosen playstyles, and in
-    fewer words for where they find no room."""
-    words = {Kind.PICK: "Best pick", Kind.PRE_BAN: "Best pre-ban", Kind.FINAL_BAN: "Ban this"}[kind]
-    names = [name for style, name in STYLE_NAMES.items() if style in styles]
-    if not names:
-        return (words,)
-    about = f"{words}: best for" if kind is Kind.FINAL_BAN else f"{words} for"
-    every = " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
-    return (f"{about} {every}", f"{about} your {'style' if len(names) == 1 else 'styles'}", words)
-
-
 def option_of(number: int, suggestion: Suggestion, advice: Advice, draft: Draft, hero, name,
-              styles: Iterable[Playstyle] = ()) -> Option:
+              styles: tuple[str, ...] = ()) -> Option:
     """A suggestion as a card: who, one reason, and at most a word of warning."""
     kind = advice.target.kind
     marks = [mark for on, mark in (
@@ -445,6 +432,9 @@ class LiveView(QWidget):
         page.search.setPlaceholderText("Type a hero name, press Enter")
         page.search.setStyleSheet("")
         page.note.setStyleSheet("")
+        for box in page.filter_boxes:
+            box.setStyleSheet("")
+            box.setMinimumHeight(0)
         page.grid.set_enlarged(1.0)
         page.empty.setMaximumHeight(16_777_215)
 
@@ -577,7 +567,7 @@ class LiveView(QWidget):
             self._shown = in_order(advice, page.draft)
         self._say(advice.plan)
         self._options(option_of(n, s, advice, page.draft, page._heroes.get, page._name,
-                                page.playstyles)
+                                self._styles())
                       for n, s in enumerate(self._shown, 1))
         said = advice.nothing if not self._shown and not self._few else None
         self.nothing.setVisible(said is not None)
@@ -617,7 +607,8 @@ class LiveView(QWidget):
         if typed or target is None:
             said = ""
         elif target.side is MINE:
-            beside = self.advising and bool(self.board.options)
+            beside = (self.advising and bool(self.board.options)
+                      and not self._narrowing)  # else the pictures are not there
             said = (("Or another of your ready heroes" if beside else "Your ready heroes")
                     if target.kind is Kind.PICK else "Or any other hero" if beside else "")
         else:
@@ -697,12 +688,20 @@ class LiveView(QWidget):
             points = round((12 if low else 15) * step)
             for field in (self._page.search, self._page.note):
                 field.setStyleSheet(f"font-size: {points}pt; padding: {5 if low else 9}px 10px;")
+            for box in self._page.filter_boxes:  # beside the search field, and as high
+                box.setStyleSheet("" if narrow else f"font-size: {10 if low else 12}pt;")
+                box.setMinimumHeight(self._page.search.sizeHint().height())
         page = self._page
         for original, also in self._also.items():
             also.setFont(sized(self.font(), (base + (1 if low else 2)) * step - base))
             also.setText({page.skip_button: "Skip the pre-bans"}.get(original, original.text()))
         self._fit_title()
         self._fit_bar()
+
+    def _styles(self) -> tuple[str, ...]:
+        """The names of the chosen playstyles, always in the same order."""
+        return tuple(name for style, name in STYLE_NAMES.items()
+                     if style in self._page.playstyles)
 
     def _size_results(self) -> None:
         """Won and Lost: large when they are the question, one row below the plan otherwise."""
@@ -716,8 +715,7 @@ class LiveView(QWidget):
 
     def _fit_bar(self) -> None:
         """Words on the buttons at the top, as far as there is room. "Details" keeps its own."""
-        page = self._page
-        styles = [STYLE_NAMES[style] for style in STYLE_NAMES if style in page.playstyles]
+        styles = self._styles()
         metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
         room = self.width() - 40 - 3 * 54 - metrics.horizontalAdvance("New draftDetails")
         said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
@@ -855,7 +853,8 @@ class LiveView(QWidget):
             return
         habit = "Usual, but no skill asks for it."
         places = [(f"{SPOT_WORDS[spot]}: {name(point.hero)}", point.text,
-                   point.why or ("" if point.sure else habit)) for spot, point in plan.places]
+                   point.why or ("" if point.sure else habit))
+                  for spot, point in plan.places if point.text or point.why]
         self._read("Where this comes from", (*places, *(
             (line.caption, line.text, line.why) for line in lines_of_plan(plan))))
 

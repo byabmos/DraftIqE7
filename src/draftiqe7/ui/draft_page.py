@@ -375,7 +375,8 @@ class DraftPage(QWidget):
         self.search.textChanged.connect(self._show_choices)
         self.element_filter = _Filter("Element", "All elements", catalog.elements)
         self.class_filter = _Filter("Class", "All classes", catalog.classes)
-        for box in (self.element_filter, self.class_filter):
+        self.filter_boxes = self.element_filter, self.class_filter
+        for box in self.filter_boxes:
             box.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             box.activated.connect(self._filtered)
         self.show_all_button = Button(icon("close"), "", toolTip="Show all heroes again")
@@ -1063,9 +1064,13 @@ class DraftPage(QWidget):
 
     def _show_advice(self) -> None:
         self._advice = self._coach.advise(self._situation())
+        self._show_reasons()
         if self._live_on:
             self.live.show_advice(self._advice)
             return
+        target = self.target
+        self.panel.why_entered = "" if target is None or target.place is None else (
+            self._advice.entered.get(self.draft.actions[target.place].hero, ""))
         self.panel.show_advice(self._advice, self._given())
         self._make_room(self.panel.is_open)
 
@@ -1660,6 +1665,13 @@ class DraftPage(QWidget):
         turn = self.draft.turn()
         now = done.index(False) if turn and turn.kind is Kind.PICK and False in done else None
         self.track.show_order(sides, done, now)
+
+    def _show_reasons(self) -> None:
+        """Why each hero was taken or banned, as far as the last advice says."""
+        entered = self._advice.entered if self._advice else {}
+        for (kind, side, number), slot in self.slots.items():
+            heroes = self.draft.chosen(kind, side)
+            slot.show_reason(entered.get(heroes[number], "") if number < len(heroes) else "")
 
     def _show_slot(self, slot: HeroCard, kind: Kind, side: Side, number: int,
                    target: Target | None) -> None:
