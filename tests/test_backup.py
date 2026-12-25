@@ -26,6 +26,7 @@ from draftiqe7.backup import (
     safety_folder,
 )
 from draftiqe7.backup import checking, files, restoring
+from draftiqe7.db.arena import ArenaRepository
 from draftiqe7.db.database import MIGRATIONS, SCHEMA_VERSION, _statements, open_database
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
@@ -69,7 +70,17 @@ class Install:
         self.settings.set("last_profile_id", str(number))
         self.settings.set("updates_automatic", "0")
         self._gear(number)
+        self._arena(number)
         return number
+
+    def _arena(self, number):
+        arena, day = ArenaRepository(self.db), date(2026, 1, 2)
+        defence, team = ("sample:1", "sample:2", "sample:3", "sample:4"), (
+            "sample:1", "sample:5", "sample:6", "sample:7")
+        arena.add(number, defence, team, True, datetime(2026, 1, 2, 3, 4))
+        arena.set_week(number, day, 5, 2)
+        arena.enter_guide(number, defence, team, 71.3, 340, day)
+        arena.set_defence(number, ("sample:1", None, "sample:2", "sample:3"))
 
     def _gear(self, number):
         with self.db:
@@ -110,7 +121,7 @@ class Install:
                 row = dict(row)
                 if table == "profiles":
                     del row["id"]
-                if table == "drafts":
+                if table in ("drafts", "arena_battles", "arena_guide"):
                     del row["id"]
                 if table == "imports":
                     del row["id"]
@@ -212,6 +223,7 @@ def test_a_backup_says_what_is_in_it(install, tmp_path):
     (profile,) = contents.profiles
     assert (profile.name, profile.heroes, profile.ready, profile.playstyles) == ("Alex", 2, 1, 2)
     assert (profile.drafts, profile.results, profile.notes, profile.gear) == (2, 1, 2, 1)
+    assert profile.arena == 1 and "1 Arena result" in contents.lines[0]
     assert (contents.decisions, contents.review_notes) == (1, 1)
     assert contents == present_contents(here.db, here.directory)
     assert "Alex: 2 heroes (1 ready), 2 playstyles, 2 drafts" in contents.lines[0]
@@ -752,6 +764,22 @@ def test_unreadable_words_of_an_import_are_refused(good, tmp_path):
               "(import_id, place, slot, enhance, main_stat) VALUES (1, 1, 'ring', 1, 'luck');")
     rewrite(good, {"user.db": database_bytes(tmp_path / "bad.db", script)})
     refused(good, "not readable")
+
+
+@pytest.mark.parametrize("script", [
+    """INSERT INTO arena_battles (profile_id, fought, defense, team, result) VALUES
+       (1, '2026-01-02 03:04', '["a", "b", "c"]', '["a", "b", "c", "d"]', 'won')""",
+    """INSERT INTO arena_guide (profile_id, entered, defense, team, win_rate, matches) VALUES
+       (1, '2026-01-02', '["a", "b", "c", "d"]', '["a", "a", "c", "d"]', 500, 10)""",
+    """INSERT INTO arena_weeks VALUES (1, 'some week', 1, 1)""",
+    """INSERT INTO arena_defenses VALUES (1, '{"a": 1}')""",
+])
+def test_unreadable_arena_entries_are_refused(good, tmp_path, script):
+    changed = database_bytes(tmp_path / "x.db", "INSERT INTO profiles (name, name_key) VALUES "
+                             f"('A', 'a'); {script};")
+    rewrite(good, {"user.db": changed})
+    with pytest.raises(BackupFileError, match="about the Arena"):
+        read_backup(good)
 
 
 def test_a_newer_database_is_refused(good, tmp_path):

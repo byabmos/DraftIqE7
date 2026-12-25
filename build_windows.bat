@@ -28,6 +28,7 @@ if not exist .venv\Scripts\python.exe goto :failed
     --add-data "src\draftiqe7\db\schema_v2.sql;draftiqe7\db" ^
     --add-data "src\draftiqe7\db\schema_v3.sql;draftiqe7\db" ^
     --add-data "src\draftiqe7\db\schema_v4.sql;draftiqe7\db" ^
+    --add-data "src\draftiqe7\db\schema_v5.sql;draftiqe7\db" ^
     src\draftiqe7\__main__.py || goto :failed
 
 rem Leave out the parts of Qt the app does not use, prove that every screen still works

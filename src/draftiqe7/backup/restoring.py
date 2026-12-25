@@ -140,8 +140,7 @@ def _add(connection: sqlite3.Connection, rows: Rows) -> tuple[str, ...]:
                 row["profile_id"] = profiles[row["profile_id"]]
             if "import_id" in row:
                 row["import_id"] = imports[row["import_id"]]
-            if table == "drafts":
-                del row["id"]  # a new number, in the same order
+            row.pop("id", None)  # a new number, in the same order
             coming[table].append(row)
     insert(connection, coming)
 

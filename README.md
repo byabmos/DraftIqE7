@@ -37,6 +37,8 @@ In place:
   look described in the [visual system](docs/design/visual_system.md)
 - **Mock Battle**: the [Battle Rules](docs/mock_battle.md) of a room with friends, round by round, with the
   score and the heroes who are gone
+- **Arena**: enter the four defenders and see a team of your Ready heroes with its places and reasons; keep
+  Won or Lost ([Arena](docs/arena.md))
 - **real hero data**, imported by you: see below. The app itself contains none
 
 ## Hero data

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from draftiqe7.account.model import Stat
 from draftiqe7.backup.problems import BackupFileError
+from draftiqe7.db.arena import is_day, read_team
 from draftiqe7.db.database import (
     MIGRATIONS,
     SCHEMA_VERSION,
@@ -28,7 +29,8 @@ from draftiqe7.roster import Readiness
 # In the order in which rows can be inserted. A test fails if the schema gains a table.
 TABLES = ("profiles", "profile_heroes", "profile_playstyles", "drafts", "imports",
           "imported_heroes", "imported_gear", "imported_substats", "imported_saved_builds",
-          "import_changes", "app_settings")
+          "import_changes", "arena_battles", "arena_weeks", "arena_guide", "arena_defenses",
+          "app_settings")
 
 # Settings that belong to one profile end in its number.
 PROFILE_SETTINGS = ("rank:", "stats_filters:", "library_filters_", "roster_filters_",
@@ -166,6 +168,16 @@ def _check_imports(rows: Rows) -> None:
         raise BackupFileError(f"{_DAMAGED}: an imported account is not readable")
 
 
+def _check_arena(rows: Rows) -> None:
+    """Teams are lists inside one value, which the schema cannot check."""
+    if not (all(read_team(row["defense"]) and read_team(row["team"])
+                for row in rows["arena_battles"] + rows["arena_guide"])
+            and all(read_team(row["team"], empty=True) for row in rows["arena_defenses"])
+            and all(is_day(row["week"]) for row in rows["arena_weeks"])
+            and all(is_day(row["entered"]) for row in rows["arena_guide"])):
+        raise BackupFileError(f"{_DAMAGED}: an entry about the Arena is not readable")
+
+
 def clean(rows: Rows) -> tuple[Rows, tuple[str, ...]]:
     """What the app's own code expects beyond the schema. Returns remarks for the player."""
     profiles = []
@@ -179,10 +191,12 @@ def clean(rows: Rows) -> tuple[Rows, tuple[str, ...]]:
     if len({row["name_key"] for row in profiles}) != len(profiles):
         raise BackupFileError(f"{_DAMAGED}: two profiles have the same name")
     ids = {row["id"] for row in profiles}
-    for row in rows["drafts"] + rows["imports"]:
+    for row in (*rows["drafts"], *rows["imports"], *rows["arena_battles"], *rows["arena_guide"]):
         if not 0 < row["id"] <= _MAX_NUMBER // 2:
-            raise BackupFileError(f"{_DAMAGED}: a draft or import has an impossible number")
+            raise BackupFileError(f"{_DAMAGED}: a draft, import or Arena entry has an "
+                                  "impossible number")
     _check_imports(rows)
+    _check_arena(rows)
 
     settings, unreadable = [], 0
     for row in rows["app_settings"]:

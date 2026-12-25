@@ -30,6 +30,7 @@ from draftiqe7.access.checking import Access, State
 from draftiqe7.app_update.service import AppUpdate
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
+from draftiqe7.db.arena import ArenaRepository
 from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.repair import Repair
 from draftiqe7.db.drafts import DraftRepository
@@ -46,6 +47,7 @@ from draftiqe7.portraits import PortraitStore
 from draftiqe7.stats import StatsBook, StatsStore
 from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
+from draftiqe7.ui.arena_page import ArenaPage
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
@@ -75,6 +77,7 @@ from draftiqe7.updates.statistics import StatsChannel
 from draftiqe7.updates.warfare import WarfareChannel
 
 NARROWEST = 640  # half of a 1920 screen at 150% scaling
+ROOMY = 1340  # from this width on the eight tabs and the buttons beside them have all their room
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
 FIRST_PROFILE_NAME = "My profile"
@@ -269,6 +272,7 @@ class MainWindow(QMainWindow):
         self.add_page("Roster", self._roster_page)  # first: it makes the faces all share
         self.add_page("Draft", self._draft_page, place=0)
         self.add_page("Mock Battle", self._mock_page, place=1)
+        self.add_page("Arena", self._arena_page, place=2)
         self.add_page("Library", self._library_page)
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page)
@@ -353,6 +357,13 @@ class MainWindow(QMainWindow):
         if self.tabs.currentWidget() is self.mock_page and self.draft_page.practice.on:
             self.draft_page.practice.stop(follow=False)
             self.mock_page.refresh()
+
+    def _arena_page(self) -> ArenaPage:
+        page = ArenaPage(self._repo, ArenaRepository(self._connection), self.settings,
+                         self.catalog, self.pictures, self.art, lambda: self.draft_page._coach)
+        page.roster_wanted.connect(lambda: self.tabs.setCurrentWidget(self.roster_page))
+        self.arena_page = page
+        return page
 
     def _stats_page(self) -> ProfileStatsPage:
         page = ProfileStatsPage(self.settings, self.stats_book, self.catalog, self.pictures,
@@ -671,8 +682,8 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.question(
             self,
             "Delete profile",
-            f"Delete '{self.profiles.currentText()}' with its roster, playstyles and drafts? "
-            "This cannot be undone.",
+            f"Delete '{self.profiles.currentText()}' with its roster, playstyles, drafts and "
+            "Arena results? This cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -682,7 +693,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         for button, text in self._labelled.items():  # words where there is room for them
-            button.setText(text if self.width() >= 1240 else "")
+            button.setText(text if self.width() >= ROOMY else "")
         self._fit_header()
         if hasattr(self, "_tidy"):
             self._tidy.start()
@@ -710,9 +721,9 @@ class MainWindow(QMainWindow):
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
-        self.tabs.tabBar().set_tight(self.width() < 1240)
+        self.tabs.tabBar().set_tight(self.width() < ROOMY)
         self._place_tools()
-        self.tabs.tabBar().set_tight(self.width() < 1240)  # for the room there is now
+        self.tabs.tabBar().set_tight(self.width() < ROOMY)  # for the room there is now
         self._word.show()
         beside = 0 if self._tools_above else self._tools.sizeHint().width()
         needed = self._brand.sizeHint().width() + beside + self.tabs.tabBar().sizeHint().width()

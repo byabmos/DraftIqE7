@@ -199,6 +199,28 @@ In **Draft Mode**, enter the three heroes the game offers; the page compares the
 
 If an option was wrong, press **Change the options**; the draft goes on. **Not now** puts off a round without a step.
 
+### Arena
+For the Arena, where a Defense Team of four stands and you attack it with four.
+
+1. **Who defends?** Type a name and press Enter, or tap the hero. You can show one element or class only. Tap a defender to correct
+   it; **Undo** goes back one step. A new hero who is not in the hero data can be entered by name.
+2. **Attack with these four.** From the first defender on you see a team of your **Ready** heroes at their places, each with one
+   reason. Beside it stands what is dangerous in this defense and who of yours has an answer, and whom to leave alone at first. Tap
+   such a line to see where it comes from. **Another team** shows up to two alternatives.
+3. After the battle press **Won** or **Lost**. If you used somebody else, tap that hero first and choose the one you used. Then
+   **Next defense**.
+
+If you meet the same four again, the app shows how your teams did against them, for example "you won 3 of 4 with this team", and
+puts a team that won first. That is what happened, not a promise.
+
+**What does the game's Attack Guide say?** Enter a team from the game's Attack Guide with its win rate and matches. It stays your
+entry, with its date.
+
+Once a week the page asks how many battles your own Defense Team won and lost. Press **Not this week** to leave it. Under
+**My Defense Team** you can keep your four heroes at their places and see the weeks before.
+
+Arena results are kept apart from your drafts and never change the advice for World Arena.
+
 ### Library
 
 Counters, synergies and compositions, each with its reason, its limits and its sources.
@@ -299,7 +321,7 @@ The app reads the file back and checks it before it gives it its name. Then it l
 it.
 
 In the file: all profiles, rosters, readiness, speeds, playstyles, drafts with results, notes
-and feedback, settings, imported gear and your reviews of counters and synergies.
+and feedback, Arena results, settings, imported gear and your reviews of counters and synergies.
 
 Never in the file: your access key, hero data, pictures, statistics or logs. A new PC collects
 those itself.

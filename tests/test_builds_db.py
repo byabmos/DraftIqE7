@@ -15,7 +15,7 @@ from draftiqe7.account.preview import make_preview
 from draftiqe7.account.reading import parse_account
 from draftiqe7.db import database
 from draftiqe7.db.builds import ImportRepository
-from draftiqe7.db.database import open_database
+from draftiqe7.db.database import SCHEMA_VERSION, open_database
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.models.hero import parse_catalog
@@ -26,6 +26,7 @@ CATALOG = parse_catalog(dataset(hero(1), hero(2), hero(3)))
 ALL = frozenset({"sample:1", "sample:2"})
 NEW_TABLES = {"imports", "imported_heroes", "imported_gear", "imported_substats",
               "imported_saved_builds", "import_changes"}
+ARENA = {"arena_battles", "arena_weeks", "arena_guide", "arena_defenses"}  # of format 5
 
 
 @pytest.fixture
@@ -227,9 +228,9 @@ def test_format_3_is_upgraded_without_touching_one_stored_value(tmp_path):
         after = without_feedback(contents(new))
         assert {name: after[name] for name in before} == before
         assert {entry for entry in tables if entry[1] != "drafts"} <= schema(new)
-        assert set(after) - set(before) == NEW_TABLES
-        assert not any(after[name] for name in NEW_TABLES)
-        assert new.execute("PRAGMA user_version").fetchone() == (4,)
+        assert set(after) - set(before) == NEW_TABLES | ARENA
+        assert not any(after[name] for name in NEW_TABLES | ARENA)
+        assert new.execute("PRAGMA user_version").fetchone() == (SCHEMA_VERSION,)
         assert new.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert new.execute("PRAGMA foreign_key_check").fetchall() == []
     with closing(sqlite3.connect(tmp_path / "user.db.v3.bak")) as copy:
@@ -275,7 +276,7 @@ database.open_database({str(path)!r})
     with closing(open_database(path)) as again:
         after = without_feedback(contents(again))
         assert {name: after[name] for name in before} == before
-        assert again.execute("PRAGMA user_version").fetchone() == (4,)
+        assert again.execute("PRAGMA user_version").fetchone() == (SCHEMA_VERSION,)
 
 
 @pytest.mark.parametrize("kind", ["garbage", "folder", "good copy"])
