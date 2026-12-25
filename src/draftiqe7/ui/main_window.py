@@ -77,6 +77,7 @@ from draftiqe7.updates.statistics import StatsChannel
 from draftiqe7.updates.warfare import WarfareChannel
 
 NARROWEST = 640  # half of a 1920 screen at 150% scaling
+ROOMY = 1340  # from this width on the eight tabs and the buttons beside them have all their room
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
 FIRST_PROFILE_NAME = "My profile"
@@ -684,7 +685,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         for button, text in self._labelled.items():  # words where there is room for them
-            button.setText(text if self.width() >= 1240 else "")
+            button.setText(text if self.width() >= ROOMY else "")
         self._fit_header()
         if hasattr(self, "_tidy"):
             self._tidy.start()
@@ -712,9 +713,9 @@ class MainWindow(QMainWindow):
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
-        self.tabs.tabBar().set_tight(self.width() < 1240)
+        self.tabs.tabBar().set_tight(self.width() < ROOMY)
         self._place_tools()
-        self.tabs.tabBar().set_tight(self.width() < 1240)  # for the room there is now
+        self.tabs.tabBar().set_tight(self.width() < ROOMY)  # for the room there is now
         self._word.show()
         beside = 0 if self._tools_above else self._tools.sizeHint().width()
         needed = self._brand.sizeHint().width() + beside + self.tabs.tabBar().sizeHint().width()
