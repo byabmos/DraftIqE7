@@ -31,6 +31,7 @@ ADDRESSES: dict[str, tuple[str, ...]] = {
     "meowtoko": (f"{_CONTENT}/Motokochi/Meowtoko-E7-Tool/",),
     "steamnews": ("https://api.steampowered.com/ISteamNews/GetNewsForApp/",),
     "e7baron": ("https://e7baron.com/news/",),
+    "gachagg": ("https://www.gacha.gg/epic-seven/characters/", "https://www.gacha.gg/sitemap.xml"),
 }
 
 
@@ -165,6 +166,11 @@ class Fetcher:
         self._now = now
         self._held: dict[str, tuple[Path, str]] = {}  # address: file and tag, not accepted yet
         self.ahead: timedelta | None = None  # how far the server's clock is ahead of ours
+
+    @property
+    def folder(self) -> Path:
+        """Where the downloads are, and what was read from them."""
+        return self._cache
 
     def earlier(self) -> "Fetcher":
         """The files accepted last time, without the network."""

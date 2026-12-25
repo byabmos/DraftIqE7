@@ -5,9 +5,11 @@ from datetime import date
 
 from draftiqe7.ingest.adapters import ADAPTERS, Names, guide_names, smilegate
 from draftiqe7.ingest.fetch import Fetcher, FetchError, Missing, NotApproved
+from draftiqe7.ingest.forms import join
 from draftiqe7.ingest.merge import Report, merge
 from draftiqe7.ingest.notices import remember
 from draftiqe7.ingest.patches import apply
+from draftiqe7.ingest.skillpages import PageStore
 from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import CatalogError, HeroCatalog
 
@@ -66,9 +68,14 @@ def collect(fetch: Fetcher, today: date, say=print, *,
 
     dataset, report = merge(official, others, today, names)
     fetch.accept()
+    pages = PageStore(fetch.folder).pages(hero["id"] for hero in dataset["heroes"])
+    if pages:
+        say("Taking the skill texts of the hero pages")
+        join(dataset, {hero: page for hero, (page, _) in pages.items()})
     say("Bringing skill texts up to the latest balance notices")
     report.patches = apply(dataset, remember(
-        fetch, [notice for data in others for notice in data.notices]))
+        fetch, [notice for data in others for notice in data.notices]),
+        {hero: day for hero, (_, day) in pages.items()})
     for data in others:
         report.unread_notices += data.unread
         if data.unread:
