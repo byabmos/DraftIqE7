@@ -71,6 +71,8 @@ Held against the counted partners of the top players, 2026-12-12 to 22: how much
 | 200 matches or more | 21 pairs: **+5.0 ± 2.0** | 1,297 pairs: −0.5 ± 0.2 |
 | 30 to 199 matches | 50 pairs: +0.6 ± 2.4 | 1,713 pairs: −0.9 ± 0.4 |
 
+With the texts of maxed and awakened heroes, which the app is to get next, it is the same picture: 23 pairs +4.8 ± 1.9, and 56 pairs +0.3 ± 2.2.
+
 **Read this with care.** The rules were shaped while looking at the pairs with 200 matches, so the first row flatters them. In the second row, which nobody looked at for that, the difference
 is small and can be chance. Against other partners of the same hero (50 matches or more, chance worked out by mixing the partners 4,000 times):
 
