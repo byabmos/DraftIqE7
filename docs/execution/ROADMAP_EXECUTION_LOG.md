@@ -244,5 +244,9 @@ session the `work/…` branches are gone: build what is not merged from the assi
 - **2026-12-25** Start: the PC was slower in the evening than at noon, also for 0.11.1. In turn, at the same moment: 0.11.1 10.0 and 9.7 s, 0.12.0 5.8 and 6.9 s. What helped: faces of the
   list, the version before and the skills are read only when needed, and no clean-up of memory while the window is built. The owner's limit is 10 s on a slow PC. What is left is Qt putting
   2,300 parts together; the next step would be to build pages only when they are opened.
+- **2026-12-25** 0.12.0 (`c7bc0c8`) handed to the owner in `build\0.12 to try\` with the update check as a PDF. With the owner's app closed a test installer went over 0.11.1:
+  exit 0, no old file left, 115 of 115 files, self-check passed, real database unchanged. The updated app then opened a copy of the newest data (26 drafts): format 4 became 5, its own safety
+  copy made, all tables the same but the app's settings. Safety copy in `build\safety_before_0.12\`; the test installation is removed. Not run there: the test suite, `test_display`; the question
+  "Repair or Uninstall" not seen by eye.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
