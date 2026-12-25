@@ -3,7 +3,7 @@
 They only draw and tell what was tapped. What a tap means is decided by the draft screen.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from math import ceil
 
@@ -76,25 +76,29 @@ class Face(QAbstractButton):
         self.side, self.kind, self.number = side, kind, number
         self._pictures = pictures
         self._hero: Hero | None = None
-        self.name = ""
+        self.name = self.why = ""
+        self.talks = False  # room for the reason below the name, or beside a pre-ban
         self.banned = self.protected = self.due = False
         self._hover = Blend(self)
         self._come = Blend(self, ms=STEP_MS, value=1)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
     def show_place(self, hero: Hero | None, name: str, *, banned: bool, protected: bool,
-                   due: bool) -> None:
-        now = hero, name, banned, protected, due
-        if now == (self._hero, self.name, self.banned, self.protected, self.due):
+                   due: bool, why: str = "") -> None:
+        """`why`: the one reason why this hero was taken or banned, if anything says so."""
+        now = hero, name, banned, protected, due, why
+        if now == (self._hero, self.name, self.banned, self.protected, self.due, self.why):
             return
         if name and name != self.name:
             self._come.restart()
-        self._hero, self.name, self.banned, self.protected, self.due = now
+        self._hero, self.name, self.banned, self.protected, self.due, self.why = now
         whose = "Your" if self.side is Side.MINE else "Opponent's"
         what = f"{whose} {'pick' if self.kind is Kind.PICK else 'pre-ban'} {self.number + 1}"
         marks = [word for on, word in ((protected, "cannot be banned"), (banned, "banned"))
                  if on]
         said = ", ".join([f"{what}: {name or 'still empty'}", *marks])
+        if why:
+            said += f". {why.rstrip('.')}"
         self.setAccessibleName(said)
         self.setToolTip(f"{said}. Tap to correct it." if name else said)
         self.setEnabled(bool(name))
@@ -117,6 +121,10 @@ class Face(QAbstractButton):
         own, shape = colour(SIDE_COLOUR[self.side]), rounded(box, RADIUS - 3)
         painter.fillPath(shape, mix(colour("window"), own, 0.24 if self.due else 0.0)
                          if not self.name else colour("raised"))
+        if self.talks and self.name:
+            self._paint_talk(painter, box)
+            self._paint_edge(painter, shape, own)
+            return
         side = min(box.width(), box.height()) - 4
         face = QRectF(box.left() + 2, box.center().y() - side / 2, side, side)
         beside = box.width() - side - 10
@@ -147,7 +155,59 @@ class Face(QAbstractButton):
         else:
             icons.draw(painter, "ban", QRectF(box.center().x() - 8, box.center().y() - 8, 16, 16),
                        mix(colour("border_strong"), own, float(self.due)))
-        if self.name and (self.banned or self.kind is Kind.PRE_BAN):
+        self._paint_marks(painter, face, box)
+        self._paint_edge(painter, shape, own)
+
+    def _paint_talk(self, painter: QPainter, box: QRectF) -> None:
+        """The face, who it is, and in a few words why."""
+        pick, base = self.kind is Kind.PICK, self.font()
+        side = min(62.0, box.height() * 0.52) if pick else box.height() - 6
+        ink = colour("muted" if self.banned else "text")
+        words = QRectF(box.left() + 7, 0, box.width() - 14, 0)
+        reason, high = base, 0.0
+        if self.why and pick:
+            reason, high = fitted(
+                self.why, lambda p: sized(base, p - base.pointSizeF()), base.pointSizeF() + 1.5,
+                LEAST_POINTS, words.width(), box.height() - side - 12, 3)
+        top = box.top() + (box.height() - side - high - (5 if high else 0)) / 2
+        face = QRectF(box.left() + 4, top, side, side)
+        # Both move together, so that a hero without a reason leaves no hole below the name.
+        painter.setOpacity(0.3 + 0.7 * self._come.value)
+        if self._hero is not None:
+            painter.setOpacity((0.35 if self.banned else 1) * painter.opacity())
+            self._pictures.icon(self._hero).paint(painter, face.toRect())
+            painter.setOpacity(0.3 + 0.7 * self._come.value)
+        else:
+            face.setWidth(0)
+        beside = QRectF(face.right() + 6, box.top() + 3, box.right() - face.right() - 10,
+                        box.height() - 6)
+        if pick:
+            beside.setTop(face.top())
+            beside.setHeight(side)
+            self._write_name(painter, beside, ink)
+            if self.why:
+                words.setTop(face.bottom() + 5)
+                words.setHeight(high)
+                _put(painter, words, self.why, reason, colour("muted"), Qt.AlignmentFlag.AlignLeft)
+        elif not self.why:
+            self._write_name(painter, beside, ink)
+        else:  # of a banned hero the reason tells more than the name, which goes above it
+            line = QFontMetricsF(sized(base, -1, True)).height()
+            font, high = fitted(
+                self.why, lambda p: sized(base, p - base.pointSizeF()), base.pointSizeF(),
+                LEAST_POINTS, beside.width(), beside.height() - line, 3)
+            beside.setTop(box.center().y() - (line + high) / 2)
+            write(painter, beside, self.name, sized(base, -1, True), ink)
+            beside.setTop(beside.top() + line)
+            beside.setHeight(high)
+            _put(painter, beside, self.why, font, colour("muted"), Qt.AlignmentFlag.AlignLeft)
+        painter.setOpacity(1)
+        self._paint_marks(painter, face, box)
+
+    def _paint_marks(self, painter: QPainter, face: QRectF, box: QRectF) -> None:
+        """The line through a banned hero, and the shield of the one who cannot be banned."""
+        side = face.height()
+        if self.name and (self.banned or self.kind is Kind.PRE_BAN) and face.width():
             pen = QPen(colour("danger", 220), 2.6 if self.kind is Kind.PICK else 2)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen)
@@ -156,12 +216,14 @@ class Face(QAbstractButton):
         if self.protected and self.kind is Kind.PICK:
             size = max(13.0, min(20.0, side * 0.28))
             right = face.right() if self._hero is not None else box.right()
-            spot = QRectF(right - size - 2, box.top() + 2,
+            spot = QRectF(right - size - 2, (face if self.talks and self.name else box).top() + 2,
                           size, size)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour("window", 210))
             painter.drawEllipse(spot.adjusted(-1, -1, 1, 1))
             icons.draw(painter, "shield", spot.adjusted(1, 1, -1, -1), colour("accent"), 2.4)
+
+    def _paint_edge(self, painter: QPainter, shape, own) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
         edge = mix(colour("border"), colour("secondary"),
                    max(self._hover.value, float(self.hasFocus())))
@@ -183,21 +245,87 @@ class Face(QAbstractButton):
         _put(painter, box, self.name, font, ink, Qt.AlignmentFlag.AlignLeft)
 
 
+class Guess(QAbstractButton):
+    """One quiet line beside THEM: how their team seems to want to win. A tap says why."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self._hover = Blend(self)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.hide()
+
+    def say(self, text: str) -> None:
+        self.setText(text)
+        self.setAccessibleName(f"{text}. Why?" if text else "")
+        self.setToolTip(f"{text}. Tap to see why." if text else "")
+        self.setVisible(bool(text))
+        self.update()
+
+    def width_for(self) -> int:
+        metrics = QFontMetricsF(self.font())
+        return round(metrics.horizontalAdvance(self.text()) + metrics.height() + 14)
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self._hover.to(1)
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover.to(0)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box, line = QRectF(self.rect()), QFontMetricsF(self.font()).height()
+        ink = mix(colour("opponent"), colour("text"), self._hover.value)
+        words = box.adjusted(4, (box.height() - line) / 2, -line - 6, 0)
+        write(painter, words, self.text(), self.font(), ink)
+        end = min(words.right(), words.left() + QFontMetricsF(self.font()).horizontalAdvance(
+            self.text()))
+        icons.draw(painter, "question", QRectF(end + 5, box.center().y() - line / 2 + 1,
+                                               line - 2, line - 2), ink)
+        if self.hasFocus():
+            painter.setPen(QPen(colour("secondary"), 1.6))
+            painter.drawPath(rounded(box.adjusted(1, 1, -1, -1), 6))
+
+
 class TeamRow(QWidget):
-    """One side in a slim row: its two pre-bans, small, and its five picks."""
+    """One side in a slim row: its two pre-bans, small, and its five picks.
+
+    Where there is room, YOU or THEM stands above the heroes, and every hero has its reason.
+    Which of these forms it has depends on the window alone, so that no step moves anything.
+    """
 
     wanted = Signal(object, object, int)  # Kind, Side, number: correct this one
+    asked = Signal()  # why their team is thought to want to win like this
+
+    TALKS_FROM = 140  # width of a hero's place from which a reason can be read there
 
     def __init__(self, side: Side, pictures: HeroPictures) -> None:
         super().__init__()
         self._side, self._pictures = side, pictures
         self.picks: list[Face] = []
         self.pre_bans: list[Face] = []
+        self.headed = False  # the title above the heroes instead of before them
+        self.talks = False
+        self._points = 15.0  # of the title
+        self.guess = Guess(self)
+        self.guess.clicked.connect(self.asked)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("Your team" if side is Side.MINE else "The opponent's team")
 
     def minimumSizeHint(self) -> QSize:
         return QSize(280, self.height())
+
+    def set_form(self, row: int, headed: bool, talks: bool, points: float) -> None:
+        """`row`: the height of the heroes. With `talks` the reasons stand below them, if
+        the places are wide enough. `points`: the size of the title."""
+        self.headed, self.talks, self._points = headed, talks, points
+        self.guess.setFont(sized(self.font(), 0 if points < 13 else 1))
+        self.setFixedHeight(row + self._head())
+        self._place()
+        self.update()
 
     def _fit_count(self, faces: list[Face], kind: Kind, count: int) -> None:
         while len(faces) < count:
@@ -212,9 +340,11 @@ class TeamRow(QWidget):
             face.deleteLater()
 
     def show_team(self, draft: Draft, hero: Callable[[str], Hero | None],
-                  name: Callable[[str], str], due: tuple[Kind, int] | None) -> None:
-        """`due`: the kind and number of the place the next hero goes to, if it is here."""
-        side = self._side
+                  name: Callable[[str], str], due: tuple[Kind, int] | None,
+                  why: Mapping[str, str] | None = None) -> None:
+        """`due`: the kind and number of the place the next hero goes to, if it is here.
+        `why`: for each hero, as far as it is known, why it was taken or banned."""
+        side, why = self._side, why or {}
         allowed = draft.rules.pre_bans(draft.league).value or 0
         entered = draft.chosen(Kind.PRE_BAN, side)
         self._fit_count(self.pre_bans, Kind.PRE_BAN, max(allowed, len(entered)))
@@ -229,7 +359,11 @@ class TeamRow(QWidget):
                     hero(who) if who else None, name(who) if who else "",
                     banned=pick and who in banned,
                     protected=pick and face.number + 1 in protected,
-                    due=due == (face.kind, face.number))
+                    due=due == (face.kind, face.number), why=why.get(who, ""))
+        self._place()
+
+    def show_guess(self, text: str) -> None:
+        self.guess.say(text if self.headed else "")
         self._place()
 
     def resizeEvent(self, event) -> None:
@@ -239,21 +373,39 @@ class TeamRow(QWidget):
     def _word(self) -> str:
         return "YOU" if self._side is Side.MINE else "THEM"
 
+    def _head(self) -> int:
+        return round(QFontMetricsF(self._title_font()).height()) + 1 if self.headed else 0
+
     def _place(self) -> None:
-        high, x = self.height(), self._title_width()
-        small = round(min(high, 50 if self.width() < 900 else 62))
-        for face in self.pre_bans:
-            face.setGeometry(x, (high - small) // 2, small, small)
-            x += small + 4
-        x += 8
-        gap = 5 if self.width() < 700 else 7
-        each = (self.width() - x - gap * (len(self.picks) - 1)) // max(1, len(self.picks))
+        head = self._head()
+        high, gap = self.height() - head, 5 if self.width() < 700 else 7
+        x = 9 if self.headed else self._title_width()
+        self.guess.setGeometry(self._title_width() + 6, 0, max(0, min(
+            self.guess.width_for(), self.width() - self._title_width() - 8)), max(1, head))
+        # With reasons the pre-bans stand one above the other, as wide as a pick.
+        above = self.talks and len(self.pre_bans) == 2
+        each = (self.width() - x - gap * len(self.picks)) // (len(self.picks) + 1)
+        talks = above and each >= self.TALKS_FROM
+        for face in (*self.pre_bans, *self.picks):
+            face.talks = talks
+        if talks:
+            half = (high - 4) // 2
+            for face in self.pre_bans:
+                face.setGeometry(x, head + face.number * (high - half), each, half)
+            x += each + gap
+        else:
+            small = round(min(high, 50 if self.width() < 900 else 62))
+            for face in self.pre_bans:
+                face.setGeometry(x, head + (high - small) // 2, small, small)
+                x += small + 4
+            x += 8 if self.pre_bans else 0
+            each = (self.width() - x - gap * (len(self.picks) - 1)) // max(1, len(self.picks))
         for face in self.picks:
-            face.setGeometry(x, 0, each, high)
+            face.setGeometry(x, head, each, high)
             x += each + gap
 
     def _title_font(self) -> QFont:
-        return title_font(12 if self.width() < 700 else 15)
+        return title_font(self._points)
 
     def _title_width(self) -> int:
         """The same for both, so that the two rows stand exactly below each other."""
@@ -267,7 +419,7 @@ class TeamRow(QWidget):
         painter.fillRect(QRectF(0, 4, 3, self.height() - 8), ink)
         painter.setPen(ink)
         painter.setFont(self._title_font())
-        painter.drawText(QRectF(8, 0, self._title_width(), self.height()),
+        painter.drawText(QRectF(8, 0, self._title_width(), self._head() or self.height()),
                          Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._word())
 
 
@@ -282,9 +434,17 @@ class Option:
     hero: Hero | None
     name: str
     words: str = ""  # the one reason, in plain words
-    tag: str = ""  # what this one is: "Best choice", or its number
+    tag: str = ""  # what this one is: "Best pick for Control", or its number
     marks: tuple[str, ...] = ()  # THIRD and the like
     number: int = 0  # as a suggestion, for the keys; 0 if it is none
+    shorter: tuple[str, ...] = ()  # the tag in fewer words, where it has less room
+
+    def tag_in(self, metrics: QFontMetricsF, width: float) -> str:
+        """The tag in as many words as there is room for on one line."""
+        for tag in (self.tag, *self.shorter):
+            if metrics.horizontalAdvance(tag) <= width:
+                return tag
+        return (self.tag, *self.shorter)[-1]
 
 
 class LiveCard(QAbstractButton):
@@ -416,8 +576,10 @@ class LiveCard(QAbstractButton):
         area = QRectF(box.left() + 8, box.bottom() - words, box.width() - 16, words - 6)
         self._paint_words(painter, area, 0, Qt.AlignmentFlag.AlignHCenter)
         if self.option.tag:
-            self._pill(painter, QPointF(box.left() + 7, box.top() + 7), self.option.tag,
-                       box.width() - 60)
+            font = sized(self.font(), 2 if self.large else 0, True)
+            most = box.width() - 60
+            self._pill(painter, QPointF(box.left() + 7, box.top() + 7),
+                       self.option.tag_in(QFontMetricsF(font), most - 18), most)
 
     def _paint_words(self, painter: QPainter, box: QRectF, free: float,
                      align: Qt.AlignmentFlag) -> None:
@@ -427,9 +589,9 @@ class LiveCard(QAbstractButton):
         scale = min(1.0 if self.large else 1.5, box.height() / (230 if self.large else 125))
         pieces = []  # text, font, colour, height, width
         if option.tag and left and self.large:
-            font = sized(base, (3 if self.large else 0) * scale, True)
-            pieces.append((option.tag, font, "accent", QFontMetricsF(font).height(),
-                           box.width() - free))
+            font = sized(base, 3 * scale, True)
+            pieces.append((option.tag_in(QFontMetricsF(font), box.width() - free), font, "accent",
+                           QFontMetricsF(font).height(), box.width() - free))
         marks = " · ".join(option.marks)
         mark_font, mark_high = fitted(
             marks, lambda p: sized(base, p - base.pointSizeF(), True),

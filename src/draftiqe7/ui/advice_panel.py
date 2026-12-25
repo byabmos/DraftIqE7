@@ -31,6 +31,7 @@ from draftiqe7.coach.model import (
     Likely,
     Note,
     Reason,
+    StyleGuess,
     Suggestion,
     Threat,
 )
@@ -70,6 +71,15 @@ class Form(Enum):
     ROW = "row"  # a row of cards with the text below
     COLUMN = "column"  # cards one below the other, then the text
     BROAD = "broad"  # cards, text and opponent side by side
+
+
+SURE = {Confidence.HIGH: "quite sure", Confidence.MEDIUM: "probably",
+        Confidence.LOW: "only a guess"}
+
+
+def guess_text(guess: StyleGuess) -> str:
+    """How the opponent seems to want to win, and how sure that is."""
+    return f"{guess.text.rstrip('.')}, {SURE[guess.confidence]}"
 
 
 def points_text(suggestion: Suggestion) -> str:

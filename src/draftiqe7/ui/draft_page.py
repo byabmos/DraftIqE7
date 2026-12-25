@@ -51,7 +51,7 @@ from draftiqe7.draft.choices import (
     means_refused,
     next_target,
 )
-from draftiqe7.draft.outcome import KEY, answers_in, usable
+from draftiqe7.draft.outcome import KEY, answers_in, fitting, usable
 from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
@@ -568,11 +568,15 @@ class DraftPage(QWidget):
             self._live_on = on
             self.panel.close_text()
             if on:
-                self._reset_filters()  # nothing there would show that one is set
-                self.live.borrow()
+                self.live.borrow()  # with the filters, which stay as they are set
             else:
                 self.live.give_back()
                 self._looking.insertWidget(0, self.search, 1)
+                if self._narrow:  # where _narrow_parts has them
+                    middle = self.centre.layout()
+                    middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
+                else:
+                    self._looking.addWidget(self._filter_row)
                 self._choosing.insertWidget(0, self.finding, 1)
                 self.finding.show()
                 middle = self.centre.layout()
@@ -631,10 +635,11 @@ class DraftPage(QWidget):
         self._keep()
         self.live.refresh()
 
-    def choose_playstyle(self, style: Playstyle) -> None:
-        """This one from now on. Several at once are chosen on the Playstyle page."""
-        if save(self, lambda: self._profiles.set_playstyles(self._profile_id, [style])):
-            self.playstyles = frozenset((style,))
+    def toggle_playstyle(self, style: Playstyle) -> None:
+        """Add this one or take it away. The others stay as they are."""
+        chosen = self.playstyles ^ {style}
+        if save(self, lambda: self._profiles.set_playstyles(self._profile_id, chosen)):
+            self.playstyles = frozenset(chosen)
             self.playstyle_chosen.emit()
             self.refresh()
         self.search.setFocus()
@@ -1209,9 +1214,15 @@ class DraftPage(QWidget):
     def _filters(self) -> tuple[object, object]:
         return self.element_filter.currentData(), self.class_filter.currentData()
 
+    @property
+    def filtered(self) -> bool:
+        return self._filters() != (ANY, ANY)
+
     def _filtered(self) -> None:
         self.search.clear()
         self._show_choices()
+        if self._live_on:
+            self.live.narrowed()
 
     def _reset_filters(self) -> None:
         for box in (self.element_filter, self.class_filter):
@@ -1220,6 +1231,8 @@ class DraftPage(QWidget):
     def clear_filters(self) -> None:
         self._reset_filters()
         self._show_choices()
+        if self._live_on:
+            self.live.narrowed()
         self.search.setFocus()
 
     # Steps
@@ -1416,8 +1429,7 @@ class DraftPage(QWidget):
 
     def _set_result(self, result: str | None) -> None:
         self._show_result(result, self.note.text())
-        if result is None:
-            self.went = ()
+        self.went = fitting(self.went, result)  # after a win nothing went wrong, and so on
         self._keep()
         self.live.refresh()
 
