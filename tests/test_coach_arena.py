@@ -140,7 +140,8 @@ def test_four_heroes_of_the_players_own_choice_are_judged_alike():
 
 def test_a_defence_nobody_knows_still_gets_a_team_and_no_claims():
     advice = arena().advise(["unlisted:Brand New"], MINE)
-    assert advice.teams and not advice.nothing and not advice.dangers and not advice.leave
+    assert advice.teams and not advice.nothing and not advice.dangers
+    assert not advice.stronger and not advice.tough and not advice.places
     said = " ".join(why for team in advice.teams for m in team.members for why in m.why)
     assert "Brand New" not in said
 
@@ -196,3 +197,114 @@ def test_a_defence_does_not_rest_on_one_element():
 
 def test_no_defence_from_fewer_than_four():
     assert arena().defend(MINE[:3]) == ()
+
+
+# Fought on Auto: who hits whom, bait, and what needs a moment
+
+STURDY = {"Attack": 900, "Health": 9000, "Defense": 900}
+FRAGILE = {"Attack": 1500, "Health": 4000, "Defense": 400}
+
+
+def test_the_better_element_leads_the_hits_then_whoever_takes_the_least():
+    elements = {1: "Fire", 11: "Earth", 12: "Ice", 13: "Light", 14: "Light"}
+    stats = {1: FRAGILE, 13: FRAGILE}
+    asked = arena(None, elements, stats)
+    first = asked.judge(MINE[:4], [sid(1)]).first
+    assert first.hero == sid(11) and not first.sure  # Earth is weak to Fire
+    assert first.text == ("They probably hit Sample Hero 11 first: Sample Hero 01 has the better "
+                          "element.")
+    first = asked.judge([sid(n) for n in (12, 13, 14, 15)], [sid(1)]).first
+    assert first.hero == sid(13) and "takes the least" in first.text
+
+
+def test_whom_my_team_hits_first_by_the_same_rule():
+    asked = arena({3: HIT}, {3: "Earth", 11: "Fire"}, {11: FRAGILE})
+    target = asked.judge(MINE[:4], DEFENCE).target
+    assert target.hero == sid(3) and "Sample Hero 11 has the better element" in target.text
+    assert "Hits give Sample Hero 03 Combat Readiness." in target.text
+
+
+def test_a_sturdy_hero_who_draws_their_hits_is_bait():
+    elements = {1: "Fire", 11: "Earth", 12: "Ice"}
+    asked = arena(None, elements, {1: FRAGILE, 11: STURDY, 12: FRAGILE})
+    team = asked.judge(MINE[:4], [sid(1)])
+    assert team.first.hero == sid(11) and team.bait and not team.alone
+    assert team.members[[m.hero for m in team.members].index(sid(11))].why[0] == (
+        "Draws their first hits, and is sturdy")
+    assert sid(11) in heroes(asked.advise([sid(1)], MINE).teams[0])
+    # Not if an own damage dealer is weak to them as well: it would be hit soon after.
+    weak = arena(None, elements | {12: "Earth"}, {1: FRAGILE, 11: STURDY, 12: {
+        "Attack": 1500, "Health": 9500, "Defense": 950}})
+    assert not weak.judge(MINE[:4], [sid(1)]).bait
+
+
+def test_the_only_damage_dealer_should_not_fall_first():
+    elements = {1: "Fire", 11: "Earth"}
+    asked = arena(None, elements, {1: FRAGILE, 11: FRAGILE})
+    team = asked.judge(MINE[:4], [sid(1)])
+    assert team.first.hero == sid(11) and team.alone and "Nobody else here brings" in (
+        team.first.text)
+
+
+@pytest.mark.parametrize(("text", "share"), [
+    ("Revives a dead ally.", 0.5),  # on a turn of its own, whether it is the moment or not
+    ("When an ally dies, revives a dead ally.", 1.0)])
+def test_what_waits_for_its_moment_counts_half(text, share):
+    asked = arena({11: text})
+    hero = asked._reader.heroes[sid(11)]
+    assert asked._share(arena_module.revives, hero) == share
+    assert asked._share(arena_module.revives, asked._reader.heroes[sid(12)]) == 0
+
+
+def test_soulburn_counts_for_nothing():
+    text = "When using Soulburn, revives a dead ally. Attacks the enemy."
+    asked = arena({1: text, 12: text})
+    assert not asked.advise(DEFENCE, MINE).dangers
+    assert "revives" not in asked._reader.heroes[sid(12)].skills[1].description
+    assert not any("revive" in why for team in asked.defend(MINE) for member in team.members
+                   for why in member.why)
+
+
+def test_a_place_counts_only_where_a_skill_names_it():
+    aims = "Attacks the foremost enemy."
+    asked = arena({1: ONLY_IN_FRONT, 2: aims, 12: aims}, {3: "Earth", 12: "Fire"},
+                  {12: {"Attack": 1500}})
+    right, wrong = [sid(n) for n in (1, 2, 3, 4)], [sid(n) for n in (3, 2, 4, 1)]
+    said = {point.hero: (spot, point.text) for spot, point in asked.advise(right, MINE).places}
+    assert said[sid(1)] == (Spot.FRONT, "works only in front (skill 2)")
+    assert said[sid(2)] == (Spot.TOP, "skill 2 hits whoever stands in your Front")
+    said = {point.hero: (spot, point.text) for spot, point in asked.advise(wrong, MINE).places}
+    assert said[sid(1)] == (Spot.BACK, "works only in front (skill 2), so not here")
+    # Hero 12 always hits the one in front, and has the better element against hero 3.
+    why = {m.hero: " ".join(m.why) for m in asked.judge(MINE[:4], wrong).members}
+    assert "Always hits their Front, Sample Hero 03" in why[sid(12)]
+    why = {m.hero: " ".join(m.why) for m in asked.judge(MINE[:4], right).members}
+    assert "Always hits" not in why[sid(12)]
+
+
+def test_a_defence_may_be_known_only_in_part():
+    advice = arena({3: REVIVES}).advise([None, None, sid(3), None], MINE)
+    assert advice.teams and advice.dangers and advice.teams[0].target.hero == sid(3)
+    assert "Enter" in arena().advise([None] * 4, MINE).nothing
+
+
+def test_what_gets_stronger_by_being_hit_and_what_is_only_tough():
+    advice = arena({1: HIT, 2: "When attacked, damage suffered in one attack does not exceed 51% "
+                    "of max Health."}).advise(DEFENCE, MINE)
+    assert [point.hero for point in advice.stronger] == [sid(1)]
+    assert [point.hero for point in advice.tough] == [sid(2)]
+
+
+def test_one_who_answers_a_danger_is_tried_also_out_of_many():
+    """The best of forty by themselves may be others."""
+    asked = arena({1: "When an ally dies, revives a dead ally.", 40: NO_REVIVAL},
+                  {**dict.fromkeys((1, 2), "Earth"), **dict.fromkeys(range(5, 40), "Fire")},
+                  {n: {"Attack": 1400} for n in range(5, 40)})
+    advice = asked.advise(DEFENCE, [sid(n) for n in range(5, 41)])
+    assert any(sid(40) in heroes(team) for team in advice.teams)
+
+
+def test_a_defence_says_who_is_probably_hit_first():
+    team = arena(None, None, {13: FRAGILE}).guard(MINE[:4])
+    assert team.first.hero == sid(13) and "against nobody here" in team.first.text
+    assert team.target is None
