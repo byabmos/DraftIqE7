@@ -11,7 +11,7 @@ nothing here says that a hero has no Extra Turn. See docs/chains.md.
 """
 
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -531,14 +531,16 @@ class _Board:
             self.no_buffs = True  # a battlefield on which no buff works
         found += self._of_use(read, slot, does)
         self._answer(found, 0)
-        ends: list[_Event] = [_Event(When.ANY_TURN_END, hero), _Event(When.ALLY_TURN_END, hero)]
-        self._answer(ends, 0)
+        self._answer([_Event(When.TURN_END, hero), _Event(When.ANY_TURN_END, hero),
+                      _Event(When.ALLY_TURN_END, hero)], 0)
 
     def _of_use(self, read: _Read, slot: int, does: tuple[Fact, ...]) -> Iterator[_Event]:
         """What using the skill is to others, whatever it does."""
         attack = _attacks(read, slot)
+        yield _Event(When.USES_SKILL, read.id, slot)
         yield _Event(When.ALLY_USES_SKILL, read.id, slot)
         if slot == 1:
+            yield _Event(When.USES_BASIC, read.id, slot)
             yield _Event(When.ALLY_USES_BASIC, read.id, slot)
         if attack is False:
             yield _Event(When.ALLY_NO_ATTACK, read.id, slot)
@@ -547,15 +549,19 @@ class _Board:
         hits = [fact for fact in does if fact.what is What.ATTACK and not fact.skill
                 and self.holds(fact, read, _Event(When.USE, read.id, slot)) == ()]
         everybody = any(fact.who is Who.ENEMIES for fact in hits)
+        yield _Event(When.ATTACKS, read.id, slot)
         yield _Event(When.ALLY_ATTACKS, read.id, slot, single=bool(hits) and all(
             fact.who is Who.ENEMY for fact in hits))
         if everybody:
             yield _Event(When.ALLY_ATTACKS_ALL, read.id, slot)
         notes = {fact.thing for fact in does if fact.what is What.NOTE}
         if "cannot make a critical hit" not in notes:
-            sure = "always makes a critical hit" in notes
-            yield _Event(When.ALLY_CRITS, read.id, slot,
-                         needs=() if sure else ("if it is a Critical Hit",))
+            needs = () if "always makes a critical hit" in notes else ("if it is a Critical Hit",)
+            yield _Event(When.CRITS, read.id, slot, needs=needs)
+            yield _Event(When.ALLY_CRITS, read.id, slot, needs=needs)
+        if any("extra attack" in fact.quote and fact.skill and self.holds(
+                fact, read, _Event(When.USE, read.id, slot)) == () for fact in does):
+            yield _Event(When.ALLY_EXTRA_ATTACKED, read.id, slot)
 
     # For the other side the same event has another name.
     _ACROSS = {When.ALLY_USES_SKILL: When.ENEMY_USES_SKILL,
@@ -564,7 +570,10 @@ class _Board:
                When.ALLY_EXTRA_TURN: When.ENEMY_EXTRA_TURN,
                When.ALLY_TURN_END: When.ENEMY_TURN_END}
     _GLOBAL = frozenset({When.ANY_TURN_END})
+    _TO_THEM = frozenset({When.ENEMY_PUSHED, When.ALLY_EXTRA_ATTACKED})  # only they notice
     _SELF_TOO = frozenset({When.ENEMY_PUSHED_BACK})  # what its own skill does to an enemy counts
+    _OWN = frozenset({When.ATTACKS, When.USES_SKILL, When.USES_BASIC, When.CRITS, When.TURN_END,
+                      When.TURN_START})  # only whoever does it
 
     def _answer(self, events: list[_Event], depth: int) -> None:
         if depth >= DEEP:
@@ -575,13 +584,16 @@ class _Board:
             across = self._ACROSS.get(event.when)
             for n, side in enumerate(self.sides):
                 when = event.when if n == mine or event.when in self._GLOBAL else across
-                if event.when is When.ENEMY_PUSHED:  # for the side that was not pushed
+                if event.when in self._TO_THEM:
                     when = event.when if n != mine else None
                 if when is None:
                     continue
                 for read in side:
-                    if read.id == event.doer and event.when not in (
-                            *self._GLOBAL, *self._SELF_TOO):
+                    if event.when in self._OWN:
+                        if read.id != event.doer:
+                            continue
+                    elif read.id == event.doer and event.when not in self._GLOBAL and (
+                            event.when not in self._SELF_TOO):
                         continue
                     for sentence in read.waits.get(when, ()):
                         self._sentence(sentence, read, event, further)
@@ -593,14 +605,14 @@ class _Board:
         """One answer. What it uses up is taken away only once all of it has been looked at."""
         spent = []
         for fact in sentence:
-            key = hash((read.id, fact))
+            key = id(fact)
             if key in self.done:
                 continue
             if fact.what is What.SPEND:
                 if self.holds(fact, read, event) == ():
                     spent.append(fact)
                 continue
-            if self._do(fact, read, replace_follows(event), further) and (
+            if self._do(fact, read, event, further) and (
                     fact.what is not What.GAIN):
                 self.done.add(key)
         for fact in spent:
@@ -694,10 +706,6 @@ class _Board:
                                    "Fighting Spirit") else self.points[key], **step))
 
 
-def replace_follows(event: _Event) -> _Event:
-    return event
-
-
 def _chance(before: int | None, fact: Fact) -> int | None:
     """Two chances in a row."""
     named = re.search(r"\bwith a (\d+)% chance", fact.if_)
@@ -709,3 +717,71 @@ def _chance(before: int | None, fact: Fact) -> int | None:
     for part in parts:
         share *= part / 100
     return round(share * 100)
+
+
+# ------------------------------------------------------------------------------- the questions
+
+def after(actor: str, slot: int, team: tuple[Hero, ...], enemies: tuple[Hero, ...] = ()
+          ) -> tuple[Step, ...]:
+    """What it sets off in everybody when `actor`, one of `team`, uses this skill at the start,
+    the next answers included."""
+    board = _Board(team, enemies)
+    board.use(actor, slot)
+    return tuple(board.steps)
+
+
+def begins_first(team: Iterable[Hero], speeds: Mapping[str, float]) -> str:
+    """Who of one team is certain to act first, by the Speeds and what they start ahead with.
+    Empty if a Speed is missing or two are too close."""
+    team = tuple(team)
+    if not team or any(not speeds.get(hero.id) for hero in team):
+        return ""
+    ahead = _Board(team, ()).ahead
+    ways = {hero.id: (FULL - min(FULL, ahead.get(hero.id, 0))) / speeds[hero.id]
+            for hero in team}
+    first = min(ways, key=ways.get)
+    # Everybody may start up to 5% further by chance.
+    luck = {hero: START * FULL / speeds[hero] for hero in ways}
+    return first if all(ways[first] < ways[hero] - luck[hero]
+                        for hero in ways if hero != first) else ""
+
+
+def sequence(team: tuple[Hero, ...], enemies: tuple[Hero, ...] = (),
+             speeds: Mapping[str, float] | None = None, soul: int | None = 0,
+             known: Openings | None = None) -> Sequence | None:
+    """The likely start of one team: who begins, and who gets a turn from that.
+
+    Without the Speeds of all nobody can say who begins. Then it is told from the hero whose
+    first skill brings another one its turn; None if there is no such hero."""
+    first = begins_first(team, speeds or {})
+    told = [Sequence(_play(hero.id, team, enemies, soul, known), bool(first)) for hero in team
+            if not first or hero.id == first]
+    if not first:
+        told = [one for one in told if one.helped]
+    return max(told, key=lambda one: (len(one.helped), -len(one.turns)), default=None)
+
+
+def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: int | None,
+          known: Openings | None) -> tuple[Turn, ...]:
+    board = _Board(team, enemies)
+    left = {hero.id: list(opening(hero, soul, known).steps) for hero in team}
+    turns: list[Turn] = []
+    waiting: list[tuple[str, Step | None]] = [(first, None)]
+    while waiting and len(turns) < ACTIONS:
+        hero, by = waiting.pop(0)
+        step = left[hero].pop(0) if left[hero] else None
+        if step is None:
+            turns.append(Turn(hero, 0, by))
+            continue  # which skill is open, so what follows is not known either
+        board.use(hero, step.slot)
+        extra = step.soulburn or any(one.hero == hero and one.does is Does.EXTRA_TURN and one.sure
+                                     for one in board.steps)
+        turns.append(Turn(hero, step.slot, by, extra))
+        if extra and left[hero]:
+            waiting.insert(0, (hero, None))
+        for one in board.steps:
+            if one.hero != hero and board.side[one.hero] == OWN and one.does in (
+                    Does.ACTS, Does.EXTRA_TURN) and not one.needs and one.chance is None and all(
+                    one.hero != waits for waits, _ in waiting):
+                waiting.append((one.hero, one))
+    return tuple(turns)
