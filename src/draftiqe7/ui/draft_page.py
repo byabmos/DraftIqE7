@@ -88,7 +88,7 @@ log = logging.getLogger("draftiqe7")
 
 TEAM = {Side.MINE: "My team", Side.THEIRS: "Opponent"}
 WHOSE = {Side.MINE: "Your", Side.THEIRS: "Opponent's"}
-STEP = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "final ban"}
+STEP = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "ban"}
 DONE = {Kind.PRE_BAN: "pre-banned", Kind.PICK: "picked", Kind.FINAL_BAN: "banned"}
 TEAM_WIDTH = (224, 380)  # least and most
 WIDER_TEAM = 480  # the most where the advice has a column of its own
@@ -678,7 +678,7 @@ class DraftPage(QWidget):
         column.addWidget(QLabel("PICKS", objectName="caption"))
         for number in range(self._rules.team_size):
             column.addWidget(self._add_slot(Kind.PICK, side, number), 1)
-        column.addWidget(QLabel("FINAL BAN", objectName="caption"))
+        column.addWidget(QLabel("BAN", objectName="caption"))
         column.addWidget(self._add_slot(Kind.FINAL_BAN, side, 0))
         column.addStretch()
         _fix_heights(inside)
@@ -1379,7 +1379,7 @@ class DraftPage(QWidget):
                    for a in self.draft.actions if a.kind is Kind.PICK):
                 said.append("The later picks moved up by one. Check the teams.")
             if had_bans and not any(a.kind is Kind.FINAL_BAN for a in self.draft.actions):
-                said.append("Enter the final bans again.")
+                said.append("Enter the bans again.")
             if said:
                 self.kept.emit(" ".join(said))
         self._back_to_search()
@@ -1628,7 +1628,7 @@ class DraftPage(QWidget):
         if turn is None:
             return "Draft finished"
         if turn.side is None:
-            return {Kind.PRE_BAN: "Pre-bans", Kind.FINAL_BAN: "Final bans"}[turn.kind]
+            return {Kind.PRE_BAN: "Pre-bans", Kind.FINAL_BAN: "Bans"}[turn.kind]
         many = f"{turn.left} {STEP[turn.kind]}s" if turn.left > 1 else f"1 {STEP[turn.kind]}"
         return f"{WHOSE[turn.side]} turn: {many}"
 

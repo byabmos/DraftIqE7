@@ -1028,8 +1028,8 @@ class AdvicePanel(QFrame):
         if plan := advice.plan:
             lines = [f"Still missing: {', '.join(plan.needs)}." if plan.needs else "",
                      f"Third pick: {self._name(plan.third)}. {plan.third_why}" if plan.third else "",
-                     "The opponent cannot lose this one any more: "
-                     f"{', '.join(map(self._name, plan.fixed))}." if plan.fixed else ""]
+                     f"You cannot ban {', '.join(map(self._name, plan.fixed))}: Ban Protection."
+                     if plan.fixed else ""]
             if any(lines):
                 parts.append(self._caption("Your plan"))
                 parts += [self._line(escape(line)) for line in lines if line]

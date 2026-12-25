@@ -586,7 +586,7 @@ def test_the_words_for_a_step_need_no_screen():
     draft = drafted(MINE, picks=(1, 2, 3))
     step = step_of(draft, next_target(draft), str, plan=Plan(fixed=("a", "b")))
     assert (step.title, step.side) == ("YOU PICK 2", MINE)
-    assert "third pick" in step.note  # what to tap now comes before what cannot be banned
+    assert "third pick" in step.note and "Ban Protection" in step.note  # what to tap now comes before what cannot be banned
     later = drafted(MINE, picks=range(1, 8))
     assert "a, b" in step_of(later, next_target(later), str, plan=Plan(fixed=("a", "b"))).note
     assert step_of(draft, Target(Kind.PICK, THEIRS, 5), str).title == "CHANGE THEIR PICK"
@@ -724,7 +724,7 @@ def test_the_plan_comes_after_the_bans_and_before_the_result(text_size, screen, 
     page.window().resize(*size)
     finish(page)
     live = page.live
-    assert titles(page) == "PLACE THEM LIKE THIS" and live.fight.isVisible()
+    assert titles(page) == "TEAM FORMATION" and live.fight.isVisible()
     assert not live.next_button.isVisible() and not live.lineup.isVisible()
     boxes = [part.rect().translated(part.mapTo(page, part.rect().topLeft()))
              for part in (live.band, live.fight, *live.results.values())]
@@ -744,7 +744,7 @@ def test_the_plan_comes_after_the_bans_and_before_the_result(text_size, screen, 
     assert titles(page) == "HOW DID IT GO?" and not live.fight.isVisible()
     assert live.next_button.isVisible()
     tap(page, live.results["won"])  # taken back: the plan is there again
-    assert titles(page) == "PLACE THEM LIKE THIS" and live.fight.isVisible()
+    assert titles(page) == "TEAM FORMATION" and live.fight.isVisible()
 
 
 @pytest.mark.parametrize("size", [(1080, 1814), (1908, 974), (1354, 702)])
@@ -775,7 +775,7 @@ def test_the_plan_names_places_and_says_what_is_only_a_habit(screen):
 
 @pytest.mark.parametrize("fight, title, shown", [
     (None, "WON OR LOST?", False), (FightPlan(), "WON OR LOST?", False),
-    (FightPlan(places=PLACED), "PLACE THEM LIKE THIS", True),
+    (FightPlan(places=PLACED), "TEAM FORMATION", True),
     (FightPlan(start="Somebody moves first."), "HOW TO PLAY IT", True)])
 def test_an_empty_part_of_the_plan_is_left_out(screen, fight, title, shown):
     page = screen().show(1080, 1880)
@@ -802,7 +802,7 @@ def test_details_show_the_same_plan_also_for_an_old_draft(screen, size):
     settle(page)
     assert not page.live_on and page.panel.reader.isVisible()
     said = page.panel.reader.toPlainText()
-    for part in ("Place them like this", "Front", "healers stand at the back", "Habit",
+    for part in ("Team Formation", "Front", "healers stand at the back", "Habit",
                  "How to play it", "Danger", "Sample Hero 03 hits everybody.", "Third skill"):
         assert part in said, part
     assert page.panel.buttons[View.WHY].accessibleName() == "Plan for the fight"
@@ -811,7 +811,7 @@ def test_details_show_the_same_plan_also_for_an_old_draft(screen, size):
     assert "How the draft went" in page.panel.reader.toPlainText()
     page.undo()
     settle(page)
-    assert "Place them" not in page.panel.reader.toPlainText()
+    assert "Team Formation" not in page.panel.reader.toPlainText()
     assert page.panel.buttons[View.WHY].accessibleName() == "Why"
 
 

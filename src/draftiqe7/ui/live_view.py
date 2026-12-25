@@ -95,7 +95,8 @@ def step_of(draft: Draft, target: Target | None, name, *, ask_first: bool = Fals
     if target is None:
         if result is None and says_something(fight):
             return Step((PLACES if fight.places else LINES).upper(),
-                        "When the battle is over, tap Won or Lost.", None)
+                        "Place them like this. When the battle is over, tap Won or Lost."
+                        if fight.places else "When the battle is over, tap Won or Lost.", None)
         if result is None:
             return Step("WON OR LOST?", "When the battle is over, tap how it ended.", None)
         return Step("HOW DID IT GO?", "Tap what fits, or write a few words. You can also "
@@ -137,12 +138,12 @@ def _pick_step(draft: Draft, target: Target, done: int, name, plan) -> Step:
     if mine:
         third = plan.third if plan and plan.third and plan.third not in draft.picks(MINE) else None
         if protected_place(draft, done + 1):
-            note = "This is your third pick: nobody can ban it."
+            note = "This is your third pick: it gets Ban Protection."
         elif left > 1 and protected_place(draft, done + 2):
-            note = (f"After this, tap {name(third)}: nobody can ban a third pick."
-                    if third else "The next one is your third pick: nobody can ban it.")
+            note = (f"After this, tap {name(third)}: the third pick gets Ban Protection."
+                    if third else "The next one is your third pick: it gets Ban Protection.")
         elif plan and plan.fixed:
-            note = "They cannot lose this one any more: " + ", ".join(map(name, plan.fixed)) + "."
+            note = f"You cannot ban {', '.join(map(name, plan.fixed))}: Ban Protection."
     return Step(title, hint, target.side, note)
 
 
@@ -738,7 +739,7 @@ class LiveView(QWidget):
             self.undo_button.minimumWidth(), self.undo_button.sizeHint().width())
         points = self._title_most
         while points > 13 and QFontMetricsF(title_font(points)).horizontalAdvance(
-                "OPPONENT PICKS 1 MORE") > room:  # longer than "PLACE THEM LIKE THIS"
+                "OPPONENT PICKS 1 MORE") > room:  # longer than "TEAM FORMATION"
             points -= 1
         self.title.setFont(title_font(points))
         self.title.setFixedHeight(round(QFontMetricsF(title_font(points)).height()))

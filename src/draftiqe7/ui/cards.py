@@ -146,12 +146,12 @@ class HeroCard(QAbstractButton):
         self.what, self.name, self._hero = what, name, hero
         self.banned, self.protected = banned, protected
         self.remark = ", ".join(filter(None, (
-            "Protected" if protected else "", "Banned" if banned else "")))
+            "Ban Protection" if protected else "", "Banned" if banned else "")))
         tip = (f"{what}: {name}. Click to change it." if name
                else f"{what}: click to enter it now.")
         if protected:
-            tip += (" It is protected, yet a final ban was entered for it." if banned
-                    else " The final ban cannot take this pick.")
+            tip += (" It has Ban Protection, yet a ban was entered for it." if banned
+                    else " It has Ban Protection, so it cannot be banned.")
         self._tip = tip
         self._said = ", ".join(filter(None, (what, name or "empty", self.remark)))
         self._say()
@@ -355,7 +355,7 @@ class HeroCard(QAbstractButton):
         room = words.height() - rows * name_height - 6
         # Low cards show what matters most: the name, then the marks, then the facts.
         marks = [mark for on, mark in (
-            (self.protected, ("shield", "Protected", "accent")),
+            (self.protected, ("shield", "Ban Protection", "accent")),
             (self.banned, ("ban", "Banned", "danger"))) if on]
         widths = [line + 9 + QFontMetricsF(small).horizontalAdvance(word) for _, word, _ in marks]
         side_by_side = sum(widths) - 8 <= words.width()
@@ -409,7 +409,7 @@ class StageLine(QWidget):
     """The stages of a draft by name, around the marks of the picks. The one that is due is
     gold, bold and underlined; where the names do not all fit, only that one is shown."""
 
-    NAMES = ("Pre-bans", "Picks", "Final bans", "Result")
+    NAMES = ("Pre-bans", "Picks", "Bans", "Result")
 
     def __init__(self, track: QWidget) -> None:
         super().__init__()

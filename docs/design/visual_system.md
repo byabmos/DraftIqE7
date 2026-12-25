@@ -146,7 +146,7 @@ draft itself (`step_of`), never from a second list of steps.
 | Their playstyle | One quiet line beside THEM, with how sure it is | A tap says why. Without a guess there is no line |
 | Board | The best choice large, four smaller | One reason each. Letters give way before words do. The heading names the chosen playstyles |
 | Filters | Element and class, beside the search field | Setting one shows the list at once. The filter stays for the draft, yet the next step begins with the suggestions again |
-| Plan for the fight | After the bans: places, then danger, first target, whom to leave, start, care | "Skill" or "Habit" before each reason. Empty parts are left out. A tap on a line says where it comes from. In small windows the team rows give way |
+| Team Formation | After the bans: places, then danger, first target, whom to leave, start, care | "Skill" or "Habit" before each reason. Empty parts are left out. A tap on a line says where it comes from. In small windows the team rows give way |
 | List | Below the board where a whole row fits | While typing it stands alone, right below the field |
 
 - The order of the steps is one list (`OPEN` in `live_view.py`); the first open one is shown. A new

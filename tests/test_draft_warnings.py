@@ -139,8 +139,8 @@ def test_a_banned_protected_pick_shows_both_marks(window, size, long):
         page.enter(action.hero)
     for side in Side:
         third, other = page.slots[Kind.PICK, side, 2], page.slots[Kind.PICK, side, 0]
-        assert third.accessibleName().endswith(", Protected, Banned")
-        assert "protected, yet a final ban" in third.toolTip()
+        assert third.accessibleName().endswith(", Ban Protection, Banned")
+        assert "Ban Protection, yet a ban" in third.toolTip()
         assert third.protected and third.banned and not other.protected and not other.banned
         for card in (third, other):
             if long:
@@ -159,7 +159,7 @@ def test_the_mark_returns_to_protected_when_the_ban_is_taken_back(window):
         page.enter(action.hero)
     card = page.slots[Kind.PICK, MINE, 2]
     page.undo()
-    assert card.remark == "Protected" and "cannot take this pick" in card.toolTip()
+    assert card.remark == "Ban Protection" and "cannot be banned" in card.toolTip()
 
 
 def type_name(page, hero_id):

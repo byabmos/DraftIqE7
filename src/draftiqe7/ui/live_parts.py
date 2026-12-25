@@ -100,7 +100,7 @@ class Face(QAbstractButton):
         self._hero, self.name, self.banned, self.protected, self.due, self.why = now
         whose = "Your" if self.side is Side.MINE else "Opponent's"
         what = f"{whose} {'pick' if self.kind is Kind.PICK else 'pre-ban'} {self.number + 1}"
-        marks = [word for on, word in ((protected, "cannot be banned"), (banned, "banned"))
+        marks = [word for on, word in ((protected, "Ban Protection"), (banned, "banned"))
                  if on]
         said = ", ".join([f"{what}: {name or 'still empty'}", *marks])
         if why:

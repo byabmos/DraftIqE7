@@ -125,7 +125,7 @@ def test_cards_work_by_keyboard_and_say_what_they_are(open_window):
     card = page.slots[Kind.PRE_BAN, MINE, 0]
     assert card.accessibleName() == "Your pre-ban 1, Sample Hero 1"
     assert page.slots[Kind.PICK, THEIRS, 2].accessibleName() == (
-        "Opponent's pick 3, empty, Protected")
+        "Opponent's pick 3, empty, Ban Protection")
     assert card.focusPolicy() & Qt.FocusPolicy.TabFocus
     card.setFocus()
     QTest.keyClick(card, Qt.Key.Key_Space)

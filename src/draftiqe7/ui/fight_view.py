@@ -23,7 +23,7 @@ from draftiqe7.ui.motion import Blend, mix
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import LEAST_POINTS, title_font
 
-PLACES, LINES = "Place them like this", "How to play it"
+PLACES, LINES = "Team Formation", "How to play it"  # the first is the name in the game
 SPOT_WORDS = {Spot.FRONT: "Front", Spot.TOP: "Top", Spot.BOTTOM: "Bottom", Spot.BACK: "Back"}
 TALL = 2 / sqrt(3)  # a hexagon standing on its point: its height to its width
 CENTRE = Qt.AlignmentFlag.AlignHCenter
