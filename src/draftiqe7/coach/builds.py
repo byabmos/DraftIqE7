@@ -214,9 +214,9 @@ class Builds:
                     + than(f.enemy for f in named) + ".")
         elif named := [faster for faster in found if faster.can_be][:1]:
             first = named[0]
-            text = f"{who(first.enemy)} can be faster than {than([first.enemy])}" + (
-                f", which has {speed}: {first.often} have {FAST} Speed or more."
-                if first.open else f" ({first.often}).")
+            text = f"{who(first.enemy)} can be faster than " + (
+                f"your {speed} Speed: {first.often} have {FAST} or more." if first.open else
+                f"{than([first.enemy])} ({first.often}).")
         elif found and len(found) == len(enemies):
             text, named = f"Theirs are usually slower than your {self.name(own)}.", found
         else:

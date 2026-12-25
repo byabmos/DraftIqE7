@@ -26,7 +26,7 @@ from draftiqe7.coach.evidence import (
 from draftiqe7.coach.interplay import weighed
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.plan import OPEN
-from draftiqe7.coach.roles import Role
+from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.coach.shape import WANTED, Roles, fitting, fitting_plainly, missing, said_plainly
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
@@ -541,18 +541,21 @@ class PickJudge:
 
     def _first_turn(self, hero: str) -> Reason | None:
         """Whether the race for the first turn is usually lost, as others build the opponent's
-        openers and with the Speed of the player's own. That is against a hero who lives from
-        going first, and for one who can take a turn. Counted matches between the two know
-        only average builds, so it is told beside them and counts little. A habit of others: it
-        never supports a hero by itself."""
+        openers and with the Speed of the player's own. That is against a hero whose skill is
+        made for the first turn, and for one who can take a hit. Counted matches between two
+        heroes know only average builds, so this is told beside them and counts little. A habit
+        of others: it never supports a hero by itself."""
         if self.table.builds is None or not self.theirs:
             return None
         roles, name = self.roles.set(hero), self.name
         if Role.OPENER in roles:
             if lost := self._outrun(hero):
+                facts = self.roles.hero(hero)
+                move = opening_move(facts) if facts else None
+                late = f", so skill {move[0]}, which {move[1]}, comes second" if move else ""
                 return Reason(
                     Basis.MET, f"{name(lost.enemy)} is usually faster than your {name(hero)} "
-                    f"({lost.often}), who lives from going first.", OUTRUN[0], (lost.enemy,),
+                    f"({lost.often}){late}.", OUTRUN[0], (lost.enemy,),
                     why=lost.why, sample=lost.sample, day=lost.day, source=lost.league,
                     brief=f"Usually slower than {name(lost.enemy)}")
         elif roles & {Role.TANK, Role.BRUISER}:
