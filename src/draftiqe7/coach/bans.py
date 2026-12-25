@@ -366,9 +366,10 @@ class BanJudge:
             found += [(both.reacts(hero, enemy), 1, went, enemy),
                       (both.reacts(enemy, hero), -1, went, enemy)]
         for ally in team:
-            if ally != hero and (links := both.beside(hero, ally)):
+            if ally != hero and (links := both.beside(hero, ally, team, facing)):
                 went = seen.went(seen.pair(hero, ally))
-                found += [(link, 1, went, ally) for link in links]
+                # Said to whoever bans: what the team loses with it.
+                found += [(replace(link, plain=link.broken), 1, went, ally) for link in links]
         return weighed(found)
 
     def likely_final_bans(self) -> tuple[Likely, ...]:

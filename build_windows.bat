@@ -23,6 +23,7 @@ if not exist .venv\Scripts\python.exe goto :failed
     --add-data "src\draftiqe7\draft\draft_rules.json;draftiqe7\draft" ^
     --add-data "src\draftiqe7\knowledge\entries.json;draftiqe7\knowledge" ^
     --add-data "src\draftiqe7\knowledge\nicknames.json;draftiqe7\knowledge" ^
+    --add-data "src\draftiqe7\knowledge\openings.json;draftiqe7\knowledge" ^
     --add-data "src\draftiqe7\access\public_keys.json;draftiqe7\access" ^
     --add-data "src\draftiqe7\access\revoked_keys.json;draftiqe7\access" ^
     --add-data "src\draftiqe7\db\schema.sql;draftiqe7\db" ^

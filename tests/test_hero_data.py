@@ -7,6 +7,7 @@ from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import ProfileRepository
 from draftiqe7.knowledge.entries import ENTRIES_FILE, load_entries
 from draftiqe7.knowledge.nicknames import FILE as NICKNAMES_FILE
+from draftiqe7.knowledge.openings import FILE as OPENINGS_FILE
 from draftiqe7.models import hero as hero_data
 from draftiqe7.models.hero import (
     APPROVED_SOURCES,
@@ -202,7 +203,7 @@ def test_the_app_neither_contains_nor_shows_sample_heroes(tmp_path):
     # public keys, the numbers of revoked keys and the list of common nicknames are shipped.
     rules, access = package / "draft" / "draft_rules.json", package / "access"
     assert set(package.rglob("*.json")) == {
-        rules, ENTRIES_FILE, NICKNAMES_FILE, access / "public_keys.json",
+        rules, ENTRIES_FILE, NICKNAMES_FILE, OPENINGS_FILE, access / "public_keys.json",
         access / "revoked_keys.json"}
     # Hero facts have no place in the first two: rules name no heroes, and knowledge names them by
     # ID only, in a format that refuses any other field.

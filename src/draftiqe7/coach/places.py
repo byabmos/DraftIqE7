@@ -119,10 +119,10 @@ def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | No
         points += 3 * (hero.id == starts)  # gone before its turn, there is no start at all
         # Who deals the damage is missed even beside a second one.
         points += Role.DAMAGE in roles[hero.id] or Role.BRUISER in roles[hero.id]
-        if interplay:
-            points += sum(any(link.points > 0 and link.owner == other.id
-                              for link in interplay.beside(hero.id, other.id))
-                          for other in others)
+        if interplay:  # whose turn it brings; more where the start of the team rests on that
+            points += sum(max((link.points for link in interplay.beside(
+                hero.id, other.id, [one.id for one in mine])
+                if link.points > 0 and link.owner == other.id), default=0) for other in others)
         found[hero.id] = float(points)
     most = max(found.values(), default=0.0)
     return {hero: points / most if most else 0.0 for hero, points in found.items()}
@@ -142,6 +142,11 @@ def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
     if len(mine) != len(SPOTS):
         return ()
     said = [says for hero in mine for says in _read(hero)]
+    if interplay:  # whoever is soon on its turn again brings a waiting ally one each time
+        said += [_Says(hero.id, Spot.FRONT, WANTED, f"each of its turns brings {other.name} one",
+                       f"{other.name}, {why[:1].lower()}{why[1:]}", True)
+                 for hero in mine for other in mine
+                 if hero is not other and (why := interplay.leads(hero.id, other.id))]
     hits_front = [hero for hero in theirs if aims_in_front(hero)]
     gone = any(map(takes_the_front_away, hits_front))  # then being sturdy is no help
     needed = missed(mine, reader, interplay, starts) if hits_front else {}
