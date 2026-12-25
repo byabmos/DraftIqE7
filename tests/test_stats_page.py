@@ -109,7 +109,7 @@ def test_rates_without_matches_say_so_everywhere(open_page):
     assert "number of matches not published" in page.list.chart.detail(0)
     page.show_hero(sid(1))
     said = page.hero_figures.accessibleName()
-    assert "matches not published" in said and "Pre-banned: Not collected" in said
+    assert "matches not published" in said and "Pre-banned" not in said
     assert "Win rates here average 50.8%" in page.hero_note.text()
     assert page.preban_trend.isHidden()
     assert page.good_with.chart.rows[0].value is None
@@ -122,8 +122,6 @@ def test_rates_without_matches_say_so_everywhere(open_page):
 
 def test_a_league_has_no_list_by_win_rate_and_says_why(open_page):
     page = open_page(rates("gold"), rank=RankChoice(chosen="gold"))
-    assert page.limits.isVisible() and "average 50.8%" in page.limits.text.text()
-    assert page.limits.x() < 20 and page.limits.isVisibleTo(page)  # no empty column before it
     assert page.lists[Measure.WIN].isHidden() and page.lists[Measure.BAN].isHidden()
     assert "Average win rate: 50.8%" in page.figures.accessibleName()
     choose(page.measure, "win")

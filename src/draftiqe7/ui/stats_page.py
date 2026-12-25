@@ -296,21 +296,6 @@ class _Choices(QScrollArea):
         return moved
 
 
-class _Remarks(QFrame):
-    """What a source does not say, beside the charts of what it does."""
-
-    def __init__(self, title: str) -> None:
-        super().__init__(objectName="panel")
-        head, self.text = QLabel(title), QLabel(objectName="muted")
-        head.setFont(title_font(12))
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        for label in (head, self.text):
-            label.setWordWrap(True)
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            layout.addWidget(label)
-
-
 class HeroBanner(QWidget):
     """The hero on show: artwork, name and what kind of hero it is."""
 
@@ -464,8 +449,7 @@ class StatsPage(QWidget):
         self.changed = ChartPanel(Ranking("Biggest changes in pick rate"), lines=3)
         for panel in (*self.lists.values(), self.changed):
             panel.chart.chosen.connect(self.show_hero)
-        self.limits = _Remarks("What these figures do not say")
-        self.overview = _Columns([*self.lists.values(), self.limits, self.changed])
+        self.overview = _Columns([*self.lists.values(), self.changed])
 
         self.banner = HeroBanner(self._pictures, art)
         self.hero_figures = KeyFigures("This hero")
@@ -751,10 +735,10 @@ class StatsPage(QWidget):
         return (lambda: self._pictures.icon(hero)) if hero else None
 
     def _fill_figures(self, origin: Origin) -> None:
-        def top(measure: Measure) -> tuple[str, str, str]:
+        def top(measure: Measure) -> tuple[str, str, str] | None:
             found = self._book.ranking(measure, self.scope)
             if not found:
-                return NAMES[measure], "Not collected", "for this league"
+                return None  # nobody publishes it: an empty figure would say nothing
             of = "of matches" if found[0].figure.sample else "as published"
             return (NAMES[measure], self._name(found[0].hero),
                     f"{percent(found[0].figure.value)} {of}")
@@ -762,13 +746,13 @@ class StatsPage(QWidget):
         picked = self._book.ranking(Measure.PICK, self.scope)
         average = self._book.average(self.scope)
         behind = self._book.heroes_covering(0.9, self.scope) or ()
-        self.figures.set_items([
-            ("Matches", "Not published" if origin.battles is None else f"{origin.battles:,}",
-             period_text(origin.since, origin.until)),
+        self.figures.set_items(list(filter(None, [
+            None if origin.battles is None else
+            ("Matches", f"{origin.battles:,}", period_text(origin.since, origin.until)),
             ("Heroes picked", str(len(picked)), f"{len(behind)} make up 90% of all picks"),
             top(Measure.PICK), top(Measure.PREBAN),
-            ("Average win rate", percent(average.value) if average else "Unknown",
-             "of all heroes here, by matches played")])
+            ("Average win rate", percent(average.value),
+             "of all heroes here, by matches played") if average else None])))
 
     def _row(self, hero_id: str, figure: Figure, measure: Measure) -> Row:
         name = self._name(hero_id)
@@ -823,12 +807,6 @@ class StatsPage(QWidget):
 
     def _fill_overview(self, origin: Origin) -> None:
         average = self._book.average(self.scope)
-        self.limits.setVisible(origin.battles is None)
-        self.limits.text.setText(
-            "Smilegate gives no number of matches, so nobody can tell how sure a win "
-            "or ban rate is, and heroes are not ranked by them. Choose a hero to see its rates."
-            + (f" Win rates here average {percent(average.value)}." if average else "")
-            + " Pre-bans and first picks are not collected for leagues.")
         if average:
             for panel in (self.lists[Measure.WIN], self.partners, self.enemies):
                 panel.chart.centre(average.value)
@@ -918,9 +896,7 @@ class StatsPage(QWidget):
                     low, high = figure.interval
                     note += f", {low * 100:.1f} to {high * 100:.1f}%"
                 items.append((SHORT[measure], percent(figure.value), note))
-            elif stats.origin.battles is None:
-                items.append((SHORT[measure], "Not collected", "for this league"))
-            else:
+            elif stats.origin.battles is not None:
                 items.append((SHORT[measure], "Too few", "not enough matches yet"
                               if stats.played is None or measure is Measure.BAN
                               else f"only {stats.played:,} of {MIN_GAMES} matches"))

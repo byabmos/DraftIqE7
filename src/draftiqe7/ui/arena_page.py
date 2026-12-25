@@ -652,7 +652,7 @@ class ArenaPage(QWidget):
             have = len(self._pool)
             yield line("No team yet", "report", "accent_hover", f"{advice.nothing} You have "
                        f"{have or 'none'}. Tap a place to say whom you use.",
-                       "Only heroes marked Ready on the Roster page are suggested, and Built "
+                       "Only heroes marked Ready under Heroes, Roster are suggested, and Built "
                        "ones if you allow it there.")
         if team is not None and team.own is not None:
             last = next(one.last for one in self._records if set(one.team) == set(members))

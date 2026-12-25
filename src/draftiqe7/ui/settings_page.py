@@ -140,7 +140,7 @@ class StatusLine(Line):
         failing = [one.name for one in channels if updates.of(one).problem]
         if failing:
             return "Not everything is up to date", f"Not updated: {', '.join(failing)}."
-        if any(channel.needs_consent() for channel in channels):
+        if updates.heroes is not None and updates.heroes.needs_consent():
             return "Heroes and pictures are not here yet", "Look now collects them, once."
         done = [updates.of(channel).succeeded for channel in channels]
         if not done or not all(done):

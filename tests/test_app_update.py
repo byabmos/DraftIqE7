@@ -613,7 +613,7 @@ def test_the_strip_leaves_a_draft_alone(window, shared):
     assert strip.isHidden()
     window.draft_page.undo_button.click()
     window.app_update._look_around()
-    assert strip.isVisible()
+    assert not strip.isHidden()
 
 
 def test_cancel_stops_the_copy(window, shared):

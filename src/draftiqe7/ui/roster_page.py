@@ -134,9 +134,8 @@ def _credit(catalog: HeroCatalog) -> str:
     if not catalog.data_ready:
         return (f"Invented sample data {catalog.data_version}, not Epic Seven data. "
                 f"{catalog.attribution()}")
-    return (f"Hero data of {catalog.updated:%Y-%m-%d} ({_age(catalog.updated, date.today())}). "
-            f"Epic Seven content belongs to Smilegate. "
-            f"Sources: {', '.join(source.name for source in catalog.sources)}.")
+    # The sources, and to whom all this belongs, are in Settings, Advanced, About.
+    return f"Hero data of {catalog.updated:%Y-%m-%d} ({_age(catalog.updated, date.today())})."
 
 
 def _padded(control: QWidget) -> QWidget:

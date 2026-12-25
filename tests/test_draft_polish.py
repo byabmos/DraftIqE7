@@ -350,7 +350,7 @@ def test_a_long_name_is_shortened_to_initials_and_the_last_word():
 def test_a_card_states_how_strong_its_evidence_is(advised):
     page = advised().show()
     begin(page, drafted(THEIRS, picks=(2,)))
-    assert strength_text(page.advice.suggestions[0]).startswith("High confidence · Reviewed +6")
+    assert strength_text(page.advice.suggestions[0]) == "High confidence"
 
 
 # "Why not this hero?"

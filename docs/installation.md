@@ -135,7 +135,7 @@ The three biggest costs:
 **State:** built and tested automatically with invented installers. It has never run on Windows,
 and it does nothing until the owner has put a public key into the app.
 
-The app reads one folder that you name in Settings, Updates. In it lie the installer and
+The app reads one folder that you name in Settings, Advanced, Updates. In it lie the installer and
 `DraftIqE7-update.json`, a small notice signed with the owner's key maker. It says version, date,
 size, checksum and what changed. The internet is not used for this, and the app never writes there.
 

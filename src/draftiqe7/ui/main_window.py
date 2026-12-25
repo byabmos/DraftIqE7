@@ -133,6 +133,11 @@ class MainWindow(QMainWindow):
         self.profiles.setMinimumWidth(150)
         self.profiles.setAccessibleName("Profile")
         self.profiles.currentIndexChanged.connect(self._show_selected)
+        self.profile_line = ProfileLine()
+        self.profile_line.new.clicked.connect(self._ask_new)
+        self.profile_line.rename.clicked.connect(self._ask_rename)
+        self.delete_button = self.profile_line.delete
+        self.delete_button.clicked.connect(self._ask_delete)
 
         brand = QWidget()
         marks = QHBoxLayout(brand)
@@ -292,11 +297,6 @@ class MainWindow(QMainWindow):
         """The lines, and below them everything that is seldom needed. Nothing is only here
         by accident: docs/design/redesign.md, section 1, says where each part of it went."""
         settings = self.settings_page
-        self.profile_line = ProfileLine()
-        self.profile_line.new.clicked.connect(self._ask_new)
-        self.profile_line.rename.clicked.connect(self._ask_rename)
-        self.delete_button = self.profile_line.delete
-        self.delete_button.clicked.connect(self._ask_delete)
         settings.add_line("Profile", self.profile_line)
 
         self.updates_section = UpdatesSection(self.updates)
@@ -703,9 +703,7 @@ class MainWindow(QMainWindow):
         picture = self.grab()
         painter = QPainter(picture)
         folder = [self.app_panel.named] if self.app_update is not None else []
-        if self.settings_page is not None:
-            folder.append(self.profile_line.name)
-        for private in (self.profiles, self.draft_page.note, *self.library_page.private(),
+        for private in (self.profiles, self.profile_line.name, self.draft_page.note, *self.library_page.private(),
                         *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
@@ -773,8 +771,7 @@ class MainWindow(QMainWindow):
         for screen, content in loaded:
             screen.show_profile(profile_id, content)
         self._shown_profile = profile_id
-        if self.settings_page is not None:
-            self.profile_line.show_name(self.profiles.currentText(), self.profiles.count())
+        self.profile_line.show_name(self.profiles.currentText(), self.profiles.count())
         self._fit_header()
         if self.repair_strip is not None:
             self.repair_strip.show_profile(profile_id)

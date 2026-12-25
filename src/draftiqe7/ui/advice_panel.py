@@ -3,7 +3,7 @@
 It only shows an Advice. What to do with a click is decided by the draft screen.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from html import escape
@@ -62,7 +62,7 @@ CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium con
               Confidence.LOW: "Low confidence"}
 LEAST_CARD = 138  # width below which a card says too little; then fewer are shown at once
 MOST = 5
-LOW_CARD = 60  # below this a card shows only the name and the points
+LOW_CARD = 60  # below this a card shows only the name and how sure it is
 USE_TOP = "Use top players' counted matches"
 NOTHING_REVIEWED = "Nothing is reviewed yet, so nobody is suggested."
 
@@ -130,13 +130,13 @@ def footing_text(suggestion: Suggestion, sure: bool = True) -> str:
 
 
 def strength_text(suggestion: Suggestion) -> str:
-    """How strong the evidence is, before what it adds up to: a card's line under the name."""
-    points = points_text(suggestion)
+    """How strong the evidence is, a card's line under the name. The points are in the words
+    behind it, and in what a screen reader says."""
     if suggestion.general:
-        return f"General choice · {points}" if points else "General choice"
+        return "General choice"
     if suggestion.observed_only:
-        return points.replace("Observed", "Only observed", 1)
-    return f"{CONFIDENCE[suggestion.confidence]} · {points}"
+        return "From counted matches"
+    return CONFIDENCE[suggestion.confidence]
 
 
 def _short(name: str) -> str:
@@ -340,7 +340,6 @@ class AdvicePanel(QFrame):
     """Cards on top or at the side, and one text that answers the question chosen above it."""
 
     wanted = Signal(str)  # enter this hero
-    answered = Signal(str, bool)  # a hero, and whether the suggestion was helpful
     go = Signal(object)  # a Go: the player wants to do something about a note
     group_chosen = Signal(object)  # whose statistics: None follows the league
     opened = Signal(bool)  # in a strip: the text needs the room of the hero list
@@ -357,7 +356,6 @@ class AdvicePanel(QFrame):
         self.is_folded = False
         self._chosen: str | None = None  # the suggestion that is explained
         self._about: tuple[Suggestion, str] | None = None  # any other hero that was marked
-        self._feedback: Mapping[str, bool] = {}
         self._since = QElapsedTimer()  # when a hero was last entered from here
         self._turned = False  # the review was opened by itself at the end of the draft
         self._came = False  # so was the plan for the fight, in place of the line-ups
@@ -417,12 +415,6 @@ class AdvicePanel(QFrame):
         self.second.anchorClicked.connect(lambda url: self._follow(url.toString()))
         self.take_button = Button(icon("done"), "Enter this hero", objectName="primary")
         self.take_button.clicked.connect(self._take)
-        self.helpful = {
-            True: Button(icon("done"), "Helpful", checkable=True),
-            False: Button(icon("close"), "Not helpful", checkable=True)}
-        for value, button in self.helpful.items():
-            button.setToolTip("Kept with this draft on this PC. Nothing learns from it yet.")
-            button.clicked.connect(lambda _=False, v=value: self._answer(v))
         self.group = QComboBox()
         self.group.setAccessibleName("Whose statistics")
         self.group.setSizeAdjustPolicy(
@@ -433,18 +425,17 @@ class AdvicePanel(QFrame):
         foot = QHBoxLayout(self._foot)
         foot.setContentsMargins(0, 0, 0, 0)
         foot.setSpacing(6)
-        for button in (self.take_button, *self.helpful.values()):
-            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-            button.setMinimumWidth(34)
-            button.setAccessibleName(button.text())
-            foot.addWidget(button)
+        self.take_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.take_button.setMinimumWidth(34)
+        self.take_button.setAccessibleName(self.take_button.text())
+        foot.addWidget(self.take_button)
         self._group_word = QLabel("Statistics of", objectName="muted")
         self._group_word.setMinimumWidth(0)
         foot.addWidget(self._group_word)
         foot.addWidget(self.group)
         foot.addStretch()
         self._words = {button: button.text() for button in (
-            *self.buttons.values(), self.take_button, *self.helpful.values())}
+            *self.buttons.values(), self.take_button)}
 
         self._text = QWidget()
         text = QVBoxLayout(self._text)
@@ -556,7 +547,7 @@ class AdvicePanel(QFrame):
             kept = max(kept, QFontMetricsF(self.title.font()).horizontalAdvance(
                 self.title.text()) + 60)
         for group, room in ((tuple(self.buttons.values()), width - kept),
-                            ((self.take_button, *self.helpful.values()), self._text.width())):
+                            ((self.take_button,), self._text.width())):
             words = fits(group, room)
             for button in group:
                 button.setText(self._words[button] if words else "")
@@ -604,9 +595,9 @@ class AdvicePanel(QFrame):
 
     # What is shown
 
-    def show_advice(self, advice: Advice, feedback: Mapping[str, bool]) -> None:
+    def show_advice(self, advice: Advice) -> None:
         kept = self.advice is not None and advice.target == self.advice.target
-        self.advice, self._feedback, self._about = advice, feedback, None
+        self.advice, self._about = advice, None
         suggested = [suggestion.hero for suggestion in advice.suggestions]
         if not kept or self._chosen not in suggested:
             self._chosen = suggested[0] if suggested else None
@@ -630,10 +621,6 @@ class AdvicePanel(QFrame):
             self.view, self._turned = View.WHY if self.view else None, False
         self.title.setToolTip(f"{advice.title}. Ctrl+1 to Ctrl+5 explain the suggestions, also "
                               "those there is no room for. Alt+1 to Alt+5 enter them.")
-        self._show()
-
-    def show_feedback(self, feedback: Mapping[str, bool]) -> None:
-        self._feedback = feedback
         self._show()
 
     def show_about(self, about: tuple[Suggestion, str] | None) -> None:
@@ -793,9 +780,6 @@ class AdvicePanel(QFrame):
         why = view is View.WHY and explained is not None
         suggested = why and explained in advice.suggestions
         self.take_button.setVisible(suggested and not advice.ahead)
-        for value, button in self.helpful.items():
-            button.setVisible(suggested)
-            button.setChecked(suggested and self._feedback.get(explained.hero) is value)
         self.group.setVisible(view is View.BASIS and self.group.count() > 0)
         self._foot.setVisible(suggested or view is View.BASIS and self.group.count() > 0)
         content = {View.WHY: self._why, View.ENEMY: self._enemy, View.TEAM: self._team,
@@ -1103,11 +1087,6 @@ class AdvicePanel(QFrame):
             return
         self._since.start()
         self.wanted.emit(shown.hero)
-
-    def _answer(self, helpful: bool) -> None:
-        shown = self._explained()
-        if shown is not None:
-            self.answered.emit(shown.hero, helpful)
 
     def _follow(self, link: str) -> None:
         kind, _, value = link.partition(":")

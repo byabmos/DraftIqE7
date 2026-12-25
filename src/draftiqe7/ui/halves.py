@@ -18,7 +18,7 @@ class Halves(QWidget):
         self._group = QButtonGroup(self)
         self._bar = QWidget()
         self._row = QHBoxLayout(self._bar)
-        self._row.setContentsMargins(12, 0, 12, 0)
+        self._row.setContentsMargins(12, 4, 12, 0)
         self._row.setSpacing(4)
         self._row.addStretch(1)
         self._row.addStretch(1)

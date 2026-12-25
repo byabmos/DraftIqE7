@@ -18,7 +18,7 @@ The first run downloads about 140 MB. Then reopen the app. During the
 ```
 .\import_hero_data.bat --pack DraftIqE7-hero-data.zip
 ```
-Copy the ZIP and choose **Import a data pack** in the app there (Settings, Updates). No restart is
+Copy the ZIP and choose **Import a data pack** in the app there (Settings, Advanced, Updates). No restart is
 needed. Packs contain other people's data and
 artwork: use them only between PCs in your own household
 ([data policy](data_sources.md)).

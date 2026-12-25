@@ -601,7 +601,7 @@ class FirstStart(QWidget):
         team = current_rules().team_size
         ready = len(eligible_hero_ids(roster, known, include_built=built))
         if not known:
-            said = "No hero data yet. Go on; you can check your heroes later on Roster."
+            said = "No hero data yet. Go on; you can check them later under Heroes."
         elif not roster:
             said = "No heroes yet. Go back and add them."
         else:
@@ -732,7 +732,7 @@ class FirstStart(QWidget):
         mine = item.text().startswith("✓")
         if mine and hero_id not in self._added:
             self.count.setText(f"{item.data(Qt.ItemDataRole.UserRole + 1)} was yours already. "
-                               "Change that on the Roster page.")
+                               "Change that under Heroes, Roster.")
             return
         if mine:
             if not save(self, lambda: repo.remove_hero(profile, hero_id)):

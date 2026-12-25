@@ -257,7 +257,7 @@ class LibraryPage(QWidget):
 
         # Views
         self.view_buttons = {name: Button(text, checkable=True) for name, text in (
-            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Review"))}
+            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Check entries"))}
         group = QButtonGroup(self)
         for name, button in self.view_buttons.items():
             group.addButton(button)
@@ -431,14 +431,13 @@ class LibraryPage(QWidget):
 
     def _show_book(self) -> None:
         waiting = len(self.book.to_review())
-        self.view_buttons["review"].setText(f"Review ({waiting})" if waiting else "Review")
+        self.view_buttons["review"].setText(f"Check entries ({waiting})")
         used = sum(item.usable for item in self.book.items)
         flagged = sum(item.usable and item.check_again for item in self.book.items)
         self.credit.setText(
             f"{counted(used, 'reviewed entry', 'reviewed entries')}"
             + (f", {flagged} to check again" if flagged else "")
-            + ". Texts of our own, each with links to its sources. Unreviewed proposals are "
-              "shown in Review only.")
+            + ". Texts of our own, each with links to its sources.")
         self._show_changes()
         self._show_heroes()
         self._show_hero()
@@ -449,7 +448,8 @@ class LibraryPage(QWidget):
         if len(lines) > MOST_LINES:
             text += paragraph(quiet(f"{len(lines) - MOST_LINES} older changes are not shown."))
         self.changes.setHtml(text or paragraph(
-            "Nothing has been added, corrected or withdrawn yet. New proposals wait in Review."))
+            "Nothing has been added, corrected or withdrawn yet. New proposals wait in Settings, "
+            "Advanced, Check entries."))
 
     # Profile and roster
 
@@ -751,6 +751,8 @@ class LibraryPage(QWidget):
 
     def open_view(self, name: str) -> None:
         self.view_buttons[name].setChecked(True)
+        # Work for the owner: it opens from Settings, or from a hero, and only then stands here.
+        self.view_buttons["review"].setVisible(name == "review")
         place = list(self._views).index(name)
         if self.views.currentIndex() != place:
             self.review.keep_note()

@@ -13,13 +13,18 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
 from draftiqe7 import __version__
 from draftiqe7.access.public_keys import PublicKeysError, load_public_keys
 from draftiqe7.branding import PRODUCT
-from draftiqe7.draft.rules import current_rules
+from draftiqe7.draft.rules import RuleSet, current_rules
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.12.0", "to try", (
+        "A calm new face: Home, Heroes, Meta and Settings, and larger text everywhere.",
+        "A match takes the whole window. Leave keeps it, and Home leads back to it.",
+        "World Arena, Arena, Mock Battle and Practice start from one gold button.",
+    )),
     ("0.11.1", "to try, 2026-12-25", (
         "Skills and passives of both teams count for every pick and final ban.",
         "Ban Protection goes to the hero your team rests on, and the app says why.",
@@ -81,7 +86,8 @@ GAPS = (
     "The opponent's speeds are never known. Your own ones only say who of yours moves first.",
     "Counters and synergies count only after review. Many heroes have none.",
     "Statistics show what others play, not what beats what. Figures of a league have no number "
-    "of matches.",
+    "of matches, so nobody can tell how sure they are; its pre-bans and first picks are not "
+    "published.",
     "Artifacts, sets and Support Heroes are not part of the advice.",
     "What a Warfare Rule changes is derived from its words and the skill texts, not from results.",
     "When Battle Frenzy begins is known only from a table of January 2024.",
@@ -117,6 +123,17 @@ def gaps() -> tuple[str, ...]:
     return GAPS if _keys_set_up() else (*GAPS, NO_KEYS)
 
 
+def rules_words(rules: RuleSet) -> str:
+    """Which draft rules are used, and what happens at a step against them."""
+    confirmed = {rule.enforced for rule in rules.rules.values() if rule.value is not None}
+    return f"Draft rules of {rules.version}. " + (
+        "Confirmed in the game: a step against them is refused." if confirmed == {True} else
+        "Not confirmed in the game yet: a step against them is marked, not refused."
+        if confirmed == {False} else
+        "A step against a rule confirmed in the game is refused; against the others it is only "
+        "marked.")
+
+
 def credits(catalog: HeroCatalog, book: KnowledgeBook) -> tuple[str, ...]:
     """Every source of what is on the screen, with the credit each one asks for."""
     lines = ["Epic Seven, its heroes, names, texts and pictures belong to Smilegate. This app "
@@ -128,9 +145,8 @@ def credits(catalog: HeroCatalog, book: KnowledgeBook) -> tuple[str, ...]:
         lines.append("Hero data: none is installed yet.")
     lines.append("Statistics: e7meta (matches of top players) and Smilegate's official Hero "
                  "Analysis (each league).")
-    rules = current_rules()
-    lines.append(f"Draft rules {rules.version}: Smilegate's notices and in-game Help, checked "
-                 "by the owner in the game.")
+    lines.append(f"{rules_words(current_rules())} From Smilegate's notices and in-game Help, "
+                 "checked by the owner in the game.")
     hosts = sorted({found[1].removeprefix("www.") for entry in book.entries
                     for source in entry.sources
                     if (found := re.match(r"https://([^/?#]+)", source.url))})

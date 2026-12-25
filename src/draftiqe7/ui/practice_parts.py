@@ -263,7 +263,7 @@ class PracticeStart(QWidget):
 
     def show_state(self, missing: int, figures: str, have_data: bool) -> None:
         if not have_data:
-            said = ("No hero data yet, so no draft can be practised. See Settings, Updates.")
+            said = ("No hero data yet, so no draft can be practised. See Settings.")
         elif missing:
             many = f"{missing} more Ready {'hero is' if missing == 1 else 'heroes are'} needed"
             said = (f"{many} for a full team. You can go on with all heroes you own: the "

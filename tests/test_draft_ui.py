@@ -16,6 +16,7 @@ from draftiqe7.draft.rules import current_rules, load_rules
 from draftiqe7.draft.state import Draft, Kind, Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness
+from draftiqe7.ui.about_section import rules_words
 from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import dataset, hero
 from illegal_drafts import ALL, HEROES, steps
@@ -167,7 +168,7 @@ def test_pre_ban_that_never_happened_can_be_removed_or_skipped(page):
 def test_step_against_an_unconfirmed_rule_is_entered_and_marked(page):
     page.draft = Draft(load_rules()["2026-12-23.2"], MINE)  # begun before any was confirmed
     page.refresh()
-    assert "marked, not refused" in page.rules_line.text()
+    assert "marked, not refused" in rules_words(page.draft.rules)
     type_heroes(page, 1, 2, 3, 4, 1)
     assert page.draft.picks(MINE) == (name(1),)
     assert "Hero 01: That hero was pre-banned." in page.message.text()
@@ -188,14 +189,14 @@ def refused(page, hero_id):
 
 
 def test_confirmed_rules_refuse_and_the_others_still_mark(page):
-    assert "a step against them is refused" in page.rules_line.text()
+    assert "a step against them is refused" in rules_words(page.draft.rules)
     type_heroes(page, 1, 2, 3, 4)
     assert refused(page, name(1)) == "That hero was pre-banned."
     type_heroes(page, 5)
     assert refused(page, name(5)) == "The other side has picked that hero."
     page.draft = replace(page.draft, rules=load_rules()["2026-12-24"])  # official only, then
     page.refresh()
-    assert "is refused; against the others it is only marked" in page.rules_line.text()
+    assert "is refused; against the others it is only marked" in rules_words(page.draft.rules)
     type_heroes(page, 5)
     assert page.draft.picks(THEIRS) == (name(5),)
     assert "official but not checked" in page.message.text()
@@ -271,7 +272,7 @@ def test_draft_from_before_a_rules_change_goes_on_under_its_own_rules(start, ans
     window.draft_page._drafts.keep(window.current_profile_id(), json.dumps(old.to_dict()))
     window.close()
     page = start().draft_page
-    assert page.draft == old and "2026-12-23." in page.rules_line.text()
+    assert page.draft == old and "2026-12-23." in rules_words(page.draft.rules)
     type_heroes(page, *range(1, 8))
     assert page.draft.rules.version == "2026-12-23"
     assert json.loads(page._drafts.running(page._profile_id).record)["rules"] == "2026-12-23"
@@ -375,13 +376,17 @@ def test_without_hero_data_the_screen_opens(start):
     assert not page.draft.actions
 
 
-def test_someone_without_heroes_starts_at_the_roster(tmp_path):
+def test_the_app_opens_on_home_and_leads_on_without_heroes(tmp_path):
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
+    window.show()
+    assert window.shown_page() is window.home and window.home.reminder.what == "heroes"
+    window.home.reminder.buttons.itemAt(1).widget().click()
     assert window.shown_page() is window.roster_page
     window._repo.set_readiness(window.current_profile_id(), name(1), Readiness.READY)
     again = MainWindow(connection, CATALOG, tmp_path)
-    assert again.shown_page() is again.draft_page
+    again.show()
+    assert again.shown_page() is again.home and not again.home.reminder.what
     for one in (window, again):
         one.deleteLater()
     connection.close()
