@@ -19,7 +19,7 @@ from draftiqe7.knowledge.entries import Confidence
 from draftiqe7.roster import Playstyle
 
 USUAL = 80  # how many of the most picked heroes a hero is held against
-LEAST_MET = 20  # of them, before what it beats says something
+LEAST_MET, LEAST_FIT = 20, 8  # of them, and of those who fit a style, before that says something
 ON_PURPOSE = 0.4  # share of picks somebody with a style is taken to choose for it
 NO_STYLE = 2.0  # how much likelier than any one style it is that there is none
 PROTECTED = 1.5  # the pick that cannot be banned is the one a team stands on
@@ -68,7 +68,7 @@ class StyleReader:
             found = {}
             for style in WANTED if len(met) >= LEAST_MET else ():
                 group = {other for other in met if self.fits(other, style)}
-                if len(group) >= LEAST_MET // 2:
+                if len(group) >= LEAST_FIT:
                     hit = len(beaten & group)
                     found[style] = hit / len(group) - len(beaten) / len(met), hit, len(group)
             self._ban[hero] = found
