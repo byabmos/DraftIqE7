@@ -87,7 +87,8 @@ players only. The number says how often the hero was counted, not by how many pe
 
 **Collecting.** 30 heroes a day on one PC, 3 seconds apart, and one request for the season: 31 requests, about 100 KB. Only the
 player's own league. First the 100 most picked who were never asked for, then those again after 7 days, then all
-others, again after 28. After 35 days figures no longer count. A server that refuses ends the
+others, again after 28. After 35 days figures no longer count.
+The first few battles of a new season do not replace what the last one gave until then. A server that refuses ends the
 day; so do three broken answers in a row. Cancelling keeps what was read.
 
 **Checks.** Hero, league and season asked for; ten whole numbers for each stat with equal totals; shares that

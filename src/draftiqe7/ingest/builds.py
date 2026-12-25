@@ -136,7 +136,10 @@ def read_builds(fetch: Fetcher, league: str, wanted: Sequence[str],
                     break
                 continue
             in_a_row = 0
-            if build.counts:
+            # A season that has just begun says less than the end of the one before, whose
+            # figures count until they are too old.
+            thin = last is not None and last.speeds is not None and build.speeds is None
+            if build.counts and not (thin and last.season != build.season):
                 new.append(hero)
                 builds[hero] = build
             else:

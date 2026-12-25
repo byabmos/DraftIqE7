@@ -50,17 +50,13 @@ class BuildsChannel:
 
     def find(self, task: Task, held: str | None) -> Found:
         league, speeds, today = self._league(), self._speeds(), self._today()
-        if not speeds:
-            return Found(False, note="Hero data is needed first")
-        if league is None:
-            return Found(False, note="Choose your league first, then its usual builds are "
-                                     "collected")
+        if not speeds or league is None:
+            return Found(False)  # as long as nothing can be asked, that needs no notice
         known = self._store.read(league)
         left = A_DAY - self._store.asked_on(today)
         wanted = in_turn(self._popular(league), speeds, known, today)[:max(0, left)]
         if not wanted:
-            return Found(False, note="" if left > 0 else f"{A_DAY} heroes were asked about today. "
-                                                         "The next ones follow tomorrow")
+            return Found(False)  # all are here, or today's number is used up
         done = 0
 
         def pause(seconds: float) -> None:

@@ -247,7 +247,7 @@ def test_thirty_heroes_a_day_three_seconds_apart(web, tmp_path):
     assert one.release().content == "Gold: 30 heroes"
     again = Quick()
     found = one.find(again, None)
-    assert not found.ready and "tomorrow" in found.note and not again.slept
+    assert not found.ready and not again.slept
     later = Quick()
     assert channel(tmp_path, TODAY + timedelta(days=1)).find(later, None).ready
     assert len(later.slept) == 10  # the rest; the first thirty are not due yet
@@ -268,6 +268,19 @@ def test_a_broken_answer_never_replaces_a_good_one(web, tmp_path):
     channel(tmp_path, later + timedelta(days=1)).find(Quick(), None)
     kept = BuildStore(tmp_path / "statistics").read("gold")["e7:c1901"]
     assert kept.speeds.counts == MIDDLE and kept.day == TODAY and kept.asked > TODAY
+
+
+def test_the_first_battles_of_a_season_do_not_replace_the_last_ones(web, tmp_path):
+    channel(tmp_path).find(Quick(), None)
+    few, season = tuple(n // 20 for n in MIDDLE), "s3"
+    web[rta.SEASONS_URL]["value"]["result_body"][0]["season_code"] = season
+    for hero in HEROES:
+        web[build_url(hero[3:], season, "gold")] = answer(
+            hero[3:], speed=few, seasonCode=season)
+    channel(tmp_path, TODAY + timedelta(days=28)).find(Quick(), None)
+    kept = BuildStore(tmp_path / "statistics").read("gold")
+    assert kept["e7:c1901"].season == "s2" and kept["e7:c1901"].speeds
+    assert kept["e7:c1935"].season == "s3"  # nothing was known, so little is better
 
 
 def test_a_changed_format_or_a_refusal_ends_the_asking(web, tmp_path):
