@@ -20,11 +20,13 @@ from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.model import Point, Spot
 from draftiqe7.coach.passives import (
+    FOES,
     Reaction,
+    forbids,
     forbids_revival,
+    has,
     makes_immortal,
     revives,
-    sentences,
     set_off,
     strikes_back,
     when_attacked,
@@ -35,6 +37,7 @@ from draftiqe7.coach.roles import HIGH, Role, RoleFinding, RoleReader, _stat
 from draftiqe7.coach.shape import NEEDS, WANTED, Roles
 from draftiqe7.models.hero import Hero, Skill
 from draftiqe7.roster import Playstyle
+from draftiqe7.skills.model import What
 
 TEAM = 4
 TRIED = 22  # how many of the best single heroes are combined, to stay quick
@@ -53,14 +56,8 @@ SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)  # the order in which pla
 TELLING = 3  # own battles from which on "3 of 4" is said; fewer are only counted
 
 
-def _says(hero: Hero, pattern: str, without: str = "") -> bool:
-    return any(re.search(pattern, text) and not (without and re.search(without, text))
-               for _, _, text in sentences(hero))
-
-
 def _strips(hero: Hero) -> bool:
-    return _says(hero, r"\bdispel\w* [^.,]*\bbuffs?\b[^.]*", without=(
-        r"\bdispel\w* [^.,]*\bbuffs? (?:granted to|from) (?:the caster|allies|all allies)"))
+    return has(hero, What.STRIP, What.STEAL, who=FOES)
 
 
 @dataclass(frozen=True)
@@ -77,11 +74,21 @@ class Danger:
 
 
 def _forbids_counters(hero: Hero) -> bool:
-    return _says(hero, r"\ball heroes except for the caster cannot counterattack")
+    return forbids(hero, "counterattack")
+
+
+def _forbids_counters_here(hero: Hero) -> bool:
+    """Of its own side as well."""
+    return forbids(hero, "counterattack", True)
 
 
 def _forbids_immortality(hero: Hero) -> bool:
-    return _says(hero, r"\ball heroes [^.]*\bcannot be granted immortality")
+    return forbids(hero, "be granted Immortality")
+
+
+def _stops_healing(hero: Hero) -> bool:
+    return has(hero, What.DEBUFF, thing="Unhealable", who=FOES) or has(
+        hero, What.STAT_DOWN, thing="Health recovered", who=FOES)
 
 
 DANGERS = (
@@ -92,9 +99,9 @@ DANGERS = (
            lambda hero: _forbids_immortality(hero) or _strips(hero),
            "can take away the Immortality from {who}", _forbids_immortality),
     Danger("{who} counterattacks.", "{who} counterattack.", strikes_back, _forbids_counters,
-           "stops the counterattacks of {who}", _forbids_counters),
-    Danger("{who} heals the team.", "{who} heal the team.", lambda hero: False, lambda hero: _says(
-        hero, r"\bunhealable\b|\bunable to be healed\b"), "can stop the healing of {who}"),
+           "stops the counterattacks of {who}", _forbids_counters_here),
+    Danger("{who} heals the team.", "{who} heal the team.", lambda hero: False, _stops_healing,
+           "can stop the healing of {who}"),
 )
 HEALING = DANGERS[-1]  # who heals is known from the roles, not from one pattern
 
@@ -515,7 +522,7 @@ class Arena:
                         if other != one)]
             members.append(Member(one, tuple(dict.fromkeys(why))))
         return ArenaTeam(tuple(members), self._lacks(team), place(
-            tuple(heroes[one] for one in team), theirs, self._reader),
+            tuple(heroes[one] for one in team), theirs, self._reader, self._both),
             next((one for one in own if set(one.team) == set(team)), None),
             *(first.told(auto) if first else (None, False, False)), auto.target(team))
 

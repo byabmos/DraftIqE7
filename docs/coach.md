@@ -102,17 +102,22 @@ The first suggestion is always the one to enter now, so in the second place the 
 first. Being banned after a quarter of its picks counts 1, after 35% of them 2: for a hero in the
 turn with the third place, against it in any other.
 
-**Skills and passives** (`coach/interplay.py`), for every pick and every final ban:
+**Skills and passives** (`coach/interplay.py`), for every pick and every final ban. What a skill does is
+read in one place, [skills.md](skills.md); nothing in the coach reads a text for it by itself:
 - *Across:* what a hero does that sets off a passive on the other side (an attack on all, an Extra Turn,
-  Combat Readiness, a skill that attacks nobody, a counterattack, a revival, Immortality), and what a passive takes away
-  there ("All Heroes cannot revive"). Good or bad depending on whose passive it is.
+  Combat Readiness given or taken, a skill that attacks nobody, a counterattack, a revival, Immortality), and what a passive
+  takes away there ("All Heroes cannot revive", no Fighting Spirit or Focus, half the healing, Immortality or Stealth
+  dispelled). Good or bad depending on whose passive it is.
 - *Beside:* what an ally's passive waits for and this hero does (an attack on all enemies, a skill that attacks
   nobody, an Extra Turn, debuffs, an element, a named partner), and what a rule for all heroes takes from the own side.
 
 Counted matches of two heroes hold all of this already. Where they are clear, the finding is only
 told; where they clearly say the opposite, it is left out. What any team would set off is left
-to the plan for the fight. All findings were compared with the texts of the 394 heroes (2026-12-25). Pre-bans do
-not use this yet, and what the texts do not say in these words is missed.
+to the plan for the fight. All findings were compared with the texts of the 394 heroes (2026-12-25).
+
+**Before the picks** (`BanJudge._punishes`) the same counts for a pre-ban: whose passive would be set off by, or take something
+from, half of the player's ready heroes (2) or a quarter (1). Only heroes with no clear matches against it are counted,
+and at least ten of them. It never supports a pre-ban alone.
 
 **The playstyle** (`fitting` in `coach/shape.py`) decides between heroes who are near each other. It adds
 nothing to a hero whose results in this draft and overall speak against it, and a clear answer (6)
@@ -233,7 +238,7 @@ of every fight, and `Point.why` quotes them. A part without proof is empty.
 
 | Part | How | Certain? |
 |---|---|---|
-| Places | The skills of 21 heroes name a place: works only in front, fails at the back, helps the foremost ally or the one in the back row, hits the foremost enemy. Else the sturdiest in front and the most fragile at the back. Nothing tells top from bottom, so nothing is said | Skill: yes. Else a weak habit, and it says so |
+| Places | The skills of 21 heroes name a place: works only in front, fails at the back, helps the foremost ally or the one in the back row, hits the foremost enemy. Else the sturdiest in front and the most fragile at the back. Nothing tells top from bottom, so nothing is said | Skill: yes. Else a weak habit, and it says so. **When a skill of the opponent takes the foremost hero** (Eye of the Abyss Fumyr, the only one today), whoever the team can spare best stands there, and the one it rests on not second either: what only it brings, a revival, the opening move, dealing damage, and allies whose skills wait for it. That counts up to 3, more than any habit, less than a skill that works only in front (10). Being sturdy is no help against a skill that takes somebody out (owner, 2026-12-25). That Top is hit second is assumed |
 | Danger | Who does clearly better against my four, reviewed or counted | No |
 | Go for first | Little base Health and Defense, somebody of mine who does well against it, healing or revival, the better element. At least two of these. Nobody whose skill punishes attacks or who survives the first deadly hit | No: a guess |
 | Leave alone at first | Counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
@@ -261,7 +266,7 @@ would have filled it.
 
 ## Roles
 
-`coach/roles.py` reads the seven roles from the skill texts and base stats. Each finding names its
+`coach/roles.py` takes the seven roles from the facts of the skills ([skills.md](skills.md)) and base stats. Each finding names its
 reason. "Third" and "half" are places among all heroes of the installed data. An effect counts only
 with the heroes its own part of the sentence names; what a sentence gives as a condition ("When an
 ally is poisoned, …") is no effect. Basic attacks do not count, but for one thing: help that always
@@ -273,14 +278,19 @@ reaches the whole team.
 | Damage dealer | An attack that does not grow with Health or Defense, and base Attack in the top third; or in the upper two thirds with penetration, an extra attack or more Attack of its own |
 | Bruiser | Base Health in the upper half, and damage that grows with Health or Defense, a counterattack, or both a basic attack that grows so and a push of its own |
 | Tank | Base Health in the top third and Defense in the upper half |
-| Support | Heals, cleanses, shields, protects or revives allies |
+| Support | Heals, cleanses, shields, protects or revives allies, or takes part of their damage |
 | Debuffer | Weakens all enemies, or weakens in two ways |
 | Crowd control | Stuns, puts to sleep, silences, provokes, frightens, holds, lengthens cooldowns, or pushes all enemies back |
 
 The roles a reviewed entry gives are added. A role says what texts and stats allow, not how a hero
 is usually played.
 
-**Checked by reading** the texts of the 60 most picked heroes on 2026-12-24, after a review
+**On 2026-12-25 the roles moved to the facts.** Compared for all 394 heroes: 60 heroes changed (54 roles new, 8 gone), each
+held against its text and right by it. Gone are readings of a look as an effect ("a sealing spell", "a wave of venom") and of
+somebody else's counterattack; new are attacks said in other words ("Shoots all enemies") and help the patterns missed. A role
+is known for 365 heroes, before for 339.
+
+**Checked by reading before that** the texts of the 60 most picked heroes on 2026-12-24, after a review
 had found 10 of 40 wrong: 1 of 60 still has no role though its texts show one (Silvertide
 Christy, who strengthens allies in ways the rule for supports does not count), and no false role
 was seen. That is one reader's judgement of the texts, not of how the heroes are played. For 54

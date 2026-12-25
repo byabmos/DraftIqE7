@@ -11,6 +11,7 @@ application, no override of the style's polish): PySide crashed now and then wit
 """
 
 import gc
+from collections.abc import Iterator
 from enum import StrEnum
 from string import Template
 
@@ -440,6 +441,20 @@ def retidy(root: QWidget) -> None:
             _tidy_widget(widget, True)
 
 
+def _every_widget(app: QApplication) -> Iterator[QWidget]:
+    """Every widget, each fetched from its parent just before its turn. A list of all of them,
+    made at the start, once named one that was gone by its turn (2026-12-25, seen once)."""
+    waiting = [window for window in app.topLevelWidgets() if window.parentWidget() is None]
+    while waiting:
+        widget = waiting.pop()
+        if not isValid(widget):
+            continue
+        yield widget
+        if isValid(widget):
+            waiting += widget.findChildren(
+                QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
+
+
 def set_density(app: QApplication, chosen: Density) -> None:
     """Change the density of the whole app at once, without a restart."""
     global _density
@@ -455,7 +470,7 @@ def set_density(app: QApplication, chosen: Density) -> None:
     gc.disable()
     try:
         own_sizes = []
-        for widget in app.allWidgets():
+        for widget in _every_widget(app):
             _tidy_widget(widget, _density is Density.COMPACT)
             if hasattr(widget, "fit_density"):
                 own_sizes.append(widget)

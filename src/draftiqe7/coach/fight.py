@@ -14,6 +14,7 @@ from draftiqe7.coach.battle import (
 )
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
+from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.model import FightPlan, Point, Reason, Spot, Threat
 from draftiqe7.coach.passives import (
     Reaction,
@@ -21,13 +22,14 @@ from draftiqe7.coach.passives import (
     forbids_revival,
     pushes,
     revives,
-    sentences,
     set_off,
     when_attacked,
 )
 from draftiqe7.coach.places import aims_in_front, place, sturdiness
 from draftiqe7.coach.roles import Role, RoleReader, opening_move, shields_allies
 from draftiqe7.models.hero import Hero
+from draftiqe7.skills.model import What, When
+from draftiqe7.skills.reader import facts
 
 WIDEST = 80  # letters of a line
 MOST = 3  # lines about whom to leave alone and what to be careful with, together
@@ -45,9 +47,11 @@ def _fitted(*texts: str) -> str:
 
 
 class Fight:
-    def __init__(self, enemies: Enemies, reader: RoleReader) -> None:
+    def __init__(self, enemies: Enemies, reader: RoleReader,
+                 interplay: Interplay | None = None) -> None:
         heroes = reader.heroes
         self._enemies, self._reader, self._name = enemies, reader, enemies.name
+        self._interplay = interplay
         self._mine = tuple(heroes[hero] for hero in enemies.mine if hero in heroes)
         self._theirs = tuple(heroes[hero] for hero in enemies.theirs if hero in heroes)
         self._threats = {threat.hero: threat for threat in enemies.threats()}
@@ -55,7 +59,7 @@ class Fight:
                      for hero in self._theirs}
 
     def plan(self) -> FightPlan:
-        places = place(self._mine, self._theirs, self._reader)
+        places = place(self._mine, self._theirs, self._reader, self._interplay, self._starts())
         danger = self._danger()
         first = self._first(danger.hero if danger else "")
         leave = self._leave(first.hero if first else "")
@@ -195,12 +199,24 @@ class Fight:
 
     # The start
 
+    def _starts(self) -> str:
+        """The one of mine who is clearly the fastest and has something to open with."""
+        roster = self._enemies.table.situation.roster
+        speeds = {hero.id: roster[hero.id].speed for hero in self._mine
+                  if hero.id in roster and roster[hero.id].speed}
+        if len(speeds) < len(self._mine) or not speeds:
+            return ""
+        first = turn_order(speeds)[0]
+        return first[0] if len(first) == 1 and any(
+            hero.id == first[0] and opening_move(hero) for hero in self._mine) else ""
+
     def _start(self) -> str:
         """Who of my own four moves first by their Speed, and what changes the order. The
         opponent's Speed is not known, so nobody is called faster than they are."""
         roster, found = self._enemies.table.situation.roster, []
         for hero in (*self._mine, *self._theirs):
-            if _any_text(hero, "limited to a maximum of 90% of the caster's speed"):
+            if any(fact.what is What.FORBIDS and fact.thing.startswith("be faster than")
+                   for fact in facts(hero)):
                 found.append(f"{hero.name} keeps everybody else slower, so "
                              + ("yours" if hero in self._mine else "it")
                              + " probably moves first.")
@@ -216,8 +232,8 @@ class Fight:
             elif len(first) == 2:
                 found.append(f"Of your four, {either(map(self._name, first))} moves first: too "
                              "close to tell.")
-        ahead = [hero for hero in self._theirs if _any_text(
-            hero, "at the start of the first battle, increases combat readiness by")]
+        ahead = [hero for hero in self._theirs if any(
+            fact.what is What.PUSH and fact.when is When.BATTLE_START for fact in facts(hero))]
         found += [f"{hero.name} starts ahead of its Speed." for hero in ahead[:1]]
         return " ".join(found)
 
@@ -239,10 +255,6 @@ class Fight:
 
 def _dated(reason: Reason) -> str:
     return reason.text + (f" Counted until {reason.day}." if reason.sample and reason.day else "")
-
-
-def _any_text(hero: Hero, words: str) -> bool:
-    return any(words in text for _, _, text in sentences(hero))
 
 
 def _pushes_all(hero: Hero) -> bool:

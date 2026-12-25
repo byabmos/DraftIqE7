@@ -317,3 +317,14 @@ def test_a_defence_says_who_is_probably_hit_first():
     team = arena(None, None, {13: FRAGILE}).guard(MINE[:4])
     assert team.first.hero == sid(13) and "against nobody here" in team.first.text
     assert team.target is None
+
+
+def test_whoever_can_be_spared_stands_in_front_of_a_skill_that_hits_the_foremost():
+    """The owner's case in World Arena (2026-12-25) holds for the Arena as well."""
+    asked = arena({1: "Attacks the foremost enemy."}, None, {
+        11: {"Attack": 1500, "Health": 9000, "Defense": 900},  # sturdy, but all the damage
+        **dict.fromkeys((12, 13, 14), {"Attack": 900, "Health": 4000, "Defense": 400})})
+    calm = dict(asked.judge(MINE[:4], [sid(2)]).places)
+    assert calm[Spot.FRONT].hero == sid(11)
+    front = dict(asked.judge(MINE[:4], [sid(1)]).places)[Spot.FRONT]
+    assert front.hero != sid(11) and front.sure and "easiest to spare" in front.text

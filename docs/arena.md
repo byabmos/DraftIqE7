@@ -50,7 +50,8 @@ Health and of Defense. A defence of one's own has no known attackers, so only th
 skill counts whole. Sentences that need a Soulburn or an amount of Soul are taken out before anything is read, so they are neither help nor danger.
 
 **Places** count only where a skill names one, on both sides: works only in front, helps the foremost ally, always hits the foremost enemy. A defender whose
-skill works only at another place is shown so.
+skill works only at another place is shown so. If a defender always hits the foremost, the own hero who can be spared best stands in front, as in World Arena
+(`coach/places.py`).
 
 **The page (`ui/arena_page.py`, parts in `ui/arena_parts.py`).** Three questions, one after the other: who defends, with which four, won or
 lost. The defenders stand in a formation as the attacker sees it, their Front towards "You". A tap on a hero takes it in hand, a tap on a place puts it
