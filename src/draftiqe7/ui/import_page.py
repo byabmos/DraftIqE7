@@ -117,7 +117,7 @@ def _entry_words(entry: RosterEntry | None) -> str:
     if entry.speed is not None:
         parts.append(f"speed {entry.speed}")
     if entry.unavailable:
-        parts.append("set aside")
+        parts.append("unavailable")
     return ", ".join(parts)
 
 

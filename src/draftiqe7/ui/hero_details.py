@@ -620,7 +620,8 @@ class HeroDetails(QFrame):
                 self._steps.addWidget(button, place // columns, place % columns)
             for column in range(4):
                 self._steps.setColumnStretch(column, int(column < columns))
-        across = 6 if words - 34 >= 6 * (metrics.horizontalAdvance("Destruction") + 18) else 3
+        each = metrics.horizontalAdvance("Destruction") + 18  # the longest name of a set
+        across = next((n for n in (6, 3) if words - 34 >= n * each), 2)
         for place, tile in enumerate(self.pieces.values()):
             self._pieces.addWidget(tile, place // across, place % across)
         size = self.close_button.sizeHint()

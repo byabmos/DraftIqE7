@@ -62,7 +62,7 @@ def test_choices_survive_a_restart(start):
     assert page.set_aside.isChecked()
     assert page.include_built.isChecked()
     assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
-    assert status(window) == "No: set aside"
+    assert status(window) == "No: unavailable"
 
 
 def test_switching_profiles_never_mixes_choices(start):

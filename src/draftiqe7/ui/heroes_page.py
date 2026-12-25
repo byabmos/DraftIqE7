@@ -873,6 +873,10 @@ class HeroesPage(QWidget):
     def minimumSizeHint(self) -> QSize:
         return QSize(420, 360)
 
+    def hasHeightForWidth(self) -> bool:
+        """Its rows wrap, but the pictures give way for them: the window never has to grow."""
+        return False
+
     # Carried over when new hero data builds the page anew
 
     def state(self) -> dict:

@@ -93,7 +93,7 @@ RECOMMENDABLE, UNAVAILABLE_NOW, NOT_OWNED_ONLY = "recommendable", "unavailable",
 READINESS_FILTERS = {
     RECOMMENDABLE: "Can be suggested",
     **{level.value: label for level, label in READINESS_LABELS.items()},
-    UNAVAILABLE_NOW: "Set aside for now",
+    UNAVAILABLE_NOW: "Unavailable",
     NOT_OWNED_ONLY: NOT_OWNED,
 }
 UNKNOWN_RARITY = "unknown"
@@ -810,7 +810,7 @@ class RosterPage(QWidget):
             elif is_eligible(entry, include_built=profile.include_built):
                 status = "Yes"
             elif entry.unavailable:
-                status = "No: set aside"
+                status = "No: unavailable"
             else:
                 status = f"No: {READINESS_LABELS[entry.readiness].lower()}"
             item = self.table.item(row, ELIGIBLE)

@@ -570,8 +570,10 @@ def test_only_pictures_in_view_are_read(start, monkeypatch):
     page.wall.verticalScrollBar().setValue(0)
     read.clear()
     page.wall.grab()
-    page.wall.figures._pool.waitForDone()
-    QApplication.processEvents()
+    for _ in range(100):  # until they are read, and the others would have been too
+        QTest.qWait(20)
+        if read and not page.wall.figures._working:
+            break
     assert 0 < len(set(read)) < 30 and sid(60) not in read
     assert page.wall.figures.get(CATALOG.heroes[0]) is not None
 

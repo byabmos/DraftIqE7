@@ -495,7 +495,7 @@ read it before you pass it on. After a crash, the next start tells you.
 | A new hero is missing | Press **Check for updates**. In a draft, type the whole name and press Ctrl+Enter |
 | A picture is an empty frame | It could not be read. The app tries again at a later check |
 | No suggestions | See [why there may be none](#why-there-may-be-no-suggestions-yet) |
-| A hero of yours is not suggested | Check that it is Ready and not set aside, banned or picked |
+| A hero of yours is not suggested | Check that it is Ready, and not unavailable, banned or picked |
 | "Your change was not saved" | Close programs that may use the data folder, such as a cleaner or sync tool |
 | The app cannot start | Press **Save** in the message to make a report. Your data is not deleted |
 | "Has to be upgraded … no safety copy" | Free some disk space and start again. Nothing was changed |

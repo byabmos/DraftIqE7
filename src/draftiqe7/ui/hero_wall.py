@@ -5,6 +5,7 @@ is ever drawn. The figures are read and cut in the background, those in view fir
 one has come, the small face stands there. All groups together go by one set of arrow keys.
 """
 
+import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -62,6 +63,7 @@ ITEM = Qt.ItemDataRole.UserRole
 CORNER = 14  # of a card
 GAP = 10  # between two cards
 SHARE = 0.44  # of the figure's height: head and chest
+BEGIN = 25  # ms
 MOST_WAITING = 80  # figures asked for and not made yet; what was scrolled past gives way
 MOST_BYTES = 48_000_000  # of finished figures: all heroes at 100%, those in view at 200%
 
@@ -93,6 +95,10 @@ class FigureStore(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # older PCs need the other cores for the game
         self._made.connect(self._keep)
+        # Reading a picture holds Python back for some milliseconds, so the view that asks for
+        # them is painted first.
+        self._begin = QTimer(self, singleShot=True, interval=BEGIN)
+        self._begin.timeout.connect(self._start)
 
     def set_size(self, size: QSize, ratio: float) -> None:
         self._size, self._ratio = QSize(size), ratio
@@ -115,6 +121,13 @@ class FigureStore(QObject):
                 self._waiting.popitem(last=False)
             if self._working:
                 return
+        if not self._begin.isActive():
+            self._begin.start()
+
+    def _start(self) -> None:
+        with self._lock:
+            if self._working or not self._waiting:
+                return
             self._working = True
         self._pool.start(self._work)
 
@@ -134,6 +147,7 @@ class FigureStore(QObject):
                 self._made.emit(key, made)
             except RuntimeError:
                 return  # the window has gone in the meantime
+            time.sleep(0.002)  # the window goes first
 
     def _keep(self, key: tuple, image: QImage | None) -> None:
         old = self._kept.pop(key[0], None)
@@ -151,6 +165,7 @@ class FigureStore(QObject):
 
     def pause(self) -> None:
         """Nothing is in view any more: what is not begun is not made."""
+        self._begin.stop()
         with self._lock:
             self._waiting.clear()
 
