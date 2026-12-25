@@ -178,3 +178,13 @@ def test_practice_fits_the_window(window, size):
         assert window.minimumSizeHint().width() <= size[0]
         assert window.minimumSizeHint().height() <= size[1]
         assert (window.width(), window.height()) == size
+
+
+def test_opening_mock_battle_ends_practice_so_that_it_finds_the_real_draft(window):
+    page = window.draft_page
+    page.enter("sample:9")
+    page.practice.start()
+    page.practice.begin(Side.MINE)
+    window.tabs.setCurrentWidget(window.mock_page)
+    assert not page.practice.on and [a.hero for a in page.draft.actions] == ["sample:9"]
+    assert "Another draft is open" in window.mock_page.why_not.text()

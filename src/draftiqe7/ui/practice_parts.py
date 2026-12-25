@@ -8,6 +8,7 @@ touched, so closing the app in the middle loses nothing.
 import logging
 import random
 from collections.abc import Callable
+from dataclasses import replace
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
@@ -92,8 +93,9 @@ class PracticeMode(QObject):
         page.refresh()
         page.search.setFocus()
 
-    def stop(self) -> None:
-        """The real draft comes back as it was."""
+    def stop(self, follow: bool = True) -> None:
+        """The real draft comes back as it was. `follow`: go on to where practice was
+        started from; not where the player has already gone somewhere else."""
         if not self.on:
             return
         page, kept, after = self._page, self._kept, self._after
@@ -101,10 +103,15 @@ class PracticeMode(QObject):
         for name in _ASIDE:
             setattr(page, name, kept[name])
         page._show_result(kept["result"], kept["note"])
+        league = page._league()  # it may have been chosen anew meanwhile
+        if page._before is None and page.draft.league != league:
+            page.draft = replace(page.draft, league=league)
+            if page.draft.actions:
+                page._keep()
         page.search.clear()
         page.refresh()
         page.search.setFocus()
-        if after is not None:
+        if follow and after is not None:
             after()
 
     def drop(self) -> None:
