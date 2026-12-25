@@ -12,9 +12,10 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 |---|---|---|
 | 0.9.0 | Everything built so far, to try | **Used by the owner in 12 whole RTA drafts**: 4 won, 6 lost, 2 without a result. [51 findings](docs/execution/owner_feedback_0.9.md) |
 | 0.9.2 | Smoother, narrow windows, updates over the old version | **Installed by the owner over 0.9.0**, runs smoothly on a 4K monitor and in small windows |
-| 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | **Handed to the owner** (2026-12-25) to try in new drafts |
-| 0.11 | [New, simpler look](docs/execution/assignments/redesign.md) with the guide inside, plan for the fight, placing the heroes, usual builds | **Design approved by the owner** (2026-12-24); built after 0.10 |
-| Tester version | Zip with installer and readme, for people of the household; reports and wishes from inside the app | After 0.11 |
+| 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | **Used by the owner in 12 drafts** (2026-12-25): 8 won, 3 lost, 1 open. [15 findings](docs/execution/owner_feedback_0.10.md) |
+| 0.11 | Warfare Rules, the playstyle as the base of everything, the opponent's playstyle, reasons everywhere, plan for the fight and places ([plan](docs/execution/assignments/v011.md)) | Being built (2026-12-25) |
+| 0.12 | [New, simpler look](docs/design/redesign.md) with the guide inside, Arena mode, news, fresher figures, usual builds, RTA terms and nicknames | **Design approved by the owner** (2026-12-24); Arena being researched |
+| Tester version | Zip with installer and readme, for people of the household; reports, questions and wishes from inside the app | After 0.12 |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
 | Later: phones and web | Web page first, then Android and iOS, for the household only | Idea recorded, to be planned after 1.x |
 | Later | v1.1 own match history and planner, v1.2 learning, v1.3 gear optimizer | [Release plan](docs/release_plan.md) |

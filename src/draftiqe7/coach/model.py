@@ -207,6 +207,47 @@ class Plan:
     styles: tuple[str, ...] = ()  # the playstyles that shape it, as they are shown
 
 
+class Spot(StrEnum):
+    """Where a hero stands in the fight."""
+
+    FRONT = "front"
+    TOP = "top"
+    BOTTOM = "bottom"
+    BACK = "back"
+
+
+@dataclass(frozen=True)
+class Point:
+    """One short line of the plan for the fight, about one hero."""
+
+    hero: str
+    text: str  # plain words, at most about 80 characters
+    sure: bool = False  # a skill's own words say so; otherwise it is a habit or a guess
+    why: str = ""  # for whoever asks: the skill, or the figures with sample and date
+
+
+@dataclass(frozen=True)
+class FightPlan:
+    """What to do once the bans are made. An empty part is left out on the screen."""
+
+    places: tuple[tuple[Spot, Point], ...] = ()  # the player's four heroes
+    danger: Point | None = None  # who can win the fight for them
+    first: Point | None = None  # whom to deal with first
+    leave: tuple[Point, ...] = ()  # whom to leave alone at first
+    start: str = ""  # who probably moves first, and what to do then
+    careful: tuple[Point, ...] = ()  # what the own heroes could set off
+
+
+@dataclass(frozen=True)
+class StyleGuess:
+    """How the opponent's team seems to want to win."""
+
+    styles: tuple[Playstyle, ...]  # the likeliest first
+    text: str  # "Looks like Aggressive / tempo"
+    confidence: Confidence
+    why: tuple[Point, ...] = ()
+
+
 @dataclass(frozen=True)
 class Situation:
     """Everything advice depends on. The same situation always gives the same advice."""
@@ -217,6 +258,7 @@ class Situation:
     playstyles: frozenset[Playstyle] = frozenset()  # the chosen ones; nothing learned enters
     group: str | None = None  # whose statistics: a league, or the top players if asked for
     target: Target | None = None  # the place being filled, if not the one due by the rules
+    warfare: str | None = None  # the Warfare Rule of this match, by its id
 
 
 @dataclass(frozen=True)
@@ -237,3 +279,6 @@ class Advice:
     notes: tuple[Note, ...] = ()  # what the advice does not know or consider
     plan: Plan | None = None
     close: bool = False  # the first suggestion is hardly better than the second
+    entered: Mapping[str, str] = field(default_factory=dict)  # each hero in the draft: why, briefly
+    their_style: StyleGuess | None = None
+    fight: FightPlan | None = None  # once both final bans are made
