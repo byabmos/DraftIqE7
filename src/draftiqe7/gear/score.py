@@ -114,6 +114,14 @@ class Scorer:
         """How good a build is. Only differences between builds of this hero mean something."""
         return self.best_of(total, ((0.0,) * 8 + (0,),), (0,))[0]
 
+    def loosely(self, total: Row) -> float:
+        """The value with a small price for what is missed, so that a search can pass through
+        builds that are not allowed on its way to better ones."""
+        strict, self.strict = self.strict, False
+        value = self.value(total)
+        self.strict = strict
+        return value - self.missed(total, 0.0, 2.0) if strict else value
+
     def _strike(self, chance: float, extra: float) -> float:
         """What a hit does on average beside a plain one, by the formula of calc/formulas.py."""
         if self.critical is Critical.NEVER:
@@ -158,23 +166,24 @@ class Scorer:
             best, chosen = value, place
         return best, chosen
 
-    def missed(self, total: Row) -> float:
-        """How far a build is from the wishes, and from what nobody may take away. 0: all met."""
+    def missed(self, total: Row, once: float = MISSED, far: float = FAR) -> float:
+        """How far a build is from the wishes, and from what nobody may take away. 0: all met.
+        Each one missed costs `once`, and `far` more the further it is."""
         stats, found = self.stats(total), 0.0
         if sets := self.bonus(total[SETS_AT])[9]:
-            found += MISSED + FAR * sets
+            found += once + far * sets
         for place, number, size in self.low:
             if (short := number - stats[place]) > ALMOST:
-                found += MISSED + FAR * short / size
+                found += once + far * short / size
         for place, number, size in self.high:
             # The game shows whole numbers, so 150.7 is still 150.
             if (over := stats[place] - number - 1) >= -ALMOST:
-                found += MISSED + FAR * (over + 1) / size
+                found += once + far * (over + 1) / size
         if self.floors:
             aims = self.aims(total)
             for aim, floor in self.floors.items():
                 if (short := floor - aims[aim]) > 0:
-                    found += MISSED + FAR * short
+                    found += once + far * short
         return found
 
     def aims(self, total: Row) -> dict[Aim, float]:

@@ -9,12 +9,14 @@ good, not proven the best. The same input always gives the same answer.
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from math import exp
+from random import Random
 
 from draftiqe7.account.model import GearPiece
 from draftiqe7.gear.build import EMPTY, SLOTS, Build, Builder
 from draftiqe7.gear.heroes import Collection, GearHero
 from draftiqe7.gear.needs import Needs
-from draftiqe7.gear.score import SAME, Scorer, scorers
+from draftiqe7.gear.score import SAME, Row, Scorer, scorers
 from draftiqe7.gear.sets import SETS
 from draftiqe7.gear.stats import VALUES, whole
 from draftiqe7.gear.wishes import Rules, Wish
@@ -22,6 +24,9 @@ from draftiqe7.gear.wishes import Rules, Wish
 Progress = Callable[[float, str], None]
 ROUNDS = 4  # how often everybody may share again two at a time
 UNLIMITED = 10_000
+STEPS, FEWEST, MOST_STEPS = 6_000, 20_000, 120_000  # of shaking, for each hero and in all
+BACK = 0.3  # how often shaking tries to put back what is worn now
+HOT, COLD = 0.05, 0.0005
 TRIED = 6  # builds of one hero that are tried when others have to give a piece for it
 
 
@@ -180,6 +185,80 @@ class _Table:
                 if (builds := self.give_way({key: build})) and self.commit(builds):
                     break
 
+    def shake(self, most: int = UNLIMITED) -> bool:
+        """Many small random exchanges, at first also bad ones, later only good ones (simulated
+        annealing). It finds share-outs that no single good step leads to. The random numbers
+        are always the same ones, so the answer is too."""
+        chance = Random(2026).random
+        used = {place for build in self.worn.values() for place in build}
+        places = [[at for at in range(1, len(self.pieces))
+                   if self.slot[at] == slot and (at in self.free or at in used)]
+                  for slot in range(6)]
+        movable = [(key, slot) for key in self.keys for slot in range(6)
+                   if (key, slot) not in self.fixed]
+        if not movable:
+            return False
+        judges, weight, first = self.judges, self.weight, self.first
+        rows = {key: self.builders[key].rows for key in self.keys}
+        worn = {key: list(build) for key, build in self.worn.items()}
+        wearer = {place: key for key, build in worn.items() for place in build if place != EMPTY}
+        totals = {key: self.builders[key].total(build) for key, build in worn.items()}
+        loose = {key: judges[key].loosely(total) for key, total in totals.items()}
+        now = reached = sum(weight[key] * loose[key] for key in self.keys)
+        best, builds, moved = self._whole(self.values), None, self.exchanges()
+        steps = max(FEWEST, min(MOST_STEPS, STEPS * len(self.keys)))
+        for step in range(steps):
+            if step % 2_000 == 0:
+                self.check()
+                self.tell(0.3 + 0.4 * step / steps, "Trying exchanges")
+            key, slot = movable[int(chance() * len(movable))]
+            old = worn[key][slot]
+            new = (first[key][slot] if chance() < BACK
+                   else places[slot][int(chance() * len(places[slot]))])
+            other = wearer.get(new)
+            if new in (old, EMPTY) or (other is not None and (other, slot) in self.fixed):
+                continue
+            more = (new != first[key][slot]) - (old not in (first[key][slot], EMPTY))
+            if other is not None:
+                more += (old not in (first[other][slot], EMPTY)) - (new != first[other][slot])
+            if moved + more > most:
+                continue
+            changed = [(key, _exchanged(totals[key], rows[key], old, new))]
+            if other is not None:
+                changed.append((other, _exchanged(totals[other], rows[other], new, old)))
+            values = [judges[one].loosely(total) for one, total in changed]
+            change = sum(weight[one] * (value - loose[one])
+                         for (one, _), value in zip(changed, values, strict=True))
+            heat = HOT * (COLD / HOT) ** (step / steps)
+            if change < 0 and chance() >= exp(change / heat):
+                continue
+            now, moved = now + change, moved + more
+            for (one, total), value in zip(changed, values, strict=True):
+                totals[one], loose[one] = total, value
+            wearer.pop(old, None)
+            worn[key][slot], wearer[new] = new, key
+            if other is not None:
+                worn[other][slot] = old
+                if old != EMPTY:
+                    wearer[old] = other
+            if now > reached + SAME and (found := self._allowed_values(totals)):
+                if (whole_value := self._whole(found)) > best + SAME:
+                    best, reached = whole_value, now
+                    builds = {one: tuple(build) for one, build in worn.items()}
+        return builds is not None and self.commit(builds)
+
+    def _whole(self, values: Mapping[int, float]) -> float:
+        return sum(self.weight[key] * value for key, value in values.items())
+
+    def _allowed_values(self, totals: Mapping[int, Row]) -> dict[int, float] | None:
+        """The value for each hero, or None if somebody is not allowed the build."""
+        found = {}
+        for key, total in totals.items():
+            found[key] = self.judges[key].value(total)
+            if not self.judges[key].allowed(found[key]):
+                return None
+        return found
+
     def two_at_a_time(self) -> bool:
         """Two heroes put their pieces together and share again. True if anything got better."""
         better = False
@@ -222,6 +301,7 @@ class _Table:
     def share(self) -> None:
         self._tried: dict[tuple[int, int], tuple[Build, Build]] = {}
         self.by_importance()
+        self.shake()
         for _ in range(ROUNDS if len(self.keys) > 1 else 0):
             better = self.two_at_a_time()
             for _ in range(len(self.keys)):  # then single pieces go round
@@ -287,33 +367,13 @@ class _Table:
             self.check()
             steps.append((self.exchanges(), self.gained()))
             self.tell(0.5 + 0.3 * steps[-1][0] / most, "Choosing exchanges")
-        for _ in range(ROUNDS):
-            if not self._instead(targets, most):
-                break
+        self.shake(most)
+        while self._one_step(targets, most):
+            pass
+        self.undo_small_ones()
         if steps[-1] != (last := (self.exchanges(), self.gained())):
             steps = [step for step in steps if step[0] < last[0]] + [last]
         return tuple(steps)
-
-    def _instead(self, targets: Mapping[int, Sequence[Build]], most: int) -> bool:
-        """Take one exchange back and look whether there is something better to do with it."""
-        better = False
-        for key in self.keys:
-            for slot in range(6):
-                self.check()
-                old, new = self.first[key][slot], self.worn[key][slot]
-                if new == old or old not in self.free | {EMPTY}:
-                    continue
-                before = dict(self.worn), dict(self.values), set(self.free), self.gained()
-                builds = {key: _with(self.worn[key], slot, old)}
-                self.put(builds, {key: self.builders[key].value(builds[key])})
-                while self._one_step(targets, most):
-                    pass
-                allowed = all(self.judges[one].allowed(self.values[one]) for one in self.keys)
-                if allowed and self.gained() > before[3] + SAME:
-                    better = True
-                else:
-                    self.worn, self.values, self.free = before[:3]
-        return better
 
     def _one_step(self, targets: Mapping[int, Sequence[Build]], most: int) -> bool:
         """The change with the most gain for each exchange that still fits, if there is one."""
@@ -373,6 +433,10 @@ class _Table:
             return False
         self.put(best[1], best[2])
         return True
+
+
+def _exchanged(total: Row, rows: Sequence[Row], old: int, new: int) -> Row:
+    return tuple([a - b + c for a, b, c in zip(total, rows[old], rows[new], strict=True)])
 
 
 def _with(build: Build, slot: int, place: int) -> Build:

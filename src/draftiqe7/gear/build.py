@@ -212,7 +212,9 @@ class Builder:
                 for twist in _TWISTS if slope[place] else ():
                     try_prices([price * twist if at == place else price
                                 for at, price in enumerate(slope)])
-        for build in self._unlike(values)[:POLISHED if thorough else 1]:
+        ranked = sorted(values, key=lambda build: (-values[build], build))
+        for build in dict.fromkeys((*ranked[:POLISHED // 2], *self._unlike(values)[:POLISHED])
+                                   if thorough else ranked[:1]):
             value, better = self.polish(build, pool)
             values[better] = value
         if thorough:
