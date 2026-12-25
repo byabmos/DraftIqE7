@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
+    QStackedWidget,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -57,7 +58,6 @@ from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.nickname_dialog import NicknameSection
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.playstyle_page import PlaystylePage
 from draftiqe7.ui.profile_stats import ProfileStatsPage
 from draftiqe7.ui.renewal import restore, state_of
 from draftiqe7.ui.report_dialog import ReportDialog
@@ -232,7 +232,11 @@ class MainWindow(QMainWindow):
             layout.addWidget(self.repair_strip)
         layout.addWidget(tabs)
         self._layout = layout
-        self.setCentralWidget(central)
+        self.stack = QStackedWidget()  # the pages; the first start takes their place
+        self.stack.addWidget(central)
+        if self.care is not None:
+            self.stack.addWidget(self.care.start)
+        self.setCentralWidget(self.stack)
         self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
         # Screens rearrange themselves for a new shape; a compact density is applied after.
@@ -262,8 +266,6 @@ class MainWindow(QMainWindow):
         """One line for each screen, in the order of the tabs. Settings stay last."""
         self.add_page("Roster", self._roster_page)  # first: it makes the faces all share
         self.add_page("Draft", self._draft_page, place=0)
-        self.playstyle_page = self.add_page(
-            "Playstyle", lambda: PlaystylePage(self._repo), renew=lambda page: None)
         self.add_page("Library", self._library_page)
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page)
@@ -328,8 +330,6 @@ class MainWindow(QMainWindow):
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
-        page.playstyle_chosen.connect(
-            lambda: self.playstyle_page.show_profile(self._shown_profile))
         self.draft_page = page
         return page
 
@@ -464,6 +464,8 @@ class MainWindow(QMainWindow):
         old_art.deleteLater()
         self._say_data(None)
         retidy(self)  # the screens made anew, in a compact density
+        if self.care is not None:
+            self.care.catalog_changed()
         self._fit_least_width()
 
     def _rebuild(self, page: _Page) -> None:
@@ -631,7 +633,10 @@ class MainWindow(QMainWindow):
                 save(self, lambda: action(name))  # try once more, and report a failure
 
     def _ask_new(self):
+        before = self._shown_profile
         self._ask_name("New profile", "", self.create_profile)
+        if self.care is not None and self._shown_profile != before:
+            self.care.start_first()
 
     def _ask_rename(self):
         self._ask_name("Rename profile", self.profiles.currentText(), self.rename_profile)

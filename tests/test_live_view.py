@@ -546,7 +546,6 @@ def test_the_playstyle_is_in_view_and_changed_from_here(window):
     menu = page.live.style_menu()
     next(a for a in menu.actions() if a.text() == "Control").trigger()
     assert page.live.style_button.text() == "Playstyle: Control"
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
     assert window._repo.playstyles(window.current_profile_id()) == {Playstyle.CONTROL}
 
 

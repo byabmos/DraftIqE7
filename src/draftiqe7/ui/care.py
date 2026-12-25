@@ -1,12 +1,12 @@
-"""Puts first steps, backup, own pictures, signed files and About into the main window.
+"""Puts the first start, backup, own pictures, signed files and About into the main window.
 
-Kept apart from the main window, which only makes one `Care` and places its guide.
+Kept apart from the main window, which only makes one `Care` and places its strip.
 """
 
 import logging
 import sqlite3
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from draftiqe7.db.drafts import DraftRepository
@@ -21,36 +21,34 @@ from draftiqe7.ui.files_section import (
     PicturesSection,
     SignedSection,
 )
-from draftiqe7.ui.saving import save, save_quietly
+from draftiqe7.ui.saving import save_quietly
 from draftiqe7.ui.welcome import (
-    DATA,
-    DRAFT,
     HEROES,
-    LEAGUE,
     LEFT,
     OPEN,
-    PLAYSTYLE,
     SETTING,
-    WelcomeGuide,
-    first_steps,
+    STEP,
+    STYLE,
+    FirstStart,
+    ReturnStrip,
     is_open,
 )
 
 log = logging.getLogger("draftiqe7")
 
 LAST_PROFILE = "last_profile_id"  # as the main window names it
-_PACE = 700  # milliseconds between looks at whether a step has been done
 
 
-class _FirstStepsSection(QFrame):
+class _FirstStartSection(QFrame):
     def __init__(self, show) -> None:
         super().__init__(objectName="panel")
         column = QVBoxLayout(self)
         column.setContentsMargins(14, 10, 14, 12)
         column.setSpacing(8)
-        text = QLabel("The way from hero data to your first draft, shown above the screens.")
+        text = QLabel("Your heroes, how you like to win and your league, step by step.")
         text.setWordWrap(True)
-        self.button = Button("Show the first steps")
+        self.button = Button("Start it again")
+        self.button.setAccessibleName("Start the first start again")
         self.button.clicked.connect(show)
         column.addWidget(text)
         column.addWidget(self.button, 0)
@@ -65,16 +63,18 @@ class Care(QObject):
         directory, settings = window._directory, window.settings
         self._settings: Settings = settings
         self._drafts = DraftRepository(window._connection)
-        self._seen: tuple | None = None  # what the guide last showed
 
-        self.guide = WelcomeGuide(self._steps)
+        self.guide = ReturnStrip()  # above the pages while the file is chosen
         self.guide.hide()
-        self.guide.go.connect(self._go)
+        self.guide.next_wanted.connect(lambda: self.start_first(STYLE))
         self.guide.left.connect(self.leave_first_steps)
-        self._look = QTimer(self, interval=_PACE)
-        self._look.timeout.connect(self._tick)
+        self.start = FirstStart(window)  # the whole window
+        self.start.left.connect(self.leave_first_steps)
+        self.start.finished.connect(self._finished)
+        self.start.import_wanted.connect(self._choose_file)
+        window.updates.changed.connect(self._updates_changed)
 
-        self.first = _FirstStepsSection(self.show_first_steps)
+        self.first = _FirstStartSection(lambda: self.start_first(HEROES))
         self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
@@ -82,75 +82,62 @@ class Care(QObject):
         self.signed = SignedSection(directory)
         self.signed.changed.connect(self._new_knowledge)
         self.about = AboutSection(lambda: window.catalog, lambda: window.book)
-        for title, section in (("First steps", self.first), (BACKUP_TITLE, self.backup),
+        for title, section in (("First start", self.first), (BACKUP_TITLE, self.backup),
                                (PICTURES_TITLE, self.pictures), (SIGNED_TITLE, self.signed),
                                ("About", self.about)):
             window.settings_page.add_section(title, section)
 
-    # First steps
+    # The first start
 
-    def _steps(self):
-        window = self._window
-        return first_steps(window._repo, self._drafts, window.settings,
-                           window.catalog, window.current_profile_id())
-
-    def _tick(self) -> None:
-        if self._window.isVisible():  # a window that was closed has no database any more
-            self._refresh_guide()
-
-    def _refresh_guide(self) -> None:
-        """Only when something has been written or the data is new."""
-        window = self._window
-        notices = not (window.data_notice.isHidden() and window.crash_notice.isHidden())
-        self.guide.set_compact(notices)
-        seen = (window._connection.total_changes, id(window.catalog),
-                window.current_profile_id())
-        if seen != self._seen:
-            self._seen = seen
-            self.guide.refresh()
-
-    def _set_guide(self, shown: bool) -> None:
-        if shown:
-            self._seen = None
-            self._refresh_guide()  # before it takes its place, so it takes no more than needed
-            self._look.start()
-        else:
-            self._look.stop()
-        self.guide.setVisible(shown)
+    @property
+    def starting(self) -> bool:
+        return self.start.isVisibleTo(self._window)
 
     def offer_first_steps(self) -> None:
-        """At a start: on a fresh installation, and until the player leaves them."""
+        """At a start: on a fresh installation, and while it was not left."""
         window = self._window
         try:
-            shown = is_open(window.settings, window._repo, self._drafts)
+            if is_open(window.settings, window._repo, self._drafts):
+                self.start_first(window.settings.get(STEP) or HEROES)
         except sqlite3.Error:
-            log.warning("Could not tell whether to show the first steps", exc_info=True)
-            return
-        if shown:
-            save_quietly(lambda: window.settings.set(SETTING, OPEN))
-        self._set_guide(shown)
+            log.warning("Could not tell whether to show the first start", exc_info=True)
 
-    def show_first_steps(self) -> None:
-        save(self._window, lambda: self._settings.set(SETTING, OPEN))
-        self._set_guide(True)
-        self.guide.buttons[DATA].setFocus()
+    def start_first(self, step: str = HEROES) -> None:
+        save_quietly(lambda: self._settings.set(SETTING, OPEN))
+        self.guide.hide()
+        self.start.start(step)
+        self._window.stack.setCurrentWidget(self.start)
+        self.start.show_step(self.start.step)  # once more, now that it can take the focus
+
+    def _leave(self) -> None:
+        """Back to the pages, which read what was chosen."""
+        window = self._window
+        self.guide.hide()
+        window.stack.setCurrentIndex(0)
+        window._show_selected()
 
     def leave_first_steps(self) -> None:
         save_quietly(lambda: self._settings.set(SETTING, LEFT))
-        self._set_guide(False)
+        self._leave()
 
-    def _go(self, key: str) -> None:
+    def _finished(self) -> None:
+        self.leave_first_steps()
+        self._window.tabs.setCurrentWidget(self._window.draft_page)
+
+    def _choose_file(self) -> None:
         window = self._window
-        if key == DATA:
-            if not window.catalog.heroes:
-                window.show_updates()
-            else:
-                window.tabs.setCurrentWidget(window.roster_page)
-            return
-        page = {HEROES: lambda: window.roster_page, PLAYSTYLE: lambda: window.playstyle_page,
-                LEAGUE: lambda: getattr(window, "stats_page", window.draft_page),
-                DRAFT: lambda: window.draft_page}[key]()
-        window.tabs.setCurrentWidget(page)
+        self._leave()
+        window.tabs.setCurrentWidget(window.import_page)
+        self.guide.show()
+        window.import_page.choose_button.click()
+
+    def _updates_changed(self) -> None:
+        if self.starting:
+            self.start.refresh()
+
+    def catalog_changed(self) -> None:
+        if self.starting:
+            self.start.catalog_changed()
 
     # Backup and restore
 
@@ -186,7 +173,7 @@ class Care(QObject):
         window._reload_profiles(int(last) if last and last.isdigit() else None)
         window.updates.changed.emit()  # the switch for updates may be another
         self.pictures.refresh()
-        self._set_guide(window.settings.get(SETTING) == OPEN)
+        self.guide.hide()
 
     # Pictures and knowledge
 
