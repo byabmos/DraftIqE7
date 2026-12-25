@@ -58,8 +58,10 @@ from draftiqe7.ui.charts import (
     period_text,
     span_text,
 )
+from draftiqe7.ui.compare import Compare
 from draftiqe7.ui.controls import Button, Empty, NoticeArea, colour, rounded
 from draftiqe7.ui.icons import icon
+from draftiqe7.ui.library_parts import row_of
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import GAP, PAGE, RADIUS, is_large, title_font
@@ -379,6 +381,7 @@ class HeroBanner(QWidget):
 class StatsPage(QWidget):
     rank_changed = Signal(object)  # a RankChoice, to be stored with stats.save_rank
     update_wanted = Signal()  # the player asks for newer figures
+    hero_wanted = Signal(str)  # who beats this one: the page Meta answers that
 
     def __init__(self, book: StatsBook, catalog: HeroCatalog, pictures: HeroPictures,
                  art: ArtLoader | None = None,
@@ -388,6 +391,7 @@ class StatsPage(QWidget):
         self._book, self._pictures, self._remember = book, pictures, remember
         self._rank = RankChoice()
         self._hero_id: str | None = None
+        self._shown_hero = ""  # on wide pages somebody is always on show
         self._shape: Shape | None = None
         self._large = False
         self._stale = True
@@ -445,6 +449,8 @@ class StatsPage(QWidget):
         self.update_button.clicked.connect(self.update_wanted)
         self.back = Button("Back to the overview")
         self.back.clicked.connect(lambda: self.show_hero(None))
+        self.who_beats = Button("Who beats this hero?", objectName="link")
+        self.who_beats.clicked.connect(lambda: self.hero_wanted.emit(self._shown_hero))
 
     def _build_charts(self, art: ArtLoader | None) -> None:
         self.figures = KeyFigures("Overview")
@@ -478,7 +484,10 @@ class StatsPage(QWidget):
         self._details = [self.enemies, self.partners, self.weak_against, self.good_with,
                          self.sets, self.artifacts, self.win_trend, self.pick_trend,
                          self.preban_trend, self.ban_trend]
-        self.detail = _Columns(self._details)
+        other = _Combo("The hero to compare with")
+        other.setMaxVisibleItems(16)
+        self.compare_heroes = Compare(other, self._name)
+        self.detail = _Columns([*self._details[:2], self.compare_heroes, *self._details[2:]])
 
     def _build_layout(self) -> None:
         top = QHBoxLayout()
@@ -490,7 +499,7 @@ class StatsPage(QWidget):
         column = QVBoxLayout(self.hero_box)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(GAP)
-        column.addWidget(self.back, 0, Qt.AlignmentFlag.AlignLeft)
+        column.addWidget(row_of(self.back, self.who_beats, gap=16))
         for part in (self.banner, self.hero_figures, self.hero_note, self.detail):
             column.addWidget(part)
         column.addStretch()
@@ -626,8 +635,8 @@ class StatsPage(QWidget):
         self.mine.fill(choices, self._rank.chosen)
         self.target.fill(choices, self._rank.target)
         self.compare.fill([("My league", None), *choices[1:]], self._rank.comparison)
-        self.found.setText(group_name(self._rank.found) if self._rank.found
-                           else "Not linked. Enter your league by hand.")
+        self.found.setText(group_name(self._rank.found) if self._rank.found else "")
+        self.found.parentWidget().setVisible(bool(self._rank.found))
 
     def _fill_seasons(self, chosen: str | None) -> None:
         seasons = self._book.seasons(self.scope.group)
@@ -862,6 +871,8 @@ class StatsPage(QWidget):
             hero_id = rows[0].key  # there is room for details at once
         if hero_id is None:
             return
+        self._shown_hero = hero_id
+        self.who_beats.setVisible(hero_id in self._heroes)
         self.list.chart.mark(hero_id)
         self.banner.show_hero(self._heroes.get(hero_id), self._name(hero_id))
         stats = self._book.hero(hero_id, self.scope)
@@ -877,6 +888,8 @@ class StatsPage(QWidget):
         self._fill_pairs(stats)
         self._fill_worn(stats)
         self._fill_trends(stats)
+        self.compare_heroes.show_hero(self._book, hero_id, self.scope, [
+            share.hero for share in self._book.ranking(Measure.PICK, self.scope) or ()])
         self.detail.arrange(again=True)
 
     def _remarks(self, stats: HeroStats) -> list[str]:

@@ -1,4 +1,4 @@
-"""One page that holds two of the older pages, with a quiet switch between them."""
+"""One page that holds some others, with a quiet switch between them."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
@@ -15,6 +15,7 @@ class Halves(QWidget):
         self.setAccessibleName(name)
         self.pages = QStackedWidget()
         self.buttons: dict[str, Button] = {}
+        self._apart: set[str] = set()
         self._group = QButtonGroup(self)
         self._bar = QWidget()
         self._row = QHBoxLayout(self._bar)
@@ -42,6 +43,15 @@ class Halves(QWidget):
         button.setChecked(len(self.buttons) == 1)
         self._bar.setVisible(len(self.buttons) > 1)
 
+    def set_apart(self, name: str) -> None:
+        """This one opens from another page; only while it is in view it stands in the switch."""
+        self._apart.add(name)
+        self._show_buttons()
+
+    def _show_buttons(self) -> None:
+        for name in self._apart:
+            self.buttons[name].setVisible(self._at(name) is self.pages.currentWidget())
+
     def _at(self, name: str) -> QWidget:
         return self.pages.widget(list(self.buttons).index(name))
 
@@ -57,5 +67,6 @@ class Halves(QWidget):
             return
         self.pages.setCurrentWidget(widget)
         list(self.buttons.values())[self.pages.indexOf(widget)].setChecked(True)
+        self._show_buttons()
         reveal(widget)
         self.changed.emit()
