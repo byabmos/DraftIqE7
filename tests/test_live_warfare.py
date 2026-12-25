@@ -85,3 +85,9 @@ def test_the_rule_can_be_changed_during_the_draft(page):
     chosen["Sample Two"].trigger()
     assert page.draft.warfare == RULES[1].shown and page.draft.pre_banned()
 
+
+
+def test_every_basis_has_a_word_on_the_cards():
+    from draftiqe7.coach.model import Basis
+    from draftiqe7.ui.advice_panel import SHORT
+    assert set(SHORT) == set(Basis)
