@@ -15,8 +15,8 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
-SCHEMA_VERSION = 4
-READABLE_VERSIONS = (3, SCHEMA_VERSION)  # an update must not lose installed data
+SCHEMA_VERSION = 5
+READABLE_VERSIONS = (3, 4, SCHEMA_VERSION)  # an update must not lose installed data
 # "none" is what the app holds before any data is installed; no file may claim it.
 SAMPLE, VERIFIED, NONE = "sample", "verified", "none"
 SAMPLE_PREFIX = "sample:"

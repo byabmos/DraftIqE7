@@ -111,10 +111,12 @@ class SkillTexts(QObject):
                 return  # a slow page: the others wait
             self._thread = None
             self._take(what)
-        if not self._allowed() or self._resting():
+        if not self._allowed():
             return
         if self._read is None:
             self._begin()
+        if self._resting():
+            return
         url = self._next()
         if url is None:
             if self._new:
@@ -137,12 +139,14 @@ class SkillTexts(QObject):
 
     def _begin(self) -> None:
         self._state = self._store.state()
-        self._read = {}
-        for hero in self._catalog().heroes:
-            if found := self._store.read(hero.id):
-                self._read[hero.id] = found[1]
-                if not has_form(hero):
-                    self._new.add(hero.id)
+        heroes = self._catalog().heroes
+        if self._state:
+            self._read = {hero: day for hero in self._part("read") if (
+                day := self._day("read", hero))}
+        else:  # lost, or the first time: then what is here says it itself
+            self._read = {hero: day for hero, (_, day) in self._store.pages(
+                one.id for one in heroes).items()}
+        self._new = {one.id for one in heroes if one.id in self._read and not has_form(one)}
 
     def _due(self, hero: Hero) -> bool:
         """Not read yet, or long ago, or before a notice of the publisher named the hero."""
@@ -208,6 +212,7 @@ class SkillTexts(QObject):
                 log.warning("A hero page could not be saved", exc_info=True)
                 return self._rest(LATER)
             self._read[hero] = today
+            self._keep(read={one: day.isoformat() for one, day in self._read.items()})
             self._new.add(hero)
         else:
             names = {one.id: one.name for one in self._catalog().heroes}
