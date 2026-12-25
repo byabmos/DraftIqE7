@@ -58,9 +58,12 @@ The hero's details say it under Skills, "What the app understands of it".
 - `coach/warfare.py` still has patterns of its own for the four Warfare Rules.
 
 ## A gap in the hero data: what some skills cost (found on 2026-12-25)
-29 skills in slot 2 or 3 are not passive and have cooldown 0. They cost Focus, Fighting Spirit or another resource, or belong to a second form of the hero, and none of our sources
-says how much. So such a skill is never taken as ready at the start. The costs are looked for with sources and kept as reviewed knowledge, apart from the hero data.
+29 skills in slot 2 or 3 had cooldown 0 and were not marked as passive. Looked up one by one: **16 use a resource** (5 Focus, 75 to 100 Fighting Spirit, 60 Mana ...), eight simply lack their cooldown of 4 turns, the others are passives. 22 of the 29 rest on two sources, 7 on one;
+several figures are old. They belong into the reviewed knowledge, apart from the hero data, each with its sources. A skill without a known cost or cooldown is never taken as ready at the start.
 
 ## A bigger gap: the awakened form of the skills (found on 2026-12-25)
 The third awakening improves one skill of nearly every hero, and heroes in World Arena are awakened. None of our sources holds the improved text (docs/data_sources.md has said so since 2026-12-23), so the facts are those of the form before it: by other pages, for example, a skill of
 Faithless Lidica and one of Tori give an extra turn that our texts do not name. While the advice hardly used skills this mattered little; now it does. A source is being looked for. Until then a fact that is read is mostly right, but what is **not** there may still exist in the game.
+
+**Found the same day:** gacha.gg has every hero with all three forms (maxed, before upgrades, after the third awakening). `ingest/heropages.py` reads a page; the maxed and awakened form becomes the one the advice reads, since everybody in World Arena is fully awakened with maxed skills (owner, 2026-12-25).
+Our older texts are mixed: many carry all upgrades already, some do not. So nothing may be added to their numbers.
