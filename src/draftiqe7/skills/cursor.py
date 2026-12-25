@@ -15,7 +15,7 @@ _TOKENS = re.compile(r"§\d+|\d+(?:-\d+)?%?|[a-z][a-z'\-]*|[^\s\w]", re.IGNORECA
 _WHO_STARTS = frozenset({
     "the", "an", "a", "all", "one", "two", "three", "each", "ally", "allies", "enemy", "enemies",
     "caster", "them", "random", "every", "other", "dead", "itself", "fire", "ice", "earth", "light",
-    "dark"})
+    "dark", "debuffed"})
 _STAT = "(?:attack|max health|health|combat readiness|speed|defense)"
 _NOT_IT = "(?: except(?: for)? the caster)?"
 _WHO = tuple((pattern, who) for pattern, who in (
@@ -33,6 +33,8 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:the )?two (?:random )?allies(?: with the lowest health)?|(?:all )?(?:fire|ice|earth|"
      r"light|dark) elemental allies", Who.SOME_ALLIES),
     (r"all enemies except for the target", Who.SOME_ENEMIES),
+    (r"debuffed allies", Who.SOME_ALLIES), (r"all allies granted [a-z]+", Who.SOME_ALLIES),
+    (r"the enemy target|the enemy caster", Who.ENEMY),
     (r"all remaining enemies", Who.ENEMIES), (r"the targeted ally|the ally target", Who.ALLY),
     (r"(?:an|one|each|the) ally except for the caster", Who.OTHER_ALLY),
     (r"(?:an|one|the|each) ally", Who.ALLY),
@@ -40,7 +42,8 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:a|one) random enemy", Who.RANDOM_ENEMY),
     (r"the foremost enemy(?: hero)?", Who.FRONT_ENEMY),
     (r"the enemy in the back row", Who.BACK_ENEMY),
-    (rf"the enemy with the (?:highest|lowest) {_STAT}", Who.ENEMY_BY_STAT),
+    (rf"the (?:enemy|target) with the (?:highest|lowest) {_STAT}", Who.ENEMY_BY_STAT),
+    (r"all of them", Who.ENEMIES),
     (r"(?:two|three) (?:random )?enemies(?: including the target)?", Who.SOME_ENEMIES),
     (r"the attacker", Who.ATTACKER),
     (r"(?:the|an|one) enemy", Who.ENEMY)))
@@ -169,7 +172,9 @@ class Cursor:
         word = self.word()
         if word not in _WHO_STARTS:
             return None
-        if self.take("the target", "them", "the targets"):
+        if not self.at("the target with") and self.take(
+                "the target", "them", "the targets", "each by"):
+            self.i -= self.words[self.i - 1] == "by"
             return MEANT, ""
         found = _NEXT_WHO.match(" ".join(self.words[self.i:self.i + 16]))
         if not found:
@@ -223,13 +228,15 @@ class Cursor:
 
     def _modifier(self, made: list[Draft], whom: tuple[str, ...]) -> bool:
         word, start = self.word(), self.i
+        if made[0].what is What.LESS_DAMAGE and self.take("for all allies except for the caster"):
+            made[0].who, made[0].whom = Who.OTHER_ALLIES, ""
+            return True
         if word in whom or word == "against":
             self.i += 1
             if people := self.people():
                 self.reach(made, people)
                 return True
             self.i = start
-            return False
         if word == "for" and self.form(1) is None:
             self.i += 1
             self.take("an additional")
@@ -242,7 +249,8 @@ class Cursor:
         if word == "by" and self._by(made):
             return True
         if (word == "up" or word == "," and self.word(1) == "up" or word == "by" and (
-                self.word(1) == "up")) and self.take(
+                self.word(1) == "up") or self.at(", by up")) and self.take(
+                ", by up to",
                 "up to a maximum of", "up to", ", up to a maximum of", ", up to", "by up to"):
             most = self.percent()
             if most is None and (most := self.number()) is None:
@@ -278,17 +286,29 @@ class Cursor:
             return True
         if self.take(", with penetration rate increasing"):
             return True
-        if self.take("instead") or self.take("based on the target's class"):
+        if self.take("with the same skill as an extra attack"):
+            made[0].thing = "extra attack"
+            return True
+        if self.take("equal to"):
+            grows = self.scale()
+            for one in made:
+                one.grows = grows
+            return True
+        if self.take("instead of soul", "instead") or self.take("based on the target's class"):
             said = "instead" if self.words[self.i - 1] == "instead" else "by the target's class"
             for one in made:
                 one.if_ = ", ".join(filter(None, (one.if_, said)))
             return True
-        if word == "from" and self.word(2) == "elemental" and self.word(3) == "enemies":
+        if self.at("suffered from") or word == "from" and self.word(2) == "elemental":
+            self.take("suffered")
+            if self.word(2) != "elemental" or self.word(3) != "enemies":
+                raise NotRead("from")
             for one in made:
                 one.thing = f"{self.word(1).capitalize()} enemies"
             self.i += 4
             return True
-        if word == "from" and self.i + 2 == self.end and self.raw[-1][:1].isupper():
+        if word == "from" and self.i + 2 == self.end and self.raw[-1][:1].isupper() and (
+                made[0].what is What.DUAL_ATTACK):
             for one in made:  # a hero by name
                 one.who, one.whom = Who.ALLY, self.raw[-1]
             self.i = self.end
@@ -330,8 +350,14 @@ class Cursor:
         more = self.take("an additional", "a random amount between", "an amount between",
                          "a maximum of", "up to", "a random amount")
         if (value := self.percent()) is None:
+            if self.word() == "1-3" and self.word(1) == "turns":
+                self.i += 2
+                for one in made:
+                    one.amount, one.most = 1, 3
+                return True
+            figure = self.word().isdigit()
             value = self.number()
-            if value is None or not (self.take("turns", "turn")):
+            if value is None or not (self.take("turns", "turn") or figure):
                 self.i = start
                 return False
             for one in made:
@@ -382,7 +408,8 @@ class Cursor:
         r"(?:current |lost |consumed |remaining )?"
         rf"(?:{'|'.join(sorted(STATS, key=len, reverse=True))}|combat readiness|level|"
         r"fighting spirit|soul|focus|injuries)(?: ratio| inflicted| consumed)?|"
-        r"(?:the )?damage (?:dealt|suffered)|"
+        r"(?:the )?damage (?:dealt|suffered)|(?:the )?caster and the target's speed|"
+        r"(?:the )?amount of combat readiness (?:reduced|increased)|"
         r"(?:the )?number of (?:buffs|debuffs|bleeding effects|critical hits made|attacks|"
         r"[a-z ]+? stacks|attacked allies)(?: (?:inflicted on|granted to) (?:the |an |all )?"
         r"(?:caster|target|enemy|enemies|allies))?|the difference|"
@@ -421,13 +448,17 @@ class Cursor:
         n = self.i
         while n < self.end:
             word, after = self.words[n], self.words[n + 1] if n + 1 < self.end else ""
-            if word in (",", "before", "when", "if", "after") or word == "to" and after in VERBS:
+            if word in (",", "before", "when", "if", "after") or word == "to" and (
+                    after in VERBS or after in ADVERBS) or word == "by" and after in EFFECTIVE:
                 break
             if word == "and" and (after in VERBS or after in ADVERBS or after in STARTS):
                 break
             if word in ("with", "has", "a", "an") and (after.endswith("%") or after in (
                     "a", "an") and n + 2 < self.end and self.words[n + 2].endswith("%")):
                 break
+            if word == "dual" and after != "attack":
+                n += 1
+                continue
             if word == "each" and after == "to" or word == "per" or word in (
                     "dealing", "regardless", "proportional", "or"):
                 break

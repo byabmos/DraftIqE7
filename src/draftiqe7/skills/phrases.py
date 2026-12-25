@@ -172,7 +172,10 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
     (r"(?:(?:this|increased attack|the caster's increased defense|penetration increase|the fixed "
      r"damage increase|promotion|§\d+) )?(?:effect )?can (?:only )?(?:stack|be applied) up to "
      r"(\d+|three|five) times|stacking up to (\d+) times", _stacks),
-    (r"doubles (?:the )?(?:effects?|amount)(?: of [a-z ]+?(?: gained| decrease)?)?"
+    (r"nullifying damage from skills",
+     lambda match: [Draft(What.IMMUNE, Who.SELF, thing="damage from skills")]),
+    (r"doubles effect chance|doubles the effects of combat readiness increase and fighting spirit "
+     r"gained|doubles (?:the )?(?:effects?|amount)(?: of [a-z ]+?(?: gained| decrease)?)?"
      r"(?= ,| and|$)", _change),
     (r"(?:chance to activate §\d+|effect chance|acquired fighting spirit|amount recovered|all "
      r"counterattack chances of the caster|the amount of fighting spirit gained|damage dealt and "
@@ -188,6 +191,15 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
                           amount=int(match[1]), percent=True)]),
     (r"damage sharing effects are ignored",
      lambda match: [Draft(What.IGNORES, Who.SELF, thing="damage sharing")]),
+    (r"some of the damage dealt is absorbed to heal all allies",
+     lambda match: [Draft(What.HEAL, Who.ALLIES, grows="damage dealt")]),
+    (r"one bleeding effect ignores effect resistance",
+     lambda match: [Draft(What.IGNORES, Who.SELF, thing="Effect Resistance", times=1,
+                          if_="for one bleeding effect")]),
+    (r"(?:increases )?burn damage suffered by enemies by (\d+)%",
+     lambda match: [Draft(What.MORE_DAMAGE, Who.ENEMIES, thing="burn", percent=True,
+                          amount=int(match[1]))]),
+    (r"elite or boss monsters cannot be cursed", _notes("not against monsters")),
     (r"(?:poison )?effects can be stacked up to (\d+) times", _stacks),
     (r"effects upon death are only activated upon a hero's death",
      _notes("only when a hero dies")),
@@ -208,7 +220,7 @@ STARTS = frozenset({
     "all", "enemies", "enemy", "allies", "reduces", "decreases", "receives", "reflects",
     "changes", "becomes", "increased", "penetration", "promotion", "effect", "stacking",
     "doubles", "chance", "acquired", "amount", "damage", "[", "will", "concealment", "illusion",
-    "volatility", "one", "double", "unaffected", "poison", "amplifies", "combat", "as", "injuries", "effects"})
+    "volatility", "one", "double", "unaffected", "poison", "amplifies", "combat", "as", "some", "increases", "nullifying", "elite", "injuries", "effects"})
 
 
 def phrase(rest: str) -> tuple[list[Draft], int] | None:

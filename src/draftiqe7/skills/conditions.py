@@ -48,7 +48,7 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"(?:upon receiving|when the caster receives) lethal damage", When.LETHAL),
     (r"upon dying|when the caster dies", When.DIES),
     (r"when (?:successfully )?evading|if the caster successfully evades", When.EVADES),
-    (r"(?:when|after|after the caster is) attacking|(?:each|every) time the caster attacks"
+    (r"(?:when|after|after the caster is) attacking(?: the enemy)?|(?:each|every) time the caster attacks"
      r"(?: an enemy)?", When.ATTACKS),
     (r"when (?:the|an|a) (?:enemy|target) is defeated", When.KILLS),
     (r"when counterattacking|when triggered as a counterattack", When.COUNTERS),
@@ -179,6 +179,7 @@ _STATES = tuple(map(re.compile, (
     r"per (?:critical hit|target|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
     r"[a-z]+ effect inflicted(?: on the enemy)?",
     r"when a buff is dispelled",
+    r"if the target was [a-z]+",
     r"if the caster suffers a non-critical hit",
     r"while [a-z ]+ is maintained",
     r"regardless of whether the attack hits",
@@ -196,7 +197,7 @@ _ABOUT = ((re.compile(r"\bthe foremost ally\b"), Who.FRONT_ALLY),
           (re.compile(r"\benemy\b|\battacker\b"), Who.ENEMY))
 
 
-_IN_STATES = frozenset({"has", "suffers", "decreases", "burns"})
+_IN_STATES = frozenset({"has", "takes", "suffers", "decreases", "burns"})
 
 
 def _about(text: str) -> Who | None:

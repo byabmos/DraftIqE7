@@ -57,7 +57,8 @@ class _Names:
             text = text.replace(wrong, right)
         found = {match[1].strip() for match in _HEAD.finditer(text)}
         found |= {match[1] for match in _CALLED.finditer(text)}
-        found = {name for name in found if name.casefold() not in _NO_SKILLS}
+        heads = {match[1].strip() for match in _HEAD.finditer(text)}
+        found = heads | {name for name in found if name.casefold() not in _NO_SKILLS}
         known = {name for name in known if name.casefold() not in _NO_SKILLS}
         self.names = sorted({*found, *(name.replace("’", "'") for name in known)},
                             key=lambda name: (-len(name), name))
@@ -95,6 +96,10 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
                 continue
             unread.append(Unread(skill.slot, quote))
             continue
+        # "The effect can only be activated once per turn, and ..."
+        cut = plain.rfind(", and ")
+        if cut > 0 and (said := limit(" ".join(tokens(plain[:cut])))) and _limited(parts, *said):
+            plain = plain[cut + 6:]
         extra = []
         if gain := re.match(r"\[[^\]]*\]\s*", plain):
             extra, plain = [gain[0]], plain[gain.end():]

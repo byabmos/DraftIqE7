@@ -88,7 +88,7 @@ BUFFS = {
     "skill effect nullifier": "Skill Effect Nullifier", "mind's eye": "Mind's Eye",
     "weakness shared": "Weakness Shared", "cascade": "Cascade", "torrent": "Torrent",
     "multilayer barrier": "Multilayer Barrier", "mana field": "Mana Field",
-    "daydream": "Daydream", "loveliness": "Loveliness", "possession": "Possession",
+    "daydream": "Daydream", "enhanced dual attack": "Enhanced Dual Attack", "loveliness": "Loveliness", "possession": "Possession",
 }
 
 NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "all": -1,
@@ -118,7 +118,8 @@ MEASURES = by_first_word({
     "effect chance": "chance", "skill cooldown": "cooldown", "skill cooldowns": "cooldown",
     "cooldown": "cooldown", "cooldowns": "cooldown", "all skill cooldowns": "cooldown",
     "buff duration": "buffs", "buff durations": "buffs", "duration of buffs": "buffs",
-    "debuff duration": "debuffs", "debuff durations": "debuffs",
+    "debuff duration": "debuffs", "debuff durations": "debuffs", "durations of debuffs": "debuffs",
+    
     "duration of debuffs": "debuffs", "damage suffered": "suffered",
     "damage received": "suffered", "damage suffered from a critical hit": "suffered:critical hits",
     "burn damage suffered": "suffered:burn", "defense penetration of this skill": "penetration",
@@ -131,19 +132,19 @@ MEASURES = by_first_word({
     "soulburn consumption": "cost:Soulburn cost"})
 
 # Words that belong to an effect. Where one of them stands, nothing is mere colour.
-EFFECTIVE = frozenset(
+EFFECTIVE = (frozenset(
     word for word, (plain, _) in VERBS.items() if plain not in {
         "attack", "use", "make", "put", "take", "place", "return", "change", "become", "enter",
         "share", "have", "summon", "burn", "target", "bomb", "add", "seal", "bind", "freeze",
         "poison", "silence", "trap", "plant", "cause", "raise", "lower", "curse", "enhance", "defeat",
         "transform"}
-) | frozenset({
+) - {"healing"}) | frozenset({
     "buff", "buffs", "debuff", "debuffs", "chance", "cooldown", "cooldowns", "turn", "turns",
     "duration", "barrier", "immunity", "readiness", "health", "effect", "effects", "resistance",
     "penetration", "counterattack", "cannot", "not", "when", "if", "soul", "focus",
     "immortality", "invincibility", "stealth", "additional", "extra", "dual", "fixed", "injuries",
     "damage", "skill", "skills", "proportional", "ally", "allies", "dead", "immune",
-    "unhealable", "unable", "nullifier", "instead"}) - {"healing"}
+    "unhealable", "unable", "nullifier", "instead"})
 ADVERBS = frozenset({
     "strongly", "swiftly", "rapidly", "fiercely", "greatly", "silently", "quickly", "repeatedly",
     "simultaneously", "continuously", "violently", "powerfully", "mercilessly", "instantly",
@@ -152,17 +153,17 @@ ADVERBS = frozenset({
 HITS = frozenset({
     "punches", "strikes", "shoots", "slashes", "slash", "stabs", "hammers", "claws", "cuts",
     "ambushes", "knocks", "pierces", "throws", "fires", "hits", "smashes", "swings", "kicks",
-    "delivers", "knees", "dashes", "runs", "sweeps", "flies", "slams", "brutally", "batters", "mows", "shoves", "jumps", "leaps", "soars",
+    "delivers", "knees", "leaping", "dashes", "runs", "sweeps", "flies", "slams", "brutally", "batters", "mows", "shoves", "jumps", "leaps", "soars",
     "approaches", "overpowers", "launches", "dives", "casts", "drops", "dazzles", "exhales",
     "drives", "accidentally", "nimbly", "descends"})
 # How the texts dress up a skill without naming an effect. What follows still has to be read.
 FLOURISHES = frozenset({
-    "releases", "encourages", "covers", "corrects", "calls", "summons", "summon", "unleashes",
+    "releases", "encourages", "covers", "corrects", "calls", "summons", "buffs", "summon", "unleashes",
     "hacks", "confirms", "supports", "utilizes", "reaffirms", "provides", "boosts", "blesses",
     "gives", "cheers", "emits", "fixes", "envelops", "distracts", "selects", "creates",
     "concentrates", "commands", "collects", "crosses", "draws", "explodes", "invigorates",
     "injects", "opens", "radiates", "raises", "recites", "shouts", "whips", "wiggles", "swears",
     "traps", "lures", "stops", "hosts", "entertains", "strengthens", "takes", "fabricates",
-    "analyzes", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch", "spills"})
+    "analyzes", "amplifies", "reconstructs", "manifests", "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch", "spills"})
 # Colour at the start of a sentence, which does nothing by itself.
 COLOUR = frozenset({"with", "through", "by", "in", "without"})

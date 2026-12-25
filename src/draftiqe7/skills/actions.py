@@ -13,6 +13,7 @@ from draftiqe7.skills.words import (
     COLOUR,
     DEBUFF_NAMES,
     DEBUFFS,
+    EFFECTIVE,
     FLOURISHES,
     HITS,
     MEASURES,
@@ -22,11 +23,21 @@ from draftiqe7.skills.words import (
     VERBS,
 )
 
+_WEAKER = re.compile(  # against whom Effect Resistance is ignored
+    r"of (?:any )?targets with (?:less max health than the caster|(max health|speed|attack) lower "
+    r"than the caster's \1)")
 _STACKED = re.compile(r"when (?:the target's )?([a-z ]+?) is (?:stacked to )?\d+")
 _AS_DEBUFF = {verb: DEBUFFS[verb] for verb in (
     "stun", "silence", "provoke", "burn", "poison", "seal", "restrict", "immobilize", "detain",
     "target", "curse", "freeze", "bind", "beguile", "bleed", "bomb")}
-_SHOWING = frozenset({"delivering", "descending", "calling", "performing"})
+# With one of these words it is no name of an effect, but something the reader does not know.
+_NO_NAME = frozenset({
+    "damage", "lethal", "same", "their", "effects", "effect", "health", "chance", "instead",
+    "buffs", "debuffs", "cooldown", "readiness", "turn", "attack", "maximum", "number",
+    "immunity", "resistance", "defense", "speed", "one", "which", "all", "each", "any"})
+_NOT_MOVING = "not those which prevent movement"
+_SHOWING = frozenset({
+    "exploding", "leaping", "delivering", "descending", "calling", "performing"})
 _NOUNS = frozenset({"bleeding", "burning", "poisoning", "silence", "provoke", "restrict", "seal",
                     "bind", "burn", "poison", "curse", "bleed", "bomb", "stun", "target",
                     "revive", "counterattack"})  # verbs in form, but names of effects as well
@@ -89,6 +100,16 @@ class Sentence(Cursor):
     def colour(self) -> bool:
         """How a skill looks, before it says what it does: "With holy light, ..."."""
         word = self.word()
+        if word in PHRASE_STARTS and phrase(" ".join(self.words[self.i:])):
+            return False
+        if word not in VERBS and word not in HITS and not self._subject_ahead():
+            for n in range(1, 6):  # "Something of the deep rises, ..."
+                if self.word(n) in FLOURISHES and self.word(n) not in VERBS:
+                    word = self.word(n)
+                    break
+                if self.word(n) in VERBS or self.word(n) in ("", ",") or (
+                        self.word(n) in EFFECTIVE):
+                    break
         if word in ADVERBS and self.word(1) not in VERBS:
             self.i += 1
             return self.colour()
@@ -120,6 +141,8 @@ class Sentence(Cursor):
             return True
         if self.take(","):
             self.take("and", "before", "then")
+        elif self.at("by") and self.form(1) == "ing":
+            self.i += 1
         elif not to:
             self.take("and", "before", "then", "in order to")
         while self.lead():
@@ -148,6 +171,14 @@ class Sentence(Cursor):
             self.i += 1
             self.i = self.colour_end()
             return
+        if self.take("granted"):
+            return self._grant([(Who.SELF, "")])
+        if self.at("up to") and self.word(3) == "injuries":
+            return self._do_inflict()
+        if self.word().startswith("§") and self.form(1) == "s":  # one of two forms of a hero
+            self.state = ", ".join(filter(None, (self.state, f"as {self.word()}")))
+            self.i += 1
+            found = VERBS[self.word()]
         if found and found[1] in ("", "ing") and not self.fresh and self._subject_ahead():
             found = None
         if found is None:
@@ -155,6 +186,8 @@ class Sentence(Cursor):
                 raise NotRead(self.word())
             return
         verb, form = found
+        if form == "ed" and not self.fresh and self.i:
+            raise NotRead(self.word())
         if form != "" and not self.fresh:
             self.chance = None
         self.fresh = False
@@ -309,9 +342,8 @@ class Sentence(Cursor):
         if not things:
             raise NotRead("ignore")
         made = [self.add(What.IGNORES, helps=False, thing=thing) for thing in things]
-        if state := self.take("of targets with less max health than the caster",
-                              "of any targets with max health lower than the caster's max health",
-                              "of any targets with speed lower than the caster's speed"):
+        rest = _WEAKER.match(" ".join(self.words[self.i:]))
+        if state := rest and self.take(rest[0]):
             for one in made:
                 one.if_ = ", ".join(filter(None, (one.if_, state)))
         self.modifiers(made, ())
@@ -393,12 +425,12 @@ class Sentence(Cursor):
         if people:
             self.reach(things, people)
         self.modifiers(things, ("to", "of") if not people else ())
-        if self.at("and") and self.form(1) is None:  # "... to all allies and a barrier to ..."
-            start = self.i
-            self.i += 1
+        start = self.i  # "... to all allies and a barrier to ..."
+        if self.take(", and", "and") and (
+                self.form() in (None, "ed") or self.word() in _NOUNS):
             if self._boon_ahead():
                 return self._grant([])
-            self.i = start
+        self.i = start
 
     def _boon_ahead(self) -> bool:
         """Whether another thing to grant follows, and not another kind of action."""
@@ -419,6 +451,11 @@ class Sentence(Cursor):
     def _boon(self) -> list[Draft]:
         """One thing that is granted."""
         start = self.i
+        if self.at("immunity to") and self.word(2) in DEBUFF_NAMES:
+            self.i += 2
+            count = len(self.drafts)
+            self._immune()
+            return self.drafts[count:]
         self.take("a a", "a", "an", "the")
         if value := self.percent():
             if self.take("damage reduction"):
@@ -445,8 +482,14 @@ class Sentence(Cursor):
                 raise NotRead("increased")
             return [self.add(What.BUFF, thing="Increased " + stat, helps=True)]
         count = self.number() if self.word().isdigit() or self.word() in ("one", "two") else None
+        if stat := self.word() in STAT_NAMES and self._after_increased() and self.named_in(
+                STAT_NAMES):  # "increased Attack and Speed"
+            return [self.add(What.BUFF, thing="Increased " + stat, helps=True)]
         name = self.named_in(BUFF_NAMES) or self._name(start)
         return [self.add(What.BUFF, thing=name, times=count, helps=True)]
+
+    def _after_increased(self) -> bool:
+        return bool(self.drafts) and self.drafts[-1].thing.startswith("Increased ")
 
     def _name(self, start: int) -> str:
         """An effect that only this hero has: its name as the text writes it."""
@@ -463,7 +506,7 @@ class Sentence(Cursor):
             if self.i == at and word in ("same", "their", "effects", "a", "maximum"):
                 raise NotRead(word)
             self.i += 1
-        if self.i == at or self.i > self.end:
+        if self.i == at or self.i > self.end or _NO_NAME.intersection(self.words[at:self.i]):
             self.i = start
             raise NotRead(self.word())
         name = " ".join(self.raw[at:self.i]).replace(" !", "!").replace(" - ", "-")
@@ -478,7 +521,7 @@ class Sentence(Cursor):
                 break
             if not self.take(", and", "and", ","):
                 break
-            if self.form() is not None and self.word() not in _NOUNS or self._chance(
+            if self.form() not in (None, "ed") and self.word() not in _NOUNS or self._chance(
                     look=True) or self.word() in STARTS:
                 self.i = start
                 break
@@ -507,6 +550,11 @@ class Sentence(Cursor):
             return self.add(What.INJURY, most=value, percent=True, helps=False)
         if self.take("injuries"):
             return self.add(What.INJURY, helps=False)
+        if self.take("lethal damage"):
+            return self.add(What.EXTRA_DAMAGE, thing="lethal damage", helps=False)
+        if self.at("damage on the attacker"):
+            self.i += 1
+            return self.add(What.EXTRA_DAMAGE, helps=False)
         if self.word().isdigit() or self.at("additional damage"):
             value = self.number()
             if self.take("soul removal"):
@@ -543,6 +591,7 @@ class Sentence(Cursor):
             one = self.add(What.EXTRA_ATTACK, helps=True, thing="the basic skill")
             self.reach([one], people)
             return self.modifiers([one], ())
+        self.take("then")  # a misspelt "them"
         if people and self.take("enraged"):
             one = self.add(What.BUFF, helps=True, thing="Rage")
             self.reach([one], people)
@@ -625,8 +674,9 @@ class Sentence(Cursor):
                     self.i += 1
                     made[0].thing = self.word()
                     self.i += 1
-            if self.take("to") and (value := self.percent()):
-                made[0].amount, made[0].percent = value, True
+            if self.at("to") and self.word(1).endswith("%"):
+                self.i += 1
+                made[0].amount, made[0].percent = self.percent(), True
             self.modifiers(made)
             self._and_somebody(made)
             start = self.i  # "increases Attack by 30% and Speed by 20%"
@@ -687,7 +737,7 @@ class Sentence(Cursor):
             return self.add(What.CHANCE_UP, who=Who.SELF)
         if kind == "cost" and up:
             return self.add(What.STAT_UP, thing=about, helps=False)
-        if measure == "grows:healing":
+        if measure == "grows:healing" and not up:
             return self.add(What.STAT_DOWN, thing="Health recovered", helps=False)
         if kind == "grows" and up:
             return self.add(What.GROWS, thing=about, who=Who.SELF)
@@ -708,10 +758,14 @@ class Sentence(Cursor):
             if measure or named not in ("buffs", "debuffs"):
                 raise NotRead("extend")
             one = self._changed(named, True)
+            if self.take("except for those which prevent movement"):
+                one.if_ = _NOT_MOVING
         if whose:
             one.who, one.whom = whose
         self.take("granted")
         self.modifiers([one])
+        if self.take(", except for those which prevent the enemy from moving"):
+            one.if_ = _NOT_MOVING
 
     def _do_reset(self) -> None:
         whose = self.whose()
@@ -795,6 +849,9 @@ class Sentence(Cursor):
         self._resource(What.TAKE)
 
     def _resource(self, what: What) -> None:
+        if what is What.SPEND and self.take("all health"):
+            return self.modifiers([self.add(What.HEALTH_COST, who=Who.SELF, amount=100,
+                                            percent=True)], ())
         whole = self.take("it all", "all", "maximum", "double the amount of")
         value = None if whole else self.number()
         self.take("additional")
@@ -870,12 +927,19 @@ class Sentence(Cursor):
             self.action()
             return True
         if self.take("a successful attack will", "a successful attack"):
-            self.state = ", ".join(filter(None, (self.state, "if the attack hits")))
+            against = ""
+            while self.at("against") or against and self.form() != "s":
+                if self.i >= self.end or self.word() == ",":
+                    raise NotRead("against")
+                against += " " + self.word()
+                self.i += 1
+            self.state = ", ".join(filter(None, (
+                self.state, "if the attack hits" + (against if len(against) > 9 else ""))))
             while self.lead():
                 pass
             self.action()
             return True
-        if self.take("immune to", "immunity to"):
+        if self.take("immune to"):
             self._immune()
             return True
         if self.take("the caster", "caster") and (self.form() == "s" or self.word() == "is"):
@@ -919,6 +983,8 @@ class Sentence(Cursor):
                 break
         if not subjects:
             return False
+        if subjects == ["cooldown"]:
+            self.take("for this skill", "of this skill")
         before: list[Person] = []
         if self.take("of"):
             before = self.people()
