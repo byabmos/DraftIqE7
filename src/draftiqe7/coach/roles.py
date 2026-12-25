@@ -106,6 +106,7 @@ class RoleReader:
         self._sorted = {stat: sorted(value for hero in catalog.heroes
                                      if (value := _stat(hero, stat)) is not None)
                         for stat in ("Attack", "Health", "Defense", "Speed")}
+        self.heroes = {hero.id: hero for hero in catalog.heroes}
         self._found = {hero.id: self._read(hero) for hero in catalog.heroes}
 
     def of(self, hero_id: str) -> tuple[RoleFinding, ...]:

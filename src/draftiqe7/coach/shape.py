@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from draftiqe7.coach import warfare
 from draftiqe7.coach.evidence import Library, Observations, listed
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
+from draftiqe7.models.hero import Hero
 from draftiqe7.roster import Playstyle
 
 
@@ -61,6 +62,10 @@ class Roles:
             self._known[hero] = warfare.roles(self._rule, hero, tuple(
                 found[role] for role in Role if role in found))
         return self._known[hero]
+
+    def hero(self, hero: str) -> Hero | None:
+        """Its facts, or None if the hero data does not have it."""
+        return self._reader.heroes.get(hero)
 
     def set(self, hero: str) -> frozenset[Role]:
         return frozenset(finding.role for finding in self.of(hero))

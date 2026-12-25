@@ -4,8 +4,14 @@ Three kinds of proof only: the words of a skill, counted matches, and base stats
 one of them is left out. Nobody knows the opponent's gear, so nothing here says who is faster.
 """
 
-from collections.abc import Mapping
-
+from draftiqe7.coach.battle import (
+    FRENZY,
+    WEAK_ELEMENT,
+    either,
+    strong_element,
+    turn_order,
+    weak_element,
+)
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.model import FightPlan, Point, Reason, Spot, Threat
@@ -25,7 +31,12 @@ from draftiqe7.models.hero import Hero
 WIDEST = 80  # letters of a line
 MOST = 3  # lines about whom to leave alone and what to be careful with, together
 WORTH_LEAVING = 7  # what a reaction has to matter, so that it is no first target
+FADES = 6  # what the warning about a long fight matters
 FRAIL, SOFT = 1 / 3, 1 / 2  # places of Health and Defense among all heroes
+
+_MAY = {  # these two can be resisted, so nobody promises them
+    "lowers Combat Readiness of all enemies": "may lower Combat Readiness of all enemies",
+    "strips buffs from all enemies": "may strip buffs from all enemies"}
 
 
 def _fitted(*texts: str) -> str:
@@ -33,12 +44,14 @@ def _fitted(*texts: str) -> str:
 
 
 class Fight:
-    def __init__(self, enemies: Enemies, heroes: Mapping[str, Hero], reader: RoleReader) -> None:
+    def __init__(self, enemies: Enemies, reader: RoleReader) -> None:
+        heroes = reader.heroes
         self._enemies, self._reader, self._name = enemies, reader, enemies.name
         self._mine = tuple(heroes[hero] for hero in enemies.mine if hero in heroes)
         self._theirs = tuple(heroes[hero] for hero in enemies.theirs if hero in heroes)
         self._threats = {threat.hero: threat for threat in enemies.threats()}
-        self._hit = {hero.id: when_attacked(hero) for hero in self._theirs}
+        self._hit = {hero.id: (*when_attacked(hero), *self._elements(hero))
+                     for hero in self._theirs}
 
     def plan(self) -> FightPlan:
         places = place(self._mine, self._theirs, self._reader)
@@ -48,6 +61,22 @@ class Fight:
         careful = self._careful(next((p.hero for spot, p in places if spot is Spot.FRONT), ""))
         return FightPlan(places, danger, first, leave, self._start(),
                          careful[:MOST - len(leave)])
+
+    def _attackers(self) -> list[Hero]:
+        """Those of mine who are there to deal damage."""
+        return [hero for hero in self._mine if any(
+            f.role in (Role.DAMAGE, Role.BRUISER) for f in self._reader.of(hero.id))]
+
+    def _elements(self, enemy: Hero) -> tuple[Reaction, ...]:
+        """All of mine who deal damage have the weaker element against it."""
+        mine = self._attackers()
+        if not mine or not all(weak_element(hero, enemy) for hero in mine):
+            return ()
+        names = listed(hero.name for hero in mine[:2])
+        has = "has" if len(mine) == 1 else "have"
+        return (Reaction(0, WEAK_ELEMENT, _fitted(
+            f"Your {names} {has} the weaker element against {enemy.name}.",
+            f"Your attackers have the weaker element against {enemy.name}."), WORTH_LEAVING),)
 
     def _against_me(self, threat: Threat) -> list[Reason]:
         mine = {hero.id for hero in self._mine}
@@ -62,10 +91,10 @@ class Fight:
         _, hero, reasons = max(found, key=lambda entry: entry[0])
         hit = list(dict.fromkeys(self._name(one) for r in reasons for one in r.heroes))
         slot = attacks_all(hero)
-        does = f"{hero.name} is strong against your "
+        does = f"{hero.name} does well against your "
         all_of_you = f", and hits all with skill {slot}." if slot else "."
         text = _fitted(*(f"{does}{listed(hit[:most])}{end}" for most in (2, 1)
-                         for end in (all_of_you, ".")), f"{hero.name} is strong against your team.")
+                         for end in (all_of_you, ".")), f"{hero.name} does well against your team.")
         return Point(hero.id, text, False, " ".join(_dated(r) for r in reasons))
 
     # Whom to attack
@@ -83,7 +112,9 @@ class Fight:
             pairs.sort(key=lambda entry: -self._enemies.seen.effect(entry[1]))
             helper = next((f for f in self._reader.of(hero.id) if f.role is Role.SUPPORT), None)
             heals = helper is not None and helper.heals
-            points = weak + min(2, len(pairs)) + heals + revives(hero) + (hero.id == danger)
+            better = next((mine for mine in self._attackers() if strong_element(mine, hero)), None)
+            points = (weak + min(2, len(pairs)) + heals + revives(hero) + (hero.id == danger)
+                      + (better is not None))
             if points < 2 or not (weak or pairs):
                 continue
             quickly, who = weak == 2, listed(self._name(one) for one, _ in pairs[:1])
@@ -95,10 +126,15 @@ class Fight:
                 who and does and f"{hero.name} {does}, and your {who} does well against it.",
                 who and f"Your {who} does well against {hero.name}.",
                 does and f"{hero.name} {does} and is not very sturdy.",
+                better and f"{hero.name} {'falls quickly' if quickly else 'is not very sturdy'}, "
+                f"and your {better.name} has the better element.",
                 f"{hero.name} falls quickly." if quickly else
                 f"{hero.name} is not very sturdy.")))
             why = [stats] if weak else []
-            why += [helper.why] if heals else []
+            why += [helper.why if "healing" in helper.why else "Its skills heal allies."
+                    ] if heals else []
+            why += [f"{better.name} is {better.element}, {hero.name} {hero.element}."
+                    ] if better else []
             why += [_dated(self._enemies.seen.reason(pair, f"Against it your {self._name(one)}"))
                     for one, pair in pairs[:2]]
             found.append((points, weak, hero.id, Point(hero.id, text, False, " ".join(why))))
@@ -125,7 +161,7 @@ class Fight:
     # What to be careful with
 
     def _careful(self, in_front: str) -> tuple[Point, ...]:
-        found = []
+        found = [(FADES, fades)] if (fades := self._healing_fades()) else []
         for hero in self._theirs:
             if in_front and (aimed := aims_in_front(hero)):
                 found.append((10, Point(
@@ -155,8 +191,8 @@ class Fight:
     # The start
 
     def _start(self) -> str:
-        """The order of my own four by their Speed, and what changes it. Base speeds say too
-        little about a geared opponent, so nobody is called faster than another."""
+        """Who of my own four moves first by their Speed, and what changes the order. The
+        opponent's Speed is not known, so nobody is called faster than they are."""
         roster, found = self._enemies.table.situation.roster, []
         for hero in (*self._mine, *self._theirs):
             if _any_text(hero, "limited to a maximum of 90% of the caster's speed"):
@@ -166,29 +202,33 @@ class Fight:
         speeds = {hero: roster[hero.id].speed for hero in self._mine
                   if hero.id in roster and roster[hero.id].speed}
         if not found and len(speeds) == len(self._mine) and speeds:
-            fastest = max(speeds, key=lambda hero: speeds[hero])
-            move = opening_move(fastest)
-            found.append(f"{fastest.name} is your fastest ({speeds[fastest]} Speed)"
-                         + (f", and skill {move[0]} {move[1]}." if move else "."))
+            first = turn_order({hero.id: speed for hero, speed in speeds.items()})[0]
+            if len(first) == 1:
+                fastest = next(hero for hero in speeds if hero.id == first[0])
+                move = opening_move(fastest)
+                found.append(f"Of your four {fastest.name} moves first" + (
+                    f": skill {move[0]} {_MAY.get(move[1], move[1])}." if move else "."))
+            elif len(first) == 2:
+                found.append(f"Of your four {either(map(self._name, first))} moves first: too close "
+                             "to tell.")
         ahead = [hero for hero in self._theirs if _any_text(
             hero, "at the start of the first battle, increases combat readiness by")]
         found += [f"{hero.name} starts ahead of its Speed." for hero in ahead[:1]]
-        if self._lives_on_healing():
-            found.append("In a long fight healing fades: do not wait too long.")
         return " ".join(found)
 
-    def _lives_on_healing(self) -> bool:
-        """Battle Frenzy (docs/battle_rules.md): in a long fight in World Arena all heroes deal
-        more damage, and maximum Health and healing go down. That matters to a team that wants
-        to outlast: healing and more help of that kind, and no damage dealer to end the fight.
-        When it begins is not known, so nothing is said about that."""
+    def _healing_fades(self) -> Point | None:
+        """Battle Frenzy matters to a team that wants to outlast: healing and more help of that
+        kind, no damage dealer to end the fight, and an opponent who has some."""
         findings = [self._reader.of(hero.id) for hero in self._mine]
         heal = {n for n, found in enumerate(findings) if any(f.heals for f in found)}
         keep = heal | {n for n, hero in enumerate(self._mine) if shields_allies(hero)}
         ends = sum(any(f.role is Role.DAMAGE for f in found) for found in findings)
         theirs = sum(any(f.role in (Role.DAMAGE, Role.BRUISER) for f in self._reader.of(hero.id))
                      for hero in self._theirs)
-        return bool(heal) and len(keep) > 1 and not ends and theirs > 1
+        if not heal or len(keep) < 2 or ends or theirs < 2:
+            return None
+        return Point(self._mine[min(heal)].id,
+                     "In a long fight healing fades: do not wait too long.", True, FRENZY)
 
 
 def _dated(reason: Reason) -> str:

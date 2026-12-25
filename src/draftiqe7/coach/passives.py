@@ -15,7 +15,7 @@ from draftiqe7.models.hero import Hero, Skill
 
 @dataclass(frozen=True)
 class Reaction:
-    slot: int
+    slot: int  # 0: no skill, but a rule of every fight
     quote: str  # the sentence of the skill
     text: str  # with {enemy} for the hero who has it, and {mine} for the one who sets it off
     weight: int  # what is worth saying first
@@ -23,7 +23,7 @@ class Reaction:
 
     @property
     def why(self) -> str:
-        return f"Skill {self.slot}: {self.quote}"
+        return f"Skill {self.slot}: {self.quote}" if self.slot else self.quote
 
 
 def sentences(hero: Hero) -> Iterable[tuple[Skill, str, str]]:

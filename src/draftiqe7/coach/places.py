@@ -1,8 +1,9 @@
 """Where the player's four heroes stand in the fight: one in front, two between, one at the back.
 
-Some skills name a place, and then it is certain. Everything else is a habit of players: sturdy
-in front, fragile at the back. Nothing tells the upper place from the lower one, so nothing is
-said about them. How well the habit holds is in docs/coach.md.
+Some skills name a place, and then it is certain. Everything else is a habit of players, and a
+weak one: sturdy in front, fragile at the back. In World Arena the player taps the target, so
+standing in front protects nobody by itself. Nothing tells the upper place from the lower one, so
+nothing is said about them. How far players keep the habit is in docs/coach.md.
 """
 
 import re
@@ -120,9 +121,10 @@ def _reason(spot: Spot, hero: Hero, said: list[_Says], sturdy: dict[str, float])
     helped = [says for says in said if not says.own and says.hero != hero.id and says.spot is spot]
     if found := (*own, *helped):
         return Point(hero.id, found[0].text, True, found[0].why)
-    why = "Many players do it so. No skill of these heroes asks for it."
+    why = ("Only a habit of many players. The opponent chooses whom to attack, so standing in front "
+           "protects nobody by itself, and no skill here asks for it.")
     if spot is Spot.FRONT and sturdy[hero.id] >= FRAGILE:
-        return Point(hero.id, "sturdy heroes stand in front", False, why)
+        return Point(hero.id, "many put a sturdy hero here", False, why)
     if spot is Spot.BACK and sturdy[hero.id] < FRAGILE:
-        return Point(hero.id, "fragile heroes stand at the back", False, why)
+        return Point(hero.id, "many put a fragile hero here", False, why)
     return Point(hero.id, "")

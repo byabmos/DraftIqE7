@@ -4,6 +4,7 @@ import math
 from dataclasses import replace
 
 from draftiqe7.coach import warfare
+from draftiqe7.coach.battle import WEAK_ELEMENT, certainly_faster, weak_element
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
@@ -23,6 +24,7 @@ from draftiqe7.coach.evidence import (
 )
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.plan import OPEN
+from draftiqe7.coach.roles import Role
 from draftiqe7.coach.shape import WANTED, Roles, fitting, fitting_plainly, missing, said_plainly
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
@@ -44,6 +46,7 @@ NOTHING = Reason(Basis.FACT, "Nothing on record speaks for it in this draft. It 
 # The heroes they may still pick who would fit how their team looks: from how many of them on, and
 # from what lead on it counts, and what. Little, since both are a guess.
 THEIR_STYLE = (4, 0.25, 1)
+HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -93,6 +96,8 @@ class PickJudge:
             (reasons if field.points >= 0 else risks).append(field)
         if self.table.places[THEIRS] and (coming := self._for_their_style(hero)):
             (reasons if coming.points > 0 else risks).append(coming)
+        if weak := self._weak_element(hero):
+            risks.append(weak)
         for under in warfare.reasons(self.table.situation.warfare, hero):
             (reasons if under.points > 0 else risks).append(under)
         reasons += self._order(joined)
@@ -480,13 +485,29 @@ class PickJudge:
                         for (text, plain), points in zip(fits, (*STYLE, *[0] * len(fits)),
                                                          strict=False)]
 
+    def _weak_element(self, hero: str) -> Reason | None:
+        """A small risk for whoever has to hit. Counted matches hold it already, so it counts only
+        where there are none against that enemy."""
+        facts = self.roles.hero(hero)
+        if facts is None or not self.roles.set(hero) & HAVE_TO_HIT:
+            return None
+        found = [enemy for enemy in self.theirs if (other := self.roles.hero(enemy))
+                 and weak_element(facts, other)]
+        if not found:
+            return None
+        new = any(self.seen.matchup(hero, enemy, clear=False) is None for enemy in found)
+        who = listed(map(self.name, found))
+        return Reason(Basis.FACT, f"Weak element against {who}. {WEAK_ELEMENT}" + (
+            "" if new else " The counted matches hold that already."), -1 if new else 0,
+            brief=f"Weak element against {who}")
+
     def _speed(self, hero: str) -> list[Reason]:
         entry = self.table.situation.roster.get(hero)
         if entry is None or entry.speed is None:
             return []
         faster = [self.name(other) for other in self.mine
                   if (own := self.table.situation.roster.get(other)) and own.speed
-                  and own.speed > entry.speed]
+                  and certainly_faster(own.speed, entry.speed)]
         order = f" In your team {listed(faster)} would move before it." if faster else ""
         return [Reason(Basis.FACT, f"You entered {entry.speed} Speed for it.{order}")]
 

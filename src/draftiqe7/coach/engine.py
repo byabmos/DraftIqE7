@@ -48,7 +48,6 @@ class Coach:
     def __init__(self, catalog: HeroCatalog, book: KnowledgeBook | None = None,
                  stats: StatsBook | None = None) -> None:
         self._known = catalog.ids()
-        self._heroes = {hero.id: hero for hero in catalog.heroes}
         self._names = {hero.id: hero.name for hero in catalog.heroes}
         self._reader = RoleReader(catalog)
         self.use_statistics(stats)
@@ -142,7 +141,7 @@ class Coach:
             # Two heroes meant for one turn are no choice between them.
             _close(suggestions) and not (third and table.draft.turn().left > 1),
             self._entered(situation, table.their_style), table.their_style,
-            Fight(enemies, self._heroes, self._reader).plan() if _fought(situation.draft) else None)
+            Fight(enemies, self._reader).plan() if _fought(situation.draft) else None)
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
         """Why a hero does or does not suit the player's pick or ban, and what keeps it from

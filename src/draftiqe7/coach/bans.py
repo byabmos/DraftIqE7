@@ -31,9 +31,8 @@ WORTH = STEPS[-1][0]  # from this effect on a matchup is worth counting
 MANY = 4  # of the player's heroes beaten, from which a headline no longer names one
 ENOUGH = 10  # matchups with the player's heroes, before their share says something
 PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))  # part of them that do clearly worse, and its points
-# The same for the heroes a chosen playstyle rests on. They come first: with a style chosen, what
-# a hero does to all the others counts half.
-STYLE_PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))
+# The same for the heroes a chosen playstyle rests on. They come first, so it counts more.
+STYLE_PARTS = ((0.5, 8), (0.25, 5), (0.1, 2))
 STYLE_ENOUGH = 3  # heroes of the style, before their share says something
 STYLE_ALSO = 1  # for each further chosen style that it breaks as well
 # At the end: how many of my heroes who carry the style it clearly beats, and what that adds.
@@ -99,10 +98,7 @@ class BanJudge:
         beaten = [pair for pair in met if seen.clear(pair) and seen.effect(pair) >= WORTH]
         reasons = once(reasons + self._beaten(beaten, len(met)), seen)
         reasons += self._wins(met, sum(r.points for r in reasons if r.effect))
-        if self._groups:
-            reasons = [replace(r, points=(r.points + 1) // 2) if r.basis is Basis.OBSERVED else r
-                       for r in reasons]
-            reasons += self._breaks_style(hit_before | {pair.other for pair in beaten})
+        reasons += self._breaks_style(hit_before | {pair.other for pair in beaten})
         if reasons:
             (reasons if (habit := self._met(hero)) and habit.points >= 0 else risks).extend(
                 [habit] if habit else [])
