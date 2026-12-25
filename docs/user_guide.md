@@ -95,26 +95,37 @@ Esc closes it. Facts that are missing are marked unknown.
 ### Draft
 
 The large words say what to do now: YOUR PRE-BANS, THEIR PRE-BANS, WHO PICKS FIRST?, YOU PICK 2,
-OPPONENT PICKS 2, BAN THIS, WHOM DID THEY BAN?, WON OR LOST? Gold is you, purple the opponent.
+OPPONENT PICKS 2, BAN THIS, WHOM DID THEY BAN?, PLACE THEM LIKE THIS. Gold is you, purple the opponent.
 **Tap a picture and the hero is entered.** Then the next step comes by itself.
 
+- **Your playstyles** are at the top left. Tick one or several; the menu stays open until you tap
+  beside it. The suggestions are made for them, and the heading names them.
 - **Your turn:** the large picture is the best choice, the small ones are for when it is taken.
   **?** says why. "General choice" means: nothing is on record for this very draft, so the overall
   results decide. "Put this one third": your third pick cannot be banned, so keep the place for
   this hero.
 - **Their turn:** the heroes met most often come first.
-- **At any time:** type part of a name and press Enter. Large **Undo** takes back the last tap.
-  Tap a hero in the two rows on top to correct an earlier step. The button at the top left changes
-  the playstyle.
-- **Afterwards:** tap Won or Lost, then what fits, for example "Good draft, I misplayed", and write
-  a few words if you like. They are kept with the draft on this PC. Nothing learns from them.
+- **At any time:** type part of a name and press Enter, or narrow the list with element and class
+  beside it. They stay set for this draft; the **x** beside them clears both. Large **Undo** takes
+  back the last tap.
+- **The two rows on top** say in a few words why a hero was taken or banned, as far as that is
+  known. In a small window tap the hero to read it. The same tap lets you correct that step;
+  **Cancel** leaves it as it is. "Looks like ..." beside THEM is how the opponent seems to want to
+  win; tap it to see why.
+- **After the bans** comes the plan for the fight: where to place your four, and how to play it.
+  "Skill" means a skill's own words say so, "Habit" that it is only usual. Tap a line to see where
+  it comes from. What is not known is left out; without any plan you are only asked Won or Lost.
+- **Afterwards:** tap Won or Lost, then what fits, for example "Good ban" or "Good draft, I
+  misplayed", and write a few words if you like. They are kept with the draft on this PC. Nothing
+  learns from them.
 
 By keys alone: arrow keys go to the pictures, Enter takes one, M or O answers who picks first, W or
 L how it ended.
 
 **Details** shows everything at once: both teams, filters, all reasons and figures, the league, Redo
 and **My drafts**. **Live** leads back. A new draft begins in Live mode, a draft from **My drafts**
-opens in Details. Everything below holds there; typing and the keys work in both.
+opens in Details, a finished one with its plan for the fight under **Fight**. Everything below holds
+there; typing and the keys work in both.
 
 Initials work too (`bbk` for Blood Blade Karin), and `ml` asks for the Light and Dark
 versions (`ml ken`). Give a hero a name of your own with the button that appears when nothing is

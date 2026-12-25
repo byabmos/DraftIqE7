@@ -221,7 +221,6 @@ class DraftPage(QWidget):
     kept = Signal(str)  # something worth a short confirmation
     go = Signal(object)  # a coach.model.Go: the player wants the review, Roster or Statistics
     league_chosen = Signal()  # it is the profile's league, which Statistics shows too
-    playstyle_chosen = Signal()  # it is the profile's, which Playstyle shows too
 
     live_first = True  # every new draft begins in Live mode; the player can open Details
 
@@ -637,7 +636,6 @@ class DraftPage(QWidget):
         chosen = self.playstyles ^ {style}
         if save(self, lambda: self._profiles.set_playstyles(self._profile_id, chosen)):
             self.playstyles = frozenset(chosen)
-            self.playstyle_chosen.emit()
             self.refresh()
         self.search.setFocus()
 
