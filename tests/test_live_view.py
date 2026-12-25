@@ -121,7 +121,8 @@ def test_a_whole_draft_with_taps_alone(screen):
         "YOU PICK 2", "YOU PICK 1 MORE", "OPPONENT PICKS 2", "OPPONENT PICKS 1 MORE",
         "YOUR PICK", "BAN THIS", "WHOM DID THEY BAN?"]
     assert page.draft.finished and not page.draft.problems() and page.message.isHidden()
-    assert titles(page) == "WON OR LOST?" and not live.after.isVisible()
+    assert titles(page) == "TEAM FORMATION" and not live.after.isVisible()  # the plan is there
+    assert page.advice.fight.places and live.results["won"].isVisible()
 
     tap(page, live.results["lost"])
     assert titles(page) == "HOW DID IT GO?" and page.note.isVisible()
@@ -189,13 +190,17 @@ def text_size(request):
 @pytest.mark.parametrize("size", SIZES)
 def test_every_step_fits_the_window(text_size, screen, size):
     """Nothing is wider than the window, nothing lies on another part, and the step, Undo,
-    both teams and the search field are always there."""
+    both teams (or the plan with them) and the search field are always there."""
     page = screen().show(*size)
     live = page.live
     page.window().resize(*size)
     while True:
         settle(page)
+        planned = live.stage is Stage.END and live.plan is not None
         parts = [live.teams[MINE], live.teams[THEIRS], live.band]
+        if planned:  # in a small window the plan needs the height; it shows the heroes itself
+            parts = [part for part in parts if part.isVisible()] + [live.fight, live.end]
+            assert live.fight.isVisible()
         if live.stage is Stage.CHOOSE:
             parts.append(page.search)
             if live.board.isVisible():

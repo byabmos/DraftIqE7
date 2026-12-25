@@ -100,7 +100,8 @@ def test_a_long_warning_can_be_read_whole_and_leaves_room(window):
     page.enter(actions[-1].hero)
     assert bar.value() == 0
     QApplication.processEvents()
-    assert page.lineup.isVisible() and window.height() == 640
+    assert page.panel.is_open or page.lineup.isVisible()  # the plan takes the place at first
+    assert window.height() == 640
     window.resize(1500, 1000)  # with room it takes all the height it asks for
     QApplication.processEvents()
     assert area.height() == area.sizeHint().height()

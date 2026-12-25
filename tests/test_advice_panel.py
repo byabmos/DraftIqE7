@@ -444,10 +444,14 @@ def test_the_end_opens_the_review_where_there_is_room(screen):
     page = screen().show(2536, 990)
     begin(page, drafted(THEIRS, picks=(2, 1, 5, 8, 14, 16, 17, 18, 19, 21),
                         final=((MINE, 8), (THEIRS, 5))))
-    assert page.panel.view is View.TEAM and "How the draft went" in reader(page)
+    # The plan for the fight comes first, and the review waits behind its button.
+    assert page.panel.view is View.WHY and "Team Formation" in reader(page)
     page.window().resize(3416, 1350)
     QApplication.processEvents()
-    assert page.panel.view is View.TEAM and "How the draft went" in reader(page)
+    assert page.panel.view is View.WHY and "Team Formation" in reader(page)
+    page.panel._press(View.TEAM)
+    assert "How the draft went" in reader(page)
+    page.panel._press(View.WHY)
     page.undo()
     QApplication.processEvents()
     assert page.panel.view is View.WHY

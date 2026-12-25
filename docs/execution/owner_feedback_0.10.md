@@ -1,7 +1,7 @@
 # What the owner found while using 0.10.0 (2026-12-25)
 
-**Twelve new drafts in Live mode on a new profile: 8 won, 3 lost, 1 without a result yet.** With 0.9 it was 4 won, 6 lost, 2 unknown.
-Encouraging, but eleven games can still be chance. The old profile was deleted by the owner on purpose.
+**Fifteen new drafts in Live mode on a new profile: 10 won (one opponent quit), 4 lost, 1 without a result.** With 0.9 it was 4 won, 6 lost, 2 unknown.
+Encouraging, but fourteen games can still be chance. The old profile was deleted by the owner on purpose.
 
 | # | Wish or finding, in the owner's sense | Meant solution | For |
 |---|---|---|---|
@@ -26,3 +26,10 @@ Encouraging, but eleven games can still be chance. The old profile was deleted b
 **Order of the modes (owner, 2026-12-25):** RTA first, then the **normal Arena**, then Mock Battle and Practice, Guild War after 1.0. "Start draft" asks for
 the mode and remembers the last one; roster, gear and playstyle are shared, results are kept apart for each mode. If 0.12 grows too large, Arena and
 the new look come first and the rest becomes 0.13.
+
+## The new drafts replayed with 0.11 (2026-12-25, read from a copy with the owner's yes)
+- In one lost game the owner noted that a hero they left unbanned had decided it. 0.11 calls that ban a close call, names that hero second, and
+  warns in the plan for the fight that an own skill gives this very hero Combat Readiness.
+- After a win the owner wrote: good draft, "I need to work on how I set up my plays and who I focus on". That is what the plan for the fight is for.
+- The hero the owner opens with was banned at the end in four of the fifteen drafts and never stood in the slot with Ban Protection.
+- The opening pre-bans were always the same two.
