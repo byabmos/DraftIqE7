@@ -68,16 +68,16 @@ def test_new_figures_are_read_when_they_arrive(window, monkeypatch):
 
 
 def test_asking_for_updates_leads_to_them(window):
-    window.tabs.setCurrentWidget(window.stats_page)
+    window.show_page(window.stats_page)
     QTest.mouseClick(window.stats_page.update_button, Qt.MouseButton.LeftButton)
-    assert window.tabs.currentWidget() is window.settings_page
+    assert window.shown_page() is window.settings_page
 
 
 def test_the_window_stays_small_enough(window):
     for _ in range(2):  # dragging a border gives many sizes, and the pages fold on the way
         window.resize(1000, 640)
         QApplication.processEvents()
-    for page in range(window.tabs.count()):
-        window.tabs.setCurrentIndex(page)
+    for name, page in window.every_page():
+        window.show_page(page)
         QApplication.processEvents()
-        assert (window.width(), window.height()) == (1000, 640), window.tabs.tabText(page)
+        assert (window.width(), window.height()) == (1000, 640), name

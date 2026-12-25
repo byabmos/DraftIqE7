@@ -1,6 +1,6 @@
 # How the app keeps its game data current
 
-Built in M6. Settings in the app: **Settings, Updates**. The importer that you can still run by
+Built in M6. Settings in the app: **Settings, Advanced, Updates**. The importer that you can still run by
 hand is described in [hero_import.md](hero_import.md).
 
 ## The kinds of data

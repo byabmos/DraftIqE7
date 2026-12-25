@@ -86,7 +86,7 @@ def test_a_new_player_is_offered_the_data_with_its_size(opened, server):  # noqa
     window.updates._look()
     assert server.asked == []  # nothing before the player agrees
     QTest.mouseClick(window.collect_button, Qt.MouseButton.LeftButton)
-    assert window.tabs.currentWidget() is window.settings_page
+    assert window.shown_page() is window.settings_page
     assert not window.updates_section.bar.isHidden()
     settle(window)
     assert window.data_notice.isHidden() and window.offer.isHidden()
@@ -119,7 +119,7 @@ def test_a_new_hero_appears_in_the_open_window_unowned_with_its_portrait(
 def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noqa: F811
     roster, draft = window.roster_page, window.draft_page
     window.resize(1111, 777)
-    window.tabs.setCurrentWidget(roster)
+    window.show_page(roster)
     roster.search.setText("testa")
     roster.owned_only.setChecked(False)
     roster.element_filter.setCurrentIndex(roster.element_filter.findText("Fire"))
@@ -135,19 +135,22 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     by_itself(window, clock)
     new, page = window.roster_page, window.draft_page
     assert new is not roster and page is not draft
-    assert window.tabs.currentWidget() is new and window.size().width() == 1111
+    assert window.shown_page() is new and window.size().width() == 1111
     assert new.search.text() == "testa" and new.element_filter.currentText() == "Fire"
     assert not new.panel.isHidden() and new.panel.hero_id == "e7:c1901"
     assert page.draft.first is Side.THEIRS and page.league.currentText() == league
     assert page._chosen == chosen and page.search.text() == "nov"
     assert page.note.text() == "not stored yet"
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
-        "Draft", "Mock Battle", "Arena", "Roster", "Library", "Statistics", "Import", "Settings"]
+        "Home", "Heroes", "Meta", "Settings"]
+    assert [name for name, _ in window.every_page()] == [
+        "Roster", "Import", "Draft", "Mock Battle", "Arena", "Statistics", "Library", "Home",
+        "Settings", "News"]
 
 
 def test_the_new_data_waits_for_the_draft_on_the_screen(window, server, clock):  # noqa: F811
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.enter("e7:c1901")
     add_hero(server)
     by_itself(window, clock)

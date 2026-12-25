@@ -606,14 +606,14 @@ def test_the_strip_leaves_a_draft_alone(window, shared):
     window.app_update.use_folder(shared())
     settle(window.app_update)
     window._repo.set_readiness(window.current_profile_id(), "sample:1", Readiness.READY)
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     type_heroes(window.draft_page, 1)
     assert window.draft_page.draft.actions
     window.app_update._look_around()
     assert strip.isHidden()
     window.draft_page.undo_button.click()
     window.app_update._look_around()
-    assert strip.isVisible()
+    assert not strip.isHidden()
 
 
 def test_cancel_stops_the_copy(window, shared):

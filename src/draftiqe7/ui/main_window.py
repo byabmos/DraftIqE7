@@ -1,4 +1,8 @@
-"""Main window: profile selection, the screens, and new hero data while it is open.
+"""Main window: four pages, a match in their place, profiles, and new hero data while open.
+
+Home, Heroes, Meta and Settings stand behind the tabs. Heroes and Meta hold two of the older
+pages each (ui/halves.py). A match is a mode: the tabs go and one page of ui/match.py takes
+the whole window. `show_page` finds a page wherever it stands.
 
 To add a screen, write one line where the others are added in `_add_pages`; `add_page`
 says what a screen may offer.
@@ -55,10 +59,15 @@ from draftiqe7.ui.display_section import DisplaySection, apply_display, load_dis
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.gear_repair import RepairStrip
+from draftiqe7.ui.halves import Halves
+from draftiqe7.ui.home_page import HomePage
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
+from draftiqe7.ui.library_parts import row_of
+from draftiqe7.ui.match import MatchView, Mode
 from draftiqe7.ui.mock_page import MockPage
 from draftiqe7.ui.motion import reveal
+from draftiqe7.ui.news_page import NewsPage, latest
 from draftiqe7.ui.nickname_dialog import NicknameSection
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.profile_stats import ProfileStatsPage
@@ -66,7 +75,7 @@ from draftiqe7.ui.renewal import restore, state_of
 from draftiqe7.ui.report_dialog import ReportDialog
 from draftiqe7.ui.roster_page import RosterPage
 from draftiqe7.ui.saving import save, save_quietly
-from draftiqe7.ui.settings_page import SettingsPage
+from draftiqe7.ui.settings_page import ProfileLine, SettingsPage, StatusLine
 from draftiqe7.ui.theme import apply_theme, retidy
 from draftiqe7.ui.updates_section import UpdatesSection
 from draftiqe7.updates.channel import Channel, Included, Release
@@ -77,7 +86,7 @@ from draftiqe7.updates.statistics import StatsChannel
 from draftiqe7.updates.warfare import WarfareChannel
 
 NARROWEST = 640  # half of a 1920 screen at 150% scaling
-ROOMY = 1340  # from this width on the eight tabs and the buttons beside them have all their room
+ROOMY = 1000  # from this width on the tabs and the buttons beside them have all their room
 LAST_PROFILE = "last_profile_id"
 GEOMETRY = "window_geometry"
 FIRST_PROFILE_NAME = "My profile"
@@ -89,6 +98,7 @@ class _Page:
     build: Callable[[], QWidget]
     renew: Callable[[QWidget], object] | None
     widget: QWidget
+    holder: Halves | MatchView | None  # None: it stands behind a tab of its own
 
 
 class MainWindow(QMainWindow):
@@ -119,27 +129,16 @@ class MainWindow(QMainWindow):
         apply_theme(QApplication.instance())
         apply_display(QApplication.instance(), load_display(self.settings))
 
+        # Above only while there is more than one; new ones are made in Settings.
         self.profiles = QComboBox()
         self.profiles.setMinimumWidth(150)
         self.profiles.setAccessibleName("Profile")
         self.profiles.currentIndexChanged.connect(self._show_selected)
-        new = Button(objectName="tool")
-        new.clicked.connect(self._ask_new)
-        rename = Button(objectName="tool")
-        rename.clicked.connect(self._ask_rename)
-        self.delete_button = Button(objectName="tool")
+        self.profile_line = ProfileLine()
+        self.profile_line.new.clicked.connect(self._ask_new)
+        self.profile_line.rename.clicked.connect(self._ask_rename)
+        self.delete_button = self.profile_line.delete
         self.delete_button.clicked.connect(self._ask_delete)
-
-        for button, name, tip in ((new, "add", "New profile"),
-                                  (rename, "rename", "Rename this profile"),
-                                  (self.delete_button, "delete", "Delete this profile")):
-            button.setIcon(icon(name))
-            button.setToolTip(tip)
-            button.setAccessibleName(tip)
-
-        # A click here leaves the keys where they were, for example in a name being typed.
-        for control in (self.profiles, new, rename, self.delete_button):
-            control.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
         brand = QWidget()
         marks = QHBoxLayout(brand)
@@ -151,31 +150,23 @@ class MainWindow(QMainWindow):
         marks.addWidget(mark)
         marks.addWidget(QLabel(PRODUCT, objectName="appTitle"))
 
-        self.report_button = Button(icon("report"), "")
+        self.start_button = Button("", objectName="primary")
+        self.start_button.clicked.connect(self._start_match)
+        self.report_button = Button(icon("report"), "", objectName="tool")
         self.report_button.clicked.connect(self.open_report)
-        self._labelled = {self.report_button: "Report a Bug"}
+        self.report_button.setToolTip("Report a Bug")
+        self.report_button.setAccessibleName("Report a Bug")
+        self.report_button.setVisible(directory is not None)
         self._access = Access(directory) if directory is not None else None
-        if self._access and self._access.check().state != State.NOT_SET_UP:
-            self.access_button = Button(icon("lock"), "")
-            self.access_button.clicked.connect(
-                lambda: AccessDialog(self._access, parent=self).exec())
-            self._labelled[self.access_button] = "Access key"
-        for button, text in self._labelled.items():
-            button.setToolTip(text)
-            button.setAccessibleName(text)
-            button.setMinimumWidth(38)
-            button.setVisible(directory is not None)
-            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        # A click here leaves the keys where they were, for example in a name being typed.
+        for control in (self.start_button, self.profiles, self.report_button):
+            control.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         tools = QWidget()
         bar = QHBoxLayout(tools)
         bar.setContentsMargins(0, 0, 12, 4)
-        bar.setSpacing(6)
-        bar.addWidget(self.profiles)
-        for button in (new, rename, self.delete_button):
-            bar.addWidget(button)
-        bar.addSpacing(8)
-        for button in self._labelled:
-            bar.addWidget(button)
+        bar.setSpacing(8)
+        for control in (self.start_button, self.profiles, self.report_button):
+            bar.addWidget(control)
 
         self.data_notice = Notice()
         self.collect_button = Button(
@@ -214,40 +205,63 @@ class MainWindow(QMainWindow):
         self._tools_above = False  # in a narrow window they have a line of their own
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
+        self.heroes, self.meta = Halves("Heroes"), Halves("Meta")
+        self.match = MatchView(lambda: self.draft_page, lambda: self.mock_page,
+                               lambda: self.arena_page)
+        self.match.left.connect(self._leave_match)
+        report = Button(icon("report"), "", objectName="tool")  # with the match in its picture
+        report.setToolTip("Report a Bug")
+        report.setAccessibleName("Report a Bug")
+        report.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        report.setVisible(directory is not None)
+        report.clicked.connect(self.open_report)
+        self.match.bar.addWidget(report)
+        self.settings_page: SettingsPage | None = None
+        self.home: HomePage | None = None
         self.care: Care | None = None  # first steps, backup and the like
         self.app_update: AppUpdate | None = None  # new versions of the app itself
+        self.news_page: NewsPage | None = None
         self._add_pages()
 
         central = QWidget(objectName="root")
         central.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(central)
-        layout.setContentsMargins(6, 10, 6, 12)
-        layout.setSpacing(10)
-        layout.addWidget(self.data_notice)
-        layout.addWidget(self.offer)
-        layout.addWidget(self.crash_notice)
+        layout.setContentsMargins(6, 8, 6, 8)
+        layout.setSpacing(0)
+        self.strips = QWidget()  # what the window itself has to say, never during a match
+        said = QVBoxLayout(self.strips)
+        said.setContentsMargins(0, 0, 0, 0)
+        said.setSpacing(10)
+        self._said = [self.data_notice, self.offer, self.crash_notice]
         if self.app_update is not None:
-            layout.addWidget(AppUpdateStrip(self.app_update))
+            self._said.append(AppUpdateStrip(self.app_update))
         if self.care is not None:
-            layout.addWidget(self.care.guide)
+            self._said.append(self.care.guide)
         self.repair_strip: RepairStrip | None = None  # offered once after an update
         if directory is not None:
             self.repair_strip = RepairStrip(connection, directory, lambda: self.catalog)
             self.repair_strip.changed.connect(self._show_selected)
-            layout.addWidget(self.repair_strip)
-        layout.addWidget(tabs)
+            self._said.append(self.repair_strip)
+        for strip in self._said:
+            said.addWidget(strip)
+        layout.addWidget(self.strips)
+        self.body = QStackedWidget()  # the four pages, or a match
+        self.body.addWidget(tabs)
+        self.body.addWidget(self.match)
+        layout.addWidget(self.body, 1)
         self._layout = layout
-        self.stack = QStackedWidget()  # the pages; the first start takes their place
+        self.stack = QStackedWidget()  # all of it; the startup guide takes its place
         self.stack.addWidget(central)
         if self.care is not None:
             self.stack.addWidget(self.care.start)
         self.setCentralWidget(self.stack)
         self._say_data(data_problem)
-        tabs.currentChanged.connect(lambda _: reveal(tabs.currentWidget()))
+        tabs.currentChanged.connect(lambda _: self._moved())
         # Screens rearrange themselves for a new shape; a compact density is applied after.
         self._tidy = QTimer(self, singleShot=True, interval=0)
         self._tidy.timeout.connect(lambda: retidy(self))
-        tabs.currentChanged.connect(lambda _: self._tidy.start())
+        for half in (self.heroes, self.meta):
+            half.changed.connect(self._moved)
         if self.updates is not None:
             self.updates.said.connect(self.toast.say)
             self.updates.changed.connect(self._show_attention)
@@ -257,9 +271,7 @@ class MainWindow(QMainWindow):
             self._repo.create(FIRST_PROFILE_NAME)
         last = self.settings.get(LAST_PROFILE)
         self._reload_profiles(int(last) if last and last.isdigit() else None)
-        # Someone without heroes starts by entering them.
-        tabs.setCurrentWidget(self.draft_page if self._repo.roster(self.current_profile_id())
-                              else self.roster_page)
+        tabs.setCurrentWidget(self.home)
         self._fit_least_width()
         geometry = self.settings.get(GEOMETRY)
         if geometry:
@@ -268,38 +280,82 @@ class MainWindow(QMainWindow):
     # Screens
 
     def _add_pages(self) -> None:
-        """One line for each screen, in the order of the tabs. Settings stay last."""
-        self.add_page("Roster", self._roster_page)  # first: it makes the faces all share
-        self.add_page("Draft", self._draft_page, place=0)
-        self.add_page("Mock Battle", self._mock_page, place=1)
-        self.add_page("Arena", self._arena_page, place=2)
-        self.add_page("Library", self._library_page)
+        """One line for each screen. The Roster is first: it makes the faces all share."""
+        self.tabs.addTab(self.heroes, "Heroes")
+        self.tabs.addTab(self.meta, "Meta")
+        self.add_page("Roster", self._roster_page, holder=self.heroes)
+        self.add_page("Import", self._import_page, holder=self.heroes)
+        self.add_page("Draft", self._draft_page, holder=self.match)
+        self.add_page("Mock Battle", self._mock_page, holder=self.match)
+        self.add_page("Arena", self._arena_page, holder=self.match)
         if self.stats_book is not None:
-            self.add_page("Statistics", self._stats_page)
-        self.add_page("Import", self._import_page)
+            self.add_page("Statistics", self._stats_page, holder=self.meta)
+        self.add_page("Library", self._library_page, holder=self.meta)
+        self.add_page("Home", self._home_page, place=0)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
-            display = DisplaySection(self.settings, self._repo,
-                                     busy=lambda: bool(self.draft_page.draft.actions))
-            display.restored.connect(self._filters_cleared)
-            self.settings_page.add_section("Display", display)
-            self.updates_section = UpdatesSection(self.updates)
-            self.settings_page.add_section("Updates", self.updates_section)
-            self.settings_page.add_section(
-                "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()))
-            self.care = Care(self)
-            self.app_update = AppUpdate(
-                self._directory, self._connection, self.settings, parent=self,
-                in_draft=lambda: bool(self.draft_page.draft.actions),
-                prepare=lambda: self.care.prepare())
-            self.app_update.leave.connect(self.close)
-            self.app_panel = AppUpdatePanel(self.app_update)
-            self.updates_section.add(self.app_panel)
+            self._add_settings()
+        if self._directory is not None:  # without a data folder no notices are kept
+            self.add_page("News", self._news_page, holder=self.meta)
+            self.tabs.currentChanged.connect(lambda _: self._say_news())
+            self._say_news()
+        if self.updates is not None and self._directory is not None:
+            self.updates.changed.connect(lambda: self._say_news(read=True))
+    def _add_settings(self) -> None:
+        """The lines, and below them everything that is seldom needed. Nothing is only here
+        by accident: docs/design/redesign.md, section 1, says where each part of it went."""
+        settings = self.settings_page
+        settings.add_line("Profile", self.profile_line)
+
+        self.updates_section = UpdatesSection(self.updates)
+        self.status_line = StatusLine(self.updates)
+        self.status_line.look.clicked.connect(self.updates_section.ask_check)
+        self.status_line.more.clicked.connect(self.show_updates)
+        settings.add_line("Game data", self.status_line)
+        self.care = Care(self)  # the lines for the backup and the startup guide, and more
+
+        display = DisplaySection(self.settings, self._repo,
+                                 busy=lambda: bool(self.draft_page.draft.actions))
+        display.restored.connect(self._filters_cleared)
+        settings.add_line("Movement", display.movement)
+        report = settings.add_button_line(
+            "report", "Something wrong, or an idea?",
+            "You read the report before you pass it on.", "Report a Bug")
+        report.clicked.connect(self.open_report)
+
+        settings.add_section(
+            "Updates", self.updates_section,
+            "Sources, older data, a data pack, new versions, the update log and the trial.")
+        settings.add_section("Display", display, "Room between things, and the defaults.")
+        settings.add_section(
+            "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()),
+            "Your own names for heroes.")
+        settings.add_section("Check entries", self._review_section(),
+                             "Counters and synergies that wait for your word.")
+        self.care.add_sections()
+        if self._access and self._access.check().state != State.NOT_SET_UP:
+            self.access_button = Button(icon("lock"), "Access key")
+            self.access_button.clicked.connect(
+                lambda: AccessDialog(self._access, parent=self).exec())
+            settings.add_section("Access key", self.access_button, "What opens this app.")
+        self.app_update = AppUpdate(
+            self._directory, self._connection, self.settings, parent=self,
+            in_draft=lambda: bool(self.draft_page.draft.actions),
+            prepare=lambda: self.care.prepare())
+        self.app_update.leave.connect(self.close)
+        self.app_panel = AppUpdatePanel(self.app_update)
+        self.updates_section.add(self.app_panel)
+
+    def _review_section(self) -> QWidget:
+        """The way to the review in the library; it is work for the owner, not for a match."""
+        button = Button("Open the review")
+        button.clicked.connect(lambda: self._go(Go.REVIEW))
+        return row_of(button)
 
     def add_page(self, name: str, build: Callable[[], QWidget],
-                 renew: Callable[[QWidget], object] | None = None,
-                 place: int = -1) -> QWidget:
-        """Add a screen behind a new tab.
+                 renew: Callable[[QWidget], object] | None = None, place: int = -1,
+                 holder: Halves | MatchView | None = None) -> QWidget:
+        """Add a screen: behind a new tab, or into the page or the mode that holds it.
 
         build makes it from `self.catalog`, `self.pictures`, `self.art` and so on, read at that
         moment: after an update of the hero data it is called again, and the new screen takes
@@ -311,9 +367,91 @@ class MainWindow(QMainWindow):
         `state()` and `restore(state)` for what the player has typed.
         """
         widget = build()
-        self._pages.append(_Page(name, build, renew, widget))
-        self.tabs.insertTab(place, widget, name)
+        self._pages.append(_Page(name, build, renew, widget, holder))
+        if holder is None:
+            self.tabs.insertTab(place, widget, name)
+        else:
+            holder.put(name, widget)
         return widget
+
+    # Going from one to another
+
+    def show_page(self, widget: QWidget) -> None:
+        """Bring any screen into view, wherever it stands."""
+        holder = next((page.holder for page in self._pages if page.widget is widget), None)
+        if holder is self.match:
+            changed = self.shown_page() is not widget
+            self.match.show_page(widget)
+            self.strips.hide()
+            self.body.setCurrentWidget(self.match)
+            if changed:
+                self._moved()
+            return
+        self.match.mode = None
+        self.strips.show()
+        self.body.setCurrentWidget(self.tabs)
+        if holder is not None:
+            holder.show_page(widget)
+        self.tabs.setCurrentWidget(holder or widget)
+
+    def shown_page(self) -> QWidget:
+        """The screen in view: not the tab that holds it, but itself."""
+        shown = self.body.currentWidget()
+        if shown is self.tabs:
+            shown = self.tabs.currentWidget()
+        return shown.pages.currentWidget() if isinstance(shown, Halves | MatchView) else shown
+
+    def every_page(self) -> list[tuple[str, QWidget]]:
+        """All screens with their names, for whoever has to look at each."""
+        return [(page.name, page.widget) for page in self._pages]
+
+    def _moved(self) -> None:
+        shown = self.shown_page()
+        used = QApplication.focusWidget()
+        if used is not None and used.objectName() == "switch" and not used.isDown():
+            shown.setFocus()  # Qt gave the keys to the switch only because it comes first
+        reveal(shown)
+        self._tidy.start()
+        self._fit_header()
+
+    def play(self, mode: Mode, after: Callable[[], None] | None = None) -> None:
+        """A match in this mode, or back to the one that is open."""
+        if self.match.enter(mode, after):
+            self.show_page(self.match.pages.currentWidget())
+        elif self.home is not None:
+            self.home.refresh()
+
+    def _leave_match(self) -> None:
+        self.show_page(self.home)
+        self.home.refresh()
+
+    def _start_match(self) -> None:
+        """The gold button above the other pages: the same as the one on Home."""
+        if self.home.mode is None:
+            self.show_page(self.home)
+        self.home.start()
+
+    @property
+    def speaking(self) -> bool:
+        """The window itself has something to say; then Home does not remind of more."""
+        return any(not strip.isHidden() for strip in self._said)
+
+    def _home_page(self) -> HomePage:
+        page = HomePage(self)
+        page.play.connect(self.play)
+        page.heroes_wanted.connect(lambda: self.show_page(self.roster_page))
+        page.updates_wanted.connect(self.show_updates)
+        page.guide_wanted.connect(lambda: self.care._open_again())
+        page.history_wanted.connect(self._open_history)
+        self.home = page
+        return page
+
+    def _open_history(self, chosen: int | None) -> None:
+        self.draft_page.practice.stop(follow=False)
+        if self.draft_page.open_history(chosen):
+            self.show_page(self.draft_page)  # an earlier draft is being corrected
+        else:
+            self.home.refresh()
 
     def _filters_cleared(self) -> None:
         """The screens that remember filters read them anew."""
@@ -345,23 +483,21 @@ class MainWindow(QMainWindow):
     def _mock_page(self) -> MockPage:
         page = MockPage(DraftRepository(self._connection), self.settings, self.catalog,
                         self.pictures, lambda: self.draft_page)
-        page.draft_wanted.connect(lambda: self.tabs.setCurrentWidget(self.draft_page))
-        page.wanted.connect(lambda: self.tabs.setCurrentWidget(self.mock_page))
+        page.draft_wanted.connect(lambda: self.show_page(self.draft_page))
+        page.wanted.connect(self._round_ended)
         self.draft_page.kept.connect(page.round_ended)
-        self.tabs.currentChanged.connect(lambda _: self._end_practice_for_mock())
         self.mock_page = page
         return page
 
-    def _end_practice_for_mock(self) -> None:
-        """A Mock Battle drafts on the Draft page, so it must find the real draft there."""
-        if self.tabs.currentWidget() is self.mock_page and self.draft_page.practice.on:
-            self.draft_page.practice.stop(follow=False)
-            self.mock_page.refresh()
+    def _round_ended(self) -> None:
+        """On to the next round, unless the player has left the match meanwhile."""
+        if self.match.mode is Mode.MOCK_BATTLE:
+            self.show_page(self.mock_page)
 
     def _arena_page(self) -> ArenaPage:
         page = ArenaPage(self._repo, ArenaRepository(self._connection), self.settings,
                          self.catalog, self.pictures, self.art, lambda: self.draft_page._coach)
-        page.roster_wanted.connect(lambda: self.tabs.setCurrentWidget(self.roster_page))
+        page.roster_wanted.connect(lambda: self.show_page(self.roster_page))
         self.arena_page = page
         return page
 
@@ -389,11 +525,24 @@ class MainWindow(QMainWindow):
         if problem:
             self._book_problem = " ".join(filter(None, (self._book_problem, problem)))
 
+    def _news_page(self) -> NewsPage:
+        page = NewsPage(self._directory, self._repo, self.catalog, self.pictures, self.settings,
+                        self.app_update)
+        self.news_page = page
+        return page
+
+    def _say_news(self, read: bool = False) -> None:
+        """One line on Home while something new concerns the player's drafts."""
+        if read:
+            self.news_page.refresh()
+        self.home.set_news(latest(self.settings), lambda: self.show_page(self.news_page))
+
     def _library_page(self) -> LibraryPage:
         page = LibraryPage(self._repo, self.catalog, self.pictures, self.art, self.book,
                            self._book_problem, self.settings.get, self.settings.set)
         page.kept.connect(self.toast.say)
         page.book_changed.connect(self._take_book)
+        page.views.currentChanged.connect(lambda _: self._fit_header())
         self.library_page = page
         return page
 
@@ -417,8 +566,8 @@ class MainWindow(QMainWindow):
             if self.updates is not None:
                 self.show_updates()
             return
-        self.tabs.setCurrentWidget({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
-                                    Go.STATISTICS: self.stats_page}[where])
+        self.show_page({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
+                        Go.STATISTICS: self.stats_page}[where])
         if where is Go.REVIEW:
             self.library_page.open_review()
 
@@ -506,16 +655,18 @@ class MainWindow(QMainWindow):
         self._fit_least_width()
 
     def _rebuild(self, page: _Page) -> None:
-        old, place = page.widget, self.tabs.indexOf(page.widget)
-        state = state_of(old)
+        old, state = page.widget, state_of(page.widget)
         page.widget = page.build()
         if hasattr(page.widget, "show_profile") and self._shown_profile is not None:
             page.widget.show_profile(self._shown_profile, page.widget.load(self._shown_profile))
-        shown = self.tabs.currentWidget() is old
-        self.tabs.removeTab(place)
-        self.tabs.insertTab(place, page.widget, page.name)
-        if shown:
-            self.tabs.setCurrentIndex(place)
+        if page.holder is not None:
+            page.holder.replace(old, page.widget)
+        else:
+            place, shown = self.tabs.indexOf(old), self.tabs.currentWidget() is old
+            self.tabs.removeTab(place)
+            self.tabs.insertTab(place, page.widget, page.name)
+            if shown:
+                self.tabs.setCurrentIndex(place)
         restore(page.widget, state)
         old.deleteLater()
 
@@ -547,6 +698,8 @@ class MainWindow(QMainWindow):
     def _show_attention(self) -> None:
         """A mark on the settings while an update has a problem, wherever the player is."""
         place = self.tabs.indexOf(self.settings_page)
+        if self.home is not None and self._shown_profile is not None:
+            self.home._remind()
         failing = [channel.name for channel in self.updates.channels
                    if self.updates.of(channel).problem]
         self.tabs.setTabIcon(place, icon("report", "accent") if failing else QIcon())
@@ -556,7 +709,7 @@ class MainWindow(QMainWindow):
         self._fit_header()
 
     def show_updates(self) -> None:
-        self.tabs.setCurrentWidget(self.settings_page)
+        self.show_page(self.settings_page)
         self.settings_page.show_section("Updates")
 
     def _collect(self) -> None:
@@ -574,7 +727,7 @@ class MainWindow(QMainWindow):
         picture = self.grab()
         painter = QPainter(picture)
         folder = [self.app_panel.named] if self.app_update is not None else []
-        for private in (self.profiles, self.draft_page.note, *self.library_page.private(),
+        for private in (self.profiles, self.profile_line.name, self.draft_page.note, *self.library_page.private(),
                         *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
@@ -615,7 +768,7 @@ class MainWindow(QMainWindow):
             self.profiles.addItem(profile.name, profile.id)
         self.profiles.setCurrentIndex(max(self.profiles.findData(select), 0))
         self.profiles.blockSignals(False)
-        self.delete_button.setEnabled(self.profiles.count() > 1)
+        self.profiles.setVisible(self.profiles.count() > 1)
         self._show_selected()
 
     def _go_back_to_shown(self) -> None:
@@ -642,6 +795,10 @@ class MainWindow(QMainWindow):
         for screen, content in loaded:
             screen.show_profile(profile_id, content)
         self._shown_profile = profile_id
+        if self.news_page is not None:
+            self._say_news()  # which heroes are the player's own has changed
+        self.profile_line.show_name(self.profiles.currentText(), self.profiles.count())
+        self._fit_header()
         if self.repair_strip is not None:
             self.repair_strip.show_profile(profile_id)
         save_quietly(lambda: self.settings.set(LAST_PROFILE, str(profile_id)))
@@ -692,8 +849,6 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        for button, text in self._labelled.items():  # words where there is room for them
-            button.setText(text if self.width() >= ROOMY else "")
         self._fit_header()
         if hasattr(self, "_tidy"):
             self._tidy.start()
@@ -721,6 +876,18 @@ class MainWindow(QMainWindow):
 
     def _fit_header(self) -> None:
         """The product's name gives way first when the tabs need the room."""
+        shown = self.shown_page()
+        # Home has the button in large, and where a page has a gold one of its own this one
+        # steps back: one gold button on every page.
+        self.start_button.setVisible(shown is not self.home)
+        if self.home is not None and self._shown_profile is not None:
+            first = self.home._first()
+            self.start_button.setText(self.match.words(first) if first else "Start draft")
+        quiet = shown is self.import_page or (
+            shown is self.library_page and self.library_page.views.currentIndex() == 2)
+        if quiet is (self.start_button.objectName() == "primary"):
+            self.start_button.setObjectName("" if quiet else "primary")
+            self.start_button.update()
         self.tabs.tabBar().set_tight(self.width() < ROOMY)
         self._place_tools()
         self.tabs.tabBar().set_tight(self.width() < ROOMY)  # for the room there is now

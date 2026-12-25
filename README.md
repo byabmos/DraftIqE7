@@ -44,7 +44,7 @@ In place:
 ## Hero data
 On the first start press **Collect hero data** (about 140 MB). The app collects the heroes and
 their pictures from [public sources](docs/data_sources.md) onto your PC, for private use only,
-and then keeps them current by itself. **Settings, Updates** shows how current each kind of data
+and then keeps them current by itself. **Settings, Advanced, Updates** shows how current each kind of data
 is, and has the off switch and the way back to the version before: [docs/updates.md](docs/updates.md).
 
 New versions of the app itself can come from a folder that you name there, once the owner has set up
@@ -55,7 +55,8 @@ A data pack brings the same data to another PC in your own household
 [docs/hero_import.md](docs/hero_import.md).
 
 ## Entering a draft
-Open **Draft**. Live mode says in large words what to do now, and a tap on a picture enters the
+On **Home** press the gold button. A match takes the whole window; **Leave** goes back and keeps it.
+Live mode says in large words what to do now, and a tap on a picture enters the
 hero. Typing part of a name and pressing Enter works at every step; element and class beside it
 narrow the list. Your playstyles, one or several, are ticked at the top. A tap on a hero in the
 two rows says why it is there. After the bans comes the plan for the fight, then Won or Lost.
@@ -76,13 +77,13 @@ For your own picks, ready heroes come first; the others say why they do not. A s
 [rule](docs/draft_rules.md) confirmed in the game is refused, with the reason. Rules that are not
 confirmed only give a warning. A draft keeps the rules it was begun with.
 
-Every step is saved at once. **End draft** moves it to **My drafts**, where you can set the
-result, write a note or delete it. Drafts stay on your PC, and nothing learns from them.
+Every step is saved at once. **Won** or **Lost** ends a draft and moves it to **My drafts** (on Home:
+**All**), where you can change the result, write a note or delete it. Drafts stay on your PC, and nothing learns from them.
 
 Opening your data with this version upgrades its database; a copy is made first. Older
 versions of the app cannot open the upgraded one.
 
-Movement in the app follows Windows: switch off **Animation effects** (Settings, Accessibility,
+Movement in the app follows Windows unless you choose otherwise in Settings: switch off **Animation effects** (Settings, Accessibility,
 Visual effects) and nothing moves.
 
 ## Report a Bug

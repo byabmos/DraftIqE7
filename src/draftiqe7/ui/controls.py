@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 
 from draftiqe7.ui import icons
 from draftiqe7.ui.motion import NORMAL, Blend, mix
-from draftiqe7.ui.theme import COLOURS, RADIUS, title_font
+from draftiqe7.ui.theme import COLOURS, CORNER, RADIUS, title_font
 
 
 _NAMED: dict[str, QColor] = {}  # each colour is read from its text once
@@ -51,6 +51,32 @@ def rounded(rect: QRectF, radius: float) -> QPainterPath:
     path = QPainterPath()
     path.addRoundedRect(rect, radius, radius)
     return path
+
+
+def hexagon(box: QRectF) -> QPainterPath:
+    """A place in a team, from the logo. Nothing else in the app is a hexagon, except the
+    steps of the startup guide. It stands on a corner; its height is 1.155 of its width."""
+    path = QPainterPath(QPointF(box.center().x(), box.top()))
+    quarter = box.height() / 4
+    for x, y in ((box.right(), box.top() + quarter), (box.right(), box.bottom() - quarter),
+                 (box.center().x(), box.bottom()), (box.left(), box.bottom() - quarter),
+                 (box.left(), box.top() + quarter)):
+        path.lineTo(x, y)
+    path.closeSubpath()
+    return path
+
+
+def paint_focus(painter: QPainter, box: QRectF, radius: float = CORNER, gold: bool = False
+                ) -> None:
+    """The violet ring of whatever has the keyboard; dark and light on gold, where violet
+    would be lost."""
+    ring = box.adjusted(1.5, 1.5, -1.5, -1.5)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(colour("secondary"), 3))
+    painter.drawPath(rounded(ring, radius))
+    if gold:
+        painter.setPen(QPen(colour("window"), 1.6))
+        painter.drawPath(rounded(ring.adjusted(2.4, 2.4, -2.4, -2.4), max(2.0, radius - 3)))
 
 
 def kept(key: str, width: int, height: int, ratio: float,
@@ -124,7 +150,8 @@ def _outlines(painter: QPainter, box: QRectF, radius: float, ink: QColor, streng
 class Button(QPushButton):
     """A button whose hover, press and chosen states glide into each other.
 
-    The object name "primary" makes it gold, "tool" leaves out the frame until needed.
+    The object name "primary" makes it gold, "tool" leaves out the frame until needed, and
+    "link" is words with a thin gold line below, for something that can be changed.
     """
 
     def __init__(self, *args, **kwargs) -> None:
@@ -178,7 +205,14 @@ class Button(QPushButton):
 
     def _paint_ground(self, painter: QPainter, box: QRectF, kind: str, usable: bool,
                       hover: float, down: float, on: float, focused: bool) -> None:
-        shape = rounded(box, 7)
+        shape = rounded(box, CORNER)
+        if kind == "link":
+            if usable:
+                line = QRectF(box.left(), box.bottom() - 4, box.width(), 1.6)
+                painter.fillRect(line, mix(colour("accent_deep"), colour("accent"), hover))
+            if focused:
+                paint_focus(painter, box, 6)
+            return
         if kind == "primary" and usable:
             top = mix(colour("accent_hover"), QColor("#f7dc8a"), hover)
             bottom = mix(colour("accent"), colour("accent_hover"), hover)
@@ -199,14 +233,13 @@ class Button(QPushButton):
         painter.fillPath(shape, gradient)
         if usable and shown:  # light along the upper edge, which gives the surface depth
             painter.setPen(QPen(QColor(255, 255, 255, round(18 * (1 - down))), 1))
-            painter.drawLine(QPointF(box.left() + 7, box.top() + 1),
-                             QPointF(box.right() - 7, box.top() + 1))
+            painter.drawLine(QPointF(box.left() + CORNER, box.top() + 1),
+                             QPointF(box.right() - CORNER, box.top() + 1))
         painter.setPen(QPen(edge, 1))
         painter.drawPath(shape)
         painter.setOpacity(1)
         if focused:
-            painter.setPen(QPen(colour("text" if kind == "primary" else "secondary"), 1.6))
-            painter.drawPath(rounded(box.adjusted(1, 1, -1, -1), 6))
+            paint_focus(painter, box, CORNER, gold=kind == "primary")
 
     def _paint_label(self, painter: QPainter, box: QRectF, ink: QColor, usable: bool) -> None:
         metrics = QFontMetricsF(self.font())

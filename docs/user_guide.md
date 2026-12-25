@@ -39,7 +39,7 @@ goes on at the same step.
    [Import](#import)); afterwards press **Next: check who is ready** at the top. Or press
    **Show me the heroes** and tap each one you have geared: it counts as **Ready**. Those used
    in RTA now come first. Tapping again takes back what you just tapped; heroes you had before
-   are changed on **Roster**.
+   are changed under **Heroes, Roster**.
 2. **Check them.** One group at a time: Ready, Built (improvable), In progress, Planned. Choose
    a hero, then the right word. Only Ready heroes are suggested.
 3. **Style and league.** Tap one or more styles. They change the order of suggestions and never
@@ -52,7 +52,7 @@ Without hero data the first step offers **Collect hero data** (about 140 MB, onc
 while the collection runs.
 
 To go through it again: **Settings, Startup guide, Show me around**. After **Skip for now** it
-opens where you left it. If you used the app before there was a guide, one line says once that
+opens where you left it, and Home reminds you once that it is not finished. If you used the app before there was a guide, one line says once that
 it exists; nothing opens by itself.
 
 The **tester version** shows **TEST VERSION** in the guide, and its last step also says that it
@@ -64,7 +64,7 @@ report**: a file on your PC that you pass on yourself) and what to watch for.
 The app only suggests what it can explain. It needs:
 
 - heroes of yours that are **Ready**, and
-- counters and synergies that you have approved, in **Library, Review**, or
+- counters and synergies that you have approved, in **Settings, Advanced, Check entries**, or
 - counted matches. If your league publishes none, those of the top players are used, and the
   screen says so.
 
@@ -72,12 +72,41 @@ Without these it says so. It does not guess.
 
 ## 3. Profiles
 
-A profile holds one player's heroes, playstyles and drafts. Use the box at the top to change
-profile. The buttons beside it add, rename and delete one. Deleting a profile deletes its roster
+A profile holds one player's heroes, playstyles and drafts. **Settings**, first line: **New
+profile**, **Rename**, **Delete**. With two or more, a box at the top right of every page changes
+from one to another. Deleting a profile deletes its roster
 and drafts for good. Save a backup first if you may want them back. Backups and safety copies
 made earlier still hold that profile.
 
-## 4. The screens
+## 4. Four pages, and the match
+
+| Page | Holds |
+|---|---|
+| **Home** | The match, your last drafts, and what the advice rests on |
+| **Heroes** | **Roster** and **Import** |
+| **Meta** | **Statistics** and **Library** |
+| **Settings** | A few lines, and **Advanced** |
+
+A match is not a page. While it is on, it has the whole window. **Leave** at the top left (or
+Alt+Left) goes back to Home and keeps what you entered.
+
+### Home
+
+**Ready to draft?** One gold button starts the match. The first time it asks what you play:
+World Arena (RTA), Arena, Mock Battle or Practice. After that it starts what you played last;
+the other three are the small buttons below it. If something is open, it says **Back to your
+draft** (or attack, or round). On the other pages the same button is at the top right.
+
+Below it, in one line: how many heroes are ready, your league and your playstyles. Tap one to
+change it.
+
+At most one reminder is shown, for example **How did your last draft end?** with **Won** and
+**Lost**. The small x puts it away.
+
+**Your last drafts** shows how they ended, both teams (a banned hero is grey with a stripe) and
+the day. Tap one to open it in **My drafts**, or **All** for the whole list. There you set **Won**
+or **Lost**, write a note, open a draft again to correct it, or delete it. If you play Arena or
+Mock Battles, their last results stand below.
 
 ### Roster
 
@@ -105,7 +134,7 @@ Esc closes it. Facts that are missing are marked unknown.
 
 ### Draft
 
-The large words say what to do now: YOUR PRE-BANS, THEIR PRE-BANS, WHO PICKS FIRST?, YOU PICK 2,
+From Home: **Start draft**. The large words say what to do now: YOUR PRE-BANS, THEIR PRE-BANS, WHO PICKS FIRST?, YOU PICK 2,
 OPPONENT PICKS 2, BAN THIS, WHOM DID THEY BAN?, TEAM FORMATION. Gold is you, purple the opponent.
 **Tap a picture and the hero is entered.** Then the next step comes by itself.
 
@@ -133,14 +162,14 @@ OPPONENT PICKS 2, BAN THIS, WHOM DID THEY BAN?, TEAM FORMATION. Gold is you, pur
 By keys alone: arrow keys go to the pictures, Enter takes one, M or O answers who picks first, W or
 L how it ended.
 
-**Details** shows everything at once: both teams, filters, all reasons and figures, the league, Redo
-and **My drafts**. **Live** leads back. A new draft begins in Live mode, a draft from **My drafts**
+**Details** shows everything at once: both teams, filters, all reasons and figures, the league and
+**My drafts**. **Live** leads back. A new draft begins in Live mode, a draft from **My drafts**
 opens in Details, a finished one with its plan for the fight under **Fight**. Everything below holds
 there; typing and the keys work in both.
 
 Initials work too (`bbk` for Blood Blade Karin), and `ml` asks for the Light and Dark
 versions (`ml ken`). Give a hero a name of your own with the button that appears when nothing is
-found, or under Settings, Nicknames.
+found, or under **Settings, Advanced, Nicknames**.
 
 On the opponent's turn the list begins with the heroes met often in your league, marked "Often
 picked" or "Often pre-banned". That says how often they are met, not how strong they are.
@@ -159,21 +188,22 @@ picked" or "Often pre-banned". That says how often they are met, not how strong 
 
 A step against a confirmed rule is refused, with the reason. Every step is saved at once.
 
-The **League** box on this screen and **Your league** under Statistics are one setting.
+The league on Home, the **League** box in Details and **Your league** under Statistics are one
+setting.
 
 If your league publishes no counted matches, those of the top players are used by themselves. To use
 your league's alone, choose it under **Basis**.
 
 The advice panel shows five suggestions with reasons and weaknesses, what the opponent threatens,
-and what your team lacks. Heroes that are not Ready are never suggested. **Helpful** and **Not
-helpful** are kept with the draft. Nothing learns from them.
+and what your team lacks. Heroes that are not Ready are never suggested.
 
-**End draft** moves the draft to **My drafts**. There you set **Won** or **Lost**, write a note,
-open a draft again to correct it, or delete it.
+**Won** or **Lost** ends a draft: **Start the next draft**, or **Leave**, and it is in **My
+drafts**. To give up a draft in the middle, press **New draft**; it is kept too. There is one
+draft at a time: starting one of another mode asks first.
 
 ### Practice
 
-**Practice**, beside **New draft**, lets you try a draft, a hero or a playstyle without losing
+**Practice**, on Home, lets you try a draft, a hero or a playstyle without losing
 points. It asks only who picks first (**I pick first**, **Opponent picks first**, **By chance**;
 keys M, O, C). The app then takes the other side's pre-bans, picks and ban by itself, one after
 the other. The suggestions for you are the real ones. **PRACTICE** stands at the top all the
@@ -190,6 +220,7 @@ time.
   you own are suggested, also those not Ready, and it says so.
 
 ### Mock Battle
+
 For a room with friends. Choose the same **Battle Rules** and options as in the room; **Check in the room** marks what no
 source settles. You can save a set of options under a name. **Start Round 1** opens the draft. After **Won** or **Lost** and
 the next button, the page shows the score and who is gone, asks who picks first, and starts the next round. Heroes of the
@@ -197,9 +228,11 @@ the next button, the page shows the score and who is gone, asks who picks first,
 
 In **Draft Mode**, enter the three heroes the game offers; the page compares them. Your roster plays no part there.
 
-If an option was wrong, press **Change the options**; the draft goes on. **Not now** puts off a round without a step.
+During a round **Score and options** at the top leads to the page of the match. If an option was wrong, press **Change
+the options** there; the draft goes on. **Not now** puts off a round without a step.
 
 ### Arena
+
 For the Arena, where a Defense Team of four stands and you attack it with four.
 
 1. **Who defends?** Type a name and press Enter, or tap the hero. You can show one element or class only. Tap a defender to correct
@@ -225,9 +258,11 @@ Arena results are kept apart from your drafts and never change the advice for Wo
 
 ### Library
 
-Counters, synergies and compositions, each with its reason, its limits and its sources.
+Under **Meta**. Counters, synergies and compositions, each with its reason, its limits and its
+sources.
 
-An entry counts only after you have approved it. Open **Review** to decide, one entry at a time.
+An entry counts only after you have approved it. **Settings, Advanced, Check entries** opens the
+review, one entry at a time. **Review now** at a hero begins with that hero.
 
 | Key | Does |
 |---|---|
@@ -245,7 +280,7 @@ If a skill changes in the game, an entry that relies on it is marked **check aga
 
 ### Statistics
 
-What others play, with the date and whose matches it covers. Two sources, never mixed: e7meta
+Under **Meta**. What others play, with the date and whose matches it covers. Two sources, never mixed: e7meta
 (about 1,100 top players, with numbers of matches) and Smilegate's official page (each league,
 without numbers of matches). Set **Your league now** and, if you like, the league you want to
 reach. A pick rate is popularity. It is not a counter.
@@ -266,7 +301,7 @@ In a chart, the arrow keys show exact values.
 
 ### Import
 
-Reads the save file of the Fribbels Epic 7 Optimizer. Tried with one real, current file.
+Under **Heroes**. Reads the save file of the Fribbels Epic 7 Optimizer. Tried with one real, current file.
 
 1. Press **Choose file…** and pick `autosave.json`, usually in
    `Documents\FribbelsOptimizerSaves`. The app never looks for it by itself.
@@ -285,18 +320,32 @@ No other program's file is read. More: [account import](account_import.md).
 
 ### Settings
 
-| Section | For |
+| Line | For |
 |---|---|
-| Updates | Keeping hero data and statistics current |
-| Startup guide | Going through the startup guide again; which edition this is |
-| Backup and restore | Keeping your data safe or moving it |
+| Profile | A new one, its name, deleting it |
+| Whether everything is up to date | **Look now**; **More** opens the details |
+| Your last backup | **Save a backup**; **Restore** also opens the safety copies |
+| Startup guide | Going through it again; which edition this is |
+| Movement | Like Windows, On or Off |
+| Something wrong, or an idea? | **Report a Bug** |
+
+**Advanced** holds what is seldom needed. Tap a line to open it.
+
+| Under Advanced | For |
+|---|---|
+| Updates | Each kind of data with its sources and dates, older data, a data pack, new versions of the app, the two-week trial, what the updates did |
+| Display | The room between things (Normal, Less) and restoring the defaults |
+| Nicknames | Your own names for heroes |
+| Check entries | The review of counters and synergies |
 | Your own pictures | Using your pictures of heroes |
 | Signed files | Opening knowledge the owner has signed |
-| About | Version, changes, sources, privacy, known gaps |
+| Access key | Only once keys are set up |
+| About | Version, changes, sources, draft rules, privacy, known gaps |
 
 ## 5. Keyboard
 
-Every control can be reached with Tab and Shift+Tab. Space presses a button and ticks a box.
+Every control can be reached with Tab and Shift+Tab. Space presses a button and ticks a box. On
+Home, Enter starts the match. Alt+Left leaves it.
 Arrow keys move in lists and tables. The keys of each screen are listed above.
 
 ## 6. Updates
@@ -306,14 +355,14 @@ hours while open. Each source is asked once a day. Only while Smilegate's time i
 during the day is it asked again, at most four times a day; after three looks with the same time,
 once a day again. New data never comes into a running draft.
 
-In **Settings, Updates** you can see how old each kind of data is, press **Check for updates**,
+In **Settings, Advanced, Updates** you can see how old each kind of data is, press **Check for updates**,
 go back to the version before, or switch automatic updates off. Draft rules, counters and
 synergies come with the app and change only after the owner's review.
 
-**New versions of the app.** In **Settings, Updates, New versions of the app** choose the folder in
+**New versions of the app.** In **Settings, Advanced, Updates, New versions of the app** choose the folder in
 which the owner puts new versions, for example one shared in your household, or a USB stick. The app
 looks there when it starts, only reads, and never shows anything during a draft. If there is a newer
-version signed by the owner, a strip appears above the screens:
+version signed by the owner, a strip appears above the four pages:
 
 - **Update now** copies the installer, saves a safety copy of your data, closes the app, installs
   and opens the app again. If a step fails, your version goes on working and the strip says why.
@@ -327,11 +376,11 @@ nothing is looked for.
 
 ## 7. Backup and restore
 
-**Settings, Backup and restore.**
+In **Settings**, the line about your last backup.
 
 ### Save
 
-Press **Save a backup…** and choose where. Choose somewhere off this PC, such as a USB stick.
+Press **Save a backup** and choose where. Choose somewhere off this PC, such as a USB stick.
 The app reads the file back and checks it before it gives it its name. Then it lists what is in
 it.
 
@@ -345,7 +394,7 @@ The file is not encrypted. It holds your profile names and notes.
 
 ### Restore
 
-1. Press **Choose a backup file…**. The app checks the whole file.
+1. Press **Restore**, then **Choose a backup file…**. The app checks the whole file.
 2. It shows what the file holds and what is on this PC now. Nothing has changed yet.
 3. Choose one:
    - **Add its profiles beside mine.** Nothing here is changed. A name that is taken gets
@@ -371,7 +420,7 @@ app is upgraded. One from a newer version is refused: update the app first.
 
 ## 8. Your own pictures
 
-**Settings, Your own pictures, Choose a picture folder…**
+**Settings, Advanced, Your own pictures, Choose a picture folder…**
 
 Name each file after the hero, by game code or by name.
 
@@ -387,7 +436,7 @@ its own copy, so you may move your folder afterwards. It lists names that match 
 ## 9. Signed files
 
 The owner can sign a file of counters and synergies with the key maker (channel `knowledge`).
-**Settings, Signed files** opens it. The app checks the signature, the channel and the number. A
+**Settings, Advanced, Signed files** opens it. The app checks the signature, the channel and the number. A
 file that is not newer than the one in use is refused. Where the app's own entries are newer than
 the signed file, the app's own are used.
 
@@ -419,7 +468,8 @@ internet address, like any website.
 
 ## 12. Report a Bug
 
-Press **Report a Bug**, say what happened, read each tab, then **Save report…**. You get a ZIP
+Press **Report a Bug** (the small warning sign at the top right of every page and match, or the
+line in Settings), say what happened, read each tab, then **Save report…**. You get a ZIP
 file. Nothing is sent. Private details are filtered, but not everything can be recognised, so
 read it before you pass it on. After a crash, the next start tells you.
 
@@ -428,6 +478,7 @@ read it before you pass it on. After a crash, the next start tells you.
 | Problem | What to do |
 |---|---|
 | "DRAFTIQᴱ⁷ is already open" | Look for its window. If there is none, restart the PC |
+| Something of before is not where it was | See [the four pages](#4-four-pages-and-the-match): nothing was taken away but **Helpful**, **Not helpful** and **Redo** as a button (Ctrl+Y still does it) |
 | No heroes in the list | Collect hero data, or import a data pack |
 | Collecting fails | Check the internet and free space, then press the button again. It goes on where it was |
 | "The newest hero data was refused" | The version before is in use. Try **Check for updates** later |

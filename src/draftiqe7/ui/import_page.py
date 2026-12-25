@@ -981,7 +981,7 @@ class ImportPage(QWidget):
         if unknown:
             lines.append(f"Not recognised: {_some(unknown, 'hero', 'heroes')}.")
         if Readiness.PLANNED in added:
-            lines.append("Planned heroes are never suggested. Change that on the Roster page "
+            lines.append("Planned heroes are never suggested. Change that under Roster "
                          "whenever you like.")
         self.outcome.setText("\n".join(lines))
         self._forget()

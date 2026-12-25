@@ -63,16 +63,13 @@ from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.roster_page import NOT_OWNED, READINESS_LABELS
 from draftiqe7.ui.saving import save_quietly
-from draftiqe7.ui.theme import GAP, PAGE
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, PAGE, is_large
 
 log = logging.getLogger("draftiqe7")
 
 FILTERS = "library_filters_{}"  # the setting that holds the filters of one profile
 MOST_LINES = 300  # of the history on the screen at once
 # On very large screens. A plain setFont does not reach what the app's stylesheet has touched.
-LARGE = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
-QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
-FadeLabel { font-size: 18pt; }"""
 READY = {Ready.ANY: "Any readiness", Ready.DRAFT: "Can be drafted now",
          **{Ready(level.value): label for level, label in READINESS_LABELS.items()}}
 LEAST = {None: "Any trust", Trust.VERIFIED: "Verified only", Trust.OFFICIAL: "Official or better",
@@ -260,7 +257,7 @@ class LibraryPage(QWidget):
 
         # Views
         self.view_buttons = {name: Button(text, checkable=True) for name, text in (
-            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Review"))}
+            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Check entries"))}
         group = QButtonGroup(self)
         for name, button in self.view_buttons.items():
             group.addButton(button)
@@ -434,14 +431,14 @@ class LibraryPage(QWidget):
 
     def _show_book(self) -> None:
         waiting = len(self.book.to_review())
-        self.view_buttons["review"].setText(f"Review ({waiting})" if waiting else "Review")
+        self.view_buttons["review"].setText(
+            f"Check entries ({waiting})" if waiting else "Check entries")
         used = sum(item.usable for item in self.book.items)
         flagged = sum(item.usable and item.check_again for item in self.book.items)
         self.credit.setText(
             f"{counted(used, 'reviewed entry', 'reviewed entries')}"
             + (f", {flagged} to check again" if flagged else "")
-            + ". Texts of our own, each with links to its sources. Unreviewed proposals are "
-              "shown in Review only.")
+            + ". Texts of our own, each with links to its sources.")
         self._show_changes()
         self._show_heroes()
         self._show_hero()
@@ -452,7 +449,8 @@ class LibraryPage(QWidget):
         if len(lines) > MOST_LINES:
             text += paragraph(quiet(f"{len(lines) - MOST_LINES} older changes are not shown."))
         self.changes.setHtml(text or paragraph(
-            "Nothing has been added, corrected or withdrawn yet. New proposals wait in Review."))
+            "Nothing has been added, corrected or withdrawn yet. New proposals wait in Settings, "
+            "Advanced, Check entries."))
 
     # Profile and roster
 
@@ -754,6 +752,8 @@ class LibraryPage(QWidget):
 
     def open_view(self, name: str) -> None:
         self.view_buttons[name].setChecked(True)
+        # Work for the owner: it opens from Settings, or from a hero, and only then stands here.
+        self.view_buttons["review"].setVisible(name == "review")
         place = list(self._views).index(name)
         if self.views.currentIndex() != place:
             self.review.keep_note()
@@ -900,10 +900,9 @@ class LibraryPage(QWidget):
             self.form = form
             self._arrange()
         # On a very large screen text and tiles take a step up in size too.
-        large = min(self.width(), self.height()) >= 1300 and max(
-            self.width(), self.height()) >= 2300
+        large = is_large(self.width(), self.height())
         if large != bool(self.styleSheet()):
-            self.setStyleSheet(LARGE if large else "")
+            self.setStyleSheet(LARGE_TEXT if large else "")
             self.grid.fit()
 
     def eventFilter(self, watched, event) -> bool:

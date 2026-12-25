@@ -48,7 +48,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, retidy
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, retidy, title_font
 from draftiqe7.ui.welcome import scrolled
 
 log = logging.getLogger("draftiqe7")
@@ -56,7 +56,7 @@ log = logging.getLogger("draftiqe7")
 GUIDE = "What does the game's Attack Guide say?"
 MY_DEFENCE = "My Defense Team"
 _SIDE_BY_SIDE = 860  # from this width on the advice stands beside what is entered
-_HIGH = 1300  # from this height on everything takes a step up, as on the Mock Battle page
+_HIGH = 1300  # from this height on the places of the defenders are large
 _MOST_NAMED = 3  # heroes who answer a danger
 _LARGE = "FadeLabel#title { font-size: 26pt; }"
 
@@ -687,7 +687,7 @@ class ArenaPage(QWidget):
             have = len(self._pool)
             yield line("No team yet", "report", "accent_hover", f"{advice.nothing} You have "
                        f"{have or 'none'}. Tap a place to say whom you use.",
-                       "Only heroes marked Ready on the Roster page are suggested, and Built "
+                       "Only heroes marked Ready under Heroes, Roster are suggested, and Built "
                        "ones if you allow it there.")
         if team is not None and team.own is not None:
             last = next(one.last for one in self._records if set(one.team) == set(members))
@@ -919,6 +919,7 @@ class ArenaPage(QWidget):
         """Side by side in a wide window, else one below the other."""
         wide, high = self.width(), self.height()
         beside = wide >= _SIDE_BY_SIDE and wide > 0.9 * high
+        self.title.setFont(title_font(15 if wide < 700 else 20))  # a large page has its own
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
         both = not self.picker.isHidden() and not self.body.isHidden()
         self._main.setDirection(across if beside else down)
@@ -946,7 +947,7 @@ class ArenaPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         wide, high = self.width(), self.height()
-        large = is_large(wide, high) or wide >= _SIDE_BY_SIDE and high >= _HIGH
+        large = is_large(wide, high)
         if large != self._large:
             self._large = large
             self.setStyleSheet(LARGE_TEXT + _LARGE if large else "")

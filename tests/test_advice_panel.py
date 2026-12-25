@@ -21,7 +21,7 @@ from coach_world import (
     library,
     matches,
 )
-from draftiqe7.coach.feedback import from_text
+from draftiqe7.coach.feedback import Feedback, to_text
 from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
 from draftiqe7.db.drafts import DraftRepository
@@ -268,40 +268,27 @@ def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
 
 # Feedback
 
-def test_feedback_is_kept_with_the_draft_and_goes_with_it(screen, monkeypatch):
+def test_feedback_of_an_earlier_version_stays_with_its_draft_and_goes_with_it(
+        screen, monkeypatch):
+    """It is not asked any more (0.12), but what was answered is never thrown away."""
     one = screen()
     page = one.show()
     begin(page, drafted(THEIRS, picks=(2,)))
-    page.panel.choose(0)
-    page.panel.helpful[True].click()
-    QApplication.processEvents()
-    assert page.panel.helpful[True].isChecked() and not page.panel.helpful[False].isChecked()
-    (kept,) = from_text(one.drafts.running(one.me).feedback)
-    assert (kept.step, kept.kind, kept.hero, kept.helpful) == (5, Kind.PICK, sid(1), True)
-    page.panel.helpful[False].click()
-    assert [f.helpful for f in from_text(one.drafts.running(one.me).feedback)] == [False]
+    page._feedback = (Feedback(5, Kind.PICK, sid(1), True),)
+    page._keep()
+    given = to_text(page._feedback)
     one.close()
     one = screen()  # a restart
     page = one.show()
-    page.panel.choose(0)
-    assert page.panel.helpful[False].isChecked()
+    page.enter(sid(1))
+    assert one.drafts.running(one.me).feedback == given
     monkeypatch.setattr(QMessageBox, "question",
                         lambda *a, **k: QMessageBox.StandardButton.Yes)
     page.end_draft()
     (stored,) = one.drafts.history(one.me)
-    assert len(from_text(stored.feedback)) == 1 and page._feedback == ()
+    assert stored.feedback == given and page._feedback == ()
     one.drafts.delete(one.me, stored.id)
     assert one.connection.execute("SELECT feedback FROM drafts").fetchall() == []
-
-
-def test_feedback_before_the_first_step_is_kept_with_it(screen):
-    one = screen(ready=[sid(2)])
-    page = one.show()
-    page.panel.choose(0)
-    page.panel.helpful[True].click()
-    assert one.drafts.running(one.me) is None
-    page.enter(sid(1))
-    assert len(from_text(one.drafts.running(one.me).feedback)) == 1
 
 
 # Filters

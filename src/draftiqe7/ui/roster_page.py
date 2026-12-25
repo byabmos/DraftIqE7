@@ -79,6 +79,7 @@ READINESS_FILTERS = {
     UNAVAILABLE_NOW: "Set aside for now",
     NOT_OWNED_ONLY: NOT_OWNED,
 }
+SWITCH = 44  # height of the line with Roster and Import
 UNKNOWN_RARITY = "unknown"
 FASTEST, SLOWEST = "fastest", "slowest"
 ORDERS = {FASTEST: "Fastest first", SLOWEST: "Slowest first"}
@@ -134,9 +135,8 @@ def _credit(catalog: HeroCatalog) -> str:
     if not catalog.data_ready:
         return (f"Invented sample data {catalog.data_version}, not Epic Seven data. "
                 f"{catalog.attribution()}")
-    return (f"Hero data of {catalog.updated:%Y-%m-%d} ({_age(catalog.updated, date.today())}). "
-            f"Epic Seven content belongs to Smilegate. "
-            f"Sources: {', '.join(source.name for source in catalog.sources)}.")
+    # The sources, and to whom all this belongs, are in Settings, Advanced, About.
+    return f"Hero data of {catalog.updated:%Y-%m-%d} ({_age(catalog.updated, date.today())})."
 
 
 def _padded(control: QWidget) -> QWidget:
@@ -536,7 +536,8 @@ class RosterPage(QWidget):
             self.setStyleSheet(LARGE_TEXT if large else "")
             self.panel.fit_density()
             self._fit_table()
-        self.form = form_of(self.width(), self.height())
+        # With the switch above it: half a window is upright, although this page is not quite.
+        self.form = form_of(self.width(), self.height() + SWITCH)
         self._arrange()
 
     def _arrange(self) -> None:

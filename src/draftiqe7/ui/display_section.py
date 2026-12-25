@@ -1,4 +1,6 @@
-"""The "Display" section of Settings: animations, density and restoring defaults.
+"""Movement, the room between things and restoring defaults, in Settings.
+
+Movement is a line of its own there; the rest stands under Advanced.
 
 The choices belong to the installation and are stored with its other settings. A value that
 cannot be read is taken as its default, so a damaged setting never keeps the app from
@@ -25,6 +27,7 @@ from draftiqe7.ui.library_parts import row_of
 from draftiqe7.ui.library_page import FILTERS as LIBRARY_FILTERS
 from draftiqe7.ui.roster_page import FILTERS as ROSTER_FILTERS
 from draftiqe7.ui.saving import save
+from draftiqe7.ui.settings_page import Line
 
 log = logging.getLogger("draftiqe7")
 
@@ -34,13 +37,13 @@ STATS_FILTERS = "stats_filters:{}"  # as profile_stats stores them; a test keeps
 REMEMBERED = (ROSTER_FILTERS, LIBRARY_FILTERS, STATS_FILTERS)
 
 ANIMATION_CHOICES = {
-    motion.Mode.SYSTEM: ("Follow Windows", "Moves unless Windows has animation effects off."),
+    motion.Mode.SYSTEM: ("Like Windows", "Moves unless Windows has animation effects off."),
     motion.Mode.ON: ("On", "Always moves."),
     motion.Mode.OFF: ("Off", "Nothing moves. Every colour, mark and message still shows."),
 }
 DENSITY_CHOICES = {
-    theme.Density.COMFORTABLE: ("Comfortable", "The usual room between things."),
-    theme.Density.COMPACT: ("Compact", "Less room, so that more heroes and rows are in view. "
+    theme.Density.COMFORTABLE: ("Normal", "The usual room between things."),
+    theme.Density.COMPACT: ("Less", "Less room, so that more heroes and rows are in view. "
                                        "Text stays the same size."),
 }
 
@@ -98,12 +101,17 @@ class DisplaySection(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        self.animations, self.animation_words = self._choice(
-            layout, "ANIMATIONS", "Animations", ANIMATION_CHOICES, self.choose_animations)
-        self.densities, self.density_words = self._choice(
-            layout, "DENSITY", "Density", DENSITY_CHOICES, self.choose_density)
+        self.animations = self._choice("Movement", ANIMATION_CHOICES, self.choose_animations)
+        self.movement = Line("play", "Movement", " ", tuple(self.animations.values()))
+        self.animation_words = self.movement.words
+        layout.addWidget(QLabel("ROOM BETWEEN THINGS", objectName="caption"))
+        self.densities = self._choice("Room between things", DENSITY_CHOICES, self.choose_density)
+        layout.addWidget(row_of(*self.densities.values()))
+        self.density_words = QLabel(objectName="muted")
+        self.density_words.setWordWrap(True)
+        layout.addWidget(self.density_words)
         self.waiting = QLabel(
-            "The new density comes into use when the draft on the Draft screen is ended, "
+            "This comes into use when the draft that is open has ended, "
             "so that nothing moves under your hand.")
         self.waiting.setWordWrap(True)
         self.waiting.hide()
@@ -114,8 +122,8 @@ class DisplaySection(QWidget):
         layout.addSpacing(8)
         layout.addWidget(row_of(self.restore_button))
         about = QLabel(
-            "Sets animations and density back and clears the filters every screen remembers. "
-            "Your roster, readiness, playstyles, drafts, notes, consent, league and reviews "
+            "Sets movement and the room between things back and clears the filters every "
+            "screen remembers. Your heroes, readiness, playstyles, drafts, notes, consent, league and reviews "
             "stay as they are.", objectName="muted")
         about.setWordWrap(True)
         layout.addWidget(about)
@@ -124,8 +132,7 @@ class DisplaySection(QWidget):
         self._wait.timeout.connect(self.apply_waiting)
         self._show()
 
-    def _choice(self, layout, caption, name, choices, chosen):
-        layout.addWidget(QLabel(caption, objectName="caption"))
+    def _choice(self, name, choices, chosen):
         group = QButtonGroup(self)
         buttons = {}
         for value, (text, _) in choices.items():
@@ -134,11 +141,7 @@ class DisplaySection(QWidget):
             button.clicked.connect(lambda _=False, v=value: chosen(v))
             group.addButton(button)
             buttons[value] = button
-        layout.addWidget(row_of(*buttons.values()))
-        words = QLabel(objectName="muted")
-        words.setWordWrap(True)
-        layout.addWidget(words)
-        return buttons, words
+        return buttons
 
     def _show(self) -> None:
         for buttons, words, choices, value in (

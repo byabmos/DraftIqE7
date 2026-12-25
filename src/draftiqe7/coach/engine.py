@@ -348,7 +348,8 @@ class Coach:
         size = self.library.size
         notes = [
             Note(f"Library: {size} reviewed {'entry' if size == 1 else 'entries'}." if size else
-                 "Library: nothing is reviewed yet. Proposals wait in Library, Review.",
+                 "Library: nothing is reviewed yet. Proposals wait in Settings, "
+                 "Advanced, Check entries.",
                  None if size else Go.REVIEW),
             _statistics_note(seen)]
         if self._second_is_protected(table, target):
@@ -406,7 +407,7 @@ def _rests(enemies: Enemies) -> Note | None:
 def _statistics_note(seen: Observations) -> Note:
     if seen.group is None:
         return Note("Statistics: no league is chosen to compare with, so none are used. "
-                    "Choose it under Statistics.", Go.STATISTICS)
+                    "Choose it under Meta, Statistics.", Go.STATISTICS)
     if seen.origin is None:
         return Note(f"Statistics: there are none for {seen.players} on this PC. Figures of others "
                     "do not stand in.", Go.STATISTICS)

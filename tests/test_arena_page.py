@@ -38,7 +38,7 @@ def start(tmp_path):
             window._repo.set_readiness(window.current_profile_id(), sid(number),
                                        Readiness.READY)
         window.resize(*size)
-        window.tabs.setCurrentWidget(window.arena_page)
+        window.show_page(window.arena_page)
         window.show()
         QTest.qWait(10)
         opened.append((window, connection))
@@ -270,10 +270,10 @@ def test_fewer_than_four_ready_heroes(start):
     page.next_defence()
     enter(page, *DEFENCE)
     page.roster_button.click()
-    assert window.tabs.currentWidget() is window.roster_page
+    assert window.shown_page() is window.roster_page
     for number in (13, 14, 15):
         window._repo.set_readiness(window.current_profile_id(), sid(number), Readiness.READY)
-    window.tabs.setCurrentWidget(page)  # what was changed there counts at once
+    window.show_page(page)  # what was changed there counts at once
     page.advice
     assert None not in team(page) and page.won_button.isEnabled()
 
@@ -427,18 +427,18 @@ def test_the_page_takes_no_faces_and_no_keys_before_it_is_seen(start):
     window = start()
     page, asked = window.arena_page, []
     real = window.pictures.icon
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     window.pictures.icon = lambda hero: asked.append(hero.id) or real(hero)
     page.next_defence()
     QTest.qWait(20)
     assert not set(asked) and not page.picker.search.hasFocus()
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     QTest.qWait(50)
     assert 0 < len(set(asked)) <= len(CATALOG.heroes) and page.picker.search.hasFocus()
     window.tabs.tabBar().setFocus()
     QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Right)
     QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Left)
-    assert window.tabs.currentWidget() is page and window.tabs.tabBar().hasFocus()
+    assert window.shown_page() is page and window.tabs.tabBar().hasFocus()
 
 
 def test_a_defence_is_suggested_and_kept_only_when_it_is_taken(start):

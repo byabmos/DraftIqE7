@@ -182,7 +182,7 @@ def test_the_chosen_setting_is_marked_by_more_than_colour_and_named(start):
         assert ticked[0] != ticked[1]  # the chosen one carries a tick
         for button in group.values():
             assert button.accessibleName() and button.focusPolicy() & Qt.FocusPolicy.TabFocus
-    window.tabs.setCurrentWidget(window.settings_page)
+    window.show_page(window.settings_page)
     button = section.densities[theme.Density.COMPACT]
     button.setFocus()
     QTest.keyClick(button, Qt.Key.Key_Space)  # by keyboard alone
@@ -214,7 +214,7 @@ def margins(widget):
 def test_compact_shows_more_at_once_and_comfortable_comes_back_exactly(start):
     window = start((1366, 768))
     app = QApplication.instance()
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     settle(window)
     page, grid = window.roster_page, window.draft_page.grid
     before = (rows_in_view(page), page.table.rowHeight(0), margins(window.centralWidget()),
@@ -226,7 +226,8 @@ def test_compact_shows_more_at_once_and_comfortable_comes_back_exactly(start):
     assert rows_in_view(page) > before[0] and page.table.rowHeight(0) < before[1]
     assert margins(window.centralWidget()) < before[2]
     cell = grid.itemDelegate().cell(grid.font())
-    assert cell.width() < before[3].width() and cell.height() < before[3].height()
+    assert cell.width() <= before[3].width()  # a long name needs the same room in both
+    assert cell.height() < before[3].height()
     assert margins(window.library_page) < before[4]  # a screen that knows nothing of density
     assert (window.font().pointSizeF(), page.table.font().pointSizeF()) == text
 
@@ -263,12 +264,12 @@ def test_controls_stay_easy_to_hit_when_compact(start):
     window = start((1000, 640))
     theme.set_density(QApplication.instance(), theme.Density.COMPACT)
     for page in (window.draft_page, window.roster_page, window.settings_page):
-        window.tabs.setCurrentWidget(page)
+        window.show_page(page)
         settle(window)
         for button in page.findChildren(QPushButton):
             if button.isVisible() and button.text():
                 assert button.height() >= 24, button.text()
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     combo = window.roster_page.readiness["sample:1"]
     assert combo.height() >= 24
 
@@ -276,7 +277,7 @@ def test_controls_stay_easy_to_hit_when_compact(start):
 def places(window):
     """Where the things stand that a player clicks during a draft."""
     page = window.draft_page
-    parts = [page.search, page.grid, page.undo_button, page.end_button, *page.slots.values()]
+    parts = [page.search, page.grid, page.undo_button, *page.slots.values()]
     return [QRect(part.mapTo(window, QPoint(0, 0)), part.size()) for part in parts
             if part.isVisible()] + [page.grid.gridSize()]
 
@@ -285,16 +286,17 @@ def test_a_new_density_waits_while_a_draft_is_on_the_screen(start, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     window = start((1366, 768))
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.enter("sample:1")
     settle(window)
     before = places(window)
     section = display_of(window)
-    window.tabs.setCurrentWidget(window.settings_page)
+    window.show_page(window.settings_page)
+    window.settings_page.show_section("Display")
     section.densities[theme.Density.COMPACT].click()
     assert section.waiting.isVisible() and theme.density() is theme.Density.COMFORTABLE
     assert load_display(window.settings).density is theme.Density.COMPACT  # already stored
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     assert places(window) == before  # nothing moved under the player's hand
     page.end_draft()
@@ -377,7 +379,7 @@ def test_every_state_looks_the_same_without_animations(start, tmp_path):
         window = start((1366, 768), data=data)
         motion.set_mode(mode)
         page = window.draft_page
-        window.tabs.setCurrentWidget(page)
+        window.show_page(page)
         page.search.clearFocus()  # no blinking cursor in the pictures
         settle(window)
         previous = window.grab().toImage()
@@ -458,7 +460,7 @@ def test_useful_filters_are_remembered_per_profile_but_never_the_typed_name(star
 def test_active_filters_show_and_one_step_clears_them(start):
     window = start()
     page = window.roster_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     assert page.clear_button.isHidden() and "Filtered" not in page.summary.text()
     pick(page.rarity_filter, 3)
@@ -474,7 +476,7 @@ def test_active_filters_show_and_one_step_clears_them(start):
 def test_a_row_never_vanishes_while_the_player_is_working_on_it(start):
     window = start()
     page = window.roster_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     pick(page.readiness_filter, NOT_OWNED_ONLY)
     pick(page.readiness["sample:1"], Readiness.READY.value)
     assert 1 in rows_shown(page)  # still there, so the next one can be done
@@ -513,7 +515,7 @@ def test_the_draft_never_starts_filtered(start):
 def shaped(start, size, page_name):
     window = start(size)
     page = getattr(window, page_name)
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     assert window.size().toTuple() == size  # nothing keeps the window from this size
     return window, page
@@ -575,7 +577,7 @@ def ended_drafts(window, count=3):
 def test_my_drafts_is_arranged_for_each_shape(start, size, form):
     window = start(size)
     ended_drafts(window)
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     dialog = window.draft_page.history_dialog()
     dialog.show()
     settle(window)
@@ -648,13 +650,13 @@ def test_nothing_is_cut_in_a_small_window_with_large_text(large_text, start, den
     theme.set_density(QApplication.instance(), density)
     for name in ("roster_page", "settings_page", "draft_page",
                  "library_page", "stats_page", "import_page"):
-        window.tabs.setCurrentWidget(getattr(window, name))
+        window.show_page(getattr(window, name))
         settle(window)
         assert window.width() == 1000 >= window.minimumSizeHint().width(), name
     # The window's least height is the draft screen's; the screens of this step stay below it.
     for screen in (window.roster_page, window.settings_page):
         assert screen.minimumSizeHint().height() <= window.draft_page.minimumSizeHint().height()
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     assert page.table.horizontalScrollBar().maximum() == 0
     for column in (READINESS, SPEED):  # no control is put out of reach
@@ -694,8 +696,7 @@ def test_tiles_widen_with_the_text_so_that_names_are_not_cut(start, large_text):
 
 
 def test_tab_names_are_whole_again_after_the_window_grows(start):
-    window = start((1000, 640))
-    window.tabs.setCurrentWidget(window.draft_page)
+    window = start((640, 672))
     narrow = window.tabs.tabBar().sizeHint().width()
     window.resize(1366, 768)
     settle(window)
@@ -711,7 +712,7 @@ def test_the_body_direction_follows_the_shape(start):
 def test_a_roster_is_entered_by_typing_names_and_one_letter(start):
     window = start()
     page, profile = window.roster_page, window.current_profile_id()
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     window.activateWindow()
     assert QTest.qWaitForWindowActive(window)
     page.search.setFocus()
@@ -731,7 +732,7 @@ def test_a_roster_is_entered_by_typing_names_and_one_letter(start):
 def test_arrows_step_through_readiness_and_enter_goes_back(start):
     window = start()
     page = window.roster_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     window.activateWindow()
     assert QTest.qWaitForWindowActive(window)
     page.search.setFocus()
@@ -770,7 +771,7 @@ def test_a_backup_keeps_roster_filters_with_their_profile():
 def test_tiles_at_rest_are_drawn_once_and_the_memory_for_them_is_limited(start):
     window = start((1920, 1040), count=60)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     kept = page.grid.itemDelegate().kept
     page.grid.viewport().repaint()
@@ -790,7 +791,7 @@ def test_tiles_at_rest_are_drawn_once_and_the_memory_for_them_is_limited(start):
 def test_the_roster_is_not_measured_again_while_the_window_is_resized(start, monkeypatch):
     window = start((1366, 768))
     page = window.roster_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     asked = []
     monkeypatch.setattr(page.table, "sizeHintForColumn",
@@ -804,7 +805,7 @@ def test_the_roster_is_not_measured_again_while_the_window_is_resized(start, mon
 def test_the_heroes_at_the_top_stay_there_when_the_columns_change(start):
     window = start((1920, 1040), count=200)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     settle(window)
     grid = page.grid
     grid.verticalScrollBar().setValue(8 * grid.gridSize().height())
@@ -825,7 +826,7 @@ def test_the_heroes_at_the_top_stay_there_when_the_columns_change(start):
 def test_the_keys_stay_with_the_player_when_the_list_is_covered(start):
     window = start((1366, 768))
     page = window.roster_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     window.activateWindow()
     assert QTest.qWaitForWindowActive(window)
     page.show_hero("sample:1")
@@ -874,11 +875,12 @@ def overlaps(parts, page):
 def test_every_page_fits_a_narrow_window(start, size):
     window = start(size)
     window.data_notice.hide()  # about sample data, which no player sees
+    window._repo.create("Second")
+    window._reload_profiles(None)  # with two profiles there is a choice above the pages
     window.draft_page.enter("sample:1")
-    for index in range(window.tabs.count()):
-        window.tabs.setCurrentIndex(index)
+    for name, page in window.every_page():
+        window.show_page(page)
         settle(window)
-        name, page = window.tabs.tabText(index), window.tabs.widget(index)
         assert window.width() == size[0], name
         assert page.minimumSizeHint().width() <= page.width(), name
         for area in page.findChildren(QAbstractScrollArea):
@@ -886,7 +888,7 @@ def test_every_page_fits_a_narrow_window(start, size):
                 assert area.horizontalScrollBar().maximum() == 0, (name, area)
     bar = window.tabs.tabBar()
     assert bar.sizeHint().width() <= bar.width()  # no page is scrolled out of the tabs
-    for control in (window.profiles, window.delete_button, window.report_button):
+    for control in (window.profiles, window.start_button, window.report_button):
         assert control.isVisible()
         assert control.mapTo(window, QPoint(control.width(), 0)).x() <= size[0]
 
@@ -896,7 +898,7 @@ def test_both_teams_the_search_and_the_advice_stay_in_view_when_narrow(start, si
     window = start(size)
     window.data_notice.hide()
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.enter("sample:1")
     settle(window)
     teams = list(page._panels.values())
@@ -915,7 +917,7 @@ def test_both_teams_the_search_and_the_advice_stay_in_view_when_narrow(start, si
 
 def test_a_narrow_high_window_gives_every_suggestion_a_line(start):
     window = start((640, 1040))
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     settle(window)
     panel = window.draft_page.panel
     assert panel._stacked and all(card.low for card in panel.cards)
@@ -930,8 +932,12 @@ def test_a_narrow_high_window_gives_every_suggestion_a_line(start):
 
 def test_the_usual_arrangement_returns_in_a_wider_window(start):
     window = start((640, 1040))
+    window._repo.create("A second profile")
+    window._reload_profiles(None)
+    window.show_page(window.roster_page)
+    settle(window)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.enter("sample:1")
     settle(window)
     assert page._narrow and window._tools_above

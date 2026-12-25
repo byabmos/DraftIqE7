@@ -20,7 +20,10 @@ screens reuse the same parts. There is no light theme.
 | File in `src/draftiqe7/ui/` | Holds |
 |---|---|
 | `theme.py` | Colours, sizes, fonts, and the style of all standard controls |
-| `controls.py` | Button, page tabs, titles, messages, confirmation, cards, empty states, light and shadow |
+| `controls.py` | Button, page tabs, titles, messages, confirmation, cards, empty states, light and shadow, the hexagon of a place in a team, the focus ring |
+| `home_page.py` | Home: the gold button, the five figures, the reminder, the last drafts |
+| `match.py`, `halves.py` | The match as a mode; a page that holds two of the older pages |
+| `settings_page.py` | The lines of Settings, and what opens under Advanced |
 | `motion.py` | All movement: timing, reduced motion, dissolving, page changes |
 | `live_view.py`, `live_parts.py` | Live mode: the step in large words, its pictures and team rows |
 | `fight_view.py` | The plan for the fight: the four places as hexagons, then how to play it |
@@ -47,8 +50,14 @@ A screen takes colours from `COLOURS` and never writes its own colour for a comm
 ## Type and spacing
 - Titles and hero names: Palatino Linotype, which Windows 10 and 11 include. All else: the
   system font, Segoe UI. No font is shipped.
-- 12 between panels, 8 or less inside them. Corners: 10 for panels, 8 for cards, 7 for
-  buttons and fields.
+- Since 0.12 (section 5 of the [redesign](redesign.md)) no text on a page is below 11 points
+  (`theme.LEAST_POINTS`), and that is also the size of ordinary text (`theme.TYPE`). Page titles
+  are 26 to 40, sections 18. Whoever has made text larger in Windows gets as much more. On tall
+  windows (from 860 by 1,300) and very large ones a page puts `theme.LARGE_TEXT` on itself: 14.
+- 12 between panels, 8 or less inside them, 16 to 40 at the sides of Home and Settings
+  (`theme.page_margin`). Corners: 16 for panels, 14 for cards, 12 for buttons and fields.
+- One gold button on a page. A hexagon is a place in a team and nothing else, except the steps of
+  the startup guide.
 
 ## Parts
 
@@ -158,7 +167,7 @@ draft itself (`step_of`), never from a second list of steps.
 
 ## Narrow windows
 The window can be 640 wide: half a 1920 screen, or an upright monitor, at 150% scaling.
-Below 861 the profile tools take a line above the pages; the draft keeps its three columns,
+Where the buttons at the top right have no room, they take a line above the pages; the draft keeps its three columns,
 with teams from 150 wide, and moves its turn, buttons, filters and result note to lines of
 their own; cards show the small face where artwork would cut the name; line-ups stand two
 to a row. Large text is treated like a narrow window: parts ask what their words need
@@ -177,8 +186,8 @@ Every step of a resize paints the whole window, so what has not changed is not m
   with every picture it has shown.
 
 ## Density
-Comfortable is the app as designed; Compact is chosen in Settings, Display. It puts less room
-between and inside things and never makes text smaller. No text the app draws is below 8 pt.
+Normal is the app as designed; Less is chosen in Settings, Advanced, Display. It puts less room
+between and inside things and never makes text smaller. No text the app draws is below 11 pt.
 
 - Room inside standard controls: `theme._ROOM`. Gaps and margins of layouts are tightened in
   one place (`theme.tighten`); hairlines and anything over 24 stay.

@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
 from draftiqe7 import nicknames
 from draftiqe7.catalog import ANY, MIDDLE, HeroIndex, fold
 from draftiqe7.coach.engine import Coach
-from draftiqe7.coach.feedback import Feedback, from_text, to_text, with_answer
+from draftiqe7.coach.feedback import Feedback, from_text, to_text
 from draftiqe7.coach.model import Advice, Go, Situation
 from draftiqe7.db.drafts import LOST, WON, DraftRepository, StoredDraft
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
@@ -249,6 +249,7 @@ class DraftPage(QWidget):
         self._group: str | None = None  # chosen by the player: TOP or LEAGUE_ONLY
         self._counted: str | None = None  # whose figures are used without such a choice
         self._advice: Advice | None = None
+        # Asked until 0.11 and still kept with the drafts that have it.
         self._feedback: tuple[Feedback, ...] = ()
         # Advice is worked out after the entered hero is on the screen, so entering never waits.
         self._ask = QTimer(self, singleShot=True, interval=0)
@@ -303,14 +304,9 @@ class DraftPage(QWidget):
         self.undo_button = Button(
             icon("undo"), "Undo", toolTip="Take back the last step (Ctrl+Z)")
         self.undo_button.clicked.connect(self.undo)
-        self.redo_button = Button(icon("redo"), "Redo", toolTip="Put it back (Ctrl+Y)")
-        self.redo_button.clicked.connect(self.redo)
-        self.end_button = Button(
-            icon("finish"), "End draft", toolTip="Keep this draft and start a new one")
-        self.end_button.clicked.connect(self.end_draft)
         self.history_button = Button(
             icon("history"), "My drafts", toolTip="Earlier drafts, their results and your notes")
-        self.history_button.clicked.connect(self.open_history)
+        self.history_button.clicked.connect(lambda _=False: self.open_history())
         self.live_button = Button(
             icon("done", "on_accent"), "Live", objectName="primary",
             toolTip="Back to one step at a time, in large words and pictures")
@@ -329,8 +325,7 @@ class DraftPage(QWidget):
         turn.addWidget(self.stages)
         bar.addWidget(self._turn, 1)
         self._bar = bar
-        tools = (self.undo_button, self.redo_button, self.end_button, self.history_button,
-                 self.live_button)
+        tools = (self.undo_button, self.history_button, self.live_button)
         for button in tools:
             bar.addWidget(button)
         self._labelled = {}
@@ -428,7 +423,6 @@ class DraftPage(QWidget):
         self.message.hide()
         self.panel = AdvicePanel(pictures, self._heroes.get, self._name)
         self.panel.wanted.connect(self._take_suggested)
-        self.panel.answered.connect(self._keep_feedback)
         self.panel.group_chosen.connect(self._choose_group)
         self.panel.go.connect(self._follow)
         self.panel.opened.connect(self._make_room)
@@ -498,8 +492,7 @@ class DraftPage(QWidget):
 
         # A click on these leaves the keys with the search field: a space typed in a name
         # would otherwise press the button again. They are still reached with Tab.
-        for button in (self.why_button, *self.first.values(), self.undo_button, self.redo_button,
-                       self.end_button, self.history_button, self.live_button,
+        for button in (self.why_button, *self.first.values(), self.undo_button, self.history_button, self.live_button,
                        self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
                        self.typed_button, self.leave_button, self.nickname_button,
@@ -516,8 +509,6 @@ class DraftPage(QWidget):
         # Light behind the team whose turn it is.
         self._light = {side: Blend(self, self._redraw_edges, ms=SLOW) for side in Side}
 
-        self.rules_line = QLabel(objectName="muted")
-        self.rules_line.setWordWrap(True)
         self._details = QWidget()  # everything at once; Live mode stands in its place
         layout = QVBoxLayout(self._details)
         layout.setContentsMargins(*PAGE)
@@ -527,7 +518,6 @@ class DraftPage(QWidget):
         self._above.addLayout(bar)
         layout.addLayout(self._above)
         layout.addLayout(self._body, 1)
-        layout.addWidget(self.rules_line)
         self.live = LiveView(self)
         self.live.hide()
         either = QVBoxLayout(self)
@@ -566,6 +556,12 @@ class DraftPage(QWidget):
     @property
     def live_on(self) -> bool:
         return self._live_on
+
+    @property
+    def own_draft(self) -> tuple[Draft, str | None]:
+        """The player's own draft and its result, also while practice stands in its place."""
+        kept = self.practice._kept if self.practice.on else {}
+        return kept.get("draft", self.draft), kept["result"] if kept else self._result()
 
     def show_live(self, on: bool) -> None:
         """Show the draft step by step, or everything at once."""
@@ -669,7 +665,7 @@ class DraftPage(QWidget):
             return ""
         origin = self._stats.origin(Scope(group)) if group else None
         if origin is None:
-            return "No statistics on this PC yet. See Statistics."
+            return "No statistics on this PC yet. See Meta, Statistics."
         fresh = self._stats.freshness(Scope(group))
         if not fresh.usable:
             return f"The statistics are not used. {fresh.text}."
@@ -798,10 +794,10 @@ class DraftPage(QWidget):
         bar = [part for part in bar if part is not None and part is not self._turn]
         narrow = sum(38 if part in self._labelled else part.minimumSizeHint().width()
                      for part in bar) + 8 * len(bar)
-        above, below = self._above.minimumSize(), self.rules_line.minimumSizeHint()
+        above = self._above.minimumSize()
         middle = self.centre.minimumSizeHint()
         teams = [panel.minimumSizeHint().height() for panel in self._panels.values()]
-        height = above.height() + below.height() + 2 * GAP + max(middle.height(), *teams)
+        height = above.height() + GAP + max(middle.height(), *teams)
         width = max(LEAST_WIDTH, narrow + left + right)
         return QSize(width, min(LEAST_HEIGHT, height + top + bottom))
 
@@ -869,7 +865,7 @@ class DraftPage(QWidget):
 
     def _order_keys(self) -> None:
         """With Tab from the search field to what is most likely wanted next."""
-        chain = [self.search, self.nickname_button, self.why_button, self.panel.take_button, *self.panel.helpful.values(),
+        chain = [self.search, self.nickname_button, self.why_button, self.panel.take_button,
                  *self.panel.cards, *self.panel.buttons.values(), self.panel.fold_button,
                  self.element_filter, self.class_filter]
         for one, after in zip(chain, chain[1:], strict=False):
@@ -1100,22 +1096,8 @@ class DraftPage(QWidget):
         target = self.target
         self.panel.why_entered = "" if target is None or target.place is None else (
             self._advice.entered.get(self.draft.actions[target.place].hero, ""))
-        self.panel.show_advice(self._advice, self._given())
+        self.panel.show_advice(self._advice)
         self._make_room(self.panel.is_open)
-
-    def _given(self) -> dict[str, bool]:
-        """Feedback on what is suggested at this step."""
-        target = self.target
-        return {given.hero: given.helpful for given in self._feedback
-                if target and given.step == len(self.draft.actions) and given.kind is target.kind}
-
-    def _keep_feedback(self, hero: str, helpful: bool) -> None:
-        if self.target is not None:
-            self._feedback = with_answer(self._feedback, Feedback(
-                len(self.draft.actions), self.target.kind, hero, helpful))
-            if self.draft.actions:  # else there is nothing to keep it with yet
-                self._keep()
-            self.panel.show_feedback(self._given())
 
     def enter_suggested(self, hero: str) -> None:
         """Only what is suggested for the draft as it is at this moment."""
@@ -1563,11 +1545,15 @@ class DraftPage(QWidget):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
-    def open_history(self) -> None:
+    def open_history(self, chosen: int | None = None) -> bool:
+        """True if an earlier draft was taken back to correct it. `chosen`: its number."""
         dialog = self.history_dialog()
+        if chosen is not None:
+            dialog.choose(chosen)
         dialog.exec()
         if dialog.reopened:
             self.show_reopened()
+        return dialog.reopened
 
     def history_dialog(self) -> DraftHistory:
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
@@ -1615,8 +1601,6 @@ class DraftPage(QWidget):
         self.league.blockSignals(False)
         self.undo_button.setEnabled(bool(draft.actions) or bool(
             self._corrections and self._same(self._corrections[-1][1], draft)))
-        self.redo_button.setEnabled(bool(draft.undone) or self._can_correct_again())
-        self.end_button.setEnabled(bool(draft.actions))
         self.step.setText(self._step_text())
         now = turn.side if turn else None
         for side, light in self._light.items():
@@ -1653,15 +1637,6 @@ class DraftPage(QWidget):
         self.result_row.setVisible(draft.finished)
         if self._shape is not None:
             self._fit_to_text()
-        confirmed = {rule.enforced for rule in draft.rules.rules.values()
-                     if rule.value is not None}
-        self.rules_line.setText(
-            f"Draft rules of {draft.rules.version}. "
-            + ("Confirmed in the game: a step against them is refused." if confirmed == {True}
-               else "Not confirmed in the game yet: a step against them is marked, not refused."
-               if confirmed == {False}
-               else "A step against a rule confirmed in the game is refused; "
-                    "against the others it is only marked."))
         self._ask.start()
         self._show_choices()
         self.live.refresh()
@@ -1797,7 +1772,7 @@ class DraftPage(QWidget):
             self.empty.say("No hero fits these filters", "Type a name, or show all heroes again.")
         elif not self._heroes:
             self.empty.say("No hero data yet",
-                           "Press Collect hero data above, or Import a data pack.")
+                           "Leave, then press Collect hero data or Import a data pack.")
         else:
             self.empty.say("No heroes to choose from", "Every hero has been entered.")
         self.grid.setVisible(choosing and some)

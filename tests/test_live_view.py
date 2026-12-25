@@ -525,7 +525,7 @@ def window(tmp_path):
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
     window.resize(1080, 1880)
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     window.show()
     QApplication.processEvents()
     yield window

@@ -49,7 +49,7 @@ def start(tmp_path):
 
 def begin(window, battle_rules, **options):
     page = window.mock_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.cards[battle_rules].box.click()
     for name, value in options.items():
         page.rows[name].buttons[value].click()
@@ -110,10 +110,10 @@ def test_a_best_of_three_in_round_mode(start):
     window = start()
     page = begin(window, R.ROUND_MODE)
     on_draft = window.draft_page
-    assert window.tabs.currentWidget() is on_draft
+    assert window.shown_page() is on_draft
     assert on_draft.draft.mock.number == 1 and on_draft.draft.turn().left == 4
     draft(window, "lost")
-    assert window.tabs.currentWidget() is page  # it comes back by itself
+    assert window.shown_page() is page  # it comes back by itself
     assert page.title.text() == "Round 2 comes next" and page.score.text() == "You 0 : 1 Opponent"
     assert page.first_hint.text().startswith("You lost Round 1, so you choose.")
     assert page.gone.isVisible() and len(page.standing.next.earlier_pre_bans) == 4
@@ -149,7 +149,7 @@ def test_a_best_of_three_in_lunatic_draft_over_restarts(start):
     start.stop()
     window = start()  # between the rounds
     page = window.mock_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     assert page.score.text() == "You 1 : 0 Opponent"
     assert set(page.standing.next.lunatic_ban_list) == picked and len(picked) == 10
     assert page.first_hint.text().startswith("The game shows it.")
@@ -194,7 +194,7 @@ def test_options_are_corrected_in_the_middle_of_a_round(start):
     page = begin(window, R.LUNATIC_DRAFT)
     on_draft = window.draft_page
     on_draft.enter("sample:1")
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.options_button.click()
     assert [rules for rules, card in page.cards.items() if card.isVisible()] == [R.LUNATIC_DRAFT]
     page.rows["pre_bans"].buttons[1].click()
@@ -213,7 +213,7 @@ def test_an_open_draft_is_never_replaced(start):
     window.draft_page.enter("sample:1")
     before = window.draft_page.draft
     page = window.mock_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     assert not page.next_button.isEnabled() and "End it first" in page.why_not.text()
     page.next_button.click()
     assert window.draft_page.draft is before and page.kept.open is None
@@ -224,14 +224,14 @@ def test_a_round_can_wait_for_a_ranked_draft(start):
     page = begin(window, R.ROUND_MODE)
     draft(window, "won")
     page.next_button.click()
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     assert page.again_button.text() == "Not now"
     page.again_button.click()
     assert window.draft_page.draft.mock is None
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     draft(window, "lost")  # an ordinary one
-    assert window.tabs.currentWidget() is window.draft_page  # it was no round, so nothing moved
-    window.tabs.setCurrentWidget(page)
+    assert window.shown_page() is window.draft_page  # it was no round, so nothing moved
+    window.show_page(page)
     assert page.score.text() == "You 1 : 0 Opponent"
     start.stop()
     assert start().draft_page.draft.mock is None
@@ -261,7 +261,7 @@ def test_draft_mode_from_three_heroes_to_the_result(start):
     window = start()
     page = begin(window, R.DRAFT_MODE)
     view = page.draft_mode
-    assert window.tabs.currentWidget() is page and page.pages.currentWidget() is view
+    assert window.shown_page() is page and page.pages.currentWidget() is view
     number = 0
     for _ in range(5):
         for _ in range(3):

@@ -253,7 +253,7 @@ class UpdatesSection(QWidget):
         self.automatic.toggled.connect(self._set_automatic)
         self.about = _wrapped("muted")
         self.check_button = Button(
-            icon("import", "on_accent"), "Check for updates", objectName="primary")
+            icon("import"), "Check for updates")
         self.check_button.clicked.connect(self.ask_check)
         self.cancel_button = Button(icon("close"), "Cancel")
         self.cancel_button.clicked.connect(updates.cancel)
@@ -320,7 +320,7 @@ class UpdatesSection(QWidget):
         self.left = _wrapped("muted")
         self.trial_note = Notice()
         self.returns = _wrapped("muted")
-        self.begin_button = Button("Start the trial", objectName="primary")
+        self.begin_button = Button("Start the trial")
         self.begin_button.clicked.connect(self._updates.begin_trial)
         self.broken_button = Button(icon("shield"), "Try a broken update")
         self.broken_button.setToolTip("Four damaged updates, made here, that must all be refused")

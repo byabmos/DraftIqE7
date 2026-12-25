@@ -10,8 +10,8 @@ to report and what to watch for.
 import logging
 import sqlite3
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetricsF, QIcon, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -163,7 +163,7 @@ class HeroTiles(QListWidget):
         self.setWordWrap(True)
         self.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.setIconSize(QSize(_FACE, _FACE))
-        self.setGridSize(_TILE)
+        self.fit()
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setAccessibleName("Heroes. Enter or Space marks a hero as yours.")
         self.itemClicked.connect(lambda item: self.tapped.emit(item))
@@ -172,6 +172,21 @@ class HeroTiles(QListWidget):
             "QListView::item { border: 2px solid transparent; border-radius: 8px; }"
             "QListView::item:selected { background: transparent; "
             f"border-color: {COLOURS['secondary']}; color: {COLOURS['text']}; }}")
+
+    def fit(self) -> None:
+        """Room for the longest names, on three lines, whatever the size of the text."""
+        metrics = QFontMetricsF(self.font())
+        size = QSize(max(_TILE.width(), round(metrics.horizontalAdvance("Montmorancy")) + 14),
+                     max(_TILE.height(), round(_FACE + 14 + 3 * metrics.lineSpacing())))
+        if size != self.gridSize():
+            self.setGridSize(size)
+            for row in range(self.count()):
+                self.item(row).setSizeHint(size)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self.fit()
 
     def keyPressEvent(self, event) -> None:
         if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -452,7 +467,7 @@ class FirstStart(QWidget):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP)
-        layout.addWidget(wrapped("To practise again: Practice, beside New draft. This guide is "
+        layout.addWidget(wrapped("To practise again: Practice, on Home. This guide is "
                                  "in Settings, Startup guide."))
         self.tester_parts: list[QFrame] = []
         for title, lines in TESTER_PARTS:
@@ -573,7 +588,7 @@ class FirstStart(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, hero.id)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
             item.setToolTip(name)
-            item.setSizeHint(_TILE)
+            item.setSizeHint(self.checked.gridSize())
             self.checked.addItem(item)
         if self.checked.count():
             self.checked.setCurrentRow(min(keep, self.checked.count() - 1))
@@ -586,7 +601,7 @@ class FirstStart(QWidget):
         team = current_rules().team_size
         ready = len(eligible_hero_ids(roster, known, include_built=built))
         if not known:
-            said = "No hero data yet. Go on; you can check your heroes later on Roster."
+            said = "No hero data yet. Go on; you can check them later under Heroes."
         elif not roster:
             said = "No heroes yet. Go back and add them."
         else:
@@ -654,6 +669,7 @@ class FirstStart(QWidget):
         self.have.setText(f"This profile has {owned} {'hero' if owned == 1 else 'heroes'} "
                           "already. Press Next to keep them.")
         self.have.setVisible(bool(owned))
+        self._make_gold(self.file_button, not owned)  # one gold button: then it is Next
         if owned and self.step == HEROES:
             self._make_gold(self.next_button, True)
 
@@ -687,7 +703,7 @@ class FirstStart(QWidget):
             item.setData(Qt.ItemDataRole.UserRole + 1, hero.name)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
             item.setToolTip(hero.name)
-            item.setSizeHint(_TILE)
+            item.setSizeHint(self.tiles.gridSize())
             self.tiles.addItem(item)
             self._mark(item, hero.id in roster)
         self.tiles.setCurrentRow(0)
@@ -717,7 +733,7 @@ class FirstStart(QWidget):
         mine = item.text().startswith("✓")
         if mine and hero_id not in self._added:
             self.count.setText(f"{item.data(Qt.ItemDataRole.UserRole + 1)} was yours already. "
-                               "Change that on the Roster page.")
+                               "Change that under Heroes, Roster.")
             return
         if mine:
             if not save(self, lambda: repo.remove_hero(profile, hero_id)):

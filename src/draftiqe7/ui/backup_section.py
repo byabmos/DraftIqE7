@@ -102,6 +102,7 @@ def _working():
 
 
 class BackupSection(QWidget):
+    stored = Signal()  # a backup was saved and checked
     restored = Signal(object)  # a backup.Restored: everything shown has to be read again
 
     def __init__(self, connection: sqlite3.Connection, directory: Path,
@@ -116,7 +117,7 @@ class BackupSection(QWidget):
         self.saving, column = _panel("Save a backup")
         self.here = _text(name="muted")
         self.save_button = Button(
-            icon("finish", "on_accent"), "Save a backup…", objectName="primary")
+            icon("finish"), "Save a backup…")
         self.save_button.clicked.connect(self.save_backup)
         self.saved = Notice()
         self.saved.hide()
@@ -231,6 +232,7 @@ class BackupSection(QWidget):
             return
         self.saved.say(f"Saved and checked: {target}\nIt holds:\n{_listed(contents)}", "info")
         self.refresh()
+        self.stored.emit()
 
     # Restoring
 

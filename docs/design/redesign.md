@@ -1,7 +1,8 @@
 # A calm face for the whole app: the concept
 
 Concept of 2026-12-24 for F9, F19, F49, F50 and F51 of the [owner's findings](../execution/owner_feedback_0.9.md).
-**Nothing here is built.** It builds on the [visual system](visual_system.md). The pictures are drawings with invented
+**Parts 1 and 2 are built in 0.12:** the frame, Home, Settings, larger type, and what section 7 says about the frame. Where
+each thing is now, and what the owner decided otherwise: section 10. The rest is not built. It builds on the [visual system](visual_system.md). The pictures are drawings with invented
 heroes, skills and numbers; they are kept outside the repository and shown to the owner by the coordinator.
 
 **The one idea:** each page answers one question and has one gold button. Whatever only explains comes on demand.
@@ -235,3 +236,50 @@ Every part: upright, wide, 1366x768 and 640 wide; 100 to 200% scaling; by keyboa
 - **Testers** are people of the household; settled by the owner (F22), nothing goes public.
 - **Order within a pair** (Director): the first suggestion is always the hero to tap first. If one of the two belongs in the third place, its partner is offered first when that is place 2, and it is offered itself when the place due is the third.
 - Titles are drawn with a stand-in for Palatino and texts with one for Segoe UI. Widths on Windows will differ a little.
+
+## 10. State of building (0.12, 2026-12-25)
+
+**The owner's later word counts more than the text above:** element and class filters stay in the draft (section 7, point 5 is
+void); sorting and filtering by speed stays on the roster; the review of counters stays, under Advanced; the game's own names
+always stand as the game writes them (`docs/game_terms.md`); the names of the playstyles stay; a profile is called Profile.
+
+| Of section 1 | Where it is now |
+|---|---|
+| Draft: league, playstyle | One line on Home, each to change there; the playstyle also at the top of the draft |
+| Draft: who picks first | Asked in the draft (since 0.11) |
+| Draft: Why, Opponent, My team, Basis | As before: "?" in Live; the four buttons in Details. *One page of reasons: part 3* |
+| Draft: all steps, corrections, Redo | "Details". Redo has its key, no button |
+| My drafts | Home, "Your last drafts" and "All". Also in Details |
+| Roster table, roster filters, "Also recommend Built heroes" | Heroes, Roster, as before. *Pictures, groups, one search: part 5* |
+| Playstyle | A menu from Home and the draft; large choices in the startup guide |
+| Import, undo an import, show the gear | Heroes, Import; the gear in the hero's details |
+| Statistics, all of it | Meta, Statistics. Figures nobody publishes are left out. *Hero by hero: part 6* |
+| Library: counters, partners, what changed | Meta, Library. *Joined with the statistics: part 6* |
+| Library: review of proposals | Settings, Advanced, "Check entries"; from a hero "Review now" |
+| Nicknames | Settings, Advanced; in the draft where a name is not found. *In the hero's details: part 5* |
+| Profiles | Settings, first line. At the top right only while there are two or more |
+| Updates | Settings, one line with "Look now"; "More" opens the details |
+| Backup | Settings, one line; "Restore" opens restoring and the safety copies |
+| Animations | Settings, "Movement" |
+| Comfortable or Compact | Settings, Advanced, Display: "Room between things" |
+| Data pack, update folder, older data, update log, trial, sources of each kind | Settings, Advanced, Updates |
+| Own pictures, signed files, access key | Settings, Advanced, each by its name |
+| Rules version, all sources | Settings, Advanced, About |
+| First steps | Settings, "Startup guide"; Home reminds once while it is not finished |
+| Report a Bug | Settings. Also the small sign at the top right of every page and match, because its picture shows the page it is pressed on |
+| Mock Battle, Arena, Practice | Modes on Home. Their pages are as before |
+
+| Of section 7 | State |
+|---|---|
+| 1 Helpful, Not helpful | Gone. Old answers stay stored with their drafts |
+| 2 Points on the cards | Gone. The words behind a suggestion still name them |
+| 3 Preview of the last hero | Part 3 |
+| 4 Figures without a value | Gone, with the panel "What these figures do not say"; what it said is in About, Known gaps |
+| 5 Filters in the draft | Stay (owner) |
+| 6 Foot lines | The date of the hero data stays on Roster; sources and rules version are in About |
+| 7 Trial and update log | Under Advanced |
+| 8 "110 to review" | Gone from the library |
+| 9 "End draft" and Redo | Gone as buttons. Won or Lost ends a draft; "New draft" gives one up |
+
+**Not built although drawn:** the size of text as a choice in Settings (it follows Windows), Help on every page (part 8), the
+words of section 3 on the older pages, controls of 46 on the older pages where a table or a small window has no room for them.

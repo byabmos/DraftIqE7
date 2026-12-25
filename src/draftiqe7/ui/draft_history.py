@@ -237,7 +237,7 @@ class DraftHistory(QDialog):
         self.summary = QLabel(objectName="muted")
         self.summary.setWordWrap(True)
         self.empty = Empty("history")
-        self.empty.say("No drafts yet", "A draft appears here after End draft.")
+        self.empty.say("No drafts yet", "A draft appears here once it has ended.")
         self.table = QTableWidget(0, len(HEADERS) + 1)
         self.table.setAccessibleName("Your drafts")
         self.table.setHorizontalHeaderLabels([*HEADERS, "Draft"])
@@ -371,6 +371,12 @@ class DraftHistory(QDialog):
             self.table.selectRow(0)  # the panel beside the rows always shows a draft
         self._selection_changed()
         self.delete_all_button.setEnabled(bool(self.entries))
+
+    def choose(self, draft_id: int) -> None:
+        for row, entry in enumerate(self.entries):
+            if entry.id == draft_id:
+                self.table.selectRow(row)
+                self.table.scrollToItem(self.table.item(row, STARTED))
 
     def _fit_columns(self) -> None:
         large = bool(self.styleSheet())
