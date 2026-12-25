@@ -18,7 +18,7 @@ from pathlib import Path
 from PySide6 import __version__ as pyside_version
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler, qVersion
 
-from draftiqe7 import __version__
+from draftiqe7 import __version__, edition
 from draftiqe7.branding import PRODUCT
 from draftiqe7.db.database import SCHEMA_VERSION
 from draftiqe7.logging_setup import LOGGER_NAME
@@ -167,6 +167,7 @@ class Report:
                 f"{PRODUCT} problem report",
                 f"Created: {datetime.now():%Y-%m-%d %H:%M}",
                 f"App version: {__version__} ({'packaged' if getattr(sys, 'frozen', False) else 'source'})",
+                f"Edition: {edition.name()}",
                 f"System: {platform.platform()}",
                 f"Python: {platform.python_version()}, PySide6: {pyside_version}, Qt: {qVersion()}",
                 f"Database format: {SCHEMA_VERSION}",
