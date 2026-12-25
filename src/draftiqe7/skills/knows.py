@@ -65,7 +65,8 @@ def _what(fact: Fact, who: str) -> str:
         case What.GROWS:
             return f"Its {fact.thing} grows with {fact.grows}"
         case What.PENETRATES:
-            return f"Gets past {_amount(fact) + ' of ' if _amount(fact) else ''}Defense"
+            return f"Gets past {_amount(fact) + ' of ' if _amount(fact) else ''}Defense" + (
+                f" of {fact.whom}" if fact.whom else "")
         case What.IGNORES:
             return f"Ignores {fact.thing}"
         case What.HEAL:
@@ -88,7 +89,7 @@ def _what(fact: Fact, who: str) -> str:
         case What.TRANSFER:
             return f"Passes {_many(fact, 'debuff')} on to {who}"
         case What.PUSH:
-            return f"Raises Combat Readiness of {who}{_by(fact)}"
+            return f"Raises {'its ' if not of else ''}Combat Readiness{of}{_by(fact)}"
         case What.PUSH_BACK:
             return f"Lowers Combat Readiness of {who}{_by(fact)}"
         case What.EXTRA_TURN:
