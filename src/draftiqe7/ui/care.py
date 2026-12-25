@@ -9,6 +9,7 @@ import sqlite3
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
+from draftiqe7 import edition
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.stats.rank import Settings
 from draftiqe7.ui.about_section import AboutSection
@@ -23,15 +24,19 @@ from draftiqe7.ui.files_section import (
 )
 from draftiqe7.ui.saving import save_quietly
 from draftiqe7.ui.welcome import (
+    CHECK,
+    DONE,
     HEROES,
     LEFT,
+    MENTIONED,
     OPEN,
     SETTING,
     STEP,
-    STYLE,
     FirstStart,
     ReturnStrip,
+    is_fresh,
     is_open,
+    step_of,
 )
 
 log = logging.getLogger("draftiqe7")
@@ -45,10 +50,11 @@ class _FirstStartSection(QFrame):
         column = QVBoxLayout(self)
         column.setContentsMargins(14, 10, 14, 12)
         column.setSpacing(8)
-        text = QLabel("Your heroes, how you like to win and your league, step by step.")
+        text = QLabel("Your heroes, how you like to win, your league and a practice draft, "
+                      f"step by step. Edition: {edition.name()}.")
         text.setWordWrap(True)
-        self.button = Button("Start it again")
-        self.button.setAccessibleName("Start the first start again")
+        self.button = Button("Show me around")
+        self.button.setAccessibleName("Show me around: open the startup guide")
         self.button.clicked.connect(show)
         column.addWidget(text)
         column.addWidget(self.button, 0)
@@ -66,15 +72,17 @@ class Care(QObject):
 
         self.guide = ReturnStrip()  # above the pages while the file is chosen
         self.guide.hide()
-        self.guide.next_wanted.connect(lambda: self.start_first(STYLE))
-        self.guide.left.connect(self.leave_first_steps)
+        self.guide.next_wanted.connect(self._strip_next)
+        self.guide.left.connect(self._strip_left)
         self.start = FirstStart(window)  # the whole window
         self.start.left.connect(self.leave_first_steps)
         self.start.finished.connect(self._finished)
         self.start.import_wanted.connect(self._choose_file)
+        self.start.practice_wanted.connect(self._practise)
         window.updates.changed.connect(self._updates_changed)
+        window.updates.progress.connect(self.start.show_progress)
 
-        self.first = _FirstStartSection(lambda: self.start_first(HEROES))
+        self.first = _FirstStartSection(self._open_again)
         self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
@@ -82,7 +90,7 @@ class Care(QObject):
         self.signed = SignedSection(directory)
         self.signed.changed.connect(self._new_knowledge)
         self.about = AboutSection(lambda: window.catalog, lambda: window.book)
-        for title, section in (("First start", self.first), (BACKUP_TITLE, self.backup),
+        for title, section in (("Startup guide", self.first), (BACKUP_TITLE, self.backup),
                                (PICTURES_TITLE, self.pictures), (SIGNED_TITLE, self.signed),
                                ("About", self.about)):
             window.settings_page.add_section(title, section)
@@ -98,12 +106,26 @@ class Care(QObject):
         window = self._window
         try:
             if is_open(window.settings, window._repo, self._drafts):
-                self.start_first(window.settings.get(STEP) or HEROES)
+                self.start_first(step_of(window.settings.get(STEP)))
+            elif (window.settings.get(MENTIONED) is None
+                  and not is_fresh(window._repo, self._drafts)):
+                window.settings.set(MENTIONED, "1")  # once, and never in the way
+                self.guide.as_note()
+                self.guide.show()
         except sqlite3.Error:
-            log.warning("Could not tell whether to show the first start", exc_info=True)
+            log.warning("Could not tell whether to show the startup guide", exc_info=True)
+
+    def _open_again(self) -> None:
+        """Where it was left; from the beginning once it has been gone through."""
+        try:
+            step = step_of(self._settings.get(STEP))
+        except sqlite3.Error:
+            step = HEROES
+        self.start_first(HEROES if step == DONE else step)
 
     def start_first(self, step: str = HEROES) -> None:
         save_quietly(lambda: self._settings.set(SETTING, OPEN))
+        save_quietly(lambda: self._settings.set(MENTIONED, "1"))
         self.guide.hide()
         self.start.start(step)
         self._window.stack.setCurrentWidget(self.start)
@@ -124,10 +146,27 @@ class Care(QObject):
         self.leave_first_steps()
         self._window.tabs.setCurrentWidget(self._window.draft_page)
 
+    def _practise(self) -> None:
+        """On the real Draft page; leaving practice leads to the last step."""
+        window = self._window
+        self._leave()
+        window.tabs.setCurrentWidget(window.draft_page)
+        window.draft_page.practice.start(after=lambda: self.start_first(DONE))
+
+    def _strip_next(self) -> None:
+        self.start_first(HEROES if self.guide.note else CHECK)
+
+    def _strip_left(self) -> None:
+        if self.guide.note:
+            self.guide.hide()
+        else:
+            self.leave_first_steps()
+
     def _choose_file(self) -> None:
         window = self._window
         self._leave()
         window.tabs.setCurrentWidget(window.import_page)
+        self.guide.as_return()
         self.guide.show()
         window.import_page.choose_button.click()
 
