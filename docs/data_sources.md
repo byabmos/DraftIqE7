@@ -63,6 +63,21 @@ Limits: notices before 2025-11-20 are not read; new exclusive equipment and impr
 not applied; skill tree bonuses are only marked; the texts are those for a fully enhanced skill.
 The mirror was compared with no second copy of the older notices.
 
+## Time of the figures, and the News page (0.12)
+
+- Smilegate's `regDate` is kept with its time of day and shown as written. It names no time zone,
+  so none is assumed and nothing is converted.
+- No new source or host. A further look on the same day asks Smilegate only: the list of seasons
+  and one league; the other leagues only if that league's time moved. That is two requests
+  unless there is something new, at most three such looks a day, and none once three looks in a
+  row showed the same time. After a week of once a day, the day is watched once more. A look by
+  hand asks everything, as before.
+- The News page reads the Steam answer that is already kept for the balance changes and asks
+  nothing itself. It shows the post's title, day and address, and our own reading (names of
+  heroes, seasons and Warfare Rules). The text of a post is never shown or stored again, and only
+  https addresses of store.steampowered.com, steamstore-a.akamaihd.net and steamcommunity.com
+  can be opened.
+
 ## Publisher's rules (read 2026-12-23)
 
 Read in a browser from STOVE's own pages. This is a reading, not legal advice.
