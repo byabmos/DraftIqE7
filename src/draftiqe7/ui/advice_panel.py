@@ -57,7 +57,7 @@ from draftiqe7.ui.theme import COLOURS, GAP, RADIUS
 
 SHORT = {Basis.REVIEWED: "Reviewed", Basis.OBSERVED: "Observed", Basis.RULE: "Draft order",
          Basis.FACT: "Team", Basis.STYLE: "Playstyle", Basis.MET: "Met",
-         Basis.WARFARE: "Warfare Rule"}
+         Basis.WARFARE: "Warfare Rule", Basis.SKILLS: "Skills"}
 CONFIDENCE = {Confidence.HIGH: "High confidence", Confidence.MEDIUM: "Medium confidence",
               Confidence.LOW: "Low confidence"}
 LEAST_CARD = 138  # width below which a card says too little; then fewer are shown at once

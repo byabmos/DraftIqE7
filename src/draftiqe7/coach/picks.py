@@ -21,6 +21,7 @@ from draftiqe7.coach.evidence import (
     tempered,
     weight,
 )
+from draftiqe7.coach.interplay import weighed
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.plan import OPEN
 from draftiqe7.coach.roles import Role
@@ -99,6 +100,9 @@ class PickJudge:
             risks.append(weak)
         if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
+        good, bad = self._skills(hero)
+        reasons += good
+        risks += bad
         reasons += self._order(joined)
         reasons += self._shape(hero, loses)
         reasons += self._speed(hero)
@@ -487,6 +491,19 @@ class PickJudge:
             found.append(Reason(Basis.STYLE, text, points,
                                 plain=found[0].plain if filled else plain))
         return found
+
+    def _skills(self, hero: str) -> tuple[list[Reason], list[Reason]]:
+        """What its skills and passives do with those of both teams, for it and against it."""
+        seen, both, found = self.seen, self.roles.interplay, []
+        for enemy in self.theirs:
+            went = seen.went(seen.matchup(hero, enemy))
+            found += [(both.reacts(hero, enemy), 1, went, enemy),
+                      (both.reacts(enemy, hero), -1, went, enemy)]
+        for ally in self.mine:
+            if links := both.beside(hero, ally):
+                went = seen.went(seen.pair(hero, ally))
+                found += [(link, 1, went, ally) for link in links]
+        return weighed(found)
 
     def _weak_element(self, hero: str) -> Reason | None:
         """A small risk for whoever has to hit. Counted matches hold it already, so it counts only

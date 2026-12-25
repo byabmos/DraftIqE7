@@ -193,6 +193,10 @@ class Observations:
         found = self._stats.pair(hero, other, self.scope) if self.pairings else None
         return found if self.clear(found) else None
 
+    def went(self, pair: PairStats | None) -> float | None:
+        """How the matches of two clearly went, above or below 0; None if they say nothing."""
+        return self.effect(pair) if self.clear(pair) else None
+
     def has_matchup(self, hero: str, enemy: str) -> bool:
         return self.pairings and self._stats.matchup(hero, enemy, self.scope) is not None
 

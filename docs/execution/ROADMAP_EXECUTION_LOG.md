@@ -223,5 +223,8 @@ session the `work/…` branches are gone: build what is not merged from the assi
   they were. A copy from before is in `build\safety_before_0.11\`. **Slow start:** the window came after 36.7 s the first time and after
   10.6 to 12.5 s in the next three starts, slower than the 6 to 9 s of 0.10.0. The cause is not known.
 - **2026-12-25** Research on how heroes are really played begun by four agents, 79 heroes in round 1 (G20).
+- **2026-12-25** Skills and passives before the pick, and Ban Protection by what the team rests on (G18, G19). The log of the app now
+  says how long each step of the start took. From source the app opens in about 1.5 s on Linux with one group of statistics, so the slow start on the
+  owner's PC comes from the packaged program, Windows or the full data: read the new line in the log of the next build there.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).

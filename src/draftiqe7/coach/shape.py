@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from draftiqe7.coach.evidence import Library, Observations, listed
+from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
 from draftiqe7.models.hero import Hero
 from draftiqe7.roster import Playstyle
@@ -49,6 +50,7 @@ class Roles:
     def __init__(self, reader: RoleReader, library: Library) -> None:
         self._reader, self._library = reader, library
         self._known: dict[str, tuple[RoleFinding, ...]] = {}
+        self.interplay = Interplay(reader.heroes, self.set)
 
     def of(self, hero: str) -> tuple[RoleFinding, ...]:
         if hero not in self._known:

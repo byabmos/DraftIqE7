@@ -6,6 +6,7 @@ import ssl
 import sys
 import tempfile
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -94,6 +95,20 @@ def _tell_user(window: MainWindow) -> None:
         window.open_report()
 
 
+class _Clock:
+    """How long each step of the start took, for the log: a slow start shows where it was."""
+
+    def __init__(self) -> None:
+        self._last, self._steps = time.perf_counter(), []
+
+    def now(self, step: str) -> None:
+        before, self._last = self._last, time.perf_counter()
+        self._steps.append(f"{step} {self._last - before:.1f} s")
+
+    def __str__(self) -> str:
+        return ", ".join(self._steps)
+
+
 def main(run_event_loop: bool = True) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(SLUG)
@@ -141,8 +156,11 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
             log.info("Starting version %s", __version__)
             if copied:
                 log.info("Copied saved data from the previous app name")
+            took = _Clock()
             catalog, data_problem = load_hero_database(directory)
+            took.now("heroes")
             connection = open_database(directory / "user.db")
+            took.now("saved data")
             interrupted = finish_interrupted_restore(connection, directory)  # before any reading
             if not allow_access(directory, connection, catalog, capture.previous_session_crashed):
                 finished_normally = True
@@ -150,6 +168,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
             window = MainWindow(
                 connection, catalog, directory, capture.previous_session_crashed, data_problem
             )
+            took.now("window")
         except Exception as error:  # a windowed app would otherwise vanish silently
             return _cannot_start(error, directory)
 
@@ -163,6 +182,8 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
 
         watch_screens(window)  # so that it fits the screen it is on, now and later
         window.show()
+        took.now("shown")
+        log.info("Opening took: %s", took)
         result = 0
         if run_event_loop:
             capture.on_error = on_error

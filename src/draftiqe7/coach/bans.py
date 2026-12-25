@@ -1,5 +1,6 @@
 """Whom to ban, before the picks and at the end, and whom the opponent may ban."""
 
+from collections.abc import Iterable
 from dataclasses import replace
 
 from draftiqe7.coach.evidence import (
@@ -18,6 +19,7 @@ from draftiqe7.coach.evidence import (
     tempered,
     weight,
 )
+from draftiqe7.coach.interplay import weighed
 from draftiqe7.coach.model import Basis, Likely, Reason, Suggestion
 from draftiqe7.coach.shape import STYLE_NAMES, Roles, broken_plainly, style_groups
 from draftiqe7.coach.table import Table
@@ -62,6 +64,7 @@ class BanJudge:
         self._groups = [group for group in style_groups(styles, self.pool, roles)
                         if len(group[2]) >= STYLE_ENOUGH]
         self._carriers = style_groups(styles, table.draft.lineup(MINE), roles)
+        self._interplay = roles.interplay
 
     # Before the picks
 
@@ -308,6 +311,8 @@ class BanJudge:
         if by is MINE:
             reasons += self._beats_carriers({one for r in reasons if r.points > 0
                                              for one in r.heroes if one in facing})
+        good, bad = self._skills(hero, facing, team)
+        reasons, risks = reasons + good, risks + bad
         if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
         if overall and not overall.effect:
@@ -325,6 +330,21 @@ class BanJudge:
             hero, _sorted(reasons) or (NO_REASON,), tuple(risks) or (NO_WEAKNESS,),
             tuple(unknown), not_reviewed=self._waiting(hero, {*team, *facing} - {hero}),
             headline=_headline(reasons))
+
+    def _skills(self, hero: str, facing: Iterable[str], team: Iterable[str]
+                ) -> tuple[list[Reason], list[Reason]]:
+        """Why its skills and passives make it worth a ban, or no ban: what it does to those it
+        faces and for its own team."""
+        seen, both, found = self.seen, self._interplay, []
+        for enemy in facing:
+            went = seen.went(seen.matchup(hero, enemy))
+            found += [(both.reacts(hero, enemy), 1, went, enemy),
+                      (both.reacts(enemy, hero), -1, went, enemy)]
+        for ally in team:
+            if ally != hero and (links := both.beside(hero, ally)):
+                went = seen.went(seen.pair(hero, ally))
+                found += [(link, 1, went, ally) for link in links]
+        return weighed(found)
 
     def likely_final_bans(self) -> tuple[Likely, ...]:
         """The player's heroes the opponent has a reason to ban, the clearest first."""

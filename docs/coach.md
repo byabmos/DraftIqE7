@@ -26,6 +26,7 @@ still free, are labelled "Ahead", and cannot be entered.
 | Draft rule | 1 for a hero of a reviewed combination in the place with Ban Protection | No |
 | Hero data | 1 for something the team lacks; what the pick costs the whole team, see below; −1 for a weak element | No |
 | Playstyle | 3 for a chosen style the hero fits, 1 for a second one | No |
+| Skills and passives | What two heroes' skill texts do to each other, see below: 2 if one takes something away from the other altogether, else 1; together at most 3 each way. 0 where the matches of the two say something clear | No |
 | Warfare Rule | At most 3 for or against, [derived](warfare_rules.md) from the rule's words and the skill texts. A chosen style that the rule helps or hinders counts 1 more or less | No |
 | Habits of other players | For picks: seldom opened, often banned at the end, how the opponent seems to play. For pre-bans: how often met | No |
 
@@ -87,11 +88,31 @@ safe. A hero who meets a need that others would leave open stands among those wi
 A bond with a hero who is still to come is not foreseen, but for the second of two picks.
 
 **The third place** (`Plan.third`). It always falls into a turn, for one side with two picks. The coach
-looks for the best pair and puts the hero there whom the team would miss more: by what each adds
-to a team with the other one, and by how often others ban it at the end (ten points for 100%).
+looks for the best pair and puts the hero there whom the team would miss more (`Ranking._missed`):
+- what each adds to a team with the other one, by reviewed knowledge, observed results and skills;
+- what only it brings: a need of the team (2 each, 3 if at most three other ready heroes could
+  replace it), the only revival (2), the only skill that opens for the whole team (2);
+- whose skills wait for something it does (1 for each ally).
+
+The sum counts a little more the more often the hero is banned at the end (times 0.5 plus that
+share), so a habit of others only decides between two who are about equal. The two strongest of
+these reasons are said, and "Often banned at the end" where it is true. Up to 0.11 how often a hero is banned
+decided nearly alone.
 The first suggestion is always the one to enter now, so in the second place the partner comes
 first. Being banned after a quarter of its picks counts 1, after 35% of them 2: for a hero in the
 turn with the third place, against it in any other.
+
+**Skills and passives** (`coach/interplay.py`), for every pick and every final ban:
+- *Across:* what a hero does that sets off a passive on the other side (an attack on all, an Extra Turn,
+  Combat Readiness, a skill that attacks nobody, a counterattack, a revival, Immortality), and what a passive takes away
+  there ("All Heroes cannot revive"). Good or bad depending on whose passive it is.
+- *Beside:* what an ally's passive waits for and this hero does (an attack on all enemies, a skill that attacks
+  nobody, an Extra Turn, debuffs, an element, a named partner), and what a rule for all heroes takes from the own side.
+
+Counted matches of two heroes hold all of this already. Where they are clear, the finding is only
+told; where they clearly say the opposite, it is left out. What any team would set off is left
+to the plan for the fight. All findings were compared with the texts of the 394 heroes (2026-12-25). Pre-bans do
+not use this yet, and what the texts do not say in these words is missed.
 
 **The playstyle** (`fitting` in `coach/shape.py`) decides between heroes who are near each other. It adds
 nothing to a hero whose results in this draft and overall speak against it, and a clear answer (6)
@@ -270,6 +291,13 @@ allies (support). Tank / turn two wants tanks and supports, Aggressive openers a
 Control crowd control and debuffers, Counterattack bruisers. Standard means balanced: it likes who
 brings what is missing, and at the start who brings two of the three at once. Flexible likes three
 roles or more. These are general drafting ideas, not verified knowledge.
+
+## Skills before the pick, beside 0.11 (2026-12-25)
+
+On the 96 real matches below the value is 0.604 ± 0.058, with 0.11 it was 0.605. **So this is no proof of better
+picks.** It changes who is suggested where matches say nothing, and why. In a replay of eight drafts of the owner the hero for
+Ban Protection changed once. In 11 of 14 steps it has a reason beyond "often banned", in 3 it has none. The final bans
+stayed the same.
 
 ## Version 0.11 beside 0.10
 

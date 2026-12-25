@@ -21,6 +21,7 @@ class Basis(StrEnum):
     RULE = "draft rule"
     FACT = "hero data"
     STYLE = "your playstyle"
+    SKILLS = "skills and passives"  # what the texts of two heroes do to each other
     WARFARE = "Warfare Rule"  # derived from its words and the skill texts, never counted
 
 
