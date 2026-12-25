@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+from draftiqe7.coach import warfare
 from draftiqe7.coach.evidence import (
     MIN_BATTLES,
     MOST_OBSERVED,
@@ -19,7 +20,7 @@ from draftiqe7.coach.evidence import (
     weight,
 )
 from draftiqe7.coach.model import Basis, Likely, Reason, Suggestion
-from draftiqe7.coach.shape import STYLE_NAMES, Roles, style_groups
+from draftiqe7.coach.shape import STYLE_NAMES, Roles, broken_plainly, style_groups
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Kind, Side
 from draftiqe7.knowledge.entries import Kind as Entry
@@ -30,9 +31,13 @@ WORTH = STEPS[-1][0]  # from this effect on a matchup is worth counting
 MANY = 4  # of the player's heroes beaten, from which a headline no longer names one
 ENOUGH = 10  # matchups with the player's heroes, before their share says something
 PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))  # part of them that do clearly worse, and its points
-# The same for the heroes a chosen playstyle rests on, beyond what all of them together get.
-STYLE_PARTS = ((0.5, 3), (0.25, 2))
+# The same for the heroes a chosen playstyle rests on. They come first: with a style chosen, what
+# a hero does to all the others counts half.
+STYLE_PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))
 STYLE_ENOUGH = 3  # heroes of the style, before their share says something
+STYLE_ALSO = 1  # for each further chosen style that it breaks as well
+# At the end: how many of my heroes who carry the style it clearly beats, and what that adds.
+STYLE_CARRIERS = ((2, 3), (1, 1))
 # Share of matches in which a hero is picked or pre-banned, and what that adds.
 MET = ((0.3, 4), (0.1, 2), (0.05, 0), (0.02, -2), (0.0, -4))
 MINE, THEIRS = Side.MINE, Side.THEIRS
@@ -40,6 +45,7 @@ NO_WEAKNESS = Reason(Basis.FACT, "Nothing on record speaks against this ban. Tha
                                  "that nothing does.", brief="Nothing is on record against it")
 
 
+NOTHING_CLEAR = "Nothing clear on record"
 NO_REASON = Reason(Basis.FACT, "Nothing on record speaks for this ban.")
 
 
@@ -54,7 +60,11 @@ class BanJudge:
         self.table, self.library, self.seen, self.name = table, library, seen, seen.name
         gone = table.draft.pre_banned()
         self.pool = [hero for hero in sorted(table.pool) if hero not in gone]
-        self._groups = style_groups(table.situation.playstyles, self.pool, roles)
+        styles = table.situation.playstyles
+        self._groups = [group for group in style_groups(styles, self.pool, roles)
+                        if len(group[2]) >= STYLE_ENOUGH]
+        self._carriers = style_groups(styles, table.draft.lineup(MINE), roles)
+        self._rule = table.situation.warfare
 
     # Before the picks
 
@@ -89,7 +99,10 @@ class BanJudge:
         beaten = [pair for pair in met if seen.clear(pair) and seen.effect(pair) >= WORTH]
         reasons = once(reasons + self._beaten(beaten, len(met)), seen)
         reasons += self._wins(met, sum(r.points for r in reasons if r.effect))
-        reasons += self._breaks_style(hit_before | {pair.other for pair in beaten})
+        if self._groups:
+            reasons = [replace(r, points=(r.points + 1) // 2) if r.basis is Basis.OBSERVED else r
+                       for r in reasons]
+            reasons += self._breaks_style(hit_before | {pair.other for pair in beaten})
         if reasons:
             (reasons if (habit := self._met(hero)) and habit.points >= 0 else risks).extend(
                 [habit] if habit else [])
@@ -110,30 +123,52 @@ class BanJudge:
                 Basis.RULE, "You have it ready yourself, and a pre-ban takes it from both sides."
                 + ("" if first else " But the opponent picks first and may take it."),
                 -4 if first else -2))
+        for under in warfare.reasons(self._rule, hero):
+            (reasons if under.points > 0 else risks).append(under)
         unknown = ["Whether the opponent owns or wants it."]
         if not met and hero not in self.library.heroes:
             unknown.append("Whether you have an answer: nothing on record names one.")
         return Suggestion(hero, _sorted(reasons), tuple(risks) or (NO_WEAKNESS,), tuple(unknown),
                           not_reviewed=self._waiting(hero, pool), headline=_headline(reasons))
 
-    def _strong_against(self, hit: list[str]) -> str:
+    def _strong_against(self, hit: list[str], whose: str = "your") -> str:
         names = [self.name(hero) for hero in hit]
-        return fitted(f"Strong against your {listed(names)}", f"Strong against your {names[0]}")
+        return fitted(f"Strong against {whose} {listed(names)}",
+                      f"Strong against {whose} {names[0]}")
 
     def _breaks_style(self, beaten: set[str]) -> list[Reason]:
-        """What it does to the heroes a chosen style rests on: the one that suffers most."""
+        """What it does to the heroes the chosen styles rest on: the style that suffers most, and
+        a little for each other one."""
         found = []
         for style, who, heroes in self._groups:
             hit = sorted(beaten & heroes)
             part = len(hit) / len(heroes)
-            points = next((points for least, points in STYLE_PARTS if part >= least), 0)
-            if points and len(heroes) >= STYLE_ENOUGH:
-                found.append((part, Reason(
+            if points := next((points for least, points in STYLE_PARTS if part >= least), 0):
+                found.append((part, style, Reason(
                     Basis.STYLE, f"Breaks {STYLE_NAMES[style]}: it does clearly better against "
                     f"{len(hit)} of your {len(heroes)} ready heroes {who}.", points,
                     tuple(hit), brief=f"Breaks {STYLE_NAMES[style]}",
-                    plain=f"Breaks your {STYLE_NAMES[style]} style")))
-        return [max(found, key=lambda entry: entry[0])[1]] if found else []
+                    plain=broken_plainly(style, who))))
+        if not found:
+            return []
+        _, worst, first = max(found, key=lambda entry: entry[0])
+        others = {style: replace(reason, points=STYLE_ALSO) for _, style, reason in found
+                  if style is not worst}
+        return [first, *others.values()]
+
+    def _beats_carriers(self, beaten: set[str]) -> list[Reason]:
+        """At the end: whom the chosen styles can least live with, by my heroes who carry them."""
+        found = []
+        for style, who, heroes in self._carriers:
+            hit = sorted(beaten & heroes)
+            if points := next((points for least, points in STYLE_CARRIERS if len(hit) >= least), 0):
+                found.append(Reason(
+                    Basis.STYLE, f"{STYLE_NAMES[style]} rests on {listed(map(self.name, hit))} here, "
+                    "and it does clearly better against "
+                    f"{'both' if len(hit) == 2 else 'all of them' if hit[1:] else 'that hero'}.",
+                    points, tuple(hit), brief=f"Breaks {STYLE_NAMES[style]}",
+                    plain=broken_plainly(style, who) if hit[1:] else self._strong_against(hit)))
+        return sorted(found, key=lambda r: -r.points)[:1]
 
     def _beaten(self, beaten: list[PairStats], met: int) -> list[Reason]:
         """How many of the player's ready heroes clearly do worse against it, as one reason."""
@@ -239,6 +274,7 @@ class BanJudge:
         team = draft.picks(by.other)
         facing = draft.lineup(by)
         your, their = ("your", "their") if by is MINE else ("the opponent's", "your")
+        whose = "your" if by is MINE else "their"
         reasons, risks, done = [], [], set()
         for item in self.library.does.get(hero, ()):
             entry = item.entry
@@ -254,12 +290,12 @@ class BanJudge:
                     reasons.append(reviewed(
                         item, f"Counters {your} {listed(map(name, hit))}{together}.",
                         sum(tempered(item, seen, enemy)[0] for enemy in new), hit,
-                        plain=self._strong_against(hit)))
+                        plain=self._strong_against(hit, whose)))
             else:
                 reasons.append(reviewed(
                     item, f"Without it {their} combination with {listed(map(name, others))} "
                     "falls apart.", weight(item), others,
-                    plain="Holds their team together"))
+                    plain=f"Holds {their} team together"))
         for item in self.library.against.get(hero, ()):
             if set(item.entry.heroes) <= set(facing):
                 risks.append(reviewed(
@@ -267,14 +303,19 @@ class BanJudge:
                     f"{'answers' if len(item.entry.heroes) == 1 else 'answer'} it.",
                     -tempered(item, seen, hero)[0] if not risks else 0, item.entry.heroes))
         clear = [(seen.matchup(hero, enemy), f"Against {your} {name(enemy)} it",
-                  self._strong_against([enemy])) for enemy in facing]
+                  self._strong_against([enemy], whose)) for enemy in facing]
         clear += [(seen.pair(hero, ally), f"With {name(ally)} the team",
-                   f"Works well with their {name(ally)}") for ally in team if ally != hero]
+                   f"Works well with {their} {name(ally)}") for ally in team if ally != hero]
         overall = seen.record(hero)
         better, worse = split([
             *(replace(seen.reason(pair, text), plain=plain) for pair, text, plain in clear if pair),
             *([overall] if overall else [])])
         reasons, risks = once(reasons + better, seen), once(risks + worse, seen)
+        if by is MINE:
+            reasons += self._beats_carriers({one for r in reasons if r.points > 0
+                                             for one in r.heroes if one in facing})
+        for under in warfare.reasons(self._rule, hero):
+            (reasons if under.points > 0 else risks).append(under)
         if overall and not overall.effect:
             reasons.append(overall)
         if (stats := seen.hero(hero)) and stats.ban and not stats.rare:
@@ -311,8 +352,10 @@ class BanJudge:
 
 
 def _headline(reasons: list[Reason]) -> str:
+    """The reason that counts most; of equals the one about the player's style."""
     said = [r for r in _sorted(reasons) if r.plain and r.points > 0]
-    return said[0].plain if said else "Nothing clear on record"
+    return max(said, key=lambda r: (r.points, r.basis is Basis.STYLE)).plain if said else (
+        NOTHING_CLEAR)
 
 
 def _sorted(reasons: list[Reason]) -> tuple[Reason, ...]:

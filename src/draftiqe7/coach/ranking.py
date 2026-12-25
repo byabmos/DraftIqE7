@@ -53,7 +53,8 @@ class Ranking:
     def _after(self, hero: str, others: list[str]) -> "Ranking":
         """The others as the next pick of this turn, once this hero is entered."""
         draft = self._table.draft.add(Action(Kind.PICK, Side.MINE, hero))
-        table = Table(replace(self._table.situation, draft=draft, target=None), self._table.known)
+        table = Table(replace(self._table.situation, draft=draft, target=None), self._table.known,
+                      self._table.their_style)
         return Ranking(table, self._library, self._seen, self._roles, self._names, others)
 
     def with_third(self) -> tuple[list[Suggestion], str | None, str]:

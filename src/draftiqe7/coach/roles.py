@@ -143,19 +143,24 @@ def _named(patterns: dict[str, str], part: str) -> list[str]:
     return [name for name, pattern in patterns.items() if re.search(pattern, part)]
 
 
-def _opener(reader: RoleReader, hero: Hero) -> str:
-    if not reader.at_least(hero, "Speed", HIGH):
-        return ""
-    fast = f"Base Speed {_stat(hero, 'Speed'):.0f} is in the top third"
-    for skill in reader.skills(hero):
+def opening_move(hero: Hero) -> tuple[int, str] | None:
+    """The first skill that moves a whole team in the turn order or strips it, and how."""
+    for skill in RoleReader.skills(hero):
         for sentence in () if skill.passive else skill.sentences:
             if _ALL_ALLIES.search(sentence) and _PUSH.search(sentence):
-                return f"{fast}, and skill {skill.slot} gives all allies Combat Readiness."
+                return skill.slot, "gives all allies Combat Readiness"
             if _ALL_ENEMIES.search(sentence) and _LOWER.search(sentence):
-                return (f"{fast}, and skill {skill.slot} lowers Combat Readiness of all enemies.")
+                return skill.slot, "lowers Combat Readiness of all enemies"
             if _ALL_ENEMIES.search(sentence) and _STRIP.search(sentence):
-                return f"{fast}, and skill {skill.slot} strips buffs from all enemies."
-    return ""
+                return skill.slot, "strips buffs from all enemies"
+    return None
+
+
+def _opener(reader: RoleReader, hero: Hero) -> str:
+    if not reader.at_least(hero, "Speed", HIGH) or not (move := opening_move(hero)):
+        return ""
+    return (f"Base Speed {_stat(hero, 'Speed'):.0f} is in the top third, and skill {move[0]} "
+            f"{move[1]}.")
 
 
 def _damage_dealer(reader: RoleReader, hero: Hero) -> str:
@@ -230,6 +235,14 @@ def _heals(hero: Hero) -> bool:
                         _ALLY.search(part) or _ALLY.search(sentence) and "caster" not in part):
                     return True
     return False
+
+
+def shields_allies(hero: Hero) -> bool:
+    """Whether a skill gives a barrier to an ally or the whole team."""
+    return any(_ALLY.search(part) and not _NOT_DONE.search(part)
+               and re.search(_HELPS["barrier"], part)
+               and not re.search(r"\bbarrier[^.]* to the caster\b(?! and)", part)
+               for skill in RoleReader.skills(hero) for part in skill.parts)
 
 
 def _debuffer(reader: RoleReader, hero: Hero) -> str:

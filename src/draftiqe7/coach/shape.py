@@ -8,6 +8,7 @@ between heroes for whom there is evidence.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from draftiqe7.coach import warfare
 from draftiqe7.coach.evidence import Library, Observations, listed
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
 from draftiqe7.roster import Playstyle
@@ -43,10 +44,11 @@ SEEN = 20  # how many of the most picked heroes the roster is held against
 
 
 class Roles:
-    """The roles of every hero, from the hero data and from reviewed entries."""
+    """The roles of every hero, from the hero data and from reviewed entries, under the Warfare
+    Rule of a match if it has one."""
 
-    def __init__(self, reader: RoleReader, library: Library) -> None:
-        self._reader, self._library = reader, library
+    def __init__(self, reader: RoleReader, library: Library, rule: str | None = None) -> None:
+        self._reader, self._library, self._rule = reader, library, rule
         self._known: dict[str, tuple[RoleFinding, ...]] = {}
 
     def of(self, hero: str) -> tuple[RoleFinding, ...]:
@@ -56,7 +58,8 @@ class Roles:
                 for role in reviewed_roles(item.entry, hero):
                     found.setdefault(role, RoleFinding(
                         role, f"A reviewed entry says so: {item.entry.claim}"))
-            self._known[hero] = tuple(found[role] for role in Role if role in found)
+            self._known[hero] = warfare.roles(self._rule, hero, tuple(
+                found[role] for role in Role if role in found))
         return self._known[hero]
 
     def set(self, hero: str) -> frozenset[Role]:
@@ -83,6 +86,13 @@ def fitting_plainly(style: Playstyle, has: frozenset[Role], gaps: tuple[Need, ..
     if style is Playstyle.STANDARD:
         return f"Brings {listed([need.name for need in gaps if has & set(need.roles)])}"
     return "Fits your playstyle"
+
+
+def broken_plainly(style: Playstyle, who: str) -> str:
+    """What a hero does who beats those a style rests on. `who`: as `style_groups` calls them."""
+    if style in WANTED:
+        return f"Breaks your {STYLE_NAMES[style]} style"
+    return f"Strong against your heroes {who}"
 
 
 def style_groups(styles: Iterable[Playstyle], pool: Iterable[str], roles: Roles

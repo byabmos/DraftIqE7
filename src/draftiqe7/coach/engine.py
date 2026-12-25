@@ -3,18 +3,31 @@
 from collections.abc import Iterable
 from dataclasses import replace
 
+from draftiqe7.coach import entered, warfare
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.cover import Cover
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import Library, Observations
-from draftiqe7.coach.model import EVIDENCE, Advice, Gap, Go, Note, Plan, Situation, Suggestion
+from draftiqe7.coach.fight import Fight
+from draftiqe7.coach.model import (
+    EVIDENCE,
+    Advice,
+    Gap,
+    Go,
+    Note,
+    Plan,
+    Situation,
+    StyleGuess,
+    Suggestion,
+)
 from draftiqe7.coach.ranking import Ranking
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
 from draftiqe7.coach.shape import SEEN, STYLE_NAMES, Roles, missing, weaknesses
+from draftiqe7.coach.style import StyleReader
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.choices import Target, next_target
-from draftiqe7.draft.state import Action, Kind, Side
+from draftiqe7.draft.state import Action, Draft, Kind, Side
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
@@ -22,6 +35,7 @@ from draftiqe7.roster import Playstyle, is_eligible
 from draftiqe7.stats.book import Age, StatsBook
 
 SUGGESTIONS = 5
+REMEMBERED = 500  # steps whose reason is kept, so that it is worked out once
 THIN = 2  # with a smaller lead than this it is a close call
 NOT_CONSIDERED = ("Not considered: Warfare Rules, Support Heroes and heroes banned for the season. "
                   "The app does not know them.")
@@ -34,6 +48,7 @@ class Coach:
     def __init__(self, catalog: HeroCatalog, book: KnowledgeBook | None = None,
                  stats: StatsBook | None = None) -> None:
         self._known = catalog.ids()
+        self._heroes = {hero.id: hero for hero in catalog.heroes}
         self._names = {hero.id: hero.name for hero in catalog.heroes}
         self._reader = RoleReader(catalog)
         self.use_statistics(stats)
@@ -43,24 +58,50 @@ class Coach:
         """After a decision in the review."""
         self.library = Library(book)
         self.roles = Roles(self._reader, self.library)
+        self._forget()
 
     def use_statistics(self, stats: StatsBook | None) -> None:
         """After an update, or when the figures were read again."""
         self.stats = stats
         self._seen: dict[str | None, Observations] = {}
+        self._forget()
+
+    def _forget(self) -> None:
+        """What was worked out from an older library or older figures."""
+        self._ruled: dict[str | None, Roles] = {}
+        self._styles: dict[tuple[str | None, str | None], StyleReader] = {}
+        self._told: dict[tuple, str] = {}
 
     def _observations(self, group: str | None) -> Observations:
         if group not in self._seen:
             self._seen[group] = Observations(self.stats, group, self._names)
         return self._seen[group]
 
+    def _roles(self, situation: Situation) -> Roles:
+        """The roles under the Warfare Rule of the match."""
+        rule = situation.warfare
+        if rule not in self._ruled:
+            self._ruled[rule] = Roles(self._reader, self.library, rule) if rule else self.roles
+        return self._ruled[rule]
+
+    def _style_reader(self, situation: Situation) -> StyleReader:
+        key = situation.group, situation.warfare
+        if key not in self._styles:
+            self._styles[key] = StyleReader(
+                self._roles(situation), self._observations(situation.group), self._known)
+        return self._styles[key]
+
+    def _table(self, situation: Situation) -> Table:
+        return Table(situation, self._known,
+                     self._style_reader(situation).guess(situation.draft))
+
     # Asking
 
     def advise(self, situation: Situation) -> Advice:
-        table = Table(situation, self._known)
-        seen = self._observations(situation.group)
-        enemies = Enemies(table, self.library, seen, self.roles)
-        bans = BanJudge(table, self.library, seen, self.roles)
+        table = self._table(situation)
+        seen, roles = self._observations(situation.group), self._roles(situation)
+        enemies = Enemies(table, self.library, seen, roles)
+        bans = BanJudge(table, self.library, seen, roles)
         target = situation.target or next_target(situation.draft)
         ahead, suggestions, likely, nothing = False, (), (), None
         third, third_why = None, ""
@@ -94,17 +135,19 @@ class Coach:
             target, title, ahead, suggestions, nothing,
             self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
             self._gaps(table),
-            weaknesses(table.pool, self.roles, self.library, seen, seen.popular(SEEN), self._names),
+            weaknesses(table.pool, roles, self.library, seen, seen.popular(SEEN), self._names),
             review(enemies, bans, self._not_taken(table, seen)) if target is None else (),
             self._proposals(table, target), self._notes(table, seen, target),
             self._plan(table, enemies, third, third_why) if target else None,
             # Two heroes meant for one turn are no choice between them.
-            _close(suggestions) and not (third and table.draft.turn().left > 1))
+            _close(suggestions) and not (third and table.draft.turn().left > 1),
+            self._entered(situation, table.their_style), table.their_style,
+            Fight(enemies, self._heroes, self._reader).plan() if _fought(situation.draft) else None)
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
         """Why a hero does or does not suit the player's pick or ban, and what keeps it from
         being suggested."""
-        table = Table(situation, self._known)
+        table = self._table(situation)
         seen = self._observations(situation.group)
         target = situation.target or next_target(situation.draft)
         if target is not None and target.kind is not Kind.PICK:
@@ -124,7 +167,7 @@ class Coach:
 
     def _about_ban(self, table: Table, seen: Observations, kind: Kind, hero: str
                    ) -> tuple[Suggestion, str]:
-        bans = BanJudge(table, self.library, seen, self.roles)
+        bans = BanJudge(table, self.library, seen, self._roles(table.situation))
         final = kind is Kind.FINAL_BAN
         judged = bans.final_ban(hero, MINE) if final else bans.pre_ban(hero)
         if not table.draft.legal(kind, MINE, [hero]):
@@ -137,16 +180,16 @@ class Coach:
     def _not_taken(self, table: Table, seen: Observations) -> str | None:
         """Who was suggested first for the player's last pick, if somebody else was taken."""
         draft, mine = table.draft, table.picks[MINE]
-        if not mine or not missing(mine, self.roles):
+        if not mine or not missing(mine, self._roles(table.situation)):
             return None  # nothing stayed open that anybody could ask about
         before = replace(draft, undone=(), actions=draft.actions[:draft.actions.index(
             Action(Kind.PICK, MINE, mine[-1]))])
-        then = Table(replace(table.situation, draft=before), self._known)
+        then = self._table(replace(table.situation, draft=before))
         first = self._picks(then, seen)[0][:1]
         return first[0].hero if first and first[0].hero != mine[-1] else None
 
     def _ranking(self, table: Table, seen: Observations) -> Ranking:
-        return Ranking(table, self.library, seen, self.roles, self._names)
+        return Ranking(table, self.library, seen, self._roles(table.situation), self._names)
 
     def _picks(self, table: Table, seen: Observations
                ) -> tuple[tuple[Suggestion, ...], str | None, str]:
@@ -226,27 +269,69 @@ class Coach:
 
     # What goes with them
 
+    def _entered(self, situation: Situation, looks: StyleGuess | None) -> dict[str, str]:
+        """For each hero in the draft why it was taken or banned, as far as anything says so. The
+        last thing that happened to it counts."""
+        found: dict[str, str] = {}
+        roster = frozenset(situation.roster.items())
+        for place, action in enumerate(situation.draft.actions):
+            before = replace(situation, target=None, draft=replace(
+                situation.draft, actions=situation.draft.actions[:place], undone=()))
+            # Their pre-bans are explained by how their team looks by now, all else by what was
+            # known at that step. So nearly everything stays as it was with the next hero.
+            now = looks if action.kind is Kind.PRE_BAN and action.side is THEIRS else None
+            key = (before.draft.rules.version, before.draft.first, before.draft.league,
+                   before.draft.actions, action, roster, situation.include_built,
+                   situation.playstyles, situation.group, situation.warfare, now)
+            if key not in self._told:
+                if len(self._told) >= REMEMBERED:
+                    self._told.clear()
+                self._told[key] = self._why(before, action, now)
+            if action.kind is Kind.PRE_BAN and found.get(action.hero) and action.side is THEIRS:
+                continue  # both sides banned it: the player's own reason stays
+            # Who is banned at the end gets the reason for the ban, not the one for the pick.
+            found[action.hero] = self._told[key]
+        return {hero: why for hero, why in found.items() if why}
+
+    def _why(self, before: Situation, action: Action, looks: StyleGuess | None) -> str:
+        seen, roles, hero = self._observations(before.group), self._roles(before), action.hero
+        if hero not in self._known:
+            return ""
+        table, mine = self._table(before), action.side is MINE
+        if action.kind is Kind.PICK:
+            if not mine:
+                return entered.their_pick(table, self.library, seen, roles, hero)
+            if not self.library.size and not seen.pairings:
+                return ""
+            ranking = self._ranking(table, seen)
+            return entered.said(ranking.shown(ranking.judged(hero)))
+        bans = BanJudge(table, self.library, seen, roles)
+        if action.kind is Kind.PRE_BAN:
+            return entered.own_pre_ban(bans, hero) if mine else entered.their_pre_ban(
+                seen, self._style_reader(before), looks, hero)
+        return (entered.own_final_ban if mine else entered.their_final_ban)(bans, hero)
+
     def _plan(self, table: Table, enemies: Enemies, third: str | None, why: str) -> Plan:
         """What the whole team is heading for. Without places left nothing is open any more."""
         mine, left = table.picks[MINE], table.places[MINE] > 0
-        held = Cover(table, self.library, enemies.seen).held
+        held, roles = Cover(table, self.library, enemies.seen).held, enemies.roles
         styles = table.situation.playstyles
         return Plan(
-            tuple(need.plain for need in missing(mine, self.roles)) if mine and left else (),
+            tuple(need.plain for need in missing(mine, roles)) if mine and left else (),
             third, why,
             tuple(enemy for enemy in table.draft.protected(THEIRS)
                   if left and not held[enemy].answers),
             tuple(STYLE_NAMES[style] for style in Playstyle if style in styles))
 
     def _gaps(self, table: Table) -> tuple[Gap, ...]:
-        mine = table.draft.lineup(MINE)
+        mine, roles = table.draft.lineup(MINE), self._roles(table.situation)
         if len(mine) < 2 or not table.places[MINE]:
             return ()
         free = [hero for hero in sorted(table.pool, key=lambda h: self._names[h])
                 if table.free(MINE, hero)]
         return tuple(Gap(need.name, need.roles, tuple(
-            hero for hero in free if self.roles.set(hero) & set(need.roles)))
-            for need in missing(mine, self.roles))
+            hero for hero in free if roles.set(hero) & set(need.roles)))
+            for need in missing(mine, roles))
 
     def _proposals(self, table: Table, target: Target | None) -> tuple[str, ...]:
         """Unreviewed entries that would matter here, shown apart. They change no place."""
@@ -278,6 +363,9 @@ class Coach:
                               "advice cannot take them into account."))
         if not table.situation.playstyles:
             notes.append(Note("No playstyle is chosen, so none is considered."))
+        if (rule := table.situation.warfare) and not warfare.known(rule):
+            notes.append(Note("What the Warfare Rule of this match changes is not known yet, so the "
+                              "advice is the same as without it."))
         return (*notes, Note(NOT_CONSIDERED))
 
     @staticmethod
@@ -287,6 +375,11 @@ class Coach:
         return (turn is not None and target == next_target(table.draft)
                 and turn.kind is Kind.PICK and turn.side is MINE and turn.left == 2
                 and place not in protected and place + 1 in protected)
+
+
+def _fought(draft: Draft) -> bool:
+    """Whether both final bans are made, so that everybody who fights is known."""
+    return draft.finished and all(draft.chosen(Kind.FINAL_BAN, side) for side in Side)
 
 
 def _close(suggestions: tuple[Suggestion, ...]) -> bool:

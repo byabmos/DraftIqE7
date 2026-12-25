@@ -3,6 +3,7 @@
 import math
 from dataclasses import replace
 
+from draftiqe7.coach import warfare
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
@@ -22,7 +23,7 @@ from draftiqe7.coach.evidence import (
 )
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.plan import OPEN
-from draftiqe7.coach.shape import Roles, fitting, fitting_plainly, missing, said_plainly
+from draftiqe7.coach.shape import WANTED, Roles, fitting, fitting_plainly, missing, said_plainly
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.entries import Confidence, Kind
@@ -40,6 +41,9 @@ SELDOM_OPENED = ((0.02, -6), (0.05, -3))
 OFTEN_BANNED = ((0.35, 2), (0.25, 1))
 NOTHING = Reason(Basis.FACT, "Nothing on record speaks for it in this draft. It is ready and free.",
                  brief="Ready and free")
+# The heroes they may still pick who would fit how their team looks: from how many of them on, and
+# from what lead on it counts, and what. Little, since both are a guess.
+THEIR_STYLE = (4, 0.25, 1)
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -87,6 +91,10 @@ class PickJudge:
             reasons += self._partners_ready(hero)
         if self.table.places[THEIRS] and (field := self._open_field(hero)):
             (reasons if field.points >= 0 else risks).append(field)
+        if self.table.places[THEIRS] and (coming := self._for_their_style(hero)):
+            (reasons if coming.points > 0 else risks).append(coming)
+        for under in warfare.reasons(self.table.situation.warfare, hero):
+            (reasons if under.points > 0 else risks).append(under)
         reasons += self._order(joined)
         reasons += self._shape(hero, loses)
         reasons += self._speed(hero)
@@ -188,7 +196,11 @@ class PickJudge:
                                for most in (3, 2, 1))) if enemies else "Ready and still free"))
         best = max(found, key=lambda entry: entry[0])[1]
         if not (beaten := self.cover.beaten_by(hero)):
-            return best
+            # A hero of the style whose results speak against it stays behind, and says so.
+            behind = any(r.basis is Basis.STYLE and not r.points and r.plain
+                         for r in judged.reasons)
+            return "Fits your playstyle, but loses too often" if behind and sum(
+                judged.points(basis) for basis in EVIDENCE) < 0 else best
         return fitted(f"{best}, but weak to {name(beaten[0])}", f"{best}, but risky", best)
 
     # Reviewed knowledge
@@ -408,6 +420,26 @@ class PickJudge:
             brief=f"Better against {better} of the {len(pairs)} most met",
             plain="Good against many heroes you may meet")
 
+    def _for_their_style(self, hero: str) -> Reason | None:
+        """How it does against those of the most met who would fit how their team looks."""
+        looks, (least, lead, points) = self.table.their_style, THEIR_STYLE
+        if looks is None or looks.confidence is Confidence.LOW:
+            return None
+        wanted = {role for style in looks.styles for role in WANTED.get(style, ())}
+        met = [(pair, effect) for pair, effect in self.seen.field(hero)
+               if self.roles.set(pair.other) & wanted and self.table.free(THEIRS, pair.other)]
+        better, worse = sum(e >= 1 for _, e in met), sum(e <= -1 for _, e in met)
+        if len(met) < least or abs(better - worse) < lead * len(met):
+            return None
+        good = better > worse
+        return Reason(
+            Basis.MET, f"Their team {looks.text[0].lower()}{looks.text[1:]}. Of the {len(met)} most "
+            f"met heroes who would fit that, it did clearly {'better' if good else 'worse'} "
+            f"against {max(better, worse)}. What they will pick is a guess.",
+            points if good else -points, sample=min(pair.win.sample for pair, _ in met),
+            day=met[0][0].win.date, source=self.seen.players,
+            brief=f"{'Good' if good else 'Weak'} against how they seem to play")
+
     # Everything else: it only decides between heroes with evidence
 
     def _order(self, joined: bool) -> list[Reason]:
@@ -442,7 +474,8 @@ class PickJudge:
         fits = [(text, fitting_plainly(style, roles, self.lacking))
                 for style in Playstyle if style in self.styles
                 and (text := fitting(style, roles, self.lacking))]
-        return found + [Reason(Basis.STYLE, text, 0 if loses else points,
+        behind = " Its results speak against it, so that counts nothing." if loses else ""
+        return found + [Reason(Basis.STYLE, text + behind, 0 if loses else points,
                                plain=found[0].plain if filled else plain)
                         for (text, plain), points in zip(fits, (*STYLE, *[0] * len(fits)),
                                                          strict=False)]
