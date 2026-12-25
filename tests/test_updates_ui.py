@@ -142,7 +142,7 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     assert page._chosen == chosen and page.search.text() == "nov"
     assert page.note.text() == "not stored yet"
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
-        "Draft", "Roster", "Library", "Statistics", "Import", "Settings"]
+        "Draft", "Mock Battle", "Roster", "Library", "Statistics", "Import", "Settings"]
 
 
 def test_the_new_data_waits_for_the_draft_on_the_screen(window, server, clock):  # noqa: F811
@@ -303,7 +303,7 @@ def test_adding_a_screen_is_one_line_and_it_is_made_again(window, server, clock)
     by_itself(window, clock)
     assert made == [5, 6] and shown == [(1, "read 1")]
     new = window.tabs.widget(2)
-    assert new is not page and new.typed == "abc" and window.tabs.tabText(2) == "Library"
+    assert new is not page and new.typed == "abc" and window.tabs.tabText(3) == "Library"
 
 
 def test_closing_the_window_during_an_update(opened, server, clock):  # noqa: F811

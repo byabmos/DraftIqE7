@@ -138,7 +138,7 @@ def test_the_ten_picked_heroes_are_gone_for_one_round_in_lunatic_draft(first):
     assert set(second.mock.lunatic_ban_list) == ten and len(ten) == 10
     hero = sorted(ten)[0]
     for kind, side in ((Kind.PRE_BAN, MINE), (Kind.PRE_BAN, THEIRS), (Kind.PICK, first)):
-        assert (Severity.WARNING, "lunatic_ban_list", "Lunatic Ban list of Round 2") in marks(
+        assert (Severity.WARNING, "lunatic_ban_list", "Lunatic Ban list") in marks(
             second, kind, side, hero)
     _, third = series(replace(USUAL[LUNATIC], best_of=5), first, [WON, LOST])
     third = replace(Draft.for_round(third, RANKED), first=first)
@@ -248,7 +248,7 @@ def test_a_hero_who_is_gone_comes_last_with_the_reason():
     now = Round("m", USUAL[LUNATIC], (Played(True, (), (gone,)),))
     draft = Draft.for_round(now, RANKED)
     found = choices(draft, next_target(draft), HeroIndex(catalog), "", {})
-    assert found[-1].hero.id == gone and found[-1].remark == "Lunatic Ban list of Round 2"
+    assert found[-1].hero.id == gone and found[-1].remark == "Lunatic Ban list"
     assert len(found) == len(others) + 1
 
 

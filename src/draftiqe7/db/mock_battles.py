@@ -28,12 +28,15 @@ class Options:
     last: Room = field(default_factory=Room)
     saved: Mapping[str, Room] = field(default_factory=dict)  # by the name the player gave
     open: tuple[str, Room] | None = None  # the Mock Battle that goes on, with its options now
+    begun: int = 0  # the number of a round that was begun. Its draft is stored from its first
+    # step on, so without this a restart before that step would show an ordinary draft.
 
     def to_text(self) -> str:
         return json.dumps({
             "last": self.last.to_dict(),
             "saved": {name: room.to_dict() for name, room in self.saved.items()},
-            "open": {"match": self.open[0], "room": self.open[1].to_dict()} if self.open else None})
+            "open": {"match": self.open[0], "room": self.open[1].to_dict()} if self.open else None,
+            "begun": self.begun})
 
     @classmethod
     def read(cls, text: str | None) -> "Options":
@@ -51,7 +54,8 @@ class Options:
         going = Round.read({**going, "before": []}) if isinstance(going, dict) else None
         return cls(Room.read(raw.get("last")) or Room(),
                    dict(list(saved.items())[:MOST_SAVED]),
-                   (going.match, going.room) if going else None)
+                   (going.match, going.room) if going else None,
+                   raw["begun"] if type(raw.get("begun")) is int else 0)
 
 
 def load_options(settings: AppSettings, profile_id: int) -> Options:

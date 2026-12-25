@@ -140,8 +140,8 @@ def options(battle_rules: BattleRules) -> tuple[Option, ...]:
     R = BattleRules
     pre_bans = "Pre-bans of each player" + (", Round 1" if battle_rules in IN_ROUNDS else "")
     protection = Option("ban_protection", "Ban Protection for the third slot", _SWITCH, (
-        "The help says that Draft Arena has none." if battle_rules is R.DRAFT_MODE else
-        "The help does not name it for this room."))
+        "The in-game help says that Draft Arena has none." if battle_rules is R.DRAFT_MODE else
+        "The in-game help does not name it for these Battle Rules."))
     warfare = Option("warfare", "Warfare Rules", _SWITCH)
     if battle_rules is R.DRAFT_MODE:
         return protection, warfare
@@ -150,15 +150,15 @@ def options(battle_rules: BattleRules) -> tuple[Option, ...]:
                       "Taken from Rank Battles."), protection, warfare
     if battle_rules is R.NO_DUPLICATE_CLASSES:
         return Option("pre_bans", pre_bans, _NUMBERS,
-                      "The help names none."), protection, warfare
+                      "The in-game help names none."), protection, warfare
     rounds = Option("best_of", "Rounds", _ROUNDS)
     if battle_rules is R.ROUND_MODE:
         return rounds, Option("pre_bans", pre_bans, _NUMBERS), protection, warfare
     return (rounds,
             Option("pre_bans", pre_bans, _NUMBERS, "No source names the choices."),
             Option("added", "Pre-bans of each player, later rounds", _NUMBERS,
-                   "The help says as in Round Mode, so 1, but also up to 38 banned heroes, "
-                   "which takes 2."),
+                   "The in-game help says as in Round Mode, which is 1, but also up to 38 "
+                   "banned heroes, which takes 2."),
             protection, warfare)
 
 
@@ -239,10 +239,10 @@ class Round:
 
     @property
     def lunatic_ban_list(self) -> dict[str, str]:
-        """Heroes picked in the round before: gone in this one only."""
+        """Heroes picked in the round before, with the reason: gone in this one only."""
         if self.room.battle_rules is not BattleRules.LUNATIC_DRAFT or not self.before:
             return {}
-        return dict.fromkeys(self.before[-1].picks, f"Lunatic Ban list of Round {self.number}")
+        return dict.fromkeys(self.before[-1].picks, "Lunatic Ban list")
 
     # The rules of this round
 

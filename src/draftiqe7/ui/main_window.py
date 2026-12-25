@@ -55,6 +55,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.gear_repair import RepairStrip
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
+from draftiqe7.ui.mock_page import MockPage
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.nickname_dialog import NicknameSection
 from draftiqe7.ui.pictures import HeroPictures
@@ -266,6 +267,7 @@ class MainWindow(QMainWindow):
         """One line for each screen, in the order of the tabs. Settings stay last."""
         self.add_page("Roster", self._roster_page)  # first: it makes the faces all share
         self.add_page("Draft", self._draft_page, place=0)
+        self.add_page("Mock Battle", self._mock_page, place=1)
         self.add_page("Library", self._library_page)
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page)
@@ -331,6 +333,15 @@ class MainWindow(QMainWindow):
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
         self.draft_page = page
+        return page
+
+    def _mock_page(self) -> MockPage:
+        page = MockPage(DraftRepository(self._connection), self.settings, self.catalog,
+                        self.pictures, lambda: self.draft_page)
+        page.draft_wanted.connect(lambda: self.tabs.setCurrentWidget(self.draft_page))
+        page.wanted.connect(lambda: self.tabs.setCurrentWidget(self.mock_page))
+        self.draft_page.kept.connect(page.round_ended)
+        self.mock_page = page
         return page
 
     def _stats_page(self) -> ProfileStatsPage:
