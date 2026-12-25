@@ -82,6 +82,7 @@ from draftiqe7.ui.live_view import LiveView
 from draftiqe7.ui.motion import SLOW, Blend
 from draftiqe7.ui.nickname_dialog import NicknameDialog
 from draftiqe7.ui.pictures import HeroPictures
+from draftiqe7.ui.practice_parts import PracticeMode
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.theme import GAP, PAGE, RADIUS
 
@@ -279,6 +280,7 @@ class DraftPage(QWidget):
         self.warfare_rules = lambda: RuleList(unknown=NOTHING_READ)
         self._first_known = False  # whether the player has said who picks first
         self._live_on = False
+        self.practice = PracticeMode(self)
 
         # Top bar
         self.first = {side: Button(text, checkable=True)
@@ -567,6 +569,7 @@ class DraftPage(QWidget):
 
     def show_live(self, on: bool) -> None:
         """Show the draft step by step, or everything at once."""
+        on = on or self.practice.on  # practice is Live only
         if on != self._live_on:
             self._live_on = on
             self.panel.close_text()
@@ -945,6 +948,7 @@ class DraftPage(QWidget):
 
     def show_profile(self, profile_id: int, loaded=None) -> None:
         profile, roster, running = loaded or self.load(profile_id)
+        self.practice.drop()
         self._profile_id = profile_id
         self._roster, self._include_built = roster, profile.include_built
         self._chosen = None
@@ -1082,7 +1086,7 @@ class DraftPage(QWidget):
         self.advice_changed()
 
     def _situation(self) -> Situation:
-        return Situation(self.draft, self._roster, self._include_built, self.playstyles,
+        return Situation(self.draft, self.practice.roster(), self._include_built, self.playstyles,
                          self.group, self._chosen)
 
     def _show_advice(self) -> None:
@@ -1294,7 +1298,7 @@ class DraftPage(QWidget):
 
     def enter(self, hero_id: str) -> bool:
         target = self.target
-        if target is None:
+        if target is None or self.practice.waiting:  # the other side takes its own
             return False
         if target.place is not None:
             return self._correct(lambda: self.draft.correct(target.place, hero_id))
@@ -1365,6 +1369,10 @@ class DraftPage(QWidget):
 
     def undo(self) -> None:
         """The last thing done: a correction, or else the newest step."""
+        if self.practice.on:
+            self.practice.undo()
+            self._back_to_search()
+            return
         if self.rule_answered:
             self.answer_rule(None)
             return
@@ -1380,6 +1388,8 @@ class DraftPage(QWidget):
         self._back_to_search()
 
     def redo(self) -> None:
+        if self.practice.on:
+            return
         if self._can_correct_again():
             self._corrections.append(self._uncorrected.pop())
             self._change(replace(self._corrections[-1][1], league=self.draft.league))
@@ -1432,6 +1442,8 @@ class DraftPage(QWidget):
 
     def choose_slot(self, kind: Kind, side: Side, number: int) -> None:
         """Enter the next hero here instead, or correct the one that is here."""
+        if self.practice.on:
+            return  # in practice only Undo changes what was entered
         places = [n for n, a in enumerate(self.draft.actions) if a.kind is kind and a.side is side]
         self._chosen = Target(kind, side, places[number] if number < len(places) else None)
         self.search.clear()
@@ -1459,6 +1471,8 @@ class DraftPage(QWidget):
         self.note.setText(note)
 
     def _set_result(self, result: str | None) -> None:
+        if self.practice.on:
+            return
         self._show_result(result, self.note.text())
         self.went = fitting(self.went, result)  # after a win nothing went wrong, and so on
         self._keep()
@@ -1466,7 +1480,7 @@ class DraftPage(QWidget):
 
     def _keep(self) -> None:
         """Every step is stored, so a crash or a restart loses nothing."""
-        if self._profile_id is None:
+        if self._profile_id is None or self.practice.on:
             return
         if self.draft.actions:
             # What it was before stays with it until it is ended again, also after a restart.
@@ -1484,6 +1498,9 @@ class DraftPage(QWidget):
             self._show_problems()
 
     def end_draft(self) -> None:
+        if self.practice.on:
+            self.practice.stop()
+            return
         if not self.draft.finished and self.draft.actions:
             answer = QMessageBox.question(
                 self, "End draft",
@@ -1573,7 +1590,8 @@ class DraftPage(QWidget):
             if not draft.actions and self._profile_id is not None:
                 for stored in self._drafts.history(self._profile_id)[:1]:
                     draft = Draft.read(stored.record, self._known_rules)
-            return describe(draft, self._name) if draft.actions else ""
+            said = "Practice draft, invented opponent.\n" if self.practice.on else ""
+            return said + describe(draft, self._name) if draft.actions else ""
         except (sqlite3.Error, ValueError) as error:
             return f"The last draft could not be read ({type(error).__name__}).\n"
 
@@ -1645,6 +1663,7 @@ class DraftPage(QWidget):
         self._ask.start()
         self._show_choices()
         self.live.refresh()
+        self.practice.follow()
 
     def _step_text(self) -> str:
         turn = self.draft.turn()
@@ -1740,7 +1759,8 @@ class DraftPage(QWidget):
             self.message.hide()
 
     def _show_choices(self) -> None:
-        found = choices(self.draft, self.target, self._index, self.search.text(), self._roster,
+        found = choices(self.draft, self.target, self._index, self.search.text(),
+                        self.practice.roster(),
                         self._include_built, self._nicknames)
         typed = self.search.text().strip()
         element, hero_class = self._filters()

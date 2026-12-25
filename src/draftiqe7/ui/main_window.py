@@ -444,7 +444,8 @@ class MainWindow(QMainWindow):
 
     def _busy(self) -> bool:
         """New data must not come into a draft, nor under an open question or list."""
-        return bool(self.draft_page.draft.actions or self.import_page.checking
+        return bool(self.draft_page.draft.actions or self.draft_page.practice.on
+                    or self.import_page.checking
                     or self.library_page.reviewing or QApplication.activeModalWidget()
                     or QApplication.activePopupWidget())
 
