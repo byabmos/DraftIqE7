@@ -57,6 +57,25 @@ off (2 if at least a third of all heroes do that, 1 from a tenth, else nothing),
 hero; needs, links and playstyle as above; −2 for each hero beyond two whom attackers of the same element have the better of. Our own judgement, never held against
 results. What the computer does with a hero's skills is not known and not said.
 
+## Fought by the computer on both sides (owner, 2026-12-25; research of the same day)
+
+Nobody plays the normal Arena by hand: the team is chosen, then Auto. **No page says how the computer was measured, and the publisher has published nothing about
+whom it attacks.** Several texts agree on the following; whether the attacker's Auto does the same as the defence is assumed by them and not shown.
+
+| What | Sure | What it means for the advice |
+|---|---|---|
+| Target: first a hero it has the better element against, then a neutral one; of these the one with the smaller share of Health, else by chance | Medium: several guides ([one of 2026-09-15](https://e7baron.com/guides/new-player-progression-guide)); one wiki names no element | **A sturdy hero with the weaker element draws the hits** of their damage dealer; an own damage dealer with the weaker element dies first |
+| The place in the formation does not steer the target. It counts through skills that name the front or the back row, and through which places an imprint reaches | Medium | Places are kept and used only where a skill names one |
+| Skills are used in the order 3, 2, 1 as they are ready; some heroes have rules of their own | Medium | A third skill that is only good at the right moment is worth less; passives and skills that are always good are worth more |
+| Skills can be switched off for Auto for each hero; nothing was found that sets the target or anything in the defence | Medium | May be said as a hint |
+| Auto uses no Soulburn and no Guardian | **Low**: only seen in summaries of searches | Not used until the owner has looked |
+| Invincible heroes are mostly not chosen; some third skills aim at the highest Combat Readiness | Low | Not used |
+
+Not found: which teams win on Auto now, with a number; whether Auto wastes a strip, a cleanse or a revival; the game's names for the two places in the middle (the app says Top and Bottom, as the game's Team Formation of World Arena).
+
+**To build (H2, H8):** the four defenders at their places; "bait" and "first to fall" on both sides from elements, Health and Defense; no "go for first" here; skills that need an aim or a moment
+count half; what happens by itself counts whole. The numbers stay our own judgement until own results say more.
+
 **To see in the game (owner):** the league and server, and a picture of the Strategy Guide; what the attack screen shows of the defence;
 the help text (turn limit, bonuses, flags, reset).
 
