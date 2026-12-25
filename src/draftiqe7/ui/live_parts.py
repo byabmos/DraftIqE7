@@ -451,12 +451,18 @@ class Option:
     number: int = 0  # as a suggestion, for the keys; 0 if it is none
     shorter: tuple[str, ...] = ()  # the tag in fewer words, where it has less room
 
-    def tag_in(self, metrics: QFontMetricsF, width: float) -> str:
-        """The tag in as many words as there is room for on one line."""
+    def tag_in(self, base: QFont, most: float, width: float) -> tuple[str, QFont, float]:
+        """The tag in as many words as there is room for on two lines, its font and height."""
+        def font(points: float) -> QFont:
+            return sized(base, points - base.pointSizeF(), True)
+
+        least = min(most, base.pointSizeF())
         for tag in (self.tag, *self.shorter):
-            if metrics.horizontalAdvance(tag) <= width:
-                return tag
-        return (self.tag, *self.shorter)[-1]
+            for lines in (1, 2):  # smaller letters rather than a second line
+                chosen, high = fitted(tag, font, most, least, width, 999, lines)
+                if _whole(tag, chosen, width, high):
+                    return tag, chosen, high
+        return tag, chosen, high
 
 
 class LiveCard(QAbstractButton):
@@ -587,11 +593,9 @@ class LiveCard(QAbstractButton):
         shade(painter, box, box.bottom() - words - 24)
         area = QRectF(box.left() + 8, box.bottom() - words, box.width() - 16, words - 6)
         self._paint_words(painter, area, 0, Qt.AlignmentFlag.AlignHCenter)
-        if self.option.tag:
-            font = sized(self.font(), 2 if self.large else 0, True)
-            most = box.width() - 60
-            self._pill(painter, QPointF(box.left() + 7, box.top() + 7),
-                       self.option.tag_in(QFontMetricsF(font), most - 18), most)
+        if self.option.tag and not self.large:
+            self._pill(painter, QPointF(box.left() + 7, box.top() + 7), self.option.tag,
+                       box.width() - 60)
 
     def _paint_words(self, painter: QPainter, box: QRectF, free: float,
                      align: Qt.AlignmentFlag) -> None:
@@ -600,10 +604,10 @@ class LiveCard(QAbstractButton):
         left = align is Qt.AlignmentFlag.AlignLeft
         scale = min(1.0 if self.large else 1.5, box.height() / (230 if self.large else 125))
         pieces = []  # text, font, colour, height, width
-        if option.tag and left and self.large:
-            font = sized(base, 3 * scale, True)
-            pieces.append((option.tag_in(QFontMetricsF(font), box.width() - free), font, "accent",
-                           QFontMetricsF(font).height(), box.width() - free))
+        if option.tag and self.large:
+            wide = box.width() - free
+            tag, font, high = option.tag_in(base, base.pointSizeF() + 3 * scale, wide)
+            pieces.append((tag, font, "accent", high, wide))
         marks = " · ".join(option.marks)
         mark_font, mark_high = fitted(
             marks, lambda p: sized(base, p - base.pointSizeF(), True),
@@ -636,16 +640,15 @@ class LiveCard(QAbstractButton):
             y += high + between
 
     def _pill(self, painter: QPainter, corner: QPointF, text: str, most: float) -> None:
-        font = sized(self.font(), 2 if self.large else 0, True)
+        font = sized(self.font(), 0, True)
         metrics = QFontMetricsF(font)
         box = QRectF(corner, QSize(ceil(min(most, metrics.horizontalAdvance(text) + 18)),
                                    round(metrics.height() + 6)).toSizeF())
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(colour("accent" if self.large else "window", 235))
+        painter.setBrush(colour("window", 235))
         painter.drawRoundedRect(box, box.height() / 2, box.height() / 2)
         write(painter, box.adjusted(8, 3, -8, -3), text, font,
-              colour("on_accent" if self.large else "accent_hover"),
-              align=Qt.AlignmentFlag.AlignHCenter)
+              colour("accent_hover"), align=Qt.AlignmentFlag.AlignHCenter)
 
 
 class Board(QWidget):

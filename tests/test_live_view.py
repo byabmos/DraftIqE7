@@ -11,14 +11,16 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from coach_world import CATALOG, MINE, THEIRS, drafted, matches
-from draftiqe7.coach.model import Basis, Plan, Reason
+from draftiqe7.coach.model import Basis, FightPlan, Plan, Point, Reason, Spot, StyleGuess
 from draftiqe7.db.database import open_database
 from draftiqe7.draft.choices import Target, next_target
-from draftiqe7.draft.outcome import ANSWERS, answers_in, in_words, usable
+from draftiqe7.draft.outcome import ANSWERS, answers_in, fitting, in_words, offered, usable
 from draftiqe7.draft.state import Draft, Kind
+from draftiqe7.knowledge.entries import Confidence
 from draftiqe7.roster import Playstyle
 from draftiqe7.stats.rank import RankChoice, save_rank
 from draftiqe7.ui import motion
+from draftiqe7.ui.advice_panel import View, headings
 from draftiqe7.ui.live_parts import STEP_MS, THIRD
 from draftiqe7.ui.live_view import CLOSE, GENERAL, Stage, in_order, step_of
 from draftiqe7.ui.main_window import MainWindow
@@ -222,10 +224,10 @@ def test_the_best_choice_is_large_and_the_others_say_when(screen):
     page = screen().show(1080, 1880)
     begin(page, drafted(THEIRS, picks=(2,)))
     first, *others = cards(page)
-    assert first.option.tag == "Best choice" and page.live.board.word == "Or one of these"
+    assert first.option.tag == "Best pick" and page.live.board.word == "Or one of these"
     assert first.option.hero_id == page.advice.suggestions[0].hero and len(others) == 4
     assert first.width() * first.height() > 2 * others[0].width() * others[0].height()
-    assert first.accessibleName().startswith("Best choice: Sample Hero 01")
+    assert first.accessibleName().startswith("Best pick: Sample Hero 01")
     assert first.option.words == page.advice.suggestions[0].headline != ""
 
 
@@ -435,11 +437,11 @@ def test_details_and_back_keep_everything(screen):
     page.search.clear()
     settle(page)
     assert page.panel.cards[0].isVisible()
-    page.element_filter.setCurrentIndex(1)  # it would hide heroes unseen in Live mode
+    page.element_filter.setCurrentIndex(1)  # it can be seen in Live mode too, and stays
     tap(page, page.live_button)
     assert page.live.isVisible() and page.live.isAncestorOf(page.search)
     assert page.live.isAncestorOf(page.note) and cards(page)
-    assert page.element_filter.currentIndex() == 0
+    assert page.element_filter.currentIndex() == 1 and page.element_filter.isVisible()
 
 
 def test_a_new_draft_begins_live_and_an_old_one_opens_in_details(screen, monkeypatch):
@@ -468,7 +470,7 @@ def test_what_was_answered_survives_a_restart_and_goes_with_the_result(screen):
     one = screen()
     page = one.show(1080, 1880)
     begin(page, drafted(MINE, picks=range(1, 11), final=((MINE, 2), (THEIRS, 1))))
-    page._set_result("won")
+    page._set_result("lost")
     page.answer_after("unlucky")
     page.answer_after("misplayed")
     assert page.went == ("misplayed", "unlucky")
@@ -548,6 +550,24 @@ def test_the_playstyle_is_in_view_and_changed_from_here(window):
     assert window._repo.playstyles(window.current_profile_id()) == {Playstyle.CONTROL}
 
 
+def test_several_playstyles_are_ticked_one_after_the_other(window):
+    """The menu stays open, and choosing one leaves the others as they are."""
+    page = window.draft_page
+    menu = page.live.style_menu()
+    menu.popup(page.mapToGlobal(page.rect().center()))
+    ticks = {action.text(): action for action in menu.actions()}
+    for name in ("Control", "Flexible", "Standard"):
+        QTest.mouseClick(menu, LEFT, pos=menu.actionGeometry(ticks[name]).center())
+        assert menu.isVisible() and ticks[name].isChecked()
+    menu.setActiveAction(ticks["Standard"])
+    QTest.keyClick(menu, Qt.Key.Key_Space)
+    assert menu.isVisible() and not ticks["Standard"].isChecked()
+    menu.close()
+    assert page.playstyles == {Playstyle.CONTROL, Playstyle.FLEXIBLE}
+    assert window._repo.playstyles(window.current_profile_id()) == page.playstyles
+    assert page.live.style_button.text() == "Playstyle: Control +1"
+
+
 def test_movement_is_short_and_stops_when_switched_off(screen, monkeypatch):
     page = screen().show(1080, 1880)
     begin(page, drafted(THEIRS, picks=(2,)))
@@ -582,3 +602,281 @@ def test_a_reason_without_a_brief_is_shown_in_full(screen):
     advise(page, suggestions=(replace(  # and without a headline a reason stands in for it
         first, headline="", reasons=(Reason(Basis.FACT, "It stands."),)), *rest))
     assert page.live.board.options[0].words == "It stands."
+
+
+# The playstyle in the words, reasons, their playstyle
+
+def test_the_heading_names_the_playstyles():
+    assert headings(Kind.PICK, ()) == ("Best pick",)
+    assert headings(Kind.PRE_BAN, ("Control",))[0] == "Best pre-ban for Control"
+    assert headings(Kind.FINAL_BAN, ("Control",))[0] == "Ban this: best for Control"
+    assert headings(Kind.PICK, ("A", "B", "C")) == (
+        "Best pick for A, B and C", "Best pick for your styles", "Best pick")
+    assert headings(Kind.PICK, ("A",), many=True)[0] == "Best picks for A"
+    assert headings(Kind.FINAL_BAN, ("A",), many=True)[0] == "Best bans for A"
+
+
+def test_the_best_choice_is_called_after_the_playstyle_everywhere(screen):
+    page = screen().show(1080, 1880)
+    page.toggle_playstyle(Playstyle.AGGRESSIVE_TEMPO)
+    begin(page, drafted(THEIRS, picks=(2,)))
+    assert page.live.board.options[0].tag == "Best pick for Aggressive / tempo"
+    assert [o.tag for o in page.live.board.options[1:3]] == ["2", "3"]
+    page.show_live(False)
+    settle(page)
+    assert page.panel.title.text().startswith("Best picks for Aggressive / tempo")
+
+
+def reasoned(page, **entered):
+    """Advice with a reason for some heroes, by their number."""
+    return advise(page, entered={sid(int(n[1:])): why for n, why in entered.items()})
+
+
+def test_every_hero_in_the_rows_has_its_reason(screen):
+    page = screen().show(1080, 1880)
+    begin(page, drafted(MINE, picks=(20, 2, 21)))
+    height = page.live.teams[MINE].height()
+    empty = page.live.teams[THEIRS].picks[4].geometry()
+    banned = page.draft.chosen(Kind.PRE_BAN, MINE)[0]
+    reasoned(page, h20="Moves first", h2="Probably: often picked first",
+             **{f"h{banned.split(':')[1]}": "Often banned"})
+    mine, theirs = page.live.teams[MINE], page.live.teams[THEIRS]
+    assert mine.picks[0].talks and mine.picks[0].why == "Moves first"
+    assert "Moves first" in mine.picks[0].accessibleName()
+    assert mine.pre_bans[0].why == "Often banned" and mine.pre_bans[0].talks
+    assert theirs.picks[0].why == "Probably: often picked first"
+    assert theirs.picks[1].why == ""  # nothing is known, so nothing is said
+    # and nothing moved because of it
+    assert mine.height() == height and theirs.picks[4].geometry() == empty
+
+
+def test_in_a_small_window_a_tap_on_the_hero_says_why(screen):
+    page = screen().show(640, 960)
+    begin(page, drafted(MINE, picks=(20, 2, 21)))
+    reasoned(page, h2="Probably: strong against your team")
+    face = page.live.teams[THEIRS].picks[0]
+    assert not face.talks
+    said = page._advice
+    page._coach.advise = lambda situation: replace(said, target=situation.target)
+    tap(page, face)
+    assert page.live.note.isVisible()
+    assert page.live.note.text() == "Why Sample Hero 02? Probably: strong against your team"
+    tap(page, page.live._also[page.cancel_button])
+    assert titles(page) == "YOU PICK 2" and "Why" not in page.live.note.text()
+
+
+GUESS = StyleGuess((Playstyle.CONTROL,), "Looks like Control", Confidence.MEDIUM,
+                   (Point(sid(2), "stuns all enemies", True, "Third skill"),))
+
+
+def test_their_playstyle_stands_beside_them_and_a_tap_says_why(screen):
+    page = screen().show(1080, 1880)
+    begin(page, drafted(MINE, picks=(20, 2, 21)))
+    guess = page.live.teams[THEIRS].guess
+    assert not guess.isVisible()
+    advise(page, their_style=GUESS)
+    assert guess.isVisible() and guess.text() == "Looks like Control, probably"
+    assert not page.live.teams[MINE].guess.isVisible()
+    tap(page, guess)
+    said = page.live.reader.toPlainText()
+    assert "Sample Hero 02" in said and "stuns all enemies" in said and "Third skill" in said
+    assert not page.live.enter_button.isVisible() and page.draft.picks(MINE) == (sid(20),)
+    press(page, Qt.Key.Key_Escape)
+    assert page.live.board.isVisible() and QApplication.focusWidget() is page.search
+    tap(page, guess)
+    tap(page, guess)
+    assert page.live.board.isVisible()
+
+
+# The plan for the fight
+
+PLACED = ((Spot.FRONT, Point(sid(1), "takes hits for the others", True, "Second skill")),
+          (Spot.TOP, Point(sid(4), "")), (Spot.BOTTOM, Point(sid(5), "")),
+          (Spot.BACK, Point(sid(8), "healers stand at the back")))
+FIGHT = FightPlan(
+    PLACED, Point(sid(3), "Sample Hero 03 hits everybody.", True, "Third skill"),
+    Point(sid(6), "Sample Hero 06 heals them."), (Point(sid(7), "Sample Hero 07 strikes back."),),
+    "Sample Hero 01 probably moves first.", (Point(sid(9), "Every buff makes this one faster."),))
+
+
+def finish(page, fight=FIGHT):
+    begin(page, drafted(MINE, picks=range(1, 11), final=((MINE, 2), (THEIRS, 1))))
+    real = page._coach.advise
+    page._coach.advise = lambda situation: replace(
+        real(situation), fight=fight if situation.draft.finished else None)
+    page.refresh()
+    settle(page)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_plan_comes_after_the_bans_and_before_the_result(text_size, screen, size):
+    page = screen().show(*size)
+    page.window().resize(*size)
+    finish(page)
+    live = page.live
+    assert titles(page) == "PLACE THEM LIKE THIS" and live.fight.isVisible()
+    assert not live.next_button.isVisible() and not live.lineup.isVisible()
+    boxes = [part.rect().translated(part.mapTo(page, part.rect().topLeft()))
+             for part in (live.band, live.fight, *live.results.values())]
+    for place, box in enumerate(boxes):
+        assert page.rect().contains(box), (place, box)
+        assert not any(box.intersects(other) for other in boxes[:place])
+    # every line can be read, by scrolling at the most, and none lies on another
+    lines = [line.geometry() for line in live.fight.lines]
+    assert len(lines) == 5
+    body = live.fight.widget()
+    for place, line in enumerate(lines):
+        assert body.rect().contains(line)
+        assert not any(line.intersects(other) for other in lines[:place])
+        assert not line.intersects(live.fight.formation.geometry())
+    assert live.fight.horizontalScrollBar().maximum() == 0
+    tap(page, live.results["won"])
+    assert titles(page) == "HOW DID IT GO?" and not live.fight.isVisible()
+    assert live.next_button.isVisible()
+    tap(page, live.results["won"])  # taken back: the plan is there again
+    assert titles(page) == "PLACE THEM LIKE THIS" and live.fight.isVisible()
+
+
+@pytest.mark.parametrize("size", [(1080, 1814), (1908, 974), (1354, 702)])
+def test_the_plan_needs_no_scrolling_on_the_usual_screens(screen, size):
+    page = screen().show(*size)
+    finish(page)
+    assert page.live.fight.verticalScrollBar().maximum() == 0
+
+
+def test_the_plan_names_places_and_says_what_is_only_a_habit(screen):
+    page = screen().show(1080, 1880)
+    finish(page)
+    fight = page.live.fight
+    boxes = fight.formation.boxes()
+    assert boxes[Spot.BACK].right() < boxes[Spot.TOP].left() < boxes[Spot.FRONT].left()
+    assert boxes[Spot.TOP].bottom() < boxes[Spot.BOTTOM].top()
+    assert "Front Sample Hero 01" in fight.formation.accessibleName()
+    assert [line.line.caption for line in fight.lines] == [
+        "Danger", "Go for first", "Leave alone at first", "Your start", "Careful"]
+    tap(page, fight.lines[0])
+    said = page.live.reader.toPlainText()
+    assert "Third skill" in said and "no skill asks for it" in said and not fight.isVisible()
+    press(page, Qt.Key.Key_Escape)
+    assert fight.isVisible()
+    press(page, Qt.Key.Key_L)
+    assert page._result() == "lost"
+
+
+@pytest.mark.parametrize("fight, title, shown", [
+    (None, "WON OR LOST?", False), (FightPlan(), "WON OR LOST?", False),
+    (FightPlan(places=PLACED), "PLACE THEM LIKE THIS", True),
+    (FightPlan(start="Somebody moves first."), "HOW TO PLAY IT", True)])
+def test_an_empty_part_of_the_plan_is_left_out(screen, fight, title, shown):
+    page = screen().show(1080, 1880)
+    finish(page, fight)
+    assert titles(page) == title and page.live.fight.isVisible() is shown
+    assert page.live.next_button.isVisible() is not shown
+    if shown:
+        assert page.live.fight.formation.isVisible() is bool(fight.places)
+        assert len([line for line in page.live.fight.lines if line.isVisible()]) == bool(
+            fight.start)
+
+
+@pytest.mark.parametrize("size", [(1080, 1880), (1260, 700), (2400, 1200), (3400, 1300), (700, 900)])
+def test_details_show_the_same_plan_also_for_an_old_draft(screen, size):
+    one = screen()
+    page = one.show(*size)
+    finish(page)
+    page._set_result("won")
+    page.end_draft()
+    (old,) = one.drafts.history(one.me)
+    assert one.drafts.reopen(one.me, old.id)
+    page.show_reopened()
+    settle(page)
+    assert not page.live_on and page.panel.reader.isVisible()
+    said = page.panel.reader.toPlainText()
+    for part in ("Place them like this", "Front", "healers stand at the back", "Habit",
+                 "How to play it", "Danger", "Sample Hero 03 hits everybody.", "Third skill"):
+        assert part in said, part
+    assert page.panel.buttons[View.WHY].accessibleName() == "Plan for the fight"
+    QTest.mouseClick(page.panel.buttons[View.TEAM], LEFT)
+    settle(page)
+    assert "How the draft went" in page.panel.reader.toPlainText()
+    page.undo()
+    settle(page)
+    assert "Place them" not in page.panel.reader.toPlainText()
+    assert page.panel.buttons[View.WHY].accessibleName() == "Why"
+
+
+# After the battle
+
+def test_a_win_is_asked_what_went_well_and_a_loss_what_did_not(screen):
+    page = screen().show(1080, 1880)
+    begin(page, drafted(MINE, picks=range(1, 11), final=((MINE, 2), (THEIRS, 1))))
+    live = page.live
+
+    def asked():
+        return [button.text() for button in live.answers.values() if button.isVisible()]
+    tap(page, live.results["won"])
+    assert asked() == ["Good draft", "Good ban", "Played well", "Lucky"]
+    tap(page, live.answers["good_draft"])
+    tap(page, live.answers["lucky"])
+    assert page.went == ("good_draft", "lucky") and page.note.isVisible()
+    tap(page, live.results["lost"])  # it was a loss after all
+    assert asked() == ["Good draft, I misplayed", "Bad draft", "Wrong ban", "Unlucky"]
+    assert page.went == ()
+
+
+def test_what_a_win_was_answered_before_stays_in_view(screen):
+    assert offered("won", ("unlucky",))[-1] == "unlucky"
+    assert fitting(("unlucky", "lucky"), "won") == ("lucky",) and offered(None, ()) == ()
+    page = screen().show(1080, 1880)
+    begin(page, drafted(MINE, picks=range(1, 11), final=((MINE, 2), (THEIRS, 1))))
+    page._set_result("won")
+    page.answer_after("unlucky")  # as a win could be answered until 0.10
+    seen = [button for button in page.live.answers.values() if button.isVisible()]
+    settle(page)
+    assert len(seen) == 5 and page.live.answers["unlucky"].isChecked()
+    assert not any(a.geometry().intersects(b.geometry()) for a in seen for b in seen if a is not b)
+
+
+# Element and class
+
+def choose(page, box, index):
+    box.setCurrentIndex(index)
+    box.activated.emit(index)
+    settle(page)
+
+
+def test_element_and_class_narrow_the_list_and_stay_for_the_draft(screen):
+    page = screen().show(1366, 700)
+    begin(page, drafted(THEIRS))
+    assert page.element_filter.isVisible() and page.class_filter.isVisible()
+    choose(page, page.element_filter, 1)
+    wanted = page.element_filter.currentData()
+    assert page.model.items and all(c.hero.element == wanted for c in page.model.items)
+    tap_in_list(page)
+    # The next step begins with the suggestions, however long the filter stays.
+    assert page.element_filter.currentData() == wanted and page.live.board.isVisible()
+    choose(page, page.class_filter, 1)
+    assert page.grid.isVisible() and not page.live.board.isVisible()
+    page.search.setText("hero 1")  # a name finds everybody
+    assert {c.hero.element for c in page.model.items} != {wanted}
+    page.search.clear()
+    tap(page, page.show_all_button)  # one tap, and everything is back
+    assert page.live.board.isVisible() and not page.filtered
+    assert not page.show_all_button.isVisible()
+    choose(page, page.element_filter, 1)
+    page._begin_anew()
+    assert not page.filtered
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_filters_stand_beside_the_search_field(screen, size):
+    page = screen().show(*size)
+    begin(page, drafted(THEIRS))
+    choose(page, page.element_filter, 1)
+    for part in (*page.filter_boxes, page.show_all_button):
+        box = part.rect().translated(part.mapTo(page, part.rect().topLeft()))
+        assert part.isVisible() and page.rect().contains(box)
+        assert box.left() >= page.search.mapTo(page, page.search.rect().topRight()).x()
+        assert abs(box.center().y() - page.search.mapTo(page, page.search.rect().center()).y()) < 4
+    page.show_live(False)
+    settle(page)
+    assert page.centre.isAncestorOf(page.element_filter) and page.element_filter.isVisible()

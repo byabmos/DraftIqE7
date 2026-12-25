@@ -30,6 +30,7 @@ from draftiqe7.coach.model import (
     Go,
     Likely,
     Note,
+    Point,
     Reason,
     Spot,
     StyleGuess,
@@ -88,6 +89,10 @@ SURE = {Confidence.HIGH: "quite sure", Confidence.MEDIUM: "probably",
 def guess_text(guess: StyleGuess) -> str:
     """How the opponent seems to want to win, and how sure that is."""
     return f"{guess.text.rstrip('.')}, {SURE[guess.confidence]}"
+
+
+def _place_why(point: Point) -> str:
+    return f"{'Skill' if point.sure else 'Habit'}: {point.text}"
 
 
 def headings(kind: Kind, styles: tuple[str, ...], many: bool = False) -> tuple[str, ...]:
@@ -357,6 +362,7 @@ class AdvicePanel(QFrame):
         self._came = False  # so was the plan for the fight, in place of the line-ups
         self._count = ""  # after the title: how many of the suggestions there is room for
         self._planned = False  # whether there is a plan for the fight
+        self._mapped = False  # whether there is room to show the places as a map
         self._card_height, self._stacked = 104, False
 
         self.title = FadeLabel(12)
@@ -515,7 +521,13 @@ class AdvicePanel(QFrame):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        if self._planned and self._mapped != self._has_room():
+            self._show()
         self._fit()
+
+    def _has_room(self) -> bool:
+        share = 0.38 if self.form is Form.BROAD else 1
+        return share * self.width() >= 44 * QFontMetricsF(self.font()).averageCharWidth()
 
     def _fit(self) -> None:
         """As many cards as can be read, and words on buttons where there is room."""
@@ -555,6 +567,8 @@ class AdvicePanel(QFrame):
     def _titles(self) -> tuple[str, ...]:
         """What the suggestions are, from the most words to the fewest."""
         advice = self.advice
+        if self._planned and self.view is View.WHY:
+            return ("Plan for the fight",)
         styles = advice.plan.styles if advice.plan else ()
         if not advice.suggestions or advice.ahead or not styles:
             return (advice.title,)
@@ -710,6 +724,7 @@ class AdvicePanel(QFrame):
         finished = advice.target is None
         why = self.buttons[View.WHY]
         self._words[why] = "Fight" if self._planned else View.WHY.value[0]
+        why.setIcon(icon("target" if self._planned else View.WHY.value[1]))
         why.setAccessibleName("Plan for the fight" if self._planned else View.WHY.value[0])
         why.setToolTip("Where to place your heroes, and how to play it" if self._planned
                        else View.WHY.value[2])
@@ -910,28 +925,36 @@ class AdvicePanel(QFrame):
         """The same plan as in Live mode, in words: the four places as a small map, then how
         to play it."""
         plan, parts = self.advice.fight, []
-
-        if plan.places:
+        self._mapped = self._has_room()
+        if plan.places and not self._mapped:
+            parts.append(self._caption(PLACES))
+            parts += [self._line(
+                f"{self._face(point.hero, 24)}<span style='color: {COLOURS['accent']}; "
+                f"font-weight: 700'>{SPOT_WORDS[spot]}:</span> {escape(self._name(point.hero))}"
+                + (f"<br>{self._quiet(_place_why(point))}" if point.text else ""))
+                for spot, point in plan.places]
+        elif plan.places:
             at = {spot: point for spot, point in plan.places}
 
             def place(spot: Spot) -> str:
                 point = at.get(spot)
                 if point is None:
                     return "<td></td>"
-                said = f"{'Skill' if point.sure else 'Habit'}: {point.text}" if point.text else ""
-                return (f"<td width='31%' align='center'>{self._face(point.hero, 44)}<br>"
+                said = _place_why(point) if point.text else ""
+                where = SPOT_WORDS[spot] + (
+                    f", <span style='color: {COLOURS['opponent']}'>facing the enemy&nbsp;›</span>"
+                    if spot is Spot.FRONT else "")
+                return (f"<td width='33%' align='center'>{self._face(point.hero, 44)}<br>"
                         f"<b>{escape(self._name(point.hero))}</b><br>"
-                        f"<span style='color: {COLOURS['accent']}'>{SPOT_WORDS[spot]}</span>"
+                        f"<span style='color: {COLOURS['accent']}'>{where}</span>"
                         + (f"<br>{self._quiet(said)}" if said else "") + "</td>")
 
-            enemy = (f"<td width='7%' align='right' valign='middle'><span style='color: "
-                     f"{COLOURS['opponent']}'>Enemy&nbsp;›</span></td>")
             parts.append(self._caption(PLACES))
             parts.append(
                 "<table width='100%' cellpadding='3'>"
-                f"<tr><td></td>{place(Spot.TOP)}<td></td><td></td></tr>"
-                f"<tr>{place(Spot.BACK)}<td></td>{place(Spot.FRONT)}{enemy}</tr>"
-                f"<tr><td></td>{place(Spot.BOTTOM)}<td></td><td></td></tr></table>")
+                f"<tr><td></td>{place(Spot.TOP)}<td></td></tr>"
+                f"<tr>{place(Spot.BACK)}<td></td>{place(Spot.FRONT)}</tr>"
+                f"<tr><td></td>{place(Spot.BOTTOM)}<td></td></tr></table>")
         lines = lines_of_plan(plan)
         if lines:
             parts.append(self._caption(LINES))

@@ -754,6 +754,9 @@ class LiveView(QWidget):
         self.next_button.setVisible(not planned)
         self.new_button.setVisible(bool(page.draft.actions) and (not ended or planned))
         self._size_results()
+        for team in self.teams.values():  # the plan shows them too, and needs the height
+            team.setVisible(not (planned and (self.width() < 700 or self.lowest or (
+                self.width() < 1200 and self.height() < 760))))
         self.reasons.setVisible(reading)
         if self.borrowing:
             page.search.setVisible(choosing)

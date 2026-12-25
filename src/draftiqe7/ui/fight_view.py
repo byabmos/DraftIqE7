@@ -125,7 +125,7 @@ class Formation(QWidget):
         third = (self.width() - enemy) / 3
         wide = max(34.0, min(third * 0.86, ((self.height() - 4) / 2 - words) / TALL))
         high = wide * TALL
-        step = min(third, wide * 1.55)
+        step = min(third, max(wide * 1.55, 190.0))  # small ones leave room for their words
         left = max(third / 2, (self.width() - enemy) / 2 - step)
         middle = left + step
         below = (self.height() - 2) / 2
@@ -195,7 +195,9 @@ class Formation(QWidget):
         write(painter, pill.adjusted(4, 2, -4, 0), SPOT_WORDS[spot], tag, colour("accent_hover"),
               align=CENTRE)
         # The words may be wider than the hexagon, but not reach into those of the next one.
-        most = min(box.width() * 1.5, (self.width() - self._enemy_wide()) / 3) - 8
+        boxes = self.boxes()
+        step = boxes[Spot.TOP].center().x() - boxes[Spot.BACK].center().x()
+        most = min(2 * (step - box.width() / 2) - 12, 2 * boxes[Spot.BACK].center().x() - 4)
         below = QRectF(box.center().x() - most / 2, pill.bottom() + 1, most, 0)
         below.setLeft(max(0.0, below.left()))
         end = box.bottom() + words

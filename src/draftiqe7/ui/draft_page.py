@@ -573,11 +573,7 @@ class DraftPage(QWidget):
             else:
                 self.live.give_back()
                 self._looking.insertWidget(0, self.search, 1)
-                if self._narrow:  # where _narrow_parts has them
-                    middle = self.centre.layout()
-                    middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
-                else:
-                    self._looking.addWidget(self._filter_row)
+                self._place_filters()
                 self._choosing.insertWidget(0, self.finding, 1)
                 self.finding.show()
                 middle = self.centre.layout()
@@ -725,18 +721,27 @@ class DraftPage(QWidget):
             self._actions.setParent(None)
             middle.insertLayout(1, self._actions)
             middle.setAlignment(self._actions, Qt.AlignmentFlag.AlignRight)
-            middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
         else:
             self._bar.takeAt(4)
             self._bar.insertWidget(4, self._turn, 1)
             middle.removeItem(self._actions)
             self._actions.setParent(None)
             self._top.addLayout(self._actions)
-            self._looking.addWidget(self._filter_row)
+        self._place_filters()
         for panel in self._panels.values():
             column = panel.findChild(QScrollArea).widget().layout()
             column.setContentsMargins(*((5, 4, 5, 6) if narrow else (10, 6, 10, 8)))
             panel.setMinimumWidth(NARROW_TEAM[0] if narrow else TEAM_WIDTH[0])
+
+    def _place_filters(self) -> None:
+        """Beside the search field, or under it where the middle is narrow."""
+        if self._live_on:
+            return  # Live mode has them
+        if self._narrow:
+            middle = self.centre.layout()
+            middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
+        else:
+            self._looking.addWidget(self._filter_row)
 
     def _fit_to_text(self) -> None:
         """Under each other where side by side would cut words: narrow windows, and large
