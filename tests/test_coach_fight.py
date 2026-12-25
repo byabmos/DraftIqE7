@@ -240,6 +240,15 @@ def test_who_the_team_rests_on_is_kept_from_a_skill_that_takes_the_foremost():
     assert at[Spot.TOP].hero != sid(1)  # the next in line, once the first has fallen
 
 
+def test_the_one_the_start_counts_on_is_not_called_easiest_to_spare():
+    """The owner's match of 2026-12-25, 20:01: the plan opened with the hero it gave away."""
+    texts = {2: "Increases Combat Readiness of all allies by 30%.",
+             3: "Increases Combat Readiness of all allies by 20%.", 8: TAKES_AWAY}
+    plan = fight(world(texts), speeds={1: 200, 2: 270, 3: 210, 4: 180}.items())
+    assert "Sample Hero 02 moves first" in plan.start
+    assert dict(plan.places)[Spot.FRONT].hero != sid(2)
+
+
 def test_a_skill_that_works_only_in_front_still_stands_there():
     only = "At the start of battle, when the caster is in the front row, grants a stance."
     at = dict(fight(world({1: f"{REVIVES} {only}", 8: TAKES_AWAY})).places)

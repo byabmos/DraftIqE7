@@ -103,8 +103,8 @@ def takes_the_front_away(hero: Hero) -> str:
                  and fact.what is What.DEBUFF), "")
 
 
-def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | None = None
-           ) -> dict[str, float]:
+def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | None = None,
+           starts: str = "") -> dict[str, float]:
     """How much the team would miss each of its heroes, from 0 to 1: what only it brings, and
     whose skills wait for it. A judgement of our own, the same as for Ban Protection."""
     roles = {hero.id: {found.role for found in reader.of(hero.id)} for hero in mine}
@@ -116,6 +116,7 @@ def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | No
             and not any(roles[other.id] & set(need.roles) for other in others))
         points += sum(2 for does in (revives, opening_move)
                       if does(hero) and not any(map(does, others)))
+        points += 3 * (hero.id == starts)  # gone before its turn, there is no start at all
         # Who deals the damage is missed even beside a second one.
         points += Role.DAMAGE in roles[hero.id] or Role.BRUISER in roles[hero.id]
         if interplay:
@@ -134,14 +135,16 @@ def sturdiness(reader: RoleReader, hero: Hero) -> float | None:
 
 
 def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
-          interplay: Interplay | None = None) -> tuple[tuple[Spot, Point], ...]:
-    """The best places for four heroes, each with its reason, or an empty one."""
+          interplay: Interplay | None = None, starts: str = ""
+          ) -> tuple[tuple[Spot, Point], ...]:
+    """The best places for four heroes, each with its reason, or an empty one. `starts`: the one
+    of them whose first turn the plan for the fight counts on."""
     if len(mine) != len(SPOTS):
         return ()
     said = [says for hero in mine for says in _read(hero)]
     hits_front = [hero for hero in theirs if aims_in_front(hero)]
     gone = any(map(takes_the_front_away, hits_front))  # then being sturdy is no help
-    needed = missed(mine, reader, interplay) if hits_front else {}
+    needed = missed(mine, reader, interplay, starts) if hits_front else {}
     sturdy = {hero.id: found if (found := sturdiness(reader, hero)) is not None else FRAGILE
               for hero in mine}
     habit = {hero.id: sturdy[hero.id] - (reader.rank(hero, "Attack") or 0.0) / 2 for hero in mine}

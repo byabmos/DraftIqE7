@@ -59,7 +59,7 @@ class Fight:
                      for hero in self._theirs}
 
     def plan(self) -> FightPlan:
-        places = place(self._mine, self._theirs, self._reader, self._interplay)
+        places = place(self._mine, self._theirs, self._reader, self._interplay, self._starts())
         danger = self._danger()
         first = self._first(danger.hero if danger else "")
         leave = self._leave(first.hero if first else "")
@@ -198,6 +198,17 @@ class Fight:
                        + reaction.text.format(enemy="it", mine=name)[1:])
 
     # The start
+
+    def _starts(self) -> str:
+        """The one of mine who is clearly the fastest and has something to open with."""
+        roster = self._enemies.table.situation.roster
+        speeds = {hero.id: roster[hero.id].speed for hero in self._mine
+                  if hero.id in roster and roster[hero.id].speed}
+        if len(speeds) < len(self._mine) or not speeds:
+            return ""
+        first = turn_order(speeds)[0]
+        return first[0] if len(first) == 1 and any(
+            hero.id == first[0] and opening_move(hero) for hero in self._mine) else ""
 
     def _start(self) -> str:
         """Who of my own four moves first by their Speed, and what changes the order. The
