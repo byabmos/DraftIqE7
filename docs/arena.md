@@ -68,7 +68,8 @@ whom it attacks.** Several texts agree on the following; whether the attacker's 
 | The place in the formation does not steer the target. It counts through skills that name the front or the back row, and through which places an imprint reaches | Medium | Places are kept and used only where a skill names one |
 | Skills are used in the order 3, 2, 1 as they are ready; some heroes have rules of their own | Medium | A third skill that is only good at the right moment is worth less; passives and skills that are always good are worth more |
 | Skills can be switched off for Auto for each hero; nothing was found that sets the target or anything in the defence | Medium | May be said as a hint |
-| Auto uses no Soulburn and no Guardian | **Low**: only seen in summaries of searches | Not used until the owner has looked |
+| **Auto uses no Soulburn** | **High: confirmed by the owner in the game (2026-12-25)** | What a Soulburn adds counts for nothing in the Arena, nor does gaining or draining Souls. A hero who lives from it is worth less there |
+| Auto calls no Guardian | Low: only seen in summaries of searches | Not used |
 | Invincible heroes are mostly not chosen; some third skills aim at the highest Combat Readiness | Low | Not used |
 
 Not found: which teams win on Auto now, with a number; whether Auto wastes a strip, a cleanse or a revival; the game's names for the two places in the middle (the app says Top and Bottom, as the game's Team Formation of World Arena).
