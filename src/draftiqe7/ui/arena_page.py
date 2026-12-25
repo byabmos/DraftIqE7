@@ -14,6 +14,7 @@ from enum import Enum
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QDoubleSpinBox,
     QFrame,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSpinBox,
+    QTabBar,
     QVBoxLayout,
     QWidget,
 )
@@ -178,7 +180,8 @@ class ArenaPage(QWidget):
         self.before, self._before = _panel()
         self._words.addWidget(self.before)
         self._words.addWidget(self._guide_part())
-        self._words.addWidget(self._home_part())
+        self.home_words = wrapped(name="muted")  # the weeks of the own Defense Team
+        self._words.addWidget(self.home_words)
         self._words.addStretch(1)
         self._two.addWidget(words, 4)
         self.body: QScrollArea = scrolled(content)
@@ -285,10 +288,6 @@ class ArenaPage(QWidget):
         layout.addWidget(row_of(*self.week_form, self.week_change, self.home_button))
         self._changing_week = False
         return week
-
-    def _home_part(self) -> QWidget:
-        self.home_words = wrapped(name="muted")
-        return self.home_words
 
     # Who is who
 
@@ -417,7 +416,8 @@ class ArenaPage(QWidget):
         if self._profile_id is None or not self._heroes:
             return
         if self.asking is None:
-            self.body.setFocus()  # the arrow keys scroll, and Enter keeps no result by accident
+            if self.isVisible():  # the arrow keys scroll, and Enter keeps no result by accident
+                self.body.setFocus()
             return
         what, place = self.asking
         owned = sorted(self._roster, key=lambda hero: (hero not in self._pool, self._name(hero)))
@@ -443,7 +443,8 @@ class ArenaPage(QWidget):
                 What.GUIDE: f"Attacker {place + 1} in the Attack Guide",
                 What.OWN_DEFENCE: f"Who stands at the place {where}?"}[what],
                 first=owned, taken=filter(None, team), back=True)
-        self.picker.search.setFocus()
+        if self.isVisible():  # else it would take the keys away from the page in view
+            self.picker.search.setFocus()
 
     def _chosen(self, hero: str) -> None:
         if self.asking is None:
@@ -740,6 +741,7 @@ class ArenaPage(QWidget):
                 f"{entry.win_rate:.1f}% of {entry.matches:,} matches, by the Attack Guide, "
                 f"entered on {entry.entered}", "muted"))
             self.guide_rows.addWidget(panel)
+        retidy(self.guide_part)
         self.guide_button.setVisible(free)
         self._show_guide_form()
 
@@ -836,7 +838,8 @@ class ArenaPage(QWidget):
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self.refresh()
-        if self.asking is not None:
+        # Whoever goes through the tabs with the arrow keys goes on there.
+        if self.asking is not None and not isinstance(QApplication.focusWidget(), QTabBar):
             self.picker.search.setFocus()
 
     def state(self) -> object:

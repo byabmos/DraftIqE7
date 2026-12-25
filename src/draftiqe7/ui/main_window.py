@@ -674,8 +674,7 @@ class MainWindow(QMainWindow):
             self,
             "Delete profile",
             f"Delete '{self.profiles.currentText()}' with its roster, playstyles, drafts and "
-            "Arena results? "
-            "This cannot be undone.",
+            "Arena results? This cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
