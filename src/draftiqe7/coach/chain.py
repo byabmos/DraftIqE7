@@ -11,8 +11,8 @@ nothing here says that a hero has no Extra Turn. See docs/chains.md.
 """
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from draftiqe7.calc.formulas import START
@@ -393,10 +393,12 @@ class _Board:
     on: tuple[set[str], set[str]] = field(default_factory=lambda: (set(), set()))  # debuffs
     bare: set[int] = field(default_factory=set)  # sides that were stripped of their buffs
     points: dict[tuple[str, str], float] = field(default_factory=dict)
+    filled: dict[str, Step] = field(default_factory=dict)  # what made Fighting Spirit full
     ahead: dict[str, float] = field(default_factory=dict)  # Combat Readiness given at the start
     done: set[int] = field(default_factory=set)  # answers of this action
     steps: list[Step] = field(default_factory=list)
     no_buffs: bool = False
+    later: bool = False  # not the first turn: what lasts one turn only is over
 
     def __post_init__(self) -> None:
         self.sides = tuple(tuple(map(_read, side)) for side in (self.team, self.enemies))
@@ -412,7 +414,7 @@ class _Board:
                     continue
                 everybody = self._reached(fact.who, read.id)
                 if _is_buff(fact):
-                    for hero in everybody:
+                    for hero in () if self.later and fact.turns == 1 else everybody:
                         self.has.setdefault(hero, set()).add(_name(fact))
                 elif fact.what is What.PUSH:
                     for hero in everybody:
@@ -420,6 +422,16 @@ class _Board:
             for thing in ("Fighting Spirit", "Focus"):
                 if amount := _starts_with(read, thing):
                     self.points[read.id, thing] = amount
+
+    def copy(self) -> "_Board":
+        """The same moment once more, with nothing told yet."""
+        found = replace(self, steps=[], done=set())
+        found.has = {hero: set(names) for hero, names in self.has.items()}
+        found.on = (set(self.on[OWN]), set(self.on[OTHER]))
+        found.bare, found.points = set(self.bare), dict(self.points)
+        found.filled = dict(self.filled)
+        found.no_buffs = self.no_buffs
+        return found
 
     # Whom something reaches
 
@@ -630,9 +642,15 @@ class _Board:
         mine = self.side[read.id]
         answers = event.when is not When.USE
         doer = event.doer
+        lands, every = event.lands, False
+        if (full := self.filled.get(read.id)) and any(map(_IS_FULL.fullmatch,
+                                                          fact.if_.split(", "))):
+            # It rests on whatever filled it.
+            lands, every, chance = full.lands, full.every, full.chance or chance
+            needs = tuple(dict.fromkeys((*full.needs, *needs)))
         step = dict(slot=fact.slot, quote=fact.quote, when=event.when if answers else When.USE,
-                    source=read.id, chance=chance, needs=needs, lands=event.lands)
-        given = dict(chance=chance, needs=needs, lands=event.lands, follows=answers)
+                    source=read.id, chance=chance, needs=needs, lands=lands, every=every)
+        given = dict(chance=chance, needs=needs, lands=lands, follows=answers)
         certain = not needs and chance is None
         match fact.what:
             case What.BUFF | What.BARRIER:
@@ -643,7 +661,7 @@ class _Board:
             case What.STRIP if fact.who.hostile and not fact.thing:
                 self.bare.add(1 - mine)
             case What.PUSH:
-                self._push(fact, read, doer, step, given, further)
+                self._push(fact, read, event, step, given, further)
             case What.PUSH_BACK if fact.who.hostile:
                 hit = self._pushed_back(fact, 1 - mine)
                 if hit:
@@ -663,14 +681,17 @@ class _Board:
                     further.append(_Event(When.ALLY_USES_BASIC, hero, 1, **given))
             case What.COOLDOWN_RESET | What.COOLDOWN_DOWN if not fact.skill or answers:
                 for hero in self._reached(fact.who, read.id):
-                    if hero != doer:
+                    if hero != doer or answers:
                         self.steps.append(Step(hero, Does.READY, amount=fact.amount, **step))
         return True
 
-    def _push(self, fact: Fact, read: _Read, doer: str, step: dict, given: dict,
+    def _push(self, fact: Fact, read: _Read, event: _Event, step: dict, given: dict,
               further: list[_Event]) -> None:
+        doer, base = event.doer, fact.amount or 0
+        if "combat readiness increased" in fact.grows:  # a share of what somebody gained
+            base *= (event.amount or 0) / 100
         for hero in self._reached(fact.who, read.id):
-            amount = (fact.amount or 0) * self._rule(hero, "Combat Readiness increases", doer)
+            amount = base * self._rule(hero, "Combat Readiness increases", doer)
             if not amount:
                 continue
             self.steps.append(Step(hero, Does.ACTS if amount >= FULL else Does.CLOSER,
@@ -683,7 +704,7 @@ class _Board:
         """How many of that side can lose Combat Readiness by it."""
         there = self.sides[side]
         can = [read for read in there if self._rule(read.id, "Combat Readiness decreases", "")]
-        many = len(can) if there else FOES
+        many = len(can) + max(0, FOES - len(there))  # those not yet known can lose some
         return many if fact.who is Who.ENEMIES else min(many, 1)
 
     def _gain(self, fact: Fact, read: _Read, event: _Event, step: dict) -> None:
@@ -698,12 +719,15 @@ class _Board:
         many = event.hit if taken else 1
         # One of several heard of, or all of them: the text does not say which is counted.
         self.points[key] = before + one * many
-        full = fact.thing == "Fighting Spirit" and self.points[key] >= FULL
+        full = fact.thing == "Fighting Spirit" and before < FULL <= self.points[key]
         every = full and before + one < FULL
         step = {**step, "every": every}
-        self.steps.append(Step(read.id, Does.FILLS if full else Does.GAINS, thing=fact.thing,
-                               amount=min(FULL, self.points[key]) if fact.thing == (
-                                   "Fighting Spirit") else self.points[key], **step))
+        found = Step(read.id, Does.FILLS if full else Does.GAINS, thing=fact.thing,
+                     amount=min(FULL, self.points[key]) if fact.thing == "Fighting Spirit"
+                     else self.points[key], **step)
+        self.steps.append(found)
+        if full:
+            self.filled[read.id] = found
 
 
 def _chance(before: int | None, fact: Fact) -> int | None:
@@ -759,6 +783,136 @@ def sequence(team: tuple[Hero, ...], enemies: tuple[Hero, ...] = (),
     if not first:
         told = [one for one in told if one.helped]
     return max(told, key=lambda one: (len(one.helped), -len(one.turns)), default=None)
+
+
+# ------------------------------------------------------------------------------- two of one team
+
+class Kind(StrEnum):
+    """What one of a team does for another one's turn, the most important first."""
+
+    ACTS = "acts right after"
+    CHOSEN = "can be let act at once"
+    TURNS = "acts with every turn"
+    SETS_OFF = "is set off"
+    READY = "has its skills ready"
+    CLOSER = "gets closer to its turn"
+
+
+_RANK = tuple(Kind)
+WORTH = 20.0  # percent of Combat Readiness below which a link is none
+QUICK = 50.0  # from here on a push of its own soon brings a hero its next turn
+
+
+@dataclass(frozen=True)
+class Chain:
+    kind: Kind
+    giver: str
+    slot: int  # the skill of the giver; 0: several
+    hero: str  # whose turn it is about
+    step: Step
+
+
+def _plain_hero(number: int, like: Hero) -> Hero:
+    """Somebody who only attacks one enemy. What that sets off, anybody sets off."""
+    return replace(like, id=f"plain:{number}", name="", version_of=None, skills=(
+        Skill(1, None, "Attacks the enemy."), Skill(2, None, "Attacks the enemy.", cooldown=3)))
+
+
+class Chains:
+    """Which two heroes of one team really change who acts. Each pair is worked out once.
+
+    A skill of one hero is used, then the other one takes a turn and an enemy does. What the
+    other one gets out of that counts, if it does not get it beside anybody who attacks."""
+
+    def __init__(self, heroes: Mapping[str, Hero], deals_damage: Callable[[str], bool]) -> None:
+        self._heroes, self._deals_damage = heroes, deals_damage
+        self._kept: dict[tuple[str, str], Chain | None] = {}
+        self._usual: dict[str, dict[tuple, Step]] = {}
+
+    def between(self, giver: str, hero: str) -> Chain | None:
+        """The strongest of what `giver` does for the turn of `hero`."""
+        key = giver, hero
+        if key not in self._kept:
+            self._kept[key] = self._find(self._heroes[giver], self._heroes[hero])
+        return self._kept[key]
+
+    def _find(self, giver: Hero, hero: Hero) -> Chain | None:
+        found = [*self._chosen(giver, hero), *self._every_turn(giver, hero)]
+        if _read(hero).waits or any(fact.if_ for facts in _read(hero).active.values()
+                                    for fact in facts):
+            usual = self._usual.get(hero.id)
+            if usual is None:
+                usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
+            for slot in usable(giver):
+                for key, step in _gets(giver, slot, hero).items():
+                    if key not in usual and step.sure and (kind := _kind(step)):
+                        found.append(Chain(kind, giver.id, slot, hero.id, step))
+        return min(found, key=lambda chain: _RANK.index(chain.kind), default=None)
+
+    def _chosen(self, giver: Hero, hero: Hero) -> Iterator[Chain]:
+        """A skill that brings an ally of the player's choice its turn: best for who hits."""
+        if not self._deals_damage(hero.id):
+            return
+        board = _Board((giver, hero), ())
+        for slot in usable(giver):
+            for fact in _read(giver).active[slot]:
+                if fact.what is What.PUSH and fact.who in (Who.ALLY, Who.OTHER_ALLY) and (
+                        not fact.if_ and fact.chance is None) and (fact.amount or 0) * (
+                        board._rule(hero.id, "Combat Readiness increases", giver.id)) >= FULL:
+                    yield Chain(Kind.CHOSEN, giver.id, slot, hero.id, Step(
+                        hero.id, Does.ACTS, slot, fact.quote, When.USE, giver.id))
+
+    def _every_turn(self, giver: Hero, hero: Hero) -> Iterator[Chain]:
+        """Who acts whenever the one in front does, beside somebody who soon acts again."""
+        for sentence in _read(hero).waits.get(When.ALLY_TURN_START, ()):
+            for fact in sentence:
+                if fact.what is What.PUSH and (fact.amount or 0) >= FULL and (
+                        "foremost ally" in fact.if_) and _soon_again(giver) and _Board(
+                        (giver, hero), ())._rule(hero.id, "Combat Readiness increases", giver.id):
+                    yield Chain(Kind.TURNS, giver.id, 0, hero.id, Step(
+                        hero.id, Does.ACTS, fact.slot, fact.quote, fact.when, hero.id,
+                        needs=(fact.if_,)))
+
+
+def _soon_again(hero: Hero) -> bool:
+    return any(fact.who is Who.SELF and (fact.what is What.EXTRA_TURN or (
+        fact.what is What.PUSH and (fact.amount or 0) >= QUICK))
+        for slot in usable(hero) for fact in _read(hero).active[slot])
+
+
+def _kind(step: Step) -> Kind | None:
+    if step.does in (Does.ACTS, Does.FILLS) or (
+            step.does is Does.EXTRA_TURN and step.when is not When.USE):
+        return Kind.ACTS
+    if step.does in (Does.ATTACKS, Does.EXTRA_TURN):
+        return Kind.SETS_OFF
+    if step.does is Does.READY:
+        return Kind.READY
+    return Kind.CLOSER if step.does is Does.CLOSER and (step.amount or 0) >= WORTH else None
+
+
+def _gets(giver: Hero, slot: int, hero: Hero) -> dict[tuple, Step]:
+    """What the own skills of `hero` do because of this skill: at once, when an enemy uses a
+    skill next, and when the hero takes its turn."""
+    foe = _plain_hero(2, hero)
+    board = _Board((giver, hero), (foe,), later=True)
+    board.use(giver.id, slot)
+    steps = list(board.steps)
+    theirs = board.copy()
+    theirs.use(foe.id, 2)
+    steps += theirs.steps
+    for own in (1, *usable(hero)):
+        if own in _read(hero).active:
+            turn = board.copy()
+            turn._answer([_Event(When.TURN_START, hero.id)], 0)
+            begun = list(turn.steps)
+            turn.use(hero.id, own)
+            steps += [*begun, *turn.steps]
+    found: dict[tuple, Step] = {}
+    for step in steps:
+        if step.hero == step.source == hero.id:
+            found.setdefault((step.does, step.slot, step.when, step.quote), step)
+    return found
 
 
 def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: int | None,
