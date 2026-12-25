@@ -226,5 +226,12 @@ session the `work/…` branches are gone: build what is not merged from the assi
 - **2026-12-25** Skills and passives before the pick, and Ban Protection by what the team rests on (G18, G19). The log of the app now
   says how long each step of the start took. From source the app opens in about 1.5 s on Linux with one group of statistics, so the slow start on the
   owner's PC comes from the packaged program, Windows or the full data: read the new line in the log of the next build there.
+- **2026-12-25** 0.11.1 (`06fd69b`) handed to the owner in `build\0.11.1 to try\` (SHA-256 begins 26e0b266), to be installed in place of 0.11.0.
+  Linux: 2,596 passed, 2 skipped. Windows 11: self-check and package check passed; a test installer went over 0.10.0, no old file
+  left, real database unchanged; with a copy of the data only the position of the window changed. Safety copy in
+  `build\safety_before_0.11.1\`. Not run there: the test suite, `test_display`.
+- **2026-12-25** Start on the owner's PC: 2.6, 3.1 and 2.6 s in three starts of the packaged 0.11.1 with a full copy of the data, about 2 s of
+  it for the window. The 10 to 37 s of the night before were not seen again. What was different then is not known; the
+  log now says "Opening took", so a slow start of the owner's own app can be read there.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
