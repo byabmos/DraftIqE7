@@ -60,6 +60,7 @@ from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.gear_repair import RepairStrip
 from draftiqe7.ui.halves import Halves
+from draftiqe7.ui.heroes_page import HeroesPage
 from draftiqe7.ui.home_page import HomePage
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
@@ -205,7 +206,7 @@ class MainWindow(QMainWindow):
         self._tools_above = False  # in a narrow window they have a line of their own
         self._word = brand.findChild(QLabel, "appTitle")
         self.toast = Toast(self)
-        self.heroes, self.meta = Halves("Heroes"), Halves("Meta")
+        self.heroes, self.meta = Halves("Heroes", switch=False), Halves("Meta")
         self.match = MatchView(lambda: self.draft_page, lambda: self.mock_page,
                                lambda: self.arena_page)
         self.match.left.connect(self._leave_match)
@@ -284,6 +285,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.heroes, "Heroes")
         self.tabs.addTab(self.meta, "Meta")
         self.add_page("Roster", self._roster_page, holder=self.heroes)
+        self.heroes.show_page(self.add_page("Heroes", self._heroes_page, holder=self.heroes))
         self.add_page("Import", self._import_page, holder=self.heroes)
         self.add_page("Draft", self._draft_page, holder=self.match)
         self.add_page("Mock Battle", self._mock_page, holder=self.match)
@@ -439,7 +441,7 @@ class MainWindow(QMainWindow):
     def _home_page(self) -> HomePage:
         page = HomePage(self)
         page.play.connect(self.play)
-        page.heroes_wanted.connect(lambda: self.show_page(self.roster_page))
+        page.heroes_wanted.connect(lambda: self.show_page(self.heroes_page))
         page.updates_wanted.connect(self.show_updates)
         page.guide_wanted.connect(lambda: self.care._open_again())
         page.history_wanted.connect(self._open_history)
@@ -455,7 +457,7 @@ class MainWindow(QMainWindow):
 
     def _filters_cleared(self) -> None:
         """The screens that remember filters read them anew."""
-        for page in (self.roster_page, self.library_page, getattr(self, "stats_page", None)):
+        for page in (self.roster_page, self.heroes_page, self.library_page, getattr(self, "stats_page", None)):
             if page is not None and self._shown_profile is not None:
                 page.show_profile(self._shown_profile, page.load(self._shown_profile))
 
@@ -465,8 +467,43 @@ class MainWindow(QMainWindow):
         self.pictures = page.pictures
         page.changed.connect(lambda: self.draft_page.roster_changed())
         page.changed.connect(lambda: self.library_page.roster_changed())
+        page.changed.connect(lambda: self.heroes_page.outdated())
+        page.pictures_wanted.connect(lambda: self._other_heroes(self.heroes_page, page))
         self.roster_page = page
         return page
+
+    def _heroes_page(self) -> HeroesPage:
+        page = HeroesPage(self._repo, self.catalog, self.portraits, self.pictures, self.art,
+                          settings=self.settings, imports=ImportRepository(self._connection),
+                          stats=self.stats_book)
+        page.changed.connect(lambda: self.draft_page.roster_changed())
+        page.changed.connect(lambda: self.library_page.roster_changed())
+        page.changed.connect(lambda: self.roster_page.outdated())
+        page.names_changed.connect(lambda: self.draft_page._read_preferences())
+        page.kept.connect(self.toast.say)
+        page.gold_changed.connect(lambda: self._fit_header())
+        page.list_wanted.connect(lambda: self._other_heroes(self.roster_page, page))
+        page.import_wanted.connect(self._to_import)
+        page.meta_wanted.connect(self._to_library)
+        self.heroes_page = page
+        return page
+
+    def _other_heroes(self, page: HeroesPage | RosterPage, before: QWidget) -> None:
+        """Pictures and list show the same heroes: what was typed goes along."""
+        page.show_profile(self._shown_profile)
+        page.search.setText(before.search.text())
+        self.show_page(page)
+        page.search.setFocus()
+
+    def _to_import(self, file: Path | None) -> None:
+        """The file saved anew is read at once; else the player chooses one there."""
+        self.show_page(self.import_page)
+        if file is not None and not self.import_page.checking:
+            self.import_page.open(file)
+
+    def _to_library(self, hero_id: str) -> None:
+        self.show_page(self.library_page)
+        self.library_page.open_hero(hero_id)
 
     def _draft_page(self) -> DraftPage:
         page = DraftPage(
@@ -497,7 +534,7 @@ class MainWindow(QMainWindow):
     def _arena_page(self) -> ArenaPage:
         page = ArenaPage(self._repo, ArenaRepository(self._connection), self.settings,
                          self.catalog, self.pictures, self.art, lambda: self.draft_page._coach)
-        page.roster_wanted.connect(lambda: self.show_page(self.roster_page))
+        page.roster_wanted.connect(lambda: self.show_page(self.heroes_page))
         self.arena_page = page
         return page
 
@@ -557,6 +594,7 @@ class MainWindow(QMainWindow):
                           repair=Repair(self._connection))
         page.kept.connect(self.toast.say)
         page.changed.connect(self._show_selected)
+        page.left.connect(lambda: self.show_page(self.heroes_page))
         self.import_page = page
         return page
 
@@ -566,7 +604,7 @@ class MainWindow(QMainWindow):
             if self.updates is not None:
                 self.show_updates()
             return
-        self.show_page({Go.REVIEW: self.library_page, Go.ROSTER: self.roster_page,
+        self.show_page({Go.REVIEW: self.library_page, Go.ROSTER: self.heroes_page,
                         Go.STATISTICS: self.stats_page}[where])
         if where is Go.REVIEW:
             self.library_page.open_review()
@@ -883,7 +921,7 @@ class MainWindow(QMainWindow):
         if self.home is not None and self._shown_profile is not None:
             first = self.home._first()
             self.start_button.setText(self.match.words(first) if first else "Start draft")
-        quiet = shown is self.import_page or (
+        quiet = shown is self.import_page or getattr(shown, "gold", False) or (
             shown is self.library_page and self.library_page.views.currentIndex() == 2)
         if quiet is (self.start_button.objectName() == "primary"):
             self.start_button.setObjectName("" if quiet else "primary")
@@ -902,6 +940,7 @@ class MainWindow(QMainWindow):
         if self.app_update is not None:
             self.app_update.close()
         self.import_page.finish()
+        self.heroes_page.finish()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self.settings.set(GEOMETRY, geometry))

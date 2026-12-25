@@ -268,6 +268,41 @@ class ImportRepository:
         return StoredImport(import_id, imported, Account(file_format, tuple(heroes), pieces),
                             hero_ids)
 
+    def hero_gear(self, profile_id: int, hero_id: str
+                  ) -> tuple[tuple[AccountHero, tuple[GearPiece, ...]], ...]:
+        """One hero of the import in use with what it wears, once for each copy in the file.
+
+        Much quicker than reading the whole account: it is asked whenever a hero is opened.
+        """
+        latest = self._latest(profile_id)
+        if latest is None:
+            return ()
+        found = []
+        for place, name, *facts in self._db.execute(
+                "SELECT place, name, stars, speed, artifact, artifact_level, imprint, "
+                "equipment_value FROM imported_heroes WHERE import_id = ? AND hero_id = ? "
+                "ORDER BY place", (latest[0], hero_id)).fetchall():
+            substats: dict[int, list[Substat]] = {}
+            for gear, stat, value, rolls, modified in self._db.execute(
+                    "SELECT s.gear, s.stat, s.value, s.rolls, s.modified "
+                    "FROM imported_substats s JOIN imported_gear g "
+                    "ON g.import_id = s.import_id AND g.place = s.gear "
+                    "WHERE g.import_id = ? AND g.worn_by = ? ORDER BY s.gear, s.place",
+                    (latest[0], place)):
+                substats.setdefault(gear, []).append(
+                    Substat(stat and Stat(stat), value, rolls, bool(modified)))
+            pieces = tuple(
+                GearPiece(piece, Slot(slot), gear_set, rarity, level, enhance,
+                          main and Stat(main), value, tuple(substats.get(piece, ())),
+                          None if locked is None else bool(locked), place)
+                for piece, slot, gear_set, rarity, level, enhance, main, value, locked
+                in self._db.execute(
+                    "SELECT place, slot, gear_set, rarity, level, enhance, main_stat, "
+                    "main_value, locked FROM imported_gear WHERE import_id = ? AND worn_by = ? "
+                    "ORDER BY place", (latest[0], place)))
+            found.append((AccountHero(place, name, *facts), pieces))
+        return tuple(found)
+
     def proposals(self, profile_id: int) -> dict[str, Proposal]:
         """What the gear of the import in use says, for each hero recognised in it.
 

@@ -1,17 +1,19 @@
-"""One page that holds two of the older pages, with a quiet switch between them."""
+"""One page that holds others, with a quiet switch between them unless they have ways of
+their own."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from draftiqe7.ui.controls import Button
-from draftiqe7.ui.motion import reveal
 
 
 class Halves(QWidget):
     changed = Signal()  # another half is in view
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, switch: bool = True) -> None:
+        """`switch`: False where the pages lead to each other with buttons of their own."""
         super().__init__()
+        self._switch = switch
         self.setAccessibleName(name)
         self.pages = QStackedWidget()
         self.buttons: dict[str, Button] = {}
@@ -40,7 +42,7 @@ class Halves(QWidget):
         self.buttons[name] = button
         self.pages.addWidget(widget)
         button.setChecked(len(self.buttons) == 1)
-        self._bar.setVisible(len(self.buttons) > 1)
+        self._bar.setVisible(self._switch and len(self.buttons) > 1)
 
     def _at(self, name: str) -> QWidget:
         return self.pages.widget(list(self.buttons).index(name))
@@ -57,5 +59,4 @@ class Halves(QWidget):
             return
         self.pages.setCurrentWidget(widget)
         list(self.buttons.values())[self.pages.indexOf(widget)].setChecked(True)
-        reveal(widget)
-        self.changed.emit()
+        self.changed.emit()  # the window lets the new page rise into place
