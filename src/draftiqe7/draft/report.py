@@ -1,4 +1,4 @@
-"""A draft as text for a problem report. The player's notes are left out."""
+"""A draft as text for a problem report. The player's notes and a friend's name are left out."""
 
 import json
 from collections.abc import Callable
@@ -12,10 +12,14 @@ _SIDES = {Side.MINE: "Me", Side.THEIRS: "Opponent"}
 
 def describe(draft: Draft, name: Callable[[str], str]) -> str:
     """Readable steps, what the rules say about them, and a copy that can be replayed."""
+    record = draft.to_dict()
+    if draft.mock:
+        record["mock"]["room"]["friend"] = ""
     lines = [
         f"Draft rules: {draft.rules.version}",
         f"First pick: {_SIDES[draft.first]}, league: {draft.league or 'not set'}",
-        *(["Mock Battle"] if draft.match is Match.MOCK else []),
+        *(["Mock Battle" + (f", {draft.mock.room.name}, Round {draft.mock.number}"
+                            if draft.mock else "")] if draft.match is Match.MOCK else []),
         *([f"Warfare Rule: {draft.warfare.name}. {draft.warfare.wording}".strip()]
           if draft.warfare else []),
         "",
@@ -24,6 +28,6 @@ def describe(draft: Draft, name: Callable[[str], str]) -> str:
         *(f"Step {place + 1}: {problem.message}" for place, problem in draft.problems()),
         "Finished." if draft.finished else "Not finished.",
         "",
-        json.dumps(draft.to_dict()),
+        json.dumps(record),
     ]
     return "\n".join(lines) + "\n"

@@ -128,7 +128,7 @@ def choices(
         broken = [p for p in problems if p.severity is Severity.WARNING and p.about_hero]
         if broken:
             protected = broken[0].rule == "protected_picks"
-            remark = "Protected" if protected else "Against the rules"
+            remark = "Protected" if protected else broken[0].brief or "Against the rules"
         if not remark and target.kind is Kind.PICK and target.side is Side.MINE:
             remark = _roster_remark(roster.get(hero.id), include_built)
         found.append((bool(remark), fit, Choice(hero, remark, fit)))
