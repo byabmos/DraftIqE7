@@ -56,3 +56,7 @@ The hero's details say it under Skills, "What the app understands of it".
 - Words such as "the enemy" in a passive can mean one or all. Where the text does not say, the fact says one.
 - New wording in a later patch is unread at first. The tool shows it.
 - `coach/warfare.py` still has patterns of its own for the four Warfare Rules.
+
+## A gap in the hero data: what some skills cost (found on 2026-12-25)
+29 skills in slot 2 or 3 are not passive and have cooldown 0. They cost Focus, Fighting Spirit or another resource, or belong to a second form of the hero, and none of our sources
+says how much. So such a skill is never taken as ready at the start. The costs are looked for with sources and kept as reviewed knowledge, apart from the hero data.
