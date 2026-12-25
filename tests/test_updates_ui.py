@@ -344,6 +344,7 @@ def test_the_settings_fit_every_window(text, window, server, clock, size):  # no
     window.updates.try_broken()
     settle(window)
     window.show_updates()
+    QApplication.processEvents()  # a strip that has just gone still counts until then
     window.resize(*size)
     for _ in range(3):
         QApplication.processEvents()

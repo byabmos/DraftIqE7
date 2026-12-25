@@ -20,10 +20,14 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
-    ("0.12.0", "to try", (
+    ("0.12.0", "to try, 2026-12-25", (
         "A calm new face: Home, Heroes, Meta and Settings, and larger text everywhere.",
         "A match takes the whole window. Leave keeps it, and Home leads back to it.",
         "World Arena, Arena, Mock Battle and Practice start from one gold button.",
+        "Arena: a team against any defense, a defense of your own, and your results.",
+        "A startup guide with a practice draft against an invented opponent.",
+        "Heroes as pictures with their gear. Meta answers who beats a hero, yours first.",
+        "News from the publisher's notices, the hour of the figures, and common nicknames.",
     )),
     ("0.11.1", "to try, 2026-12-25", (
         "Skills and passives of both teams count for every pick and final ban.",
