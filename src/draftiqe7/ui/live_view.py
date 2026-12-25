@@ -287,12 +287,15 @@ class LiveView(QWidget):
         self.rules_button = Button(icon("question"), "Rules",
                                    toolTip="Warfare Rules, and how a battle goes on")
         self.rules_button.clicked.connect(self.show_rules)
+        self.banner = PracticeBar()
+        self.banner.stopped.connect(page.practice.stop)
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(self.style_button)
         bar.addWidget(self.rule_button)
         self.room = QLabel(objectName="muted")  # Battle Rules, round and score of a Mock Battle
         bar.addWidget(self.room)
+        bar.addWidget(self.banner, 1)
         bar.addStretch()
         bar.addWidget(self.rules_button)
         bar.addWidget(self.practice_button)
@@ -404,8 +407,6 @@ class LiveView(QWidget):
         self.fight = FightView(page._pictures, page._art, page._heroes.get, page._name)
         self.fight.asked.connect(self.explain_plan)
         self._make_end()
-        self.banner = PracticeBar()
-        self.banner.stopped.connect(page.practice.stop)
         self.start = PracticeStart()
         self.start.chosen.connect(self._begin_practice)
         self.start.roster_wanted.connect(lambda: page._follow(Go.ROSTER))
@@ -415,7 +416,6 @@ class LiveView(QWidget):
         self._layout = layout = QVBoxLayout(self)
         layout.setContentsMargins(*PAGE)
         layout.setSpacing(8)
-        layout.addWidget(self.banner)
         layout.addLayout(bar)
         layout.addLayout(self._teams)
         layout.addWidget(self.band)
@@ -581,9 +581,7 @@ class LiveView(QWidget):
             self.next_button.setObjectName("primary" if result else "")
             self.lineup.show_teams(*([(page._heroes.get(hero), page._name(hero))
                                       for hero in draft.lineup(side)] for side in Side))
-        self.banner.words.setText(
-            "All your heroes are suggested, also those not Ready." if page.practice.all_heroes
-            else "The opponent is invented. Nothing is saved.")
+        self.banner.say(page.practice.all_heroes)
         self.foot.setText(page.practice.figures.words if practising else page.whose_figures())
         self.foot.setToolTip(self.foot.text())
         self._say(None)
@@ -739,7 +737,8 @@ class LiveView(QWidget):
         elif target.side is MINE:
             beside = (self.advising and bool(self.board.options)
                       and not self._narrowing)  # else the pictures are not there
-            said = (("Or another of your ready heroes" if beside else "Your ready heroes")
+            ready = "heroes" if page.practice.all_heroes else "ready heroes"
+            said = ((f"Or another of your {ready}" if beside else f"Your {ready}")
                     if target.kind is Kind.PICK else "Or any other hero" if beside else "")
         else:
             said = "Met most often first" if any(
@@ -849,6 +848,8 @@ class LiveView(QWidget):
         metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
         room = self.width() - 40 - 4 * 54 - metrics.horizontalAdvance(
             "RulesNew draftDetails") - metrics.horizontalAdvance("Practice") - 40
+        if self._page.practice.on:  # no New draft, Practice or Details, but the banner
+            room = self.width() - 40 - 2 * 54 - 4 * 54 - metrics.horizontalAdvance("Rules")
         said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
         for text in ((f"Playstyle: {said}",) if styles else ()) + (said, ""):
             self.style_button.setText(text)
@@ -967,7 +968,7 @@ class LiveView(QWidget):
                 teams[0] if side_by_side else sum(teams) + 6,
                 self._band_height(width - margins.left() - margins.right()),
                 self._page.search.sizeHint().height()]
-        for part in (self.banner, self._actions, self._page.message):
+        for part in (self._actions, self._page.message):
             if not part.isHidden():
                 used.append(part.sizeHint().height())
         used.append(max([0, *(part.sizeHint().height() for part in (

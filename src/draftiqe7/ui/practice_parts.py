@@ -10,7 +10,14 @@ import random
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from draftiqe7.draft import practice
 from draftiqe7.draft.choices import next_target
@@ -165,28 +172,49 @@ class PracticeMode(QObject):
         self._page._attempt(lambda: self._page.draft.add(step))
 
 
-class PracticeBar(QFrame):
-    """PRACTICE, at the top the whole time."""
+class PracticeBar(QWidget):
+    """PRACTICE, at the top the whole time. It stands in the draft's own top bar, so that a
+    practice draft has as much room as a real one."""
 
     stopped = Signal()
 
     def __init__(self) -> None:
-        super().__init__(objectName="panel")
-        self.setAccessibleName("Practice draft. Nothing is saved.")
+        super().__init__()
         self.title = QLabel("PRACTICE")
         self.title.setStyleSheet(f"color: {COLOURS['accent']};")
-        self.title.setFont(title_font(18))
-        self.words = wrapped(name="muted")
-        self.stop_button = Button("Stop practice", toolTip="Back to your own draft")
+        self.title.setFont(title_font(17))
+        self.words = QLabel(objectName="muted")
+        self.words.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.stop_button = Button("Stop", toolTip="Stop practising; back to your own draft")
         self.stop_button.setAccessibleName("Stop practice")
         self.stop_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.stop_button.clicked.connect(self.stopped)
         row = QHBoxLayout(self)
-        row.setContentsMargins(14, 4, 8, 4)
-        row.setSpacing(12)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(10)
         row.addWidget(self.title)
         row.addWidget(self.words, 1)
         row.addWidget(self.stop_button)
+        self._said: tuple[str, str] = ("", "")
+
+    def say(self, all_heroes: bool) -> None:
+        """What holds for this practice, in as many words as there is room for."""
+        self._said = (("All your heroes are suggested, also those not Ready.",
+                       "With all your heroes") if all_heroes else
+                      ("The opponent is invented. Nothing is saved.", "Nothing is saved"))
+        self.setAccessibleName(f"Practice draft. {self._said[0]}")
+        self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        room = self.words.width()
+        metrics = self.words.fontMetrics()
+        self.words.setText(next(
+            (text for text in self._said if metrics.horizontalAdvance(text) <= room), ""))
+        self.words.setToolTip(self._said[0])
 
 
 class PracticeStart(QWidget):

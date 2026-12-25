@@ -153,7 +153,7 @@ def test_too_few_ready_heroes_are_said_and_all_owned_ones_can_be_used(window):
     page.practice.start()
     assert "3 more Ready heroes are needed" in page.live.start.short.text()
     page.practice.begin(Side.MINE)
-    assert page.practice.all_heroes and "also those not Ready" in page.live.banner.words.text()
+    assert page.practice.all_heroes and "also those not Ready" in page.live.banner.accessibleName()
     assert len(page.practice.roster()) == 8
 
 
