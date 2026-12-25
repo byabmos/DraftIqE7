@@ -6,9 +6,7 @@ from draftiqe7.__main__ import main
 from draftiqe7.db.database import open_database
 from draftiqe7.db.repositories import AppSettings
 from hero_datasets import load_sample_catalog
-from draftiqe7.roster import Playstyle
 from draftiqe7.ui.main_window import MainWindow
-from draftiqe7.ui.playstyle_page import PLAYSTYLE_DESCRIPTIONS
 from draftiqe7.ui.theme import COLOURS, apply_theme
 
 
@@ -96,26 +94,3 @@ def test_applying_the_theme_again_changes_nothing(light_app):
     first = light_app.styleSheet()
     apply_theme(light_app)
     assert light_app.styleSheet() == first
-
-
-def test_every_playstyle_has_an_explanation(start):
-    page = start().playstyle_page
-    assert set(PLAYSTYLE_DESCRIPTIONS) == set(Playstyle)
-    for style, box in page.boxes.items():
-        assert PLAYSTYLE_DESCRIPTIONS[style] in box.parentWidget().toolTip()
-
-
-def test_explanation_stays_visible_only_while_selected(start):
-    window = start()
-    page = window.playstyle_page
-    assert all(label.isHidden() for label in page.descriptions.values())
-    page.boxes[Playstyle.CONTROL].setChecked(True)
-    assert not page.descriptions[Playstyle.CONTROL].isHidden()
-
-    window.create_profile("Second")
-    assert page.descriptions[Playstyle.CONTROL].isHidden()
-    window.profiles.setCurrentIndex(window.profiles.findText("My profile"))
-    assert not page.descriptions[Playstyle.CONTROL].isHidden()
-
-    page.boxes[Playstyle.CONTROL].setChecked(False)
-    assert page.descriptions[Playstyle.CONTROL].isHidden()

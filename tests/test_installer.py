@@ -113,7 +113,7 @@ def test_the_self_check_draws_every_screen(tmp_path, monkeypatch):
     report = tmp_path / "report.txt"
     assert __main__.self_check(report) == 0
     text = report.read_text(encoding="utf-8")
-    for screen in ("Draft", "Roster", "Playstyle", "Library", "Statistics", "Import",
+    for screen in ("Draft", "Roster", "Library", "Statistics", "Import",
                    "Settings", "Report a Bug", "Access key", "PASSED"):
         assert screen in text
     assert not (tmp_path / "players").exists()  # the player's folder is never touched

@@ -1,177 +1,551 @@
-"""First steps: from no data to the first draft, shown above the screens until it is left.
+"""The first start: your heroes, how you like to win, your league.
 
-It is a strip, not a box in the way: every screen stays usable, "Leave" closes it at any
-time and Settings brings it back. Whether a step is done is read from what is really there.
+It takes the whole window, is offered at the first start and for a new profile, can be left
+at any time and comes back from Settings. Everything is stored as it is chosen. For the way
+through the optimizer's file the Import page does the work, under a strip that leads back.
 """
 
-import json
 import logging
 import sqlite3
-from collections.abc import Callable
-from dataclasses import dataclass
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QScrollArea,
+    QSizePolicy,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
+from draftiqe7.account.groups import in_use
+from draftiqe7.account.reading import READERS
+from draftiqe7.branding import ICON, PRODUCT
+from draftiqe7.catalog import HeroIndex
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.draft.rules import current_rules
-from draftiqe7.models.hero import HeroCatalog
-from draftiqe7.roster import eligible_hero_ids
-from draftiqe7.stats.rank import load_rank
-from draftiqe7.ui.controls import Button
+from draftiqe7.models.rta_stats import LEAGUES
+from draftiqe7.roster import Readiness, eligible_hero_ids
+from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
+from draftiqe7.ui.controls import Button, FadeLabel
 from draftiqe7.ui.icons import icon
-from draftiqe7.ui.updates_section import Flow
+from draftiqe7.ui.library_parts import row_of, wrapped
+from draftiqe7.ui.playstyle_page import StyleCards
+from draftiqe7.ui.saving import save
+from draftiqe7.ui.theme import COLOURS, GAP, LARGE_TEXT, is_large
 from draftiqe7.updates.heroes import FIRST_SIZE
 
 log = logging.getLogger("draftiqe7")
 
-SETTING = "first_steps"  # "open" or "left"; absent on an installation that never saw them
+SETTING = "first_steps"  # "open" or "left"; absent on an installation that never saw it
 OPEN, LEFT = "open", "left"
+STEP = "first_start_step"  # where it was left while open, so that it goes on there
 
-DATA, HEROES, PLAYSTYLE, LEAGUE, DRAFT = "data", "heroes", "playstyle", "league", "draft"
-
-
-@dataclass(frozen=True)
-class Step:
-    key: str
-    title: str
-    done: bool
-    text: str  # what to do, or what was done
+HEROES, STYLE, LEAGUE = "heroes", "style", "league"
+STEPS = {HEROES: "Your heroes", STYLE: "Your style", LEAGUE: "Your league"}
+_WIDEST = 1000  # of the column in the middle
+_SIDE_BY_SIDE = 900  # from this width on the two ways stand beside each other
+_TILE, _FACE = QSize(116, 116), 68
 
 
-def _drafts_with_steps(drafts: DraftRepository, profile_id: int) -> list[dict]:
-    """The stored drafts that hold at least one step."""
-    found = []
-    running = drafts.running(profile_id)
-    for stored in [*([running] if running else []), *drafts.history(profile_id)]:
-        try:
-            record = json.loads(stored.record)
-            if record["actions"]:
-                found.append(record)
-        except (ValueError, KeyError, TypeError, RecursionError):
-            continue
-    return found
-
-
-def first_steps(profiles: ProfileRepository, drafts: DraftRepository, settings: AppSettings,
-                catalog: HeroCatalog, profile_id: int) -> tuple[Step, ...]:
-    """The five steps for one profile, as they stand."""
-    profile = profiles.get(profile_id)
-    ready = len(eligible_hero_ids(
-        profiles.roster(profile_id), [hero.id for hero in catalog.heroes],
-        include_built=profile.include_built))
-    team = current_rules().team_size
-    stored = _drafts_with_steps(drafts, profile_id)
-    league = load_rank(settings, profile_id).current or next(
-        (record.get("league") for record in stored if record.get("league")), None)
-    styles = profiles.playstyles(profile_id)
-    return (
-        Step(DATA, "Hero data", bool(catalog.heroes),
-             f"{len(catalog.heroes)} heroes are installed." if catalog.heroes else
-             f"Press Collect hero data ({FIRST_SIZE}, once, needs the internet). If another PC "
-             "of your household has it, press Import a data pack instead."),
-        Step(HEROES, "Your heroes", ready >= team,
-             f"{ready} of your heroes can be suggested." if ready >= team else
-             f"On Roster, choose each hero you have geared and set it to Ready. A team needs "
-             f"{team}; you have {ready}. Only Ready heroes are suggested."),
-        Step(PLAYSTYLE, "Playstyle", bool(styles),
-             "Chosen. It changes the order of suggestions, never who may be picked."
-             if styles else
-             "On Playstyle, tick how you like to win. You may tick several, or none."),
-        Step(LEAGUE, "League", league is not None,
-             "Set. The League box on Draft shows the same choice."
-             if league is not None else
-             "Choose your league in the League box on Draft, or under Statistics as Your league, "
-             "so that figures of your league are used. It is one setting."),
-        Step(DRAFT, "First draft", bool(stored),
-             "You have entered a draft. Suggestions appear beside the hero list."
-             if stored else
-             "On Draft, choose who picks first, type part of a hero's name and press Enter. "
-             "Suggestions for your picks appear beside the list."),
-    )
-
-
-def is_open(settings: AppSettings, profiles: ProfileRepository,
-            drafts: DraftRepository) -> bool:
-    """Whether to show the steps at a start: until left, and on a fresh installation."""
-    stated = settings.get(SETTING)
-    if stated is not None:
-        return stated == OPEN
+def is_fresh(profiles: ProfileRepository, drafts: DraftRepository) -> bool:
+    """Nobody has entered a hero or a draft yet."""
     return not any(profiles.roster(profile.id) or drafts.history(profile.id)
                    or drafts.running(profile.id) for profile in profiles.list())
 
 
-class WelcomeGuide(QFrame):
-    """The strip. `steps` is asked for the state whenever `refresh` is called."""
+def is_open(settings: AppSettings, profiles: ProfileRepository,
+            drafts: DraftRepository) -> bool:
+    """Whether to show it at a start: on a fresh installation, and while it was not left."""
+    stated = settings.get(SETTING)
+    if stated is None:
+        return is_fresh(profiles, drafts)
+    # "open" without a step is what 0.10 wrote for its strip: no reason to cover the app.
+    return stated == OPEN and (settings.get(STEP) is not None or is_fresh(profiles, drafts))
 
-    go = Signal(str)  # the key of the step the player wants to work on
-    left = Signal()
 
-    def __init__(self, steps: Callable[[], tuple[Step, ...]], parent: QWidget | None = None):
-        super().__init__(parent, objectName="panel")
-        self.setAccessibleName("First steps")
-        # Only as high as its words: the screens below keep every other line.
-        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self._steps = steps
-        self._asked: str | None = None  # the step the player pressed
-        self._asked_done = False  # whether it was done at that moment
-        self.steps: tuple[Step, ...] = ()
-        self.title = QLabel("First steps", objectName="heroName")
-        self.buttons: dict[str, Button] = {}
-        row = Flow(6)
-        row.addWidget(self.title)
-        for key in (DATA, HEROES, PLAYSTYLE, LEAGUE, DRAFT):
-            button = Button()
-            button.clicked.connect(lambda _=False, k=key: self._pressed(k))
-            self.buttons[key] = button
-            row.addWidget(button)
-        self.leave_button = Button(icon("close"), "Leave")
-        self.leave_button.setAccessibleName("Leave the first steps")
-        self.leave_button.setToolTip("Close this. It comes back from Settings, First steps.")
-        self.leave_button.clicked.connect(self.left)
-        row.addWidget(self.leave_button)
-        self.text = QLabel()
-        self.text.setWordWrap(True)
-        self.text.setMinimumWidth(1)
-        layout = QVBoxLayout(self)
-        layout.setSpacing(5)
-        layout.addLayout(row)
-        layout.addWidget(self.text)
-        self.set_compact(False)
+class _StepBar(QWidget):
+    """The three steps as hexagons, with a tick on those gone by."""
 
-    def set_compact(self, compact: bool) -> None:
-        """One row only, while a notice above takes room: the window must still fit a small
-        screen. The words of each step stay in its tooltip."""
-        self.layout().setContentsMargins(12, *((2, 12, 2) if compact else (6, 12, 8)))
-        self.text.setVisible(not compact)
+    def __init__(self) -> None:
+        super().__init__()
+        self.at = 0
+        self.setFixedHeight(76)
 
-    def _pressed(self, key: str) -> None:
-        self._asked = key
-        self._asked_done = any(step.key == key and step.done for step in self.steps)
-        self.go.emit(key)
+    def show_step(self, at: int) -> None:
+        self.at = at
+        name = list(STEPS.values())[at]
+        self.setAccessibleName(f"Step {at + 1} of {len(STEPS)}: {name}")
+        self.update()
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(300, 76)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        wide = min(self.width() / len(STEPS), 170)
+        left = (self.width() - wide * len(STEPS)) / 2
+        for number, name in enumerate(STEPS.values()):
+            x = left + wide * (number + 0.5)
+            reached = number <= self.at
+            gold = QColor(COLOURS["accent" if reached else "border_strong"])
+            if number:
+                painter.setPen(QPen(gold, 2))
+                painter.drawLine(QPointF(x - wide + 24, 22), QPointF(x - 24, 22))
+            hexagon = QPolygonF([QPointF(x + dx, 22 + dy) for dx, dy in (
+                (0, -21), (19, -10.5), (19, 10.5), (0, 21), (-19, 10.5), (-19, -10.5))])
+            painter.setPen(QPen(gold, 2))
+            painter.setBrush(gold if number == self.at else QColor(COLOURS["surface"]))
+            painter.drawPolygon(hexagon)
+            painter.setPen(QColor(COLOURS["on_accent" if number == self.at else
+                                          "accent" if reached else "muted"]))
+            painter.drawText(QRectF(x - 20, 2, 40, 40), Qt.AlignmentFlag.AlignCenter,
+                             "✓" if number < self.at else str(number + 1))
+            painter.setPen(QColor(COLOURS["text" if number == self.at else "muted"]))
+            painter.drawText(QRectF(x - wide / 2, 48, wide, 28),
+                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
+
+
+class _Tiles(QListWidget):
+    """Faces to tap. Space and Enter do the same as a tap."""
+
+    tapped = Signal(object)  # the item
+
+    def __init__(self) -> None:
+        super().__init__(objectName="heroGrid")
+        self.setViewMode(QListWidget.ViewMode.IconMode)
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.setMovement(QListWidget.Movement.Static)
+        self.setUniformItemSizes(True)
+        self.setWordWrap(True)
+        self.setIconSize(QSize(_FACE, _FACE))
+        self.setGridSize(_TILE)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setAccessibleName("Heroes. Enter or Space marks a hero as yours.")
+        self.itemClicked.connect(lambda item: self.tapped.emit(item))
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if self.currentItem() is not None:
+                self.tapped.emit(self.currentItem())
+            return
+        super().keyPressEvent(event)
+
+
+def _scrolled(body: QWidget) -> QScrollArea:
+    body.setObjectName("scrollBody")
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setWidget(body)
+    return area
+
+
+class FirstStart(QWidget):
+    """The whole window while it is shown. `window` is the main window, for what it holds."""
+
+    left = Signal()  # skipped
+    finished = Signal()
+    import_wanted = Signal()
+
+    def __init__(self, window, parent: QWidget | None = None) -> None:
+        super().__init__(parent, objectName="root")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setAccessibleName("First start")
+        self._window = window
+        self._profile_id: int | None = None
+        self._added: set[str] = set()  # tapped in this visit: only these can be untapped
+        self.step = HEROES
+
+        head = QHBoxLayout()
+        mark = QLabel()
+        mark.setPixmap(QIcon(str(ICON)).pixmap(34, 34))
+        mark.setAccessibleName(f"{PRODUCT} logo")
+        head.addWidget(mark)
+        head.addWidget(QLabel(PRODUCT, objectName="appTitle"))
+        head.addStretch()
+        self.skip_button = Button("Skip for now", objectName="tool")
+        self.skip_button.clicked.connect(self.left)
+        head.addWidget(self.skip_button)
+
+        self.bar = _StepBar()
+        self.title = FadeLabel(22)
+        self.title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.sentence = wrapped(name="muted")
+        self.sentence.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+
+        self.pages = QStackedWidget()
+        self._ways = self._ways_page()
+        self._tap = self._tap_page()
+        self.styles = StyleCards(window._repo)
+        self._style = self._middle(self.styles)
+        self._league = self._league_page()
+        for page in (self._ways, self._tap, self._style, self._league):
+            self.pages.addWidget(page)
+
+        self.back_button = Button(icon("undo"), "Back")
+        self.back_button.clicked.connect(self._back)
+        self.next_button = Button()
+        self.next_button.clicked.connect(self._next)
+        foot = QHBoxLayout()
+        foot.addWidget(self.back_button)
+        foot.addStretch()
+        foot.addWidget(self.next_button)
+
+        column = QWidget()
+        column.setMaximumWidth(_WIDEST)
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
+        layout.addLayout(head)
+        layout.addWidget(self.bar)
+        layout.addWidget(self.title)
+        layout.addWidget(self.sentence)
+        layout.addWidget(self.pages, 1)
+        layout.addLayout(foot)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(16, 10, 16, 14)
+        outer.addStretch(1)
+        outer.addWidget(column, 1000)
+        outer.addStretch(1)
+
+    # The pages
+
+    def _middle(self, content: QWidget) -> QScrollArea:
+        """In the middle of the height where there is room, scrolled where there is not."""
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addStretch(1)
+        layout.addWidget(content)
+        layout.addStretch(2)
+        return _scrolled(body)
+
+    def _card(self, title: str, words: str, extra: str, button: Button) -> QFrame:
+        card = QFrame(objectName="panel")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(10)
+        head = wrapped(title, "heroName")
+        layout.addWidget(head)
+        layout.addWidget(wrapped(words))
+        layout.addWidget(wrapped(extra, "muted"))
+        layout.addStretch()
+        layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
+        return card
+
+    def _ways_page(self) -> QScrollArea:
+        self.data_panel = QFrame(objectName="panel")
+        inside = QVBoxLayout(self.data_panel)
+        inside.setContentsMargins(18, 14, 18, 14)
+        inside.setSpacing(8)
+        self.data_words = wrapped()
+        inside.addWidget(self.data_words)
+        self.collect_button = Button(icon("import", "on_accent"),
+                                     f"Collect hero data ({FIRST_SIZE})", objectName="primary")
+        self.collect_button.clicked.connect(self._collect)
+        self.pack_button = Button("Import a data pack…")
+        self.pack_button.clicked.connect(lambda: self._window.updates_section.ask_pack())
+        inside.addWidget(row_of(self.collect_button, self.pack_button))
+
+        self.have = wrapped(name="muted")
+        self.have.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.file_button = Button(icon("import", "on_accent"), "Choose the file",
+                                  objectName="primary")
+        self.file_button.clicked.connect(self.import_wanted)
+        self.tap_button = Button("Show me the heroes")
+        self.tap_button.clicked.connect(self.show_tiles)
+        usual = READERS[0].usual_place
+        self.file_card = self._card(
+            "I use the Fribbels Optimizer",
+            "Pick its save file. Your heroes, gear and speeds come over in one go.",
+            f"Usually at {usual}. Nothing in the game is touched.", self.file_button)
+        self.tap_card = self._card(
+            "I tap my heroes myself",
+            "You start with the heroes used in RTA right now.",
+            "Tap each one you have geared.", self.tap_button)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
+        layout.addWidget(self.data_panel)
+        self._two = QHBoxLayout()
+        self._two.setSpacing(GAP)
+        self._two.addWidget(self.file_card, 1)
+        self._two.addWidget(self.tap_card, 1)
+        layout.addLayout(self._two)
+        layout.addWidget(self.have)
+        return self._middle(content)
+
+    def _tap_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        self.search = QLineEdit(placeholderText="Search heroes by name")
+        self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._filter)
+        self.tiles = _Tiles()
+        self.tiles.tapped.connect(self._tapped)
+        self.count = wrapped(name="muted")
+        layout.addWidget(self.search)
+        layout.addWidget(self.tiles, 1)
+        layout.addWidget(self.count)
+        return page
+
+    def _league_page(self) -> QScrollArea:
+        self.leagues: dict[str | None, Button] = {}
+        for league in (*LEAGUES, None):
+            button = Button("I don't know" if league is None else league.capitalize())
+            button.setCheckable(True)
+            button.setMinimumHeight(44)
+            button.clicked.connect(lambda _=False, chosen=league: self._choose_league(chosen))
+            self.leagues[league] = button
+        return self._middle(row_of(*self.leagues.values(), gap=10))
+
+    # Going through it
+
+    def start(self, step: str = HEROES) -> None:
+        self._added = set()
+        self.search.clear()
+        self.show_step(step if step in STEPS else HEROES)
+
+    def show_step(self, step: str) -> None:
+        self.step = step
+        self._profile_id = self._window.current_profile_id()
+        save(self, lambda: self._window.settings.set(STEP, step))
+        self.bar.show_step(list(STEPS).index(step))
+        self.back_button.setVisible(step != HEROES)
+        self.next_button.setText("Done: start a draft" if step == LEAGUE else "Next")
+        self._make_gold(self.next_button, step != HEROES)
+        if step == HEROES:
+            self._say("Which heroes do you have?", "Everything else is worked out from them.")
+            self.pages.setCurrentWidget(self._ways)
+            self.refresh()
+            self._focus(self.file_button)
+        elif step == STYLE:
+            self._say("How do you like to win?",
+                      "Tap one or more. Your picks and pre-bans follow it. You can change it "
+                      "in every draft.")
+            save(self, lambda: self.styles.show_profile(self._profile_id))
+            self.pages.setCurrentWidget(self._style)
+            self._focus(next(iter(self.styles.boxes.values())))
+        else:
+            self._say("Which league are you in?",
+                      "So that the figures of your league are used.")
+            self._show_league()
+            self.pages.setCurrentWidget(self._league)
+            self._focus(self.leagues[None])
+
+    def _say(self, title: str, sentence: str) -> None:
+        self.title.setText(title)
+        self.sentence.setText(sentence)
+
+    def _focus(self, widget: QWidget) -> None:
+        widget.setFocus(Qt.FocusReason.TabFocusReason)
+
+    def _make_gold(self, button: Button, gold: bool) -> None:
+        button.setObjectName("primary" if gold else "")
+        button.style().unpolish(button)
+        button.style().polish(button)
+
+    def _next(self) -> None:
+        if self.step == LEAGUE:
+            self.finished.emit()
+        else:
+            self.show_step(STYLE if self.step == HEROES else LEAGUE)
+
+    def _back(self) -> None:
+        if self.pages.currentWidget() is self._tap or self.step == STYLE:
+            self.show_step(HEROES)
+        else:
+            self.show_step(STYLE)
+
+    # Heroes
+
+    def _collect(self) -> None:
+        self._window.updates_section.collect()
         self.refresh()
 
     def refresh(self) -> None:
+        """What depends on the hero data and on a running collection."""
+        catalog, updates = self._window.catalog, self._window.updates
+        have = bool(catalog.heroes)
+        running = updates is not None and updates.running is not None
+        self.data_panel.setVisible(not have)
+        if not have:
+            problem = updates.of(self._window.hero_channel).problem if updates else None
+            self.data_words.setText(
+                "Getting heroes and pictures in the background. This takes a while."
+                if running else
+                f"That did not work: {problem}" if problem else
+                f"First the app needs the heroes: {FIRST_SIZE}, once, with the internet. "
+                "Another PC of your household can also give them as a data pack.")
+        self.collect_button.setEnabled(not running)
+        self.pack_button.setEnabled(not running)
+        for button in (self.file_button, self.tap_button):
+            button.setEnabled(have)
+        owned = 0
         try:
-            self.steps = self._steps()
-        except (sqlite3.Error, ValueError):
-            log.warning("The first steps could not be read", exc_info=True)
+            owned = len(self._window._repo.roster(self._window.current_profile_id()))
+        except sqlite3.Error:
+            log.warning("The roster could not be read", exc_info=True)
+        self.have.setText(f"This profile has {owned} {'hero' if owned == 1 else 'heroes'} "
+                          "already. Press Next to keep them.")
+        self.have.setVisible(bool(owned))
+        if owned:
+            self._make_gold(self.next_button, self.step != HEROES)
+
+    def catalog_changed(self) -> None:
+        if self.pages.currentWidget() is self._tap:
+            self.show_step(HEROES)  # the faces are new
+        else:
+            self.refresh()
+
+    def show_tiles(self) -> None:
+        window = self._window
+        catalog = window.catalog
+        self._profile_id = window.current_profile_id()
+        league = None
+        try:
+            league = load_rank(window.settings, self._profile_id).bracket
+            roster = window._repo.roster(self._profile_id)
+        except sqlite3.Error:
+            log.warning("The roster could not be read", exc_info=True)
             return
-        for number, step in enumerate(self.steps, 1):
-            button = self.buttons[step.key]
-            # A tick or a ring as well as the word, so that colour is never needed.
-            button.setText(f"{'✓' if step.done else '○'} {number}. {step.title}")
-            state = "done" if step.done else "open"
-            button.setAccessibleName(f"Step {number}, {step.title}: {state}")
-            button.setToolTip(f"<p style='width: 320px'>{state.capitalize()}. {step.text}</p>")
-            button.setAccessibleDescription(step.text)
-        asked = next((s for s in self.steps if s.key == self._asked), None)
-        if asked is None or (asked.done and not self._asked_done):  # done: on to the next
-            asked = next((s for s in self.steps if not s.done), None)
-        if asked is None:
-            self.text.setText("All steps are done. You can leave this; the user guide tells "
-                              "the rest.")
+        used = in_use(window.stats_book, league)
+        first = used.heroes if used else frozenset()
+        heroes = sorted(catalog.heroes, key=lambda hero: hero.id not in first)  # stable
+        self.tiles.clear()
+        for hero in heroes:
+            item = QListWidgetItem(window.pictures.icon(hero), hero.name)
+            item.setData(Qt.ItemDataRole.UserRole, hero.id)
+            item.setData(Qt.ItemDataRole.UserRole + 1, hero.name)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
+            item.setToolTip(hero.name)
+            self.tiles.addItem(item)
+            self._mark(item, hero.id in roster)
+        self.tiles.setCurrentRow(0)
+        self._say("Tap the heroes you have geared",
+                  "Those used in RTA right now come first." if used else
+                  "No statistics on this PC yet, so they stand in their usual order.")
+        self.next_button.setText("Next")
+        self._make_gold(self.next_button, True)
+        self.back_button.show()
+        self.pages.setCurrentWidget(self._tap)
+        self._count()
+        self._filter()
+        self._focus(self.search)
+
+    def _mark(self, item: QListWidgetItem, mine: bool) -> None:
+        name = item.data(Qt.ItemDataRole.UserRole + 1)
+        item.setText(f"✓ {name}" if mine else name)
+        item.setData(Qt.ItemDataRole.AccessibleTextRole,
+                     f"{name}, {'yours' if mine else 'not marked'}")
+        item.setData(Qt.ItemDataRole.BackgroundRole,
+                     QColor(COLOURS["accent_deep"]) if mine else None)
+
+    def _tapped(self, item: QListWidgetItem) -> None:
+        repo, profile = self._window._repo, self._profile_id
+        hero_id = item.data(Qt.ItemDataRole.UserRole)
+        mine = item.text().startswith("✓")
+        if mine and hero_id not in self._added:
+            self.count.setText(f"{item.data(Qt.ItemDataRole.UserRole + 1)} was yours already. "
+                               "Change that on the Roster page.")
             return
-        number = self.steps.index(asked) + 1
-        self.text.setText(f"{'Done' if asked.done else 'Next'} ({number}): {asked.text}")
+        if mine:
+            if not save(self, lambda: repo.remove_hero(profile, hero_id)):
+                return
+            self._added.discard(hero_id)
+        else:
+            if not save(self, lambda: repo.set_readiness(profile, hero_id, Readiness.READY)):
+                return
+            self._added.add(hero_id)
+        self._mark(item, not mine)
+        self._count()
+
+    def _count(self) -> None:
+        window = self._window
+        try:
+            roster = window._repo.roster(self._profile_id)
+            built = window._repo.get(self._profile_id).include_built
+        except sqlite3.Error:
+            return
+        ready = len(eligible_hero_ids(roster, window.catalog.ids(), include_built=built))
+        team = current_rules().team_size
+        self.count.setText(f"{ready} can be suggested." if ready >= team else
+                           f"{ready} chosen. A team needs {team}.")
+
+    def _filter(self) -> None:
+        wanted = {hero.id for hero in HeroIndex(self._window.catalog).search(self.search.text())}
+        for row in range(self.tiles.count()):
+            item = self.tiles.item(row)
+            item.setHidden(item.data(Qt.ItemDataRole.UserRole) not in wanted)
+
+    # League
+
+    def _rank(self) -> RankChoice:
+        try:
+            return load_rank(self._window.settings, self._profile_id)
+        except sqlite3.Error:
+            return RankChoice()
+
+    def _show_league(self) -> None:
+        current = self._rank().current
+        for league, button in self.leagues.items():
+            button.setChecked(league == current)
+            name = "I don't know" if league is None else league.capitalize()
+            button.setText(f"✓ {name}" if league == current else name)
+
+    def _choose_league(self, league: str | None) -> None:
+        old = self._rank()
+        chosen = RankChoice(old.found, league, old.target, old.comparison)
+        save(self, lambda: save_rank(self._window.settings, self._profile_id, chosen))
+        self._show_league()
+
+    # Shape
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        large = is_large(self.width(), self.height())
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE_TEXT if large else "")
+        wide = self.width() >= _SIDE_BY_SIDE
+        self._two.setDirection(QHBoxLayout.Direction.LeftToRight if wide
+                               else QHBoxLayout.Direction.TopToBottom)
+
+    def minimumSizeHint(self) -> QSize:
+        return super().minimumSizeHint().boundedTo(QSize(600, 470))
+
+
+class ReturnStrip(QFrame):
+    """Above the pages while the file is chosen: what to do, and the way on."""
+
+    next_wanted = Signal()
+    left = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent, objectName="panel")
+        self.setAccessibleName("First start")
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self.text = wrapped("First start, your heroes: choose your file and press Yes, take "
+                            "them. Then go on.")
+        self.next_button = Button("Next: how you like to win")
+        self.next_button.clicked.connect(self.next_wanted)
+        self.leave_button = Button("Skip for now", objectName="tool")
+        self.leave_button.clicked.connect(self.left)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 6, 12, 8)
+        layout.setSpacing(4)
+        layout.addWidget(self.text)
+        layout.addWidget(row_of(self.next_button, self.leave_button))
