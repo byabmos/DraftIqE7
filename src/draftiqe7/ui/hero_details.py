@@ -6,6 +6,8 @@ import and the statistics on this PC do. What none of them knows is left out.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from html import escape
+from itertools import groupby
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QLinearGradient, QPainter, QPen, QPixmap
@@ -30,6 +32,8 @@ from draftiqe7.account.readiness import Proposal
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.nicknames import LONGEST
 from draftiqe7.roster import Readiness, RosterEntry
+from draftiqe7.skills.knows import knows
+from draftiqe7.skills.reader import reading
 from draftiqe7.ui.art import ArtLoader, cutout, element_colour, fade
 from draftiqe7.ui.cards import sized
 from draftiqe7.ui.controls import Button, colour, rounded
@@ -63,6 +67,19 @@ class Known:
     common: tuple[str, ...]  # that come with the app
     played: tuple[str, ...]  # from the statistics, in words
     origin: str  # whose matches those are, and until when
+
+
+def understood(hero: Hero) -> str:
+    """What the app reads from the skills of a hero: short words, each group with the sentence
+    it comes from. What it does not understand is said as well."""
+    lines = []
+    for (slot, quote), group in groupby(knows(reading(hero)), key=lambda one: one[::2]):
+        parts = list(group)
+        words = "<br>".join(escape(part.text) for part in parts)
+        lines.append(f"<p style='margin:6px 0'><b>{slot}.</b> {words}" + (
+            f"<br><small style='color:{colour('muted').name()}'>{escape(quote)}</small></p>"
+            if parts[0].read else "</p>"))
+    return "".join(lines) or "The hero data has no skill texts for this hero."
 
 
 class _Stage(QWidget):
@@ -341,6 +358,17 @@ class HeroDetails(QFrame):
         policy.setHeightForWidth(True)
         self.text.setSizePolicy(policy)
         self.text.hide()
+        self.understands = Button("What the app understands of it", objectName="link")
+        self.understands.setCheckable(True)
+        self.understands.setToolTip("What the advice reads from these skills, and what it does "
+                                    "not understand yet")
+        self.understands.toggled.connect(self._fill_page)
+        self.understands.hide()
+        self.understood = QLabel(objectName="heroText")
+        self.understood.setTextFormat(Qt.TextFormat.RichText)
+        self.understood.setWordWrap(True)
+        self.understood.setSizePolicy(policy)
+        self.understood.hide()
         self.whole = _Stage(art, pictures)
         self.whole.set_whole(True)
         self.whole.setFixedHeight(460)
@@ -394,7 +422,9 @@ class HeroDetails(QFrame):
         for part in (self.mine, self.gear, self.played):
             column.addWidget(part)
         column.addWidget(row_of(*self.pages.values(), self.meta_button, gap=6))
-        for part in (self.text, self.whole, self.names):
+        column.addWidget(self.text)
+        column.addWidget(self.understands, 0, Qt.AlignmentFlag.AlignLeft)
+        for part in (self.understood, self.whole, self.names):
             column.addWidget(part)
         column.addWidget(self.not_owned, 0, Qt.AlignmentFlag.AlignLeft)
         column.addStretch(1)
@@ -454,6 +484,9 @@ class HeroDetails(QFrame):
         title, known = self.page, self.known
         self.whole.setVisible(title == "Portrait")
         self.text.setVisible(title in ("Skills", "Build", "About"))
+        self.understands.setVisible(title == "Skills")
+        shown = title == "Skills" and self.understands.isChecked()
+        self.understood.setVisible(shown)
         if known is None or title is None:
             return
         if title == "Portrait":
@@ -463,6 +496,10 @@ class HeroDetails(QFrame):
         self.text.setText({"Skills": text.skills, "Build": text.build,
                            "About": text.about}[title]())
         self.text.setAccessibleName(f"{title} of {known.hero.name}")
+        if shown:  # read only when somebody wants to see it
+            self.understood.setText(understood(known.hero))
+            self.understood.setAccessibleName(
+                f"What the app understands of the skills of {known.hero.name}")
 
     # Showing it
 

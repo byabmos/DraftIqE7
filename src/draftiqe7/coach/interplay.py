@@ -1,8 +1,8 @@
 """What two heroes' skills do to each other, read from the skill texts before the pick is made.
 
 Three questions: whose passive does a hero set off on the other side, whom does it feed on its
-own side, and whom does it hold back there. `passives` reads the texts; this module only asks
-who does what a text waits for. Counted matches hold all of it already, so a finding counts only
+own side, and whom does it hold back there. The facts of the skills say what a passive waits for;
+this module only asks who does it. Counted matches hold all of it already, so a finding counts only
 where the matches of the two say nothing clear (`weighed`).
 """
 
@@ -14,10 +14,10 @@ from draftiqe7.coach.model import Basis, Reason
 from draftiqe7.coach.passives import (
     Reaction,
     attacks_all,
+    comes_back,
     makes_immortal,
     pushes,
     revives,
-    sentences,
     set_off,
     skill_without_attack,
     strikes_back,
@@ -25,6 +25,8 @@ from draftiqe7.coach.passives import (
 )
 from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.models.hero import Hero
+from draftiqe7.skills.model import Fact, What, When, Who
+from draftiqe7.skills.reader import facts
 
 FORBIDS = 9  # the weight of a passive that takes something away altogether
 MOST = 3  # what all findings about one hero count together, each way
@@ -39,37 +41,41 @@ class Link:
     owner: str = ""  # whose skill it is
 
 
-_ELEMENTS = r"(?:fire|ice|earth|light|dark|aether)"
-
 # On one's own side: what a passive waits for, who does it, and how it is said.
-_FED: tuple[tuple[str, Callable[[Hero], object], str], ...] = (
-    (r"^after an ally (?:except for the caster )?uses an attack that targets all enemies\b",
-     attacks_all, "An attack on all enemies by {ally} sets off {hero}."),
-    (r"^after an ally (?:except for the caster )?uses a non-attack skill\b",
-     skill_without_attack, "A skill of {ally} that attacks nobody sets off {hero}."),
-    (r"^at the start of an ally's extra turn\b", takes_extra_turns,
-     "An Extra Turn of {ally} helps {hero}."),
+_FED: tuple[tuple[When, Callable[[Hero], object], str], ...] = (
+    (When.ALLY_ATTACKS_ALL, attacks_all,
+     "An attack on all enemies by {ally} sets off {hero}."),
+    (When.ALLY_NO_ATTACK, skill_without_attack,
+     "A skill of {ally} that attacks nobody sets off {hero}."),
+    (When.ALLY_EXTRA_TURN, takes_extra_turns, "An Extra Turn of {ally} helps {hero}."),
 )
+_ELEMENT = "(fire|ice|earth|light|dark|aether)"
 _WANTS_ELEMENT = re.compile(
-    rf"\b({_ELEMENTS})(?: and ({_ELEMENTS}))? elemental (?:ally uses a skill|allies' turns)")
-_WANTS_DEBUFFS = re.compile(
-    r"^after an ally (?:except for the caster )?attacks, (?:when|if) the target has a debuff\b|"
-    r"^after an ally uses a skill, for each debuff inflicted\b")
-_WANTS_HERO = re.compile(r"^when (.+?) is on the ally team\b")
+    rf"\b{_ELEMENT}(?: and {_ELEMENT})? elemental (?:ally uses|allies)|"
+    rf"\bally\b[a-z ]* is an? {_ELEMENT} elemental|\ball allies are {_ELEMENT} elemental")
+_WANTS_HERO = re.compile(r"\bwhen ([a-z' ]+) is on the ally team\b")
 
 # On one's own side: what a rule for all heroes takes from an ally.
-_SPOILT: tuple[tuple[str, Callable[[Hero], object], str, int], ...] = (
-    (r"\ball heroes except for the caster cannot counterattack", strikes_back,
+_SPOILT: tuple[tuple[Callable[[Fact], bool], Callable[[Hero], object], str, int], ...] = (
+    (lambda fact: _everybody(fact, "counterattack"), strikes_back,
      "{ally} cannot counterattack beside {hero}.", 2),
-    (r"\b(?:allies and enemies|all heroes) cannot revive\b", revives,
+    (lambda fact: _everybody(fact, "revive"), revives,
      "{ally} cannot revive anybody beside {hero}.", 2),
-    (r"\ball heroes [^.]*\bcannot be granted immortality", makes_immortal,
+    (lambda fact: _everybody(fact, "revive"), comes_back,
+     "{ally} cannot come back to life beside {hero}.", 2),
+    (lambda fact: _everybody(fact, "be granted Immortality"), makes_immortal,
      "{ally} cannot grant Immortality beside {hero}.", 2),
-    (r"\bspeed of all heroes except for the caster is limited\b", opening_move,
-     "{hero} also keeps {ally} slower.", 1),
-    (r"\bcombat readiness increase effects of all heroes by 100%", pushes,
+    (lambda fact: fact.what is What.FORBIDS and fact.thing.startswith("be faster than"),
+     opening_move, "{hero} also keeps {ally} slower.", 1),
+    (lambda fact: fact.what is What.STAT_DOWN and fact.who is Who.EVERYBODY
+     and fact.thing == "Combat Readiness increases" and fact.amount == 100, pushes,
      "{hero} can also stop the Combat Readiness {ally} gives.", 1),
 )
+
+
+def _everybody(fact: Fact, thing: str) -> bool:
+    return fact.what is What.FORBIDS and fact.thing == thing and fact.who in (
+        Who.EVERYBODY, Who.OTHERS)
 
 
 class Interplay:
@@ -104,6 +110,23 @@ class Interplay:
                             else f"Its skills punish {name}", owner)
         return None
 
+    def punished(self, owner: str, pool: Iterable[str]) -> tuple[Reaction, tuple[str, ...]] | None:
+        """Before the picks: which passive of `owner` most of these heroes would set off or be
+        held back by, and who they are. Of equally many the one that matters more."""
+        if owner not in self._heroes:
+            return None
+        if owner not in self._reactions:
+            self._reactions[owner] = set_off(self._heroes[owner])
+        best = None
+        for reaction in self._reactions[owner]:
+            if reaction.needs is None:
+                continue
+            hit = tuple(hero for hero in pool if hero in self._heroes
+                        and self._doing(reaction.needs, hero))
+            if hit and (best is None or len(hit) > len(best[1])):
+                best = reaction, hit
+        return best
+
     def beside(self, one: str, other: str) -> tuple[Link, ...]:
         """What two heroes of one team do for or to each other, seen from `one`."""
         if one not in self._heroes or other not in self._heroes:
@@ -131,23 +154,31 @@ class Interplay:
             return lambda ally: self._doing(what, ally)
 
         spoils, feeds = [], []
-        for skill, quote, text in sentences(hero):
-            why = f"Skill {skill.slot}: {quote}"
+        for fact in facts(hero):
+            if fact.skill:
+                continue  # it follows from what sets it off, which is a fact of its own
+            why = f"Skill {fact.slot}: {fact.quote}"
             spoils += [(said, doing(who), why, -cost)
-                       for pattern, who, said, cost in _SPOILT if re.search(pattern, text)]
+                       for fits, who, said, cost in _SPOILT if fits(fact)]
             feeds += [(said, doing(who), why, 1)
-                      for pattern, who, said in _FED if re.search(pattern, text)]
-            if match := _WANTS_ELEMENT.search(text):
+                      for when, who, said in _FED if fact.when is when]
+            if match := _WANTS_ELEMENT.search(f"{fact.if_} {fact.whom}"):
                 wanted = {element.capitalize() for element in match.groups() if element}
                 feeds.append(("{hero} gets stronger with {ally}, by the element.",
                               lambda ally, wanted=wanted: self._heroes[ally].element in wanted,
                               why, 1))
-            if _WANTS_DEBUFFS.search(text):
+            if fact.when is When.ALLY_ATTACKS and "when the target has a debuff" in fact.if_ or (
+                    fact.when is When.ALLY_USES_SKILL and "for each debuff" in fact.if_):
                 feeds.append(("Debuffs from {ally} set off {hero}.",
                               lambda ally: Role.DEBUFFER in self._roles(ally), why, 1))
-            if match := _WANTS_HERO.search(text):
-                feeds.append(("{hero} and {ally} fight as a pair.", lambda ally, name=match[1]:
-                              self._heroes[ally].name.casefold() == name, why, 1))
+            if fact.who is Who.ALLY and fact.whom[:1].isupper():  # an ally by its name
+                name = fact.whom.casefold()
+            elif match := _WANTS_HERO.search(fact.if_):
+                name = match[1]
+            else:
+                continue
+            feeds.append(("{hero} and {ally} fight as a pair.", lambda ally, name=name:
+                          self._heroes[ally].name.casefold() == name, why, 1))
         return [*spoils, *feeds]
 
 
