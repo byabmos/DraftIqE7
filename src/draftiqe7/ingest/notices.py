@@ -157,6 +157,12 @@ def _sections(tokens: Iterator[Token]) -> tuple[Section, ...]:
     return tuple(Section(name, tuple(rows)) for name, rows in found.items())
 
 
+def changed_things(content: str) -> tuple[str, ...]:
+    """The headings of a post's balance tables: heroes, artifacts and effects that changed.
+    Raises NoticeError for tables in another shape."""
+    return tuple(section.heading for section in _sections(steam_tokens(content)))
+
+
 def patch_day(title: str, posted: date) -> date:
     """"11/19 (Thu) ... Update Content", posted a day or so before, in this year or next."""
     named = _DAY.match(title.strip())

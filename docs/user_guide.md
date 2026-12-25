@@ -250,6 +250,18 @@ What others play, with the date and whose matches it covers. Two sources, never 
 without numbers of matches). Set **Your league now** and, if you like, the league you want to
 reach. A pick rate is popularity. It is not a counter.
 
+**How fresh.** For counted matches the page says until which day they run. For Smilegate's figures
+it shows the day and time Smilegate gives them; Smilegate names no time zone, so the time is shown
+as published. **Looked at** is when this PC last asked, by its own clock.
+
+### News
+
+The publisher's notices from Steam, as far as they concern you: heroes of yours that changed,
+other changed heroes, new heroes, new seasons and the Warfare Rules. Anything else stands there
+by its title. **Open notice** opens it in your browser. The page works without a connection and
+says when it was last looked at. The notices arrive with the hero data's daily update. A new
+version of the app is named at the top.
+
 In a chart, the arrow keys show exact values.
 
 ### Import
@@ -290,8 +302,9 @@ Arrow keys move in lists and tables. The keys of each screen are listed above.
 ## 6. Updates
 
 The app keeps hero data and statistics current by itself. It checks when it starts and every six
-hours while open. Each source is asked once a day at most. New data never comes into a running
-draft.
+hours while open. Each source is asked once a day. Only while Smilegate's time is seen to move
+during the day is it asked again, at most four times a day; after three looks with the same time,
+once a day again. New data never comes into a running draft.
 
 In **Settings, Updates** you can see how old each kind of data is, press **Check for updates**,
 go back to the version before, or switch automatic updates off. Draft rules, counters and

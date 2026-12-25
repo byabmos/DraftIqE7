@@ -17,7 +17,8 @@ this PC and stays on it; nothing of it is in the repository or the program.
 | Files read | `stats.json`, `table.json`, `builds.json` | The list of seasons, and one list per league |
 
 - One update makes 13 requests, together about 1.5 MB: 3 to e7meta and 10 to Smilegate, with
-  3 seconds between those. At most once a day. No login, no player's records, and the requests
+  3 seconds between those. Once a day; further short looks only while Smilegate's time moves
+  (see data_sources.md). No login, no player's records, and the requests
   name themselves. A server that refuses or fails is not asked for the remaining leagues.
 - The address of Smilegate's page is undocumented and can change. Then the last figures stay
   and are labelled with their age.

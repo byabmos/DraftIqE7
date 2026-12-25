@@ -13,7 +13,7 @@ import time
 import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from draftiqe7.ingest import fetch as _fetch
 from draftiqe7.ingest.adapters import ALIASES
@@ -204,6 +204,14 @@ def official_season(fetch: Fetcher) -> tuple[str, str, date]:
         raise CatalogError("Smilegate's list of seasons has changed its format") from error
 
 
+def _time(written: str) -> datetime | None:
+    """The moment as Smilegate wrote it. It states no time zone, so nothing is converted; a
+    value without a time of day is no time."""
+    if len(written) <= 10:
+        return None
+    return datetime.fromisoformat(written).replace(tzinfo=None, microsecond=0)
+
+
 def league_stats(fetch: Fetcher, season: tuple[str, str, date], league: str,
                  hero_ids: frozenset[str]) -> StatsSnapshot:
     """The published rates of one league. The page gives no number of matches."""
@@ -232,10 +240,12 @@ def league_stats(fetch: Fetcher, season: tuple[str, str, date], league: str,
                 for side in ("with_heroes", "hard_heroes")))
         if heroes:
             _check_league(heroes, league)
+        times = [_time(entry["regDate"]) for entry in entries]
         snapshot = check(StatsSnapshot(
             source="smilegate", season=name, season_code=code, group=league,
             players=f"Players in {league.title()} league", since=since,
             until=max(date.fromisoformat(entry["regDate"][:10]) for entry in entries),
+            stamp=max((t for t in times if t), default=None),
             battles=None, heroes=heroes, named=named))
     except CatalogError:
         raise
@@ -251,6 +261,7 @@ class Outcome:
     snapshots: tuple[StatsSnapshot, ...] = ()  # new ones, checked but not yet stored
     unchanged: tuple[str, ...] = ()  # groups whose newest figures are already here
     problems: dict[str, str] = field(default_factory=dict)  # group and the plain reason
+    stamp: datetime | None = None  # the latest time Smilegate gave, also for what is not new
 
     @property
     def ok(self) -> bool:
@@ -298,16 +309,22 @@ class StatsUpdate:
         self._groups = tuple(groups)
         self._pause = pause
 
-    def check(self, fetch: Fetcher, today: date) -> Outcome:
-        """Ask the sources. Writes nothing. One source failing does not stop the other."""
+    def check(self, fetch: Fetcher, today: date, probe: str | None = None) -> Outcome:
+        """Ask the sources. Writes nothing. One source failing does not stop the other.
+
+        With probe, a league, only Smilegate is asked, and that league first: the others
+        are asked only if its figures have moved. So a look during the day costs two requests.
+        """
         if not self._hero_ids:
             return Outcome(problems=dict.fromkeys(self._groups, "hero data is needed first"))
-        new, unchanged, problems = [], [], {}
+        new, unchanged, problems, stamps = [], [], {}, []
 
         def take(group: str, read: Callable[[], StatsSnapshot]) -> bool:
             """Whether the server answered."""
             try:
                 snapshot = read()
+                if snapshot.stamp:
+                    stamps.append(snapshot.stamp)
                 if self._is_new(snapshot, today):
                     new.append(snapshot)
                 else:
@@ -319,9 +336,11 @@ class StatsUpdate:
                 return False
             return True
 
-        if TOP in self._groups:
+        if TOP in self._groups and probe is None:
             take(TOP, lambda: e7meta_stats(fetch, self._hero_ids))
         leagues = [group for group in self._groups if group != TOP]
+        if probe in leagues:
+            leagues.sort(key=lambda group: group != probe)
         if leagues:
             try:
                 season = official_season(fetch)
@@ -336,7 +355,9 @@ class StatsUpdate:
                 # A server that refuses or fails is not asked again for the others.
                 problems |= dict.fromkeys(leagues, problems[league])
                 break
-        return Outcome(tuple(new), tuple(unchanged), problems)
+            if league == probe and league in unchanged:
+                break
+        return Outcome(tuple(new), tuple(unchanged), problems, max(stamps, default=None))
 
     def _is_new(self, snapshot: StatsSnapshot, today: date) -> bool:
         if snapshot.until > today + timedelta(days=1):  # one day for time zones
@@ -344,7 +365,10 @@ class StatsUpdate:
         last = self._store.newest(snapshot.group, snapshot.season_code)
         if last is None:
             return True
-        if snapshot.until <= last.until:
+        # Of one day, only a later time is news. A stored file without a time counts as
+        # earlier, which fills the time in once.
+        later = snapshot.stamp is not None and (last.stamp is None or snapshot.stamp > last.stamp)
+        if snapshot.until < last.until or snapshot.until == last.until and not later:
             return False
         if len(snapshot.heroes) < len(last.heroes) * MOST_LOST:
             raise CatalogError(f"only {len(snapshot.heroes)} heroes instead of "

@@ -674,9 +674,11 @@ class DraftPage(QWidget):
         if not fresh.usable:
             return f"The statistics are not used. {fresh.text}."
         who = "the top players" if group == TOP else group_name(group)
+        # As published: Smilegate names no time zone for its time.
+        until = f"{origin.stamp:%Y-%m-%d %H:%M}" if origin.stamp else f"{origin.until}"
         rests = (f"From {origin.battles:,} counted matches of {who}, until {origin.until}."
                  if origin.battles is not None else
-                 f"From the figures of {who}, until {origin.until}.")
+                 f"From the figures of {who}, until {until}.")
         return rests if fresh.age is Age.CURRENT else f"{rests} {fresh.text}."
 
     def _team(self, side: Side) -> QFrame:

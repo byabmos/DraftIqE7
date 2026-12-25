@@ -64,7 +64,7 @@ the help text (turn limit, bonuses, flags, reset).
 
 | Source | Changes | Behind | Time of day |
 |---|---|---|---|
-| Smilegate, by league | Not known yet how often; being watched | Hours: stamped 2026-12-25 10:21:41, time zone not stated | Yes, `regDate`; the app has thrown the time away |
+| Smilegate, by league | Not known yet how often; being watched | Hours: stamped 2026-12-25 10:21:41, time zone not stated; the same stamp in four looks between 03:12 and 13:47 UTC that day, so not renewed within ten hours | Yes, `regDate`; the app has thrown the time away |
 | e7meta, counted matches | Daily, by its own words | One to two days | No |
 | Steam news, patches | With each notice | Within a day | Yes |
 

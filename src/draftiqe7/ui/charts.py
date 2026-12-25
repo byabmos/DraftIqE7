@@ -8,7 +8,7 @@ player's gold. A gap in the data is a gap in the picture.
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from math import ceil, floor
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
@@ -46,6 +46,23 @@ def period_text(since: date, until: date) -> str:
     if since.year != until.year:
         return f"{day_text(since)} to {day_text(until)}"
     return f"{since.day} {since:%b} to {day_text(until)}"
+
+
+def span_text(since: date, until: date, stamp: datetime | None, counted: bool) -> str:
+    """The period of figures. Counted matches end on a day; published ones carry the time
+    their source gave, shown as written."""
+    if counted:
+        return f"matches from {period_text(since, until).replace(' to ', ' until ')}"
+    return period_text(since, until) + (f", published {stamp:%H:%M}" if stamp else "")
+
+
+def looked_text(looked: datetime) -> str:
+    """By this PC's clock, so it is kept apart from the times a source states."""
+    return f"looked at {looked.day} {looked:%b}, {looked:%H:%M}"
+
+
+ZONE_NOTE = ("Smilegate states this time without a time zone. It is shown as published, "
+             "not converted.")
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,7 @@ and player levels differ. See docs/statistics.md.
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import NamedTuple
 
 from draftiqe7.models.hero import CatalogError
@@ -83,6 +83,9 @@ class StatsSnapshot:
     artifacts: Mapping[str, Worn] = field(default_factory=dict)
     names: Mapping[str, str] = field(default_factory=dict)  # of sets and artifacts, by code
     named: Mapping[str, Named] = field(default_factory=dict)
+    # When the source says it made these figures, exactly as written: it names no time zone,
+    # so none is assumed. None: the source gives no time of day.
+    stamp: datetime | None = None
 
     @property
     def counted(self) -> bool:
@@ -153,6 +156,9 @@ def check(snapshot: StatsSnapshot) -> StatsSnapshot:
         raise CatalogError("Statistics must name their source, season and players")
     if s.group not in GROUPS or not _CODE.fullmatch(s.season_code):
         raise CatalogError("Statistics name an unknown league or season")
+    if s.stamp is not None and (not isinstance(s.stamp, datetime) or s.stamp.tzinfo is not None
+                                or s.stamp.date() != s.until):
+        raise CatalogError("Statistics have an impossible time")
     if s.since > s.until or s.battles is not None and (not _whole(s.battles) or not s.battles):
         raise CatalogError("Statistics have an impossible period or size")
     if not s.heroes or len(s.heroes) > MAX_HEROES or not _heroes(s.heroes):

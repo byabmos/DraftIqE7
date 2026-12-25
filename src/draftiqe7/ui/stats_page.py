@@ -50,10 +50,13 @@ from draftiqe7.ui.charts import (
     Point,
     Ranking,
     Row,
+    ZONE_NOTE,
     TimeLine,
     day_text,
+    looked_text,
     percent,
     period_text,
+    span_text,
 )
 from draftiqe7.ui.controls import Button, Empty, NoticeArea, colour, rounded
 from draftiqe7.ui.icons import icon
@@ -101,9 +104,13 @@ def matches_text(sample: int | None) -> str:
 def scope_text(origin: Origin) -> str:
     """Whose matches, when, how many, from where. Below every chart."""
     return " · ".join((
-        origin.players, f"{origin.season}, {period_text(origin.since, origin.until)}",
+        origin.players, f"{origin.season}, {_span(origin)}",
         "number of matches not published" if origin.battles is None
         else f"{origin.battles:,} matches", origin.source_name))
+
+
+def _span(origin: Origin) -> str:
+    return span_text(origin.since, origin.until, origin.stamp, origin.battles is not None)
 
 
 def figure_text(figure: Figure) -> str:
@@ -713,13 +720,17 @@ class StatsPage(QWidget):
         state = self.filter_state()
         parts = [f"Figures of: {group_name(self.scope.group)}"]
         if origin:
-            parts += [f"{origin.season}, {period_text(origin.since, origin.until)}",
+            looked = self._book.looked(self.scope.group)
+            parts += [f"{origin.season}, {_span(origin)}",
                       "number of matches not published" if origin.battles is None
                       else f"{origin.battles:,} matches", origin.source_name,
                       self._book.freshness(self.scope).text]
+            if looked:
+                parts.append(looked_text(looked))
         if self.side.currentData() != ANY_PICK:
             parts.append(self.side.currentText())
         self.now.setText(" · ".join(parts))
+        self.now.setToolTip(ZONE_NOTE if origin and origin.stamp else "")
         self.clear.setVisible(bool(state) or bool(self.search.text()))
         self.fold.setText(f"Filters and league ({len(state)})" if state else "Filters and league")
 
