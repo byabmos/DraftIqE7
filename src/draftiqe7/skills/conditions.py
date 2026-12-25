@@ -53,7 +53,7 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"when (?:the|an|a) (?:enemy|target) is defeated", When.KILLS),
     (r"when counterattacking|when triggered as a counterattack", When.COUNTERS),
     (r"after using (?:a skill|§\d+)", When.USES_SKILL),
-    (r"when using soulburn", When.SOULBURN),
+    (r"when using soulburn", When.USES_SKILL),  # its own
     (r"after using a basic skill", When.USES_BASIC),
     (r"(?:when|after|every time) (?:using this skill|this skill is used)", When.USE),
     (rf"(?:when|after|every time|at the moment) {_ALLY} is attacked"

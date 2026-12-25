@@ -23,7 +23,8 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"all heroes except for the caster", Who.OTHERS), (r"all heroes", Who.EVERYBODY),
     (r"all (?:the )?dead allies", Who.DEAD_ALLIES),
     (r"(?:one|a|two) (?:random )?dead (?:ally|allies)", Who.DEAD_ALLY),
-    (r"(?:all )?allies except for the caster|all other allies", Who.OTHER_ALLIES),
+    (r"(?:all )?allies except(?: for)? the caster|all other allies", Who.OTHER_ALLIES),
+    (r"all allies granted [a-z]+", Who.SOME_ALLIES),
     (r"all (?:the )?allies|allies", Who.ALLIES),
     (rf"(?:a|one) random ally{_NOT_IT}", Who.RANDOM_ALLY),
     (rf"the foremost ally{_NOT_IT}", Who.FRONT_ALLY),
@@ -33,7 +34,7 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:the )?two (?:random )?allies(?: with the lowest health)?|(?:all )?(?:fire|ice|earth|"
      r"light|dark) elemental allies", Who.SOME_ALLIES),
     (r"all enemies except for the target", Who.SOME_ENEMIES),
-    (r"debuffed allies", Who.SOME_ALLIES), (r"all allies granted [a-z]+", Who.SOME_ALLIES),
+    (r"debuffed allies", Who.SOME_ALLIES),
     (r"the enemy target|the enemy caster", Who.ENEMY),
     (r"all remaining enemies", Who.ENEMIES), (r"the targeted ally|the ally target", Who.ALLY),
     (r"(?:an|one|each|the) ally except for the caster", Who.OTHER_ALLY),
@@ -197,7 +198,7 @@ class Cursor:
             return []
         start = self.i
         if self.take("and") and (other := self.whom()) and (
-                one[0] is Who.SELF or other[0] is Who.SELF):
+                Who.SELF in (one[0], other[0]) or other[0] is Who.OTHER_ALLIES):
             return [one, other]
         self.i = start
         return [one]
@@ -290,6 +291,11 @@ class Cursor:
                 one.grows = grows
                 if share is not None:
                     one.amount, one.percent = share, True
+            return True
+        if self.word(1) == "times" and (count := self.number()):
+            self.i += 1
+            for one in made:
+                one.times = count
             return True
         if self.take("proportionally"):
             for one in made:
@@ -396,7 +402,9 @@ class Cursor:
             one.percent, one.amount, one.most = True, value, most
             if more in ("up to", "a maximum of"):
                 one.amount, one.most = None, value
-        if self.take("of"):
+        if self.take("of ally"):
+            self.reach(made, [(Who.ALLY, "")])
+        elif self.take("of"):
             grows = self.scale()
             for one in made:
                 one.grows = grows
@@ -440,7 +448,7 @@ class Cursor:
         r"(?:the )?number of (?:buffs|debuffs|bleeding effects|critical hits made|attacks|"
         r"[a-z ]+? stacks|attacked allies)(?: (?:inflicted on|granted to) (?:the |an |all )?"
         r"(?:caster|target|enemy|enemies|allies))?|the difference|"
-        r"(?:the )?(?:amount decreased)|injuries inflicted on the target")
+        r"(?:the )?(?:amount decreased|consumption)|injuries inflicted on the target")
 
     def scale(self) -> str:
         """What the strength of something is proportional to: one thing, or two."""
@@ -465,6 +473,8 @@ class Cursor:
         said = found[0].removeprefix("the ")
         if said.endswith("health") and self.take("of the caster"):
             said = "caster's " + said
+            if self.take("and the foremost ally except for the caster"):
+                said += " and that of the foremost ally"
         return said
 
     # Colour: how something looks, which says nothing about what it does
@@ -475,8 +485,15 @@ class Cursor:
         n = self.i
         while n < self.end:
             word, after = self.words[n], self.words[n + 1] if n + 1 < self.end else ""
+            if self.words[n:n + 4] == ["and", "takes", "a", "break"]:
+                n += 4
+                continue
+            if word == "soul" and self.words[n - 1] == "their" or word == "skill" and (
+                    self.words[n - 2] == "a" and after in ("and", ",", "")):
+                n += 1
+                continue
             if word in (",", "before", "when", "if", "after") or word == "to" and (
-                    after in VERBS or after in ADVERBS) or word == "by" and after in EFFECTIVE:
+                    after in VERBS or after in ADVERBS or after == "fully") or word == "by" and after in EFFECTIVE:
                 break
             if word == "and" and (after in VERBS and after not in _WEAPONS or after in ADVERBS
                                   or after in STARTS):
@@ -484,9 +501,6 @@ class Cursor:
             if word in ("with", "has", "a", "an") and (after.endswith("%") or after in (
                     "a", "an") and n + 2 < self.end and self.words[n + 2].endswith("%")):
                 break
-            if self.words[n:n + 4] == ["and", "takes", "a", "break"]:
-                n += 4
-                continue
             if word == "dual" and after != "attack":
                 n += 1
                 continue

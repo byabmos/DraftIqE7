@@ -40,7 +40,7 @@ class _Says:
 
 def _read(hero: Hero) -> Iterable[_Says]:
     helps: dict[Spot, list[tuple[int, _Says]]] = {}
-    said = [fact for fact in facts(hero) if not fact.skill]
+    said = facts(hero)
     # With something for either place the hero may stand in both.
     rows = {match[1]: fact for fact in said if (match := _ROW.search(fact.if_))
             and fact.what is not What.NOTE}
@@ -59,7 +59,7 @@ def _read(hero: Hero) -> Iterable[_Says]:
                             f"works only {where} (skill {fact.slot})", why, True)
             continue
         for spot, who, name in _THERE:
-            if fact.who is not who and name not in fact.if_:
+            if fact.who is not who and (fact.skill or name not in fact.if_):
                 continue
             plain, does = _help(fact) if fact.who is who else (0, "")
             does = f"{hero.name} {does}" if does else (

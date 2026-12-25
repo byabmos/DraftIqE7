@@ -154,9 +154,9 @@ ADVERBS = frozenset({
 HITS = frozenset({
     "punches", "strikes", "shoots", "slashes", "slash", "stabs", "hammers", "claws", "cuts",
     "ambushes", "knocks", "pierces", "throws", "fires", "hits", "smashes", "swings", "kicks",
-    "delivers", "knees", "leaping", "dashes", "runs", "sweeps", "flies", "slams", "brutally", "batters", "mows", "shoves", "jumps", "leaps", "soars",
+    "delivers", "knees", "leaping", "dashes", "runs", "sweeps", "slams", "brutally", "batters", "mows", "shoves", "jumps", "leaps", "soars",
     "approaches", "overpowers", "launches", "dives", "casts", "drops", "dazzles", "exhales",
-    "drives", "accidentally", "nimbly", "descends"})
+    "accidentally", "nimbly", "descends"})
 # How the texts dress up a skill without naming an effect. What follows still has to be read.
 FLOURISHES = frozenset({
     "releases", "encourages", "covers", "corrects", "calls", "summons", "buffs", "summon", "unleashes",
@@ -165,6 +165,6 @@ FLOURISHES = frozenset({
     "concentrates", "commands", "collects", "crosses", "draws", "explodes", "invigorates",
     "injects", "opens", "radiates", "raises", "recites", "shouts", "whips", "wiggles", "swears",
     "traps", "lures", "stops", "hosts", "entertains", "strengthens", "takes", "fabricates",
-    "analyzes", "amplifies", "reconstructs", "manifests", "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch", "spills"})
+    "analyzes", "drives", "amplifies", "reconstructs", "manifests", "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch", "spills"})
 # Colour at the start of a sentence, which does nothing by itself.
-COLOUR = frozenset({"with", "through", "by", "in", "without"})
+COLOUR = frozenset({"with", "as", "through", "by", "in", "without"})

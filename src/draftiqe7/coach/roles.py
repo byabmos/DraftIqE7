@@ -122,6 +122,8 @@ def opening_move(hero: Hero) -> tuple[int, str] | None:
     """The first skill that moves a whole team in the turn order or strips it, and how."""
     for slot, does in _skills(hero).items():
         for fact in () if _passive(hero, slot) else does:
+            if fact.when is not When.USE:
+                continue
             if fact.what is What.PUSH and fact.who in _ALL_OF_MINE:
                 return slot, "gives all allies Combat Readiness"
             if fact.what is What.PUSH_BACK and fact.who is Who.ENEMIES:
@@ -139,8 +141,9 @@ def _opener(reader: RoleReader, hero: Hero) -> str:
 
 
 def _grows_with_body(does: list[Fact]) -> bool:
-    return any(fact.what is What.GROWS and fact.thing == "damage" and any(
-        body in fact.grows for body in _STURDY) for fact in does)
+    return any((fact.what is What.GROWS and "damage" in fact.thing
+                or fact.what is What.EXTRA_DAMAGE)
+               and any(body in fact.grows for body in _STURDY) for fact in does)
 
 
 def _kills(fact: Fact) -> bool:
@@ -222,7 +225,8 @@ def _debuffer(reader: RoleReader, hero: Hero) -> str:
         weakening = [(fact, name) for fact in does if fact.who.hostile and (name := (
             _WEAKENS.get(fact.thing, "") if fact.what is What.DEBUFF else
             _WEAKENS.get(f"Decreased {fact.thing}", "") if fact.what is What.STAT_DOWN else ""))]
-        if everybody := {name for fact, name in weakening if fact.who is Who.ENEMIES}:
+        if everybody := {name for fact, name in weakening if fact.who is Who.ENEMIES
+                         or fact.whom.startswith("all enemies")}:
             return f"Skill {slot} puts {_listed(everybody)} on all enemies."
         placed.update(name for _, name in weakening)
     if len(placed) > 1:

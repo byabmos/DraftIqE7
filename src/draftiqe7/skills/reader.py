@@ -134,9 +134,21 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
             Who.ALLY, Who.OTHER_ALLY, Who.DEAD_ALLY)), about.friend)
         about.foe = next((
             (one.who, one.whom) for one in drafts if one.what is What.ATTACK), about.foe)
-    if _is_passive(skill):
+    if passive := _is_passive(skill):
         _standing(parts)
-    return list(_facts(skill, parts, names)), unread, count
+    found = list(_facts(skill, parts, names))
+    if not passive and found and not unread and _is_said_to_hit(skill, found):
+        foe = next((fact.who for fact in found if fact.who.hostile), Who.ENEMY)
+        found.insert(0, Fact(skill.slot, What.ATTACK, foe, found[0].quote))
+    return found, unread, count
+
+
+def _is_said_to_hit(skill: Skill, found: list[Fact]) -> bool:
+    """ "Slashes with a sword" names no enemy. That it is an attack is known only because the
+    skill is enhanced by "+5% damage dealt"."""
+    return not any(fact.what in (What.ATTACK, What.EXTRA_DAMAGE) for fact in found) and any(
+        "damage dealt" in line.casefold() for line in getattr(skill, "enhancements", None) or ()
+        if line)
 
 
 def _sentences(text: str) -> list[str]:

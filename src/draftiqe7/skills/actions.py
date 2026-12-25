@@ -42,7 +42,7 @@ _NO_NAME = frozenset({
 _ONLY_FIRST = frozenset({*VERBS, "buffs", "gets", "becomes"})  # no colour later in a sentence
 _NOT_MOVING = "not those which prevent movement"
 _SHOWING = frozenset({
-    "exploding", "leaping", "delivering", "descending", "calling", "performing"})
+    "exploding", "leaping", "shooting", "piercing", "delivering", "descending", "calling", "performing"})
 _NOUNS = frozenset({"bleeding", "burning", "poisoning", "silence", "provoke", "restrict", "seal",
                     "bind", "burn", "poison", "curse", "bleed", "bomb", "stun", "target",
                     "revive", "counterattack"})  # verbs in form, but names of effects as well
@@ -66,6 +66,9 @@ class Sentence(Cursor):
         if self.word() == "after" and self.form(1) == "ing" and self.word(1) not in (
                 "using", "attacking", "suffering", "evading"):
             self.i += 1
+        if self.word() == "before" and self.word(1) in _SHOWING:
+            self.i += 2
+            self.take(",")
         self._somebody()
         if not self.colour():
             self.action()
@@ -78,6 +81,9 @@ class Sentence(Cursor):
 
     def _somebody(self) -> None:
         """ "Rhianna dispels ...": a part of the hero or a companion does it. Past the name."""
+        if self.word(1) == "&" and self.form(3) == "":  # two of them: "A & B attack ..."
+            self.i += 3
+            return
         for n in range(1, 4):
             word = self.word(n - 1)
             if not word.isalpha() or word in VERBS or word in EFFECTIVE or word in STARTS or (
@@ -95,6 +101,11 @@ class Sentence(Cursor):
             raise NotRead(self.word())
         if (comma or word != "and") and self.form() != "":  # "to heal, cleanse and push all"
             self.group += 1
+        if comma and not word and self.word() == "the":  # "the flame of X, the magic lantern, ..."
+            end = self.colour_end()
+            if self.words[end:end + 1] != [","]:
+                raise NotRead("the")
+            self.i = end + 1
         # "Has a 50% chance to grant X before making them counterattack": both come or neither.
         self.fresh = not comma and word == "before" and self.chance is not None
         while self.lead():
@@ -226,7 +237,7 @@ class Sentence(Cursor):
         start = self.i
         found = self.named_in(MEASURES) and (self.word() in (
             "increases", "increase", "decreases", "is", "are") or self.word() == "and" and (
-                self._measure_ahead(1)))
+                self.word(1) in MEASURES and self.word(1) != "attack"))
         self.i = start
         return bool(found)
 
@@ -310,6 +321,8 @@ class Sentence(Cursor):
         if one.who.friendly:
             raise NotRead("attacks an ally")
         self.foe = self.here = one.who, one.whom
+        if self.take("after a"):  # "again after a swordstorm"
+            self.i = self.colour_end()
         self.modifiers([one], ())
 
     def _do_deal(self) -> None:
@@ -442,6 +455,9 @@ class Sentence(Cursor):
         self.modifiers([one], ("to",))
 
     def _do_grant(self) -> None:
+        if self.take("their effects"):  # of the buffs just stolen
+            one = self.add(What.BUFF, thing="the stolen buffs", helps=True)
+            return self.modifiers([one], ("to",))
         if self.take("the same effects to the caster"):
             made = [replace(one, whens=self.whens, if_=self.state, group=self.group)
                     for one in self.about.drafts if one.what is What.BUFF]
@@ -722,6 +738,11 @@ class Sentence(Cursor):
                     self.i += 1
                     made[0].thing = self.word()
                     self.i += 1
+            if made[0].thing in ("fixed damage", "damage dealt") and self.at("of") and (
+                    self.word(1).startswith("§")):  # of named skills
+                self.i += 2
+                if self.at("and") and self.word(1).startswith("§"):
+                    self.i += 2
             if self.at("to") and self.word(1).endswith("%"):
                 self.i += 1
                 made[0].amount, made[0].percent = self.percent(), True
@@ -794,7 +815,7 @@ class Sentence(Cursor):
     def _do_extend(self) -> None:
         self.take("the", "any")
         whose = self.whose()
-        measure = self.take("buffs granted to the caster", "duration of bleed", "duration of")
+        measure = self.take("buffs granted to the caster", "duration of bleed")
         if measure == "buffs granted to the caster":
             one = self.add(What.BUFFS_LONGER, who=Who.SELF, helps=True)
         elif measure == "duration of bleed":
@@ -803,7 +824,7 @@ class Sentence(Cursor):
             return self.modifiers([one], ("on",))
         else:
             named = self.named_in(MEASURES)
-            if measure or named not in ("buffs", "debuffs"):
+            if named not in ("buffs", "debuffs"):
                 raise NotRead("extend")
             one = self._changed(named, True)
             if self.take("except for those which prevent movement"):
@@ -868,6 +889,9 @@ class Sentence(Cursor):
                 one.amount, one.percent = value, True
             else:
                 self.i -= 1
+        if self.take("as a"):  # what it looks like then
+            while self.i < self.end and self.word().isalpha() and self.word() != "for":
+                self.i += 1
         self.modifiers([one], ())
 
     def _do_sacrifice(self) -> None:
@@ -912,6 +936,9 @@ class Sentence(Cursor):
             name = next((name for word, name in RESOURCES.items() if word in self.state), "")
             if not name and (match := _STACKED.search(self.state)):
                 name = match[1].title()
+        if not name and value and self.word().isalpha() and self.word(1) == "to":
+            name = self.raw[self.i]  # something only this hero has
+            self.i += 1
         if not name:
             raise NotRead("resource")
         one = self.add(what, thing=name, amount=value, times=(2 if whole.startswith("double") else ALL) if whole else None,
@@ -1045,7 +1072,7 @@ class Sentence(Cursor):
         up = True
         if self.take("decreases", "decrease", "decreased"):
             up = False
-        elif self.take("increases", "increase", "increased"):
+        elif self.take("increases", "increase", "increased", "extended"):
             pass
         elif not (self.at("proportional to") and all(s.startswith("grows") for s in subjects)):
             raise NotRead("subject")

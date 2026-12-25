@@ -95,7 +95,8 @@ def pushes_back(hero: Hero) -> bool:
 
 def extra_attacks(hero: Hero) -> bool:
     return strikes_back(hero) or has(hero, What.EXTRA_ATTACK, What.DUAL_ATTACK) or any(
-        fact.what is What.ACTIVATE and "extra attack" in fact.quote for fact in facts(hero))
+        fact.what is What.ACTIVATE and "extra attack" in fact.quote or (
+            fact.what is What.ATTACK and fact.thing == "extra attack") for fact in facts(hero))
 
 
 def heals_somebody(hero: Hero) -> bool:
@@ -121,7 +122,7 @@ def skill_without_attack(hero: Hero) -> int:
         if not does or any(unread.slot == skill.slot for unread in found.unread) or any(
                 "damage dealt" in line.casefold() for line in skill.enhancements or () if line):
             continue
-        if any(fact.when is When.USE for fact in does) and not any(
+        if any(fact.when is When.USE and fact.what is not What.NOTE for fact in does) and not any(
                 fact.what in (What.ATTACK, What.EXTRA_DAMAGE) for fact in does):
             return skill.slot
     return 0
@@ -131,29 +132,32 @@ def skill_without_attack(hero: Hero) -> int:
 
 def _does(set_free: list[Fact]) -> str:
     """What such a reaction comes to: always, or only sometimes."""
-    sometimes = any(map(_only_sometimes, set_free))
+    best = ""
     for kinds, always, maybe in (
             ((What.PUSH,), "gives {enemy} Combat Readiness", "can give {enemy} Combat Readiness"),
             ((What.ACTIVATE, What.COUNTERATTACK, What.REPLACE, What.ATTACK), "sets off {enemy}",
              "can set off {enemy}"),
             ((What.COOLDOWN_DOWN, What.COOLDOWN_RESET), "shortens {enemy}'s cooldowns",
              "can shorten {enemy}'s cooldowns")):
-        if any(fact.what in kinds for fact in set_free):
-            return maybe if sometimes else always
-    return "can help {enemy}" if sometimes else "helps {enemy}"
+        if of_kind := [fact for fact in set_free if fact.what in kinds]:
+            if not all(map(_only_sometimes, of_kind)):
+                return always
+            best = best or maybe
+    return best or ("can help {enemy}" if all(map(_only_sometimes, set_free))
+                    else "helps {enemy}")
 
 
 def _only_sometimes(fact: Fact) -> bool:
     """Whether more has to be so than that somebody sets it off, or chance decides."""
     if fact.chance is not None and fact.chance < 100:
         return True
-    return any(part.startswith(("when ", "if ", "with a ")) and not (
+    return any(part.startswith(("when ", "if ", "with a ")) and "immortality" not in part and not (
         (known := condition(part)) and known.whens) for part in fact.if_.split(", "))
 
 
 def _denied(thing: str) -> Callable[[Fact], bool]:
-    return lambda fact: fact.what is What.FORBIDS and fact.thing == thing and fact.who in (
-        Who.EVERYBODY, Who.OTHERS, Who.ENEMIES)
+    return lambda fact: (fact.what is What.FORBIDS and fact.thing == thing and not fact.if_
+                         and fact.who in (Who.EVERYBODY, Who.OTHERS, Who.ENEMIES))
 
 
 def _at(*whens: When, words: str = "", without: str = "") -> Callable[[Fact], bool]:
@@ -164,6 +168,7 @@ def _at(*whens: When, words: str = "", without: str = "") -> Callable[[Fact], bo
 def _less(thing: str, at_least: int, below: int = 1000) -> Callable[[Fact], bool]:
     return lambda fact: (fact.what is What.STAT_DOWN and fact.thing == thing
                          and fact.who in (Who.ENEMIES, Who.EVERYBODY)
+                         and "on the caster's turn" not in fact.if_
                          and at_least <= (fact.amount or 0) < below)
 
 
@@ -177,6 +182,8 @@ FORBIDDEN = 9
 _SET_OFF: tuple[tuple[Callable[[Fact], bool], Callable[[Hero], object] | None, str, int], ...] = (
     (_denied("counterattack"), strikes_back,
      "{mine} cannot counterattack while {enemy} is there.", FORBIDDEN),
+    (lambda fact: fact.what is What.FORBIDS and fact.thing == "counterattack" and bool(fact.if_),
+     strikes_back, "{enemy} can keep {mine} from counterattacking.", 7),
     (_denied("revive"), revives,
      "{mine} cannot revive anybody while {enemy} is there.", FORBIDDEN),
     (_denied("revive"), comes_back,
@@ -220,7 +227,7 @@ _SET_OFF: tuple[tuple[Callable[[Fact], bool], Callable[[Hero], object] | None, s
     (_at(When.ENEMY_USES_SKILL), None, "Every skill of your team {does}.", 4),
     (_at(When.ALLY_DIES, When.ANYBODY_DIES), None, "Defeating somebody of its team {does}.", 4),
     (_at(When.ALLY_CRIT_SUFFERED), None, "A Critical Hit on its team {does}.", 3),
-    (_at(When.ALLY_ATTACKED, without="who has a buff"), None, "Attacks on its team {does}.", 3),
+    (_at(When.ALLY_ATTACKED, without="who has a buff"), None, "An attack on its team {does}.", 3),
 )
 # Of these only what the other side feels is worth a line: not that somebody suffers less.
 _FELT = frozenset({What.PUSH, What.ACTIVATE, What.COUNTERATTACK, What.COOLDOWN_DOWN,
