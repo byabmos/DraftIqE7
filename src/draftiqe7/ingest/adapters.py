@@ -4,7 +4,6 @@ A fact is a value for one field of one hero, in the shape the hero file uses.
 Adapters never see each other; merge.py decides between them.
 """
 
-import json
 import re
 import unicodedata
 from collections.abc import Callable
@@ -20,6 +19,7 @@ from draftiqe7.ingest.notices import (
     Section,
     mirror_notice,
     steam_notice,
+    steam_posts,
 )
 from draftiqe7.ingest.sources import E7BARON, STEAMNEWS
 
@@ -287,11 +287,9 @@ def steamnews(fetch: Fetcher, heroes: Names, artifacts: Names) -> SourceData:
     age = fetch.age(url)
     recent = age is not None and abs(age) < ONCE_A_DAY  # a copy just written too
     try:
-        answer = json.loads(fetch.get(url, reuse=recent).decode("utf-8-sig"))
-        posts = [post for post in answer["appnews"]["newsitems"]
-                 if post["feedname"] == "steam_community_announcements"]
-    except (ValueError, KeyError, TypeError) as error:
-        raise FetchError("Steam's news has another form") from error
+        posts = steam_posts(fetch.get(url, reuse=recent))
+    except NoticeError as error:
+        raise FetchError(str(error)) from error
     for post in posts:
         try:
             posted = datetime.fromtimestamp(post["date"], UTC).date()

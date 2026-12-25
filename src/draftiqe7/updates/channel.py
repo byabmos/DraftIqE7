@@ -111,6 +111,8 @@ class Channel(Protocol):
     name: str
     automatic: bool  # False for what comes with the app and is only shown
     daily: bool  # its sources change at most daily, so they are asked at most daily
+    # A channel may have `follows`, the id of another whose files it reads instead of asking
+    # a source itself. It is then also checked after every check of that one.
 
     def release(self) -> Release | None:
         """What is in use. Called by the screen, so it must be instant."""
