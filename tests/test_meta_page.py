@@ -23,7 +23,7 @@ from draftiqe7.stats.rank import save_rank
 from draftiqe7.ui import main_window
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.main_window import MainWindow
-from draftiqe7.ui.meta_facts import Layer, MetaFacts, Question, figures
+from draftiqe7.ui.meta_facts import Layer, MetaFacts, Question, figures, remark
 from draftiqe7.ui.meta_page import MetaPage
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import apply_theme
@@ -44,8 +44,8 @@ def words(number):
     return f"Sample text. {TEXTS.get(number, 'Attacks the enemy.')}"
 
 
-def heroes():
-    return parse_catalog(dataset(*(hero(n, skills=[
+def heroes(**changes):
+    return parse_catalog(dataset(*(hero(n, changes=changes.get(f"h{n}"), skills=[
         {"slot": 1, "name": "Sample Skill", "description": words(n)}])
         for n in range(1, 31))), approved=frozenset())
 
@@ -161,6 +161,17 @@ def test_old_figures_say_so(facts):
     asked = facts(matches(), today=days_before(-40))
     assert "Out of date: 40 days old" in asked.overview(TOP).warning
     assert "Out of date" in asked.of(sid(1), TOP).warning
+
+
+def test_a_hero_changed_in_the_middle_of_the_matches_says_so(store):
+    store.save([matches()])
+    book = KnowledgeBook()
+    asked = MetaFacts(StatsBook(store, lambda: TODAY),
+                      heroes(h1=["2026-05-10"], h2=["2026-04-10"]), book)
+    assert "changed this hero on 10 May 2026" in remark(asked.of(sid(1), TOP), "")
+    assert remark(asked.of(sid(2), TOP), "") == ""  # all matches are later
+    assert remark(asked.of(sid(8), TOP), "") == (
+        "Only 36 matches, too few to say how often it wins.")
 
 
 def test_without_any_figures_entries_and_skills_still_answer(facts):

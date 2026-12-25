@@ -1,4 +1,4 @@
-"""What the page "Meta" says, worked out without any screen.
+"""What the page "Meta" says, worked out before anything is drawn.
 
 Three kinds of knowledge answer "who beats this hero?": counted matches, entries checked by the
 owner, and the words of the skills. They stay three lists with a name each and are never added
@@ -8,6 +8,7 @@ neither the files nor the 400 skill texts hold up the window.
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from enum import Enum, StrEnum
 
 from draftiqe7.coach.evidence import Observations, beyond_chance
@@ -17,7 +18,7 @@ from draftiqe7.draft.rules import Trust
 from draftiqe7.knowledge.book import Item, KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.stats import TOP, Age, HeroStats, Measure, Origin, PairStats, Scope, StatsBook
-from draftiqe7.stats.book import MIN_GAMES
+from draftiqe7.ui.charts import day_text
 
 OFTEN = 0.05  # picked at least this often, a league's published ban rate can be compared
 RISE = 0.005  # half a point: a smaller change of a pick rate is not worth a line
@@ -79,6 +80,7 @@ class HeroFacts:
     counted: Origin | None  # of the matchups, which only this group has
     warning: str
     answers: dict[Question, dict[Layer, tuple[Answer, ...]]]
+    changed: date | None = None  # by the game, in the middle of the matches counted here
 
 
 def share(value: float) -> str:
@@ -91,6 +93,7 @@ class MetaFacts:
                  ) -> None:
         self._stats, self._book = stats, book
         self._names = {hero.id: hero.name for hero in catalog.heroes}
+        self._changes = {hero.id: hero.changes or () for hero in catalog.heroes}
         # The roles come from the texts alone here: what an entry says is another kind.
         reader = RoleReader(catalog)
         self._skills = Interplay(reader.heroes, lambda hero: frozenset(
@@ -164,8 +167,10 @@ class MetaFacts:
                 (Layer.CHECKED, self._checked(question, hero)),
                 (Layer.SKILLS, self._said(question, hero, often))) if found}
             for question in Question}
+        changed = max((day for day in self._changes.get(hero, ()) for one in (origin, counted)
+                       if one and one.since < day <= one.until), default=None)
         return HeroFacts(hero, group, origin, found, average.value if average else None,
-                         counted, " ".join(warnings), answers)
+                         counted, " ".join(warnings), answers, changed)
 
     def _popular(self, hero: str, *groups: str | None) -> list[str]:
         """All others, those one meets most often first."""
@@ -270,13 +275,15 @@ def figures(facts: HeroFacts) -> list[tuple[str, str]]:
 
 def remark(facts: HeroFacts, whose: str) -> str:
     """What has to be known to read the numbers rightly; mostly nothing."""
-    stats = facts.stats
-    if facts.origin is None:
-        return ""
-    if stats is None:
-        return f"Hardly ever picked {whose}."
-    if stats.rare:
-        return "Hardly ever picked, so its wins and bans may be luck."
-    if stats.win is None and stats.played is not None and stats.played < MIN_GAMES:
-        return f"Only {stats.played:,} matches, too few to say how often it wins."
-    return ""
+    stats, said = facts.stats, ""
+    if facts.origin is not None:
+        if stats is None:
+            said = f"Hardly ever picked {whose}."
+        elif stats.rare:
+            said = "Hardly ever picked, so its wins and bans may be luck."
+        elif stats.win is None and stats.played is not None:
+            said = f"Only {stats.played:,} matches, too few to say how often it wins."
+    if facts.changed:
+        said += (f" The game changed this hero on {day_text(facts.changed)}: the figures mix "
+                 "matches from before and after.")
+    return said.strip()

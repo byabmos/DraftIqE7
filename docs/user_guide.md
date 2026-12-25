@@ -84,7 +84,7 @@ made earlier still hold that profile.
 |---|---|
 | **Home** | The match, your last drafts, and what the advice rests on |
 | **Heroes** | **Roster** and **Import** |
-| **Meta** | **Statistics** and **Library** |
+| **Meta** | Who beats a hero, what others play, **Statistics** and **News** |
 | **Settings** | A few lines, and **Advanced** |
 
 A match is not a page. While it is on, it has the whole window. **Leave** at the top left (or
@@ -268,7 +268,7 @@ three questions, each answered from up to three kinds of knowledge that are neve
 | **What the skills say** | What one hero's skill text does about the other. **Words of the skills** shows the sentence |
 
 Your own heroes come first, with a tick and **Ready**. Tap any hero to go on to it; Esc or Alt+Left goes back, Ctrl+F returns to
-the search, and typing anywhere asks the next question.
+the search, and typing anywhere asks the next question. If the game changed a hero while the matches were counted, its page says so.
 
 **The first view** shows who is picked most, who is banned most, and who is on the rise once there are figures at least a week
 apart. The line below a hero is its true share: 25% fill a quarter. For a league, "banned" means after the pick: of heroes in
