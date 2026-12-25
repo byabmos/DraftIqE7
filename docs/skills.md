@@ -60,3 +60,7 @@ The hero's details say it under Skills, "What the app understands of it".
 ## A gap in the hero data: what some skills cost (found on 2026-12-25)
 29 skills in slot 2 or 3 are not passive and have cooldown 0. They cost Focus, Fighting Spirit or another resource, or belong to a second form of the hero, and none of our sources
 says how much. So such a skill is never taken as ready at the start. The costs are looked for with sources and kept as reviewed knowledge, apart from the hero data.
+
+## A bigger gap: the awakened form of the skills (found on 2026-12-25)
+The third awakening improves one skill of nearly every hero, and heroes in World Arena are awakened. None of our sources holds the improved text (docs/data_sources.md has said so since 2026-12-23), so the facts are those of the form before it: by other pages, for example, a skill of
+Faithless Lidica and one of Tori give an extra turn that our texts do not name. While the advice hardly used skills this mattered little; now it does. A source is being looked for. Until then a fact that is read is mostly right, but what is **not** there may still exist in the game.
