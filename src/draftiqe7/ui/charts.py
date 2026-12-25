@@ -200,14 +200,16 @@ class Ranking(_Chart):
 
     With `middle`, a value is a dot on a line around it, which suits win rates; the thin
     line through the dot is the 95% interval. `centre` moves the middle to the average of
-    those the figures are about, which is not always a half.
+    those the figures are about, which is not always a half. With `whole`, the line stands for
+    all matches, so that 25% fill a quarter; else the largest value fills it.
     """
 
     chosen = Signal(str)  # key of the row clicked, or entered with Enter
 
     def __init__(self, title: str, middle: float | None = None, numbered: bool = False,
-                 clickable: bool = True) -> None:
+                 clickable: bool = True, whole: bool = False) -> None:
         self.rows: tuple[Row, ...] = ()
+        self._whole = whole
         self._middle, self._numbered, self._clickable = middle, numbered, clickable
         self._marked: str | None = None
         super().__init__(title)
@@ -223,7 +225,9 @@ class Ranking(_Chart):
         self.rows = tuple(rows)
         known = [row for row in rows if row.value is not None]
         values = [end for row in known for end in (row.value, *(row.interval or ()))]
-        if self._middle is None:
+        if self._whole and self._middle is None:
+            self._low, self._high = 0.0, 1.0
+        elif self._middle is None:
             self._low, self._high = 0.0, max((row.value for row in known), default=1) or 1
         else:  # as wide on both sides, so that the middle stays in the middle
             reach = max([abs(value - self._middle) for value in values], default=0.1)

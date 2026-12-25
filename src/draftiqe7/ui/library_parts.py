@@ -116,7 +116,7 @@ def evidence(item: Item, book: KnowledgeBook, warned: bool = False) -> str:
             + quiet(f"Read on {source.seen}, {published}")))
     parts += [headline("How sure it is"), paragraph(plain(
         f"{TRUST[item.trust][0]}. {CONFIDENCE[item.confidence]}. "
-        + (f"Reviewed on {item.reviewed_on}. " if item.reviewed_on else "Not reviewed. ")
+        + (f"Checked by us on {item.reviewed_on}. " if item.reviewed_on else "Not checked yet. ")
         + f"Compared with the game's texts on {entry.checked_on}, {entry.season}."))]
     if item.note:
         parts += [headline("Your note"), paragraph(plain(item.note))]
@@ -402,7 +402,7 @@ class EntryCard(QFrame):
         column.addWidget(wrapped("Mind: " + " ".join(item.entry.limits), "muted"))
         words, emblem, tone = TRUST[item.trust]
         tags = [Tag(words, emblem, tone), Tag(CONFIDENCE[item.confidence], "balance", "muted"),
-                Tag(f"Reviewed {item.reviewed_on}", "history", "muted")]
+                Tag(f"Checked {item.reviewed_on}", "history", "muted")]
         if item.check_again:
             tags.insert(0, Tag("Check again: the game has changed", "report", "accent_hover"))
         self.tags = tags

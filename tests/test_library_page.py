@@ -128,7 +128,7 @@ def test_typing_a_name_shows_its_counters_with_labels(library):
     assert shown(page) == ["counter-a", "counter-b", "counter-u", "counter-c", "counter-d"]
     first, *_, last = page.sections[Section.COUNTERS].cards
     assert [tag.text for tag in first.tags] == [
-        "Verified in the game", "High confidence", "Reviewed 2027-01-05"]
+        "Verified in the game", "High confidence", "Checked 2027-01-05"]
     assert last.tags[0].text == "Check again: the game has changed"
     [chip] = first.chips
     assert (chip.state, chip.usable) == ("opener, debuffer · Ready", True)
@@ -161,10 +161,10 @@ def test_proposals_are_seen_in_the_review_only(library):
         assert "counter-p" not in everything and "synergy-p" not in everything
         assert "of counter-p" not in page.history.toPlainText()
     assert "counter-p" not in page.changes.toPlainText()
-    assert "1 proposal not reviewed yet" in page.head.known.text()
+    assert "1 entry not checked yet" in page.head.known.text()
     column = page.sections[Section.SYNERGIES]
-    assert column.empty.title == "No reviewed synergy"
-    assert "1 proposal about Sample Hero 14" in column.empty.hint
+    assert column.empty.title == "No partner checked yet"
+    assert "1 entry waits for your word about Sample Hero 14" in column.empty.hint
     page.head.review.click()
     assert page.review.item.id == "synergy-p"  # this hero first
 
@@ -173,8 +173,8 @@ def test_an_empty_library_says_so(library):
     page = library(raw=[])
     page.open_hero("sample:2")
     column = page.sections[Section.COUNTERS]
-    assert column.empty.isVisible() and column.empty.title == "No reviewed counter"
-    assert "nothing is claimed" in column.empty.hint
+    assert column.empty.isVisible() and column.empty.title == "Nobody checked yet who beats it"
+    assert "is in the Overview" in column.empty.hint
     page.open_view("review")
     assert page.review.empty.title == "There are no entries yet"
     assert not page.review.actions.isVisible()

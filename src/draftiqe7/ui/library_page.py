@@ -79,7 +79,7 @@ LEAST = {None: "Any trust", Trust.VERIFIED: "Verified only", Trust.OFFICIAL: "Of
 class Section(StrEnum):
     COUNTERS = "Countered by"
     SYNERGIES = "Good with"
-    TEAMS = "Compositions"
+    TEAMS = "Teams that work"
     STRONG = "Strong against"
     HISTORY = "History"
 
@@ -436,7 +436,7 @@ class LibraryPage(QWidget):
         used = sum(item.usable for item in self.book.items)
         flagged = sum(item.usable and item.check_again for item in self.book.items)
         self.credit.setText(
-            f"{counted(used, 'reviewed entry', 'reviewed entries')}"
+            f"{counted(used, 'checked entry', 'checked entries')}"
             + (f", {flagged} to check again" if flagged else "")
             + ". Texts of our own, each with links to its sources.")
         self._show_changes()
@@ -552,7 +552,7 @@ class LibraryPage(QWidget):
         proposed = {hero for item in self.book.items if item.status is Status.PROPOSED
                     for hero in item.entry.named}
         found = [(hero, "" if hero.id in known else
-                  "Not reviewed" if hero.id in proposed else "No entry yet")
+                  "Not checked yet" if hero.id in proposed else "No entry yet")
                  for _, hero in self._index.best_first(typed) if hero.id in wanted]
         if not typed:
             found.sort(key=lambda entry: bool(entry[1]))
@@ -656,7 +656,7 @@ class LibraryPage(QWidget):
         self._show_parts()
         if hero is None:
             self.nobody.say("Choose a hero", "Type a name, or click a hero in the list. "
-                            "Those with reviewed entries come first.")
+                            "Those with checked entries come first.")
             return
         waiting = len(self.book.waiting(hero.id))
         found = {section: self._found(section) for section in Section
@@ -664,7 +664,7 @@ class LibraryPage(QWidget):
         state, usable = self._state(hero.id)
         lines = [f"Your roster: {state}{' (can be drafted now)' if usable else ''}"]
         if waiting:
-            lines.append(f"{counted(waiting, 'proposal')} not reviewed yet")
+            lines.append(f"{counted(waiting, 'entry', 'entries')} not checked yet")
         if hero.changes:
             lines.append(f"Last known balance change: {hero.changes[-1]}")
         self.head.show_hero(hero, "\n".join(lines))
@@ -722,13 +722,12 @@ class LibraryPage(QWidget):
                     "Change the filters above, or clear them.")
         name = self.book.name(self.hero_id)
         waiting = len(self.book.waiting(self.hero_id))
-        what = {Section.COUNTERS: "No reviewed counter", Section.SYNERGIES: "No reviewed synergy",
-                Section.TEAMS: "No reviewed composition",
-                Section.STRONG: "No reviewed entry"}[section]
+        what = {Section.COUNTERS: "Nobody checked yet who beats it", Section.SYNERGIES: "No partner checked yet",
+                Section.TEAMS: "No team checked yet",
+                Section.STRONG: "Nothing checked yet"}[section]
         return what, (
-            f"{counted(waiting, 'proposal')} about {name} can be reviewed. Until then nothing "
-            "is claimed here." if waiting else
-            f"There is no evidence here about {name} yet, so nothing is claimed.")
+            f"{counted(waiting, 'entry waits', 'entries wait')} for your word about {name}."
+            if waiting else f"What counted matches and skills say of {name} is in the Overview.")
 
     def _card(self, item: Item, section: Section) -> EntryCard:
         entry, roles, hero_id = item.entry, dict(item.entry.roles), self.hero_id

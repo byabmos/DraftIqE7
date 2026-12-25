@@ -144,8 +144,8 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
         "Home", "Heroes", "Meta", "Settings"]
     assert [name for name, _ in window.every_page()] == [
-        "Roster", "Import", "Draft", "Mock Battle", "Arena", "Statistics", "Library", "Home",
-        "Settings", "News"]
+        "Roster", "Import", "Draft", "Mock Battle", "Arena", "Overview", "Statistics", "Library",
+        "Home", "Settings", "News"]
 
 
 def test_the_new_data_waits_for_the_draft_on_the_screen(window, server, clock):  # noqa: F811

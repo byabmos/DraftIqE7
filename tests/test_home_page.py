@@ -98,7 +98,11 @@ def test_four_pages_and_no_match_page_among_them(start):
         "Home", "Heroes", "Meta", "Settings"]
     assert window.shown_page() is window.home
     assert list(window.heroes.buttons) == ["Roster", "Import"]
-    assert list(window.meta.buttons) == ["Statistics", "Library", "News"]
+    window.show_page(window.meta_page)
+    assert [name for name, button in window.meta.buttons.items() if button.isVisible()] == [
+        "Overview", "Statistics", "News"]
+    window.show_page(window.library_page)  # opened from a hero or for the review
+    assert window.meta.buttons["Library"].isVisible()
 
 
 def test_every_older_page_is_still_reached(start):
@@ -124,8 +128,8 @@ def test_the_switch_of_two_works_by_mouse_and_keys_and_shows_the_half_in_view(st
     assert button.isChecked() and not window.heroes.buttons["Roster"].isChecked()
 
 
-@pytest.mark.parametrize("page", ["home", "roster_page", "import_page", "stats_page",
-                                  "library_page", "settings_page"])
+@pytest.mark.parametrize("page", ["home", "roster_page", "import_page", "meta_page",
+                                  "stats_page",                                  "library_page", "settings_page"])
 def test_one_gold_button_and_only_one_on_every_page(start, page):
     window = start(before=lambda one: keep(one, WON))
     window.show_page(getattr(window, page))

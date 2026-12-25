@@ -649,7 +649,7 @@ def test_nothing_is_cut_in_a_small_window_with_large_text(large_text, start, den
     page = window.roster_page
     theme.set_density(QApplication.instance(), density)
     for name in ("roster_page", "settings_page", "draft_page",
-                 "library_page", "stats_page", "import_page"):
+                 "library_page", "stats_page", "import_page", "meta_page"):
         window.show_page(getattr(window, name))
         settle(window)
         assert window.width() == 1000 >= window.minimumSizeHint().width(), name

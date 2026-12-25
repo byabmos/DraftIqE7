@@ -1,7 +1,7 @@
 """Main window: four pages, a match in their place, profiles, and new hero data while open.
 
-Home, Heroes, Meta and Settings stand behind the tabs. Heroes and Meta hold two of the older
-pages each (ui/halves.py). A match is a mode: the tabs go and one page of ui/match.py takes
+Home, Heroes, Meta and Settings stand behind the tabs. Heroes and Meta hold some pages
+each (ui/halves.py). A match is a mode: the tabs go and one page of ui/match.py takes
 the whole window. `show_page` finds a page wherever it stands.
 
 To add a screen, write one line where the others are added in `_add_pages`; `add_page`
@@ -65,6 +65,7 @@ from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.library_parts import row_of
 from draftiqe7.ui.match import MatchView, Mode
+from draftiqe7.ui.meta_page import MetaPage
 from draftiqe7.ui.mock_page import MockPage
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.news_page import NewsPage, latest
@@ -288,9 +289,11 @@ class MainWindow(QMainWindow):
         self.add_page("Draft", self._draft_page, holder=self.match)
         self.add_page("Mock Battle", self._mock_page, holder=self.match)
         self.add_page("Arena", self._arena_page, holder=self.match)
+        self.add_page("Overview", self._meta_page, holder=self.meta)
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page, holder=self.meta)
         self.add_page("Library", self._library_page, holder=self.meta)
+        self.meta.set_apart("Library")  # it opens from a hero, or for the review
         self.add_page("Home", self._home_page, place=0)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
@@ -505,9 +508,40 @@ class MainWindow(QMainWindow):
         page = ProfileStatsPage(self.settings, self.stats_book, self.catalog, self.pictures,
                                 self.art)
         page.update_wanted.connect(self.show_updates)
+        page.hero_wanted.connect(self._open_hero)
         page.rank_changed.connect(lambda _: self.draft_page.advice_changed())
         self.stats_page = page
         return page
+
+    def _meta_page(self) -> MetaPage:
+        page = MetaPage(self._repo, self.settings, self.stats_book, self.catalog, self.pictures,
+                        self.art, self.book, lambda: self.home.league_menu())
+        page.statistics_wanted.connect(self._open_statistics)
+        page.library_wanted.connect(self._open_library)
+        page.review_wanted.connect(self._open_review)
+        page.update_wanted.connect(self.show_updates)
+        self.meta_page = page
+        return page
+
+    def _open_statistics(self, hero: str | None) -> None:
+        if self.stats_book is not None:
+            self.show_page(self.stats_page)
+            self.stats_page.show_hero(hero)
+
+    def _open_library(self, hero: str | None) -> None:
+        self.show_page(self.library_page)
+        self.library_page.open_view("heroes" if hero else "changes")
+        if hero:
+            self.library_page.open_hero(hero)
+
+    def _open_review(self, hero: str) -> None:
+        self.show_page(self.library_page)
+        self.library_page.open_review(hero)
+
+    def _open_hero(self, hero: str) -> None:
+        """From the figures back to who beats the hero."""
+        self.show_page(self.meta_page)
+        self.meta_page.open_hero(hero)
 
     def _show_league(self) -> None:
         """Chosen on the draft screen: Statistics shows the same."""
@@ -550,6 +584,7 @@ class MainWindow(QMainWindow):
         """The owner has decided about an entry."""
         self.book = book
         self.draft_page.use_book(book)
+        self.meta_page.use_book(book)
 
     def _import_page(self) -> ImportPage:
         page = ImportPage(self._repo, ImportRepository(self._connection), self.catalog,
@@ -621,6 +656,7 @@ class MainWindow(QMainWindow):
             self.use_catalog(channel.catalog)
         elif channel is self.stats_channel:
             self.stats_page.refresh()
+            self.meta_page.refresh()
             self.draft_page.use_statistics(self.stats_book)
         elif channel is self.warfare_channel:
             self.draft_page.refresh()
@@ -902,6 +938,7 @@ class MainWindow(QMainWindow):
         if self.app_update is not None:
             self.app_update.close()
         self.import_page.finish()
+        self.meta_page.finish()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self.settings.set(GEOMETRY, geometry))

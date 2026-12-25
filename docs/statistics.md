@@ -108,6 +108,20 @@ brings it into use. `fetch` must be made with `download=rta.download`.
 
 ## Screen and charts
 
+**Meta** (`ui/meta_page.py`, 0.12) is the first thing seen. `ui/meta_facts.py` works out what it says, without a screen and in one
+background thread; `ui/meta_parts.py` draws it. Three rules of its own:
+
+- A counted matchup is an answer only if the advice would call it clear (`Observations.clear`: 100 matches, a gap half as large
+  again as the 95% range) **and** the cautious end of its range is better than the average. Losing less than usual beats nobody.
+  They are ordered by the part of the gap that chance does not explain. They come from the group that counts matches, today the
+  top players, and the page names it.
+- "Banned most" is the pre-ban rate where it is counted. For a league it is the published ban rate after a pick, among heroes
+  picked at 5% or more (`OFTEN`): below that it may rest on a few matches. The figure shown is the published one.
+- "On the rise" compares with a state at least a week older: half a point or more, and nothing that chance explains where that
+  can be told.
+
+Shares are drawn as they are: the line is all matches, so 25% fill a quarter. Only win rates and changes have a scale of their own.
+
 `ui/stats_page.py` is the screen, `ui/charts.py` its parts: `Ranking`, `TimeLine` and `KeyFigures`,
 framed by `ChartPanel`. They know nothing of heroes, so M12A can use them for the player's own
 matches. Each panel shows the exact value under the mouse or the arrow keys, and always whose
