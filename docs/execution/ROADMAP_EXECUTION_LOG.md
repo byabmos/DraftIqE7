@@ -217,5 +217,11 @@ session the `work/…` branches are gone: build what is not merged from the assi
   its date.
 - **2026-12-25** The owner asks for skills and passives to count before the pick, and for Ban Protection to go to the hero the
   team depends on most (G18, G19). First after 0.11.
+- **2026-12-25** 0.11.0 (`3548bd1`) handed to the owner in `build\0.11 to try\` (SHA-256 begins cb7c910c). With the owner's app closed, a
+  test installer of 0.11.0 went over 0.10.0 in a test folder: exit 0, no file of the old version left, self-check passed, the real
+  database the same to the byte; the test installation is removed. The packaged app with a copy of the data left all 12 tables as
+  they were. A copy from before is in `build\safety_before_0.11\`. **Slow start:** the window came after 36.7 s the first time and after
+  10.6 to 12.5 s in the next three starts, slower than the 6 to 9 s of 0.10.0. The cause is not known.
+- **2026-12-25** Research on how heroes are really played begun by four agents, 79 heroes in round 1 (G20).
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
