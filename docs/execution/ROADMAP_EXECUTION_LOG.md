@@ -233,5 +233,10 @@ session the `work/…` branches are gone: build what is not merged from the assi
 - **2026-12-25** Start on the owner's PC: 2.6, 3.1 and 2.6 s in three starts of the packaged 0.11.1 with a full copy of the data, about 2 s of
   it for the window. The 10 to 37 s of the night before were not seen again. What was different then is not known; the
   log now says "Opening took", so a slow start of the owner's own app can be read there.
+- **2026-12-25** 0.12 in progress (`6afb78a`): 2,766 passed, 2 skipped on Linux. Tried early from source on the owner's Windows 11 with a fresh copy of the
+  data (`e32d937`): format 4 became 5, none of the 11 old tables changed, the safety copy was made; Home, Arena, the suggested defence, News and Settings looked at with the
+  real artwork. Found and repaired there: figures on Home were cut off in straight lines. From source it opened in 7.4 and 10.4 s, slower than the 2.6 to 3.1 s of the packaged
+  0.11.1: measure again with the package. No package of 0.12 has been built yet.
+- **2026-12-25** The owner uses 0.11.1: the three drafts finished since it was installed were all won. Too few to say anything.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
