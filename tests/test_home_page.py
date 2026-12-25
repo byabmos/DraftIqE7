@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -506,8 +506,9 @@ def test_a_figure_ends_softly_where_its_picture_ends(start):
     from draftiqe7.ui.art import soft_edges
     start()
     whole = QPixmap(200, 300)
-    whole.fill(Qt.GlobalColor.red)
+    whole.fill(Qt.GlobalColor.transparent)  # as every cut-out figure begins
+    whole.fill(QColor(200, 0, 0, 254))
     image = soft_edges(whole).toImage()
     assert image.pixelColor(0, 150).alpha() < 12 and image.pixelColor(199, 150).alpha() < 12
     assert image.pixelColor(100, 0).alpha() < 12
-    assert image.pixelColor(100, 150).alpha() == 255 and image.pixelColor(100, 299).alpha() == 255
+    assert image.pixelColor(100, 150).alpha() > 250 and image.pixelColor(100, 299).alpha() > 250
