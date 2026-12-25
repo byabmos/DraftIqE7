@@ -241,8 +241,8 @@ def from_bytes(content: bytes, league: str) -> dict[str, HeroBuild]:
 
 
 class BuildStore:
-    def __init__(self, folder: Path) -> None:
-        """folder is the one of the statistics."""
+    def __init__(self, folder: Path | None) -> None:
+        """folder is the one of the statistics. Without one nothing is known."""
         self._folder = folder
 
     def _path(self, league: str, which: str = "") -> Path:
@@ -252,6 +252,8 @@ class BuildStore:
 
     def read(self, league: str) -> dict[str, HeroBuild]:
         """What is known. A damaged file is set aside and gives way to the state before it."""
+        if self._folder is None:
+            return {}
         for path in (self._path(league), self._path(league, ".before")):
             try:
                 with path.open("rb") as file:
