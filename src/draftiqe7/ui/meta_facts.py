@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum, StrEnum
+from functools import cached_property
 
 from draftiqe7.coach.evidence import Observations, beyond_chance
 from draftiqe7.coach.interplay import Interplay
@@ -94,9 +95,14 @@ class MetaFacts:
         self._stats, self._book = stats, book
         self._names = {hero.id: hero.name for hero in catalog.heroes}
         self._changes = {hero.id: hero.changes or () for hero in catalog.heroes}
-        # The roles come from the texts alone here: what an entry says is another kind.
-        reader = RoleReader(catalog)
-        self._skills = Interplay(reader.heroes, lambda hero: frozenset(
+        self._catalog = catalog
+
+    @cached_property
+    def _skills(self) -> Interplay:
+        """Made when the first hero is asked for, behind the scenes: it reads all skill texts.
+        The roles come from the texts alone here: what an entry says is another kind."""
+        reader = RoleReader(self._catalog)
+        return Interplay(reader.heroes, lambda hero: frozenset(
             finding.role for finding in reader.of(hero)))
 
     def use_book(self, book: KnowledgeBook) -> None:

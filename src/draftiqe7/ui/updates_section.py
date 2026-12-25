@@ -301,6 +301,7 @@ class UpdatesSection(QWidget):
 
         updates.changed.connect(self.refresh)
         updates.progress.connect(self._show_progress)
+        self._seen = False  # reading the version before takes a second: not at the start
         self.refresh()
 
     def add(self, panel: QWidget) -> None:
@@ -381,6 +382,7 @@ class UpdatesSection(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self._seen = True
         self.refresh()  # the ages of everything have grown since
 
     # Asking
@@ -453,7 +455,7 @@ class UpdatesSection(QWidget):
         self.cancel_button.setVisible(running is not None)
         if focused and running is None:
             self.check_button.setFocus()
-        earlier = heroes.earlier() if heroes else None
+        earlier = heroes.earlier() if heroes and self._seen else None
         back = updates.of(heroes).gone_back if heroes else False
         self.back_button.setVisible(earlier is not None)
         self.back_button.setEnabled(running is None)

@@ -96,6 +96,7 @@ def test_each_portrait_is_matched_to_its_own_hero(tmp_path, start):
     blue = add_image(tmp_path, "b.png", png("blue"))
     install(tmp_path, dataset(hero(1, portrait=red), hero(2, portrait=blue), hero(3)))
     page = start().roster_page
+    page.load_faces()
 
     def colour(row):
         return page.table.item(row, NAME).icon().pixmap(8, 8).toImage().pixelColor(4, 4).name()
@@ -104,6 +105,22 @@ def test_each_portrait_is_matched_to_its_own_hero(tmp_path, start):
     assert page.missing_portraits == ["sample:3"]
     assert page.table.item(2, NAME).toolTip().startswith("Sample Hero 3 (no portrait)")
     assert "Without portrait: 1" in page.summary.text()
+
+
+def test_the_faces_of_the_list_are_read_only_once_it_is_opened(tmp_path, start):
+    """For all heroes together they took two seconds of a start on the owner's PC."""
+    install(tmp_path, dataset(*(
+        hero(n, portrait=add_image(tmp_path, f"{n}.png", png(QColor(n, 0, 0))))
+        for n in range(1, 31))))
+    window = start()
+    page, read = window.roster_page, window.pictures._icons
+    assert len(read) < 30 and len(page._faceless) == 30
+    window.resize(1000, 640)
+    window.show()
+    window.show_page(page)
+    QTest.qWait(300)
+    assert not page._faceless and len(read) == 30
+    assert all(not page.table.item(row, NAME).icon().isNull() for row in range(30))
 
 
 @pytest.mark.parametrize("damage", ["delete", "alter", "not an image"])

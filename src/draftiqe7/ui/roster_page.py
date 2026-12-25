@@ -19,6 +19,7 @@ with its first letter, and type the next name.
 import logging
 import sqlite3
 import time
+from collections import deque
 from datetime import date
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
@@ -264,7 +265,7 @@ class RosterPage(QWidget):
 
         self._rows = {hero.id: row for row, hero in enumerate(catalog.heroes)}
         self._shown = None
-        self._counts = ""
+        self._counts = self._narrowed = ""
         self.readiness: dict[str, QComboBox] = _RowControls(self._build_controls)
         self.speed: dict[str, QSpinBox] = _RowControls(self._build_controls)
         self.table.verticalScrollBar().valueChanged.connect(self._build_visible)
@@ -283,6 +284,11 @@ class RosterPage(QWidget):
         escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         escape.activated.connect(self.close_details)
         self.table.viewport().installEventFilter(self)
+        # The faces are read from the disk once the list is opened: first those in view, the
+        # others a few at a time. For all heroes together it takes seconds on a slow PC.
+        self._faceless = deque(range(len(catalog.heroes)))
+        self._faces = QTimer(self, singleShot=True, interval=0)
+        self._faces.timeout.connect(self._load_some_faces)
         for row, hero in enumerate(catalog.heroes):
             self._build_row(row, hero)
 
@@ -323,9 +329,6 @@ class RosterPage(QWidget):
         outer.addStretch(1)
         self._fit_table()
         self._arrange()
-        if self.missing_portraits:
-            logging.getLogger("draftiqe7").info(
-                "%d of %d heroes have no portrait", len(self.missing_portraits), len(heroes))
 
     def _footer(self) -> QWidget:
         """Under the details: what the gear says, and setting the hero aside."""
@@ -382,16 +385,50 @@ class RosterPage(QWidget):
         for column, text in texts.items():
             self.table.setItem(row, column, QTableWidgetItem(text))
 
-        item = self.table.item(row, NAME)
+        self.table.item(row, NAME).setToolTip(hero.name)
+
+    def _load_face(self, row: int) -> None:
+        item, hero = self.table.item(row, NAME), self._catalog.heroes[row]
+        if not item.icon().isNull():
+            return
         item.setIcon(self.pictures.icon(hero))
-        missing = hero.id in self.pictures.missing
-        if missing:
+        if hero.id in self.pictures.missing:
             self.missing_portraits.append(hero.id)
-        item.setToolTip(f"{hero.name} (no portrait)" if missing else hero.name)
+            item.setToolTip(f"{hero.name} (no portrait)")
+
+    def _load_some_faces(self) -> None:
+        until = time.perf_counter() + 0.008
+        while self._faceless and self.isVisible():
+            self._load_face(self._faceless.popleft())
+            if time.perf_counter() > until:
+                self._faces.start()  # the rest in the next quiet moment
+                return
+        if not self._faceless:
+            self._faces_are_in()
+
+    def load_faces(self) -> None:
+        """All that are still missing, at once."""
+        while self._faceless:
+            self._load_face(self._faceless.popleft())
+        self._faces_are_in()
+
+    def _faces_are_in(self) -> None:
+        if self.missing_portraits:
+            logging.getLogger("draftiqe7").info(
+                "%d of %d heroes have no portrait", len(self.missing_portraits),
+                len(self._catalog.heroes))
+        if self._shown is not None:
+            self._count()
+
+    def _count(self) -> None:
+        self.summary.setText(f"{self._narrowed}{self._counts}Without portrait: "
+                             f"{len(self.missing_portraits)}")
 
     def _build_controls(self, hero_id: str) -> None:
         row = self._rows[hero_id]
         hero = self._catalog.heroes[row]
+        if self.isVisible():
+            self._load_face(row)
         combo = SteadyComboBox()
         combo.addItem(NOT_OWNED, None)
         for level, label in READINESS_LABELS.items():
@@ -513,6 +550,8 @@ class RosterPage(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        if self._faceless:
+            self._faces.start()
         if self._outdated and self._profile_id is not None:
             try:
                 self.show_profile(self._profile_id)
@@ -818,9 +857,7 @@ class RosterPage(QWidget):
             item.setForeground(QColor(COLOURS["accent" if status == "Yes" else "muted"]))
         self._counts = (
             f"Owned: {len(roster.keys() & self._catalog.ids())}   "
-            f"Can be suggested: {len(eligible)}   "
-            f"Without portrait: {len(self.missing_portraits)}"
-        )
+            f"Can be suggested: {len(eligible)}   ")
         self._show_footer()
         self._apply_filter()
 
@@ -875,7 +912,8 @@ class RosterPage(QWidget):
         filtered = self._filtered()
         self.clear_button.setVisible(filtered)
         shown = f"Filtered: showing {len(matches)} of {len(self._catalog.heroes)}.   "
-        self.summary.setText((shown if filtered else "") + self._counts)
+        self._narrowed = shown if filtered else ""
+        self._count()
         self._lay_columns()
         self._arrange()  # other rows in view can ask for other widths: fold again
         self._build_visible()
