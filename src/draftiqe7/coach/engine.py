@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from draftiqe7.coach import entered
 from draftiqe7.coach.bans import BanJudge
+from draftiqe7.coach.builds import Builds
 from draftiqe7.coach.cover import Cover
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import Library, Observations
@@ -70,6 +71,7 @@ class Coach:
         """After an update, or when the figures were read again."""
         self.stats = stats
         self._seen: dict[str | None, Observations] = {}
+        self._builds: dict[str | None, Builds] = {}
         self._forget()
 
     def _forget(self) -> None:
@@ -95,7 +97,16 @@ class Coach:
     def _table(self, situation: Situation) -> Table:
         return Table(situation, self._known,
                      self._style_reader(situation.group).guess(situation.draft),
-                     self._effects(situation.draft.warfare_rule))
+                     self._effects(situation.draft.warfare_rule),
+                     self._usual_builds(situation.draft.league))
+
+    def _usual_builds(self, league: str | None) -> Builds:
+        """Those of the player's own league: the opponents come from there, whoever's matches
+        the rest of the advice uses."""
+        if league not in self._builds:
+            self._builds[league] = Builds(self.stats, league,
+                                          lambda hero: self._names.get(hero, hero))
+        return self._builds[league]
 
     # Asking
 
@@ -134,7 +145,8 @@ class Coach:
             if not suggestions and (mine or ahead):
                 nothing = self._nothing(table, seen, target)
         return Advice(
-            target, title, ahead, suggestions, nothing,
+            target, title, ahead,
+            tuple(_with_builds(s, table) for s in suggestions), nothing,
             self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, roles, self.library, seen, seen.popular(SEEN), self._names),
@@ -144,12 +156,17 @@ class Coach:
             # Two heroes meant for one turn are no choice between them.
             _close(suggestions) and not (third and table.draft.turn().left > 1),
             self._entered(situation, table.their_style), table.their_style,
-            Fight(enemies, self._reader).plan() if _fought(situation.draft) else None)
+            Fight(enemies, self._reader, self.roles.interplay).plan()
+            if _fought(situation.draft) else None)
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:
         """Why a hero does or does not suit the player's pick or ban, and what keeps it from
         being suggested."""
         table = self._table(situation)
+        judged, why_not = self._about(situation, table, hero)
+        return _with_builds(judged, table), why_not
+
+    def _about(self, situation: Situation, table: Table, hero: str) -> tuple[Suggestion, str]:
         seen = self._observations(situation.group)
         target = situation.target or next_target(situation.draft)
         if target is not None and target.kind is not Kind.PICK:
@@ -389,6 +406,15 @@ class Coach:
 def _fought(draft: Draft) -> bool:
     """Whether both final bans are made, so that everybody who fights is known."""
     return draft.finished and all(draft.chosen(Kind.FINAL_BAN, side) for side in Side)
+
+
+def _with_builds(suggestion: Suggestion, table: Table) -> Suggestion:
+    usual, entry = table.builds.usual(suggestion.hero), None
+    if suggestion.hero not in table.picks[THEIRS]:  # their hero is not mine, though I own it
+        entry = table.situation.roster.get(suggestion.hero)
+    own = table.builds.beside_others(suggestion.hero, entry.speed if entry else None)
+    said = " ".join(filter(None, (usual.text, own, usual.origin)))
+    return replace(suggestion, built=said) if usual.text else suggestion
 
 
 def _close(suggestions: tuple[Suggestion, ...]) -> bool:

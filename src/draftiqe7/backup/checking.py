@@ -34,7 +34,8 @@ TABLES = ("profiles", "profile_heroes", "profile_playstyles", "drafts", "imports
 
 # Settings that belong to one profile end in its number.
 PROFILE_SETTINGS = ("rank:", "stats_filters:", "library_filters_", "roster_filters_",
-                    "advice_statistics:", "nicknames:", "gear:", "mock_battle:")
+                    "advice_statistics:", "nicknames:", "gear:", "mock_battle:",
+                    "arena_places:")
 # Written while a restore is under way; never part of a backup.
 RESTORE_MARK = "restore_commit"
 

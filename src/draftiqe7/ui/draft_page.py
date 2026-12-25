@@ -999,6 +999,11 @@ class DraftPage(QWidget):
     def _new_draft(self) -> Draft:
         return Draft(self._rules, Side.MINE, self._league())
 
+    @property
+    def own_league(self) -> str | None:
+        """Read by the updates in the background too: it asks no database."""
+        return self._league()
+
     def _league(self) -> str | None:
         """The profile's league: the same choice as on the Statistics screen."""
         return self._rank.current if self._rank.current in self._rules.leagues else None

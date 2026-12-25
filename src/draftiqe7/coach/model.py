@@ -63,6 +63,7 @@ class Suggestion:
     not_reviewed: tuple[str, ...] = ()  # proposals nobody has checked; they count nothing
     headline: str = ""  # the one reason to show in a match, at most about 60 characters
     general: bool = False  # nothing on record for this very draft; ranked by overall results
+    built: str = ""  # how others usually build the hero, and whose figures; empty: unknown
 
     def points(self, basis: Basis) -> int:
         return sum(r.points for r in (*self.reasons, *self.risks) if r.basis is basis)
@@ -238,6 +239,7 @@ class FightPlan:
     leave: tuple[Point, ...] = ()  # whom to leave alone at first
     start: str = ""  # who probably moves first, and what to do then
     careful: tuple[Point, ...] = ()  # what the own heroes could set off
+    start_why: str = ""  # the figures behind `start`, if others' Speed enters it
 
 
 @dataclass(frozen=True)

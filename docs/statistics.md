@@ -12,7 +12,8 @@ this PC and stays on it; nothing of it is in the repository or the program.
 | Picks, bans after a pick, win rate | Yes | Yes, as shares |
 | Pre-bans, first pick of the match | Yes | Not collected |
 | Pairings and matchups | Yes, from 30 matches on | Three heroes named on each side, without any figure |
-| Sets and artifacts | The five most common per hero | Not collected |
+| Sets and artifacts | The five most common per hero | Sets: up to five per hero, see [Usual builds](#usual-builds-and-speed). No artifacts |
+| Speed and the other stats | No | Counted in ten ranges per hero and league, see there |
 | How heroes do for the side that picks second | Not collected | Not collected |
 | Files read | `stats.json`, `table.json`, `builds.json` | The list of seasons, and one list per league |
 
@@ -53,6 +54,59 @@ Four values, never mixed (`RankChoice`): **found** in the account (M12A, nothing
 **chosen** by hand, **target**, and **comparison**, whose statistics to use. `bracket` is the
 comparison league, or else the current one. `None` means the player has not chosen.
 A league without figures has none: neither top players nor a neighbouring league fill in.
+
+## Usual builds and Speed
+
+`ingest/builds.py` asks, `stats/builds.py` keeps and explains, `coach/builds.py` says it in words. The
+address is the one behind the page of a single hero under Hero Analysis, `getHeroAnalysis`. It answers for
+one hero, season and league. An earlier version of this page said that Smilegate shows no sets; that
+was wrong.
+
+**What the ranges mean.** Read on 2026-12-25 from the script of that page (`CellAbility`): each stat is a
+list of ten counts, drawn between eleven borders. For Speed they are 110, 126, 142, and so on in steps of 16 up to
+270. The page calls the figures "Max Level, Max ★ Grade, Fully Equipped Hero Data".
+
+- *The first range also holds what is below it, the last one what is above it.* All ten together give the same number for
+  Attack, Defense, Health, Speed and both critical stats, also for heroes far outside. So of a
+  very fast hero only "254 or more" is known. Effectiveness and Effect Resistance leave out who has none.
+- *The large first count is the hero without gear.* These entries all stand in one range of each stat, the
+  one its own Attack, Defense, Health and Speed fall into: for a hero of high base Speed that is the second or
+  third range of Speed, and it is the same number in all stats. The page does not say why
+  battles were counted without gear. **It is taken out.**
+- *Proof:* the shares of the sets are whole numbers of heroes only if one divides by the rest without
+  these entries. That held for every set in 17 heroes looked at. For the six counted less than 3,000 times it
+  cannot be chance, and dividing by all entries fails there.
+- Two of the four stats have to agree on that number within 10%, else nothing is said about Speed.
+
+**Sets.** Shares of the heroes counted with their gear. A win rate of 0 is no win rate but means a set hardly
+anybody has, and the source lists these first, so that the common ones may be missing from its five.
+Then, if the rest covers less than half, the sets of the top players are shown and named as theirs.
+
+**Sample.** At least 100. A player counts again in every battle, so a league with few battles shows a few
+players only. The number says how often the hero was counted, not by how many people.
+
+**Collecting.** 30 heroes a day on one PC, 3 seconds apart, and one request for the season: 31 requests, about 100 KB. Only the
+player's own league. First the 100 most picked who were never asked for, then those again after 7 days, then all
+others, again after 28. After 35 days figures no longer count.
+The first few battles of a new season do not replace what the last one gave until then. A server that refuses ends the
+day; so do three broken answers in a row. Cancelling keeps what was read.
+
+**Checks.** Hero, league and season asked for; ten whole numbers for each stat with equal totals; shares that
+are shares; no future day; not older and not half of what was counted before; and the bare hero stands where its base
+Speed belongs. The last would show that the borders were moved, which the answer itself does not tell.
+What fails is not used, and the earlier figures of that hero stay.
+
+**Files.** `statistics/builds-<league>.json`, with the state before it as `builds-<league>.before.json`. A damaged
+one is set aside and gives way to that.
+
+```python
+usual = Builds(book, league, name)             # coach/builds.py
+usual.usual(hero).text                         # sets with shares, and the middle half of Speed
+usual.faster(280, enemy)                       # Faster(least, most, sample, day, ...) or None
+usual.likely(hero, team, slot)                 # one build, or "both are common"
+```
+
+`faster` has two figures because above 254 nobody can tell: at least and at most.
 
 ## Storage
 
@@ -104,7 +158,7 @@ brings it into use. `fetch` must be made with `download=rta.download`.
 |---|---|
 | Draft sequences | Neither source publishes whole drafts in the files read. e7meta says that it keeps them privately. The official page shows single players' matches, which are not collected |
 | Player tendencies | They need the matches of named players. Collecting other people's histories is left out on privacy grounds; the player's own belong to M12A |
-| Pre-bans, pick order, sets per league | Pre-bans are not in the lists read. Pick order and sets would need one request per hero and league, thousands a day |
+| Pre-bans, pick order, sets per league | Pre-bans are not in the lists read. Sets and Speed are collected since 2026-12-25, for the player's own league and 30 heroes a day. The pick order is in the same answers and not used yet |
 
 ## Screen and charts
 

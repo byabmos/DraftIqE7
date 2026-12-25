@@ -891,6 +891,8 @@ class AdvicePanel(QFrame):
             self._line(self._quiet("Nothing on record."))]
         parts.append(self._caption("Weaknesses and risks"))
         parts += [self._reason(risk, limits=False) for risk in shown.risks]
+        if shown.built:
+            parts += [self._caption("Usually built"), self._line(escape(shown.built))]
         if shown.unknown:
             parts.append(self._caption("Not known"))
             parts += [self._line(self._quiet(line)) for line in shown.unknown]

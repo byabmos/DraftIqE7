@@ -21,14 +21,42 @@ invincibility, cleansing); the own geared heroes; the player's own recorded resu
 the player copies from the Strategy Guide. **Never claimed:** a chance to win, "this beats that", the enemy's speed or the order of turns.
 World Arena figures are not used for it: other rules, other teams.
 
-**Built (2026-12-25, `coach/arena.py`):** each geared hero is judged by itself, then the best 22, and the two best for each need, are
-combined to fours. Counted: 3 for each answer to a danger, and 3 once more for each danger the team answers; 1 for each enemy
-with the weaker element and −1 for each with the stronger, only for heroes who deal damage; what skills set off, for and against; −4 for each of
-damage, front line and help that nobody brings; 1 for the playstyle. **These numbers are our own judgement and were never held against
-results**, since there are none. What a defence forbids itself by a rule for all heroes is no danger.
+**Built (`coach/arena.py`):** each geared hero is judged by itself, then the best 22, the two best for each need and for each danger, and the two best
+baits are combined to fours. Counted:
+
+| What | Points |
+|---|---|
+| Each danger of the defence that somebody in the team answers | 3; half if either the danger or the answer waits for its moment (below) |
+| Each enemy with the weaker element, for a hero who deals damage; with the stronger one | 1; −1 |
+| What skills set off, for a hero and against it | 1 or 2 for each enemy, together at most 2 each way: a passive that four set off is not four times as good |
+| Damage, front line, help for allies: each that nobody brings | −4 |
+| What two of the team do for each other | −2 to 2 |
+| The playstyle | 1 |
+| **Bait:** the own hero who is probably hit first is sturdy, their better element draws them, and no other own damage dealer is weak to one of them | 2 |
+| The one probably hit first gets something out of it by its own skill | 1 or 2 |
+| **Alone:** the one probably hit first is not sturdy, and nobody else brings what it brings | −2 |
+| The enemy whom the own team probably hits first gets stronger by it | −1 |
+| An own damage dealer whose skill always hits the foremost enemy, by the element of whoever stands there | 1 or −1 |
+
+**These numbers are our own judgement and were never held against results**, since there are none. What a defence forbids itself by a rule for all
+heroes is no danger. Who hits whom is worked out for the best 2,500 fours only, which changed nothing in ten trials and keeps it quick.
+
+**Who is probably hit first** (`_Auto`): each damage dealer of the other side goes for a hero it has the better element against, else for a neutral one, last for one
+it is weak against; among these for the one who can take the least, which stands for the smallest share of Health after the first hits. That is told by base
+Health and Defense (`calc.effective_health`), **without gear**. Whoever most of them choose is named, always with "probably". Sturdy means Tank, or in the upper third of
+Health and of Defense. A defence of one's own has no known attackers, so only the last part of the rule is left.
+
+**What waits for its moment** counts half: a revival, Immortality or an answer that only an active skill has, since Auto uses it whenever it is ready. A passive or the basic
+skill counts whole. Sentences that need a Soulburn or an amount of Soul are taken out before anything is read, so they are neither help nor danger.
+
+**Places** count only where a skill names one, on both sides: works only in front, helps the foremost ally, always hits the foremost enemy. A defender whose
+skill works only at another place is shown so. If a defender always hits the foremost, the own hero who can be spared best stands in front, as in World Arena
+(`coach/places.py`).
 
 **The page (`ui/arena_page.py`, parts in `ui/arena_parts.py`).** Three questions, one after the other: who defends, with which four, won or
-lost. The advice is there from the first defender on, 15 ms after the hero is drawn. A tap on a hero of the team exchanges it, also for one who is
+lost. The defenders stand in a formation as the attacker sees it, their Front towards "You". A tap on a hero takes it in hand, a tap on a place puts it
+there; a placed hero is taken up again by a tap and moved, exchanged or corrected. A typed name goes to the next free place in the order Front, Top, Bottom,
+Back, or to the place tapped before. The advice is there from the first defender on, 15 ms after the hero is drawn. A tap on a hero of the team exchanges it, also for one who is
 not Ready; the team is then judged like a suggested one. Undo goes back step by step and also takes back a kept result. A new hero without data is
 entered by name: a team is still suggested, and nothing is claimed about that hero. "Dangers" with no answer among the Ready heroes say so.
 
@@ -49,12 +77,14 @@ entered by name: a team is still suggested, and nothing is claimed about that he
 - The results reach the advice only through `coach/arena.py`; a test looks through the other modules. No draft, no World Arena figure and no Arena
   result ever count for each other.
 - The week is the one of the calendar, from Monday. When the Arena's own week turns is not known for sure.
+- The places of the defenders are no part of a result. Where they stood is remembered beside it, in one setting of the profile (`db/arena_places.py`), only if the
+  player has placed them by hand; the same four typed again stand there again, and the page says so.
 - A battle against a hero entered by name is not found again once the hero data has that hero, because the ID is then another one.
 
 **A Defense Team of one's own** (asked for by the owner on 2026-12-25, `Arena.defend`): up to three fours of the Ready heroes, on "My Defense Team",
 kept only when taken. Nobody plays a defence, so what counts is what happens by itself: the strongest reaction to being hit (2 or 1), passives that attackers set
 off (2 if at least a third of all heroes do that, 1 from a tenth, else nothing), revival (2), Immortality and healing (1 each), at most 5 for one
-hero; needs, links and playstyle as above; −2 for each hero beyond two whom attackers of the same element have the better of. Our own judgement, never held against
+hero, and revival and Immortality by an active skill count half; needs, links, playstyle and "alone" as above; −2 for each hero beyond two whom attackers of the same element have the better of. Our own judgement, never held against
 results. What the computer does with a hero's skills is not known and not said.
 
 ## Fought by the computer on both sides (owner, 2026-12-25; research of the same day)
@@ -74,8 +104,10 @@ whom it attacks.** Several texts agree on the following; whether the attacker's 
 
 Not found: which teams win on Auto now, with a number; whether Auto wastes a strip, a cleanse or a revival; the game's names for the two places in the middle (the app says Top and Bottom, as the game's Team Formation of World Arena).
 
-**To build (H2, H8):** the four defenders at their places; "bait" and "first to fall" on both sides from elements, Health and Defense; no "go for first" here; skills that need an aim or a moment
-count half; what happens by itself counts whole. The numbers stay our own judgement until own results say more.
+**Tried on 2026-12-25** with the owner's 60 geared heroes against ten defences. What looked wrong, and the rule that was changed: teams of four heroes who all answered the
+same danger (each answer had counted again for each of them); a healer in half of all teams because each attack on all counted for it (now at most 2); a hero
+who answers a danger was never tried if 22 others had better elements. **Still doubtful:** base stats call some heroes sturdy who are usually geared for damage, for example
+Charlotte and Lionheart Cermia, so their "bait" is only as good as their gear.
 
 **To see in the game (owner):** the league and server, and a picture of the Strategy Guide; what the attack screen shows of the defence;
 the help text (turn limit, bonuses, flags, reset).

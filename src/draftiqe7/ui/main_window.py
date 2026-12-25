@@ -48,7 +48,8 @@ from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.own_pictures import OwnPictureStore
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
-from draftiqe7.stats import StatsBook, StatsStore
+from draftiqe7.roster import Readiness
+from draftiqe7.stats import TOP, Measure, Scope, StatsBook, StatsStore
 from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
 from draftiqe7.ui.arena_page import ArenaPage
@@ -80,10 +81,12 @@ from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.settings_page import ProfileLine, SettingsPage, StatusLine
 from draftiqe7.ui.theme import apply_theme, retidy
 from draftiqe7.ui.updates_section import UpdatesSection
+from draftiqe7.updates.builds import BuildsChannel, base_speeds
 from draftiqe7.updates.channel import Channel, Included, Release
 from draftiqe7.updates.fingerprint import fingerprint
 from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
 from draftiqe7.updates.service import Updates
+from draftiqe7.updates.skilltexts import SkillTexts
 from draftiqe7.updates.statistics import StatsChannel
 from draftiqe7.updates.warfare import WarfareChannel
 
@@ -650,17 +653,25 @@ class MainWindow(QMainWindow):
     # Updates
 
     def _channels(self, directory: Path) -> list[Channel]:
-        """The five kinds of game data. Signed files take the place of their `Included` once
+        """The seven kinds of game data. Signed files take the place of their `Included` once
         they can be updated."""
         rules = current_rules()
         self.hero_channel = HeroChannel(directory, self.catalog)
         self.stats_channel = StatsChannel(
             directory, lambda: frozenset(hero.id for hero in self.catalog.heroes),
             self.stats_book)
+        self.builds_channel = BuildsChannel(
+            directory, lambda: base_speeds(self.catalog), self.stats_book,
+            lambda: self.draft_page.own_league)
+        self.skill_texts = SkillTexts(
+            directory, lambda: self.catalog, self._whose_skills_first,
+            lambda: self.updates is not None and self.updates.reads_texts, parent=self)
         self.warfare_channel = WarfareChannel(directory)  # follows the hero data's notices
         return [
             self.hero_channel,
+            self.skill_texts,
             self.stats_channel,
+            self.builds_channel,
             self.warfare_channel,
             Included("rules", "Draft rules", Release(
                 rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
@@ -668,6 +679,21 @@ class MainWindow(QMainWindow):
             Included("knowledge", "Counters and synergies", self._book_release(),
                      "Comes with the app. An entry counts once you have approved it"),
         ]
+
+    def _whose_skills_first(self) -> tuple[list[str], list[str]]:
+        """The heroes with gear of the profile in use, and all by how often they are picked."""
+        try:
+            roster = self._repo.roster(self.current_profile_id())
+        except (sqlite3.Error, TypeError):
+            roster = {}
+        mine = [hero for hero, entry in roster.items()
+                if entry.readiness in (Readiness.READY, Readiness.BUILT)]
+        for group in filter(None, (self.draft_page.own_league, TOP)):
+            if found := self.stats_book.ranking(Measure.PICK, Scope(group)):
+                order = {entry.hero: place for place, entry in enumerate(found)}
+                mine.sort(key=lambda hero: order.get(hero, len(order)))
+                return mine, list(order)
+        return mine, []
 
     def _book_release(self) -> Release | None:
         entries = self.book.entries
@@ -682,6 +708,9 @@ class MainWindow(QMainWindow):
         failed start ever uses the network."""
         if self.updates is not None:
             self.updates.start()
+            self.skill_texts.ready.connect(self.updates.take_texts)
+            self.skill_texts.changed.connect(self.updates.changed)
+            self.skill_texts.start()
         if self.app_update is not None:
             self.app_update.start()
         self._ahead.start()
@@ -705,6 +734,8 @@ class MainWindow(QMainWindow):
         elif channel is self.stats_channel:
             self.stats_page.refresh()
             self.meta_page.refresh()
+            self.draft_page.use_statistics(self.stats_book)
+        elif channel is self.builds_channel:
             self.draft_page.use_statistics(self.stats_book)
         elif channel is self.warfare_channel:
             self.draft_page.refresh()
@@ -983,6 +1014,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if self.updates is not None:
             self.updates.close()
+            self.skill_texts.close()
         if self.app_update is not None:
             self.app_update.close()
         self.import_page.finish()

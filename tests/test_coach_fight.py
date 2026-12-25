@@ -224,6 +224,49 @@ def test_a_skill_that_hits_the_front_is_a_warning_and_the_opener_stands_elsewher
     assert plan.careful[0].hero == sid(8) and "stands in front: your" in plan.careful[0].text
 
 
+TAKES_AWAY = "Pierces the foremost enemy Hero with light, inflicting detain."
+REVIVES = "Revives a dead ally with 50% Health."
+
+
+def test_who_the_team_rests_on_is_kept_from_a_skill_that_takes_the_foremost():
+    """The owner's case (2026-12-25): the sturdy one the whole plan rests on stood in front."""
+    texts = {1: REVIVES}
+    sturdy = {1: {"Health": 9000, "Defense": 900}, 4: {"Health": 100, "Defense": 10}}
+    assert placed(texts, sturdy)[Spot.FRONT].hero == sid(1)
+    plan = fight(world({**texts, 8: TAKES_AWAY}, stats=sturdy))
+    at = dict(plan.places)
+    assert at[Spot.FRONT].hero != sid(1) and at[Spot.FRONT].sure
+    assert at[Spot.FRONT].text == "easiest to spare, Sample Hero 08 hits the front"
+    assert at[Spot.TOP].hero != sid(1)  # the next in line, once the first has fallen
+
+
+def test_the_one_the_start_counts_on_is_not_called_easiest_to_spare():
+    """The owner's match of 2026-12-25, 20:01: the plan opened with the hero it gave away."""
+    texts = {2: "Increases Combat Readiness of all allies by 30%.",
+             3: "Increases Combat Readiness of all allies by 20%.", 8: TAKES_AWAY}
+    plan = fight(world(texts), speeds={1: 200, 2: 270, 3: 210, 4: 180}.items())
+    assert "Sample Hero 02 moves first" in plan.start
+    assert dict(plan.places)[Spot.FRONT].hero != sid(2)
+
+
+def test_no_hero_is_spared_as_the_opener_when_the_opponent_slows_everybody():
+    """The owner's match of 19:46: the only healer stood in front for an opener without a start."""
+    texts = {2: "Increases Combat Readiness of all allies by 30%.", 8: TAKES_AWAY}
+    speeds = {1: 200, 2: 270, 3: 210, 4: 180}.items()
+    free = fight(world({**texts, 1: REVIVES, 3: REVIVES}), speeds=speeds)
+    assert dict(free.places)[Spot.FRONT].hero != sid(2)
+    slowed = fight(world({**texts, 1: REVIVES, 3: REVIVES,
+                          9: "Speed of all Heroes except for the caster is limited to a maximum "
+                             "of 90% of the caster's Speed."}), speeds=speeds)
+    assert "keeps everybody else slower" in slowed.start and "moves first:" not in slowed.start
+
+
+def test_a_skill_that_works_only_in_front_still_stands_there():
+    only = "At the start of battle, when the caster is in the front row, grants a stance."
+    at = dict(fight(world({1: f"{REVIVES} {only}", 8: TAKES_AWAY})).places)
+    assert at[Spot.FRONT].hero == sid(1) and "works only in front" in at[Spot.FRONT].text
+
+
 def test_less_than_four_heroes_are_not_placed():
     catalog = world()
     assert place(catalog.heroes[:3], (), RoleReader(catalog)) == ()

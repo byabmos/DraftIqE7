@@ -241,16 +241,20 @@ the options** there; the draft goes on. **Not now** puts off a round without a s
 
 For the Arena, where a Defense Team of four stands and you attack it with four.
 
-1. **Who defends?** Type a name and press Enter, or tap the hero. You can show one element or class only. Tap a defender to correct
-   it; **Undo** goes back one step. A new hero who is not in the hero data can be entered by name.
+1. **Who defends?** Tap a hero, then the place where it stands: Front, Top, Bottom or Back. Or type its name and press Enter: it
+   goes to the next free place. Tap a placed hero to take it up; then tap another place to move it, or choose who stands there
+   instead. **Undo** goes back one step. A new hero who is not in the hero data can be entered by name.
 2. **Attack with these four.** From the first defender on you see a team of your **Ready** heroes at their places, each with one
-   reason. Beside it stands what is dangerous in this defense and who of yours has an answer, and whom to leave alone at first. Tap
-   such a line to see where it comes from. **Another team** shows up to two alternatives.
+   reason. The Arena is fought on Auto, so the team is chosen for that: whom they probably hit first, whom your team hits first, what
+   is dangerous and who of yours has an answer, and who gets stronger when hit. **Bait** is a sturdy hero of yours who draws their
+   first hits. All this goes by skills, elements and base stats, not by gear. Tap a line to see where it comes from. **Another
+   team** shows up to two alternatives.
 3. After the battle press **Won** or **Lost**. If you used somebody else, tap that hero first and choose the one you used. Then
    **Next defense**.
 
-If you meet the same four again, the app shows how your teams did against them, for example "you won 3 of 4 with this team", and
-puts a team that won first. That is what happened, not a promise.
+If you meet the same four again, wherever they stand, the app shows how your teams did against them, for example "you won 3 of 4 with this team", and
+puts a team that won first. That is what happened, not a promise. If you had placed them by hand and now only type their names, they
+stand as last time.
 
 **What does the game's Attack Guide say?** Enter a team from the game's Attack Guide with its win rate and matches. It stays your
 entry, with its date.

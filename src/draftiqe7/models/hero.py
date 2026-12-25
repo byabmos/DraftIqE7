@@ -15,8 +15,8 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
-SCHEMA_VERSION = 4
-READABLE_VERSIONS = (3, SCHEMA_VERSION)  # an update must not lose installed data
+SCHEMA_VERSION = 5
+READABLE_VERSIONS = (3, 4, SCHEMA_VERSION)  # an update must not lose installed data
 # "none" is what the app holds before any data is installed; no file may claim it.
 SAMPLE, VERIFIED, NONE = "sample", "verified", "none"
 SAMPLE_PREFIX = "sample:"
@@ -31,7 +31,8 @@ KEPT_FILE = Path("hero_data") / "heroes.kept.json"
 # of each are recorded in docs/data_sources.md. Data naming any other is refused.
 APPROVED_SOURCES: frozenset[str] = frozenset({
     "smilegate", "fribbels", "e7meta", "epicsevenbuilds", "excoff", "sidekick",
-    "ceciliabot", "meowtoko", "steamnews", "e7baron", "draftiqe7",
+    "ceciliabot", "meowtoko", "steamnews", "e7baron", "gachagg",
+    "draftiqe7",
 })
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -43,6 +44,7 @@ _PORTRAIT_FILE = re.compile(r"[a-z0-9][a-z0-9_-]{0,99}\.(png|jpg|webp)")
 # Windows opens a device, not a file, for these names whatever the extension.
 _DEVICE_NAME = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])\..*")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+AWAKENED, MAXED = SKILL_FORMS = ("awakened", "maxed")
 EFFECT_KINDS = ("buff", "debuff", "mechanic")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -74,9 +76,15 @@ class Skill:
     passive: bool | None = None  # None means unknown
     enhancements: tuple[str | None, ...] | None = None  # by level; None means unknown
     effects: tuple[str, ...] | None = None  # IDs of buffs, debuffs and mechanics
-    cooldown: int | None = None  # turns, before enhancements; 0 means none, None unknown
+    # Turns: as the text, with all enhancements, if `form` is known, else before them.
+    cooldown: int | None = None  # 0 means none, None unknown
     soulburn: str | None = None
     source: str | None = None  # only if not the source of the hero's other skills
+    # Which form the text is: AWAKENED, with all enhancements and improved by the third
+    # awakening, or MAXED, with all enhancements. None: unknown, and maybe mixed.
+    form: str | None = None
+    maxed: str | None = None  # of an awakened form: the text before that awakening
+    basic: str | None = None  # the text before all enhancements, where it differs
 
 
 @dataclass(frozen=True)
@@ -371,7 +379,7 @@ def _skills(raw: object, who: str) -> tuple[Skill, ...] | None:
         entry = _object(
             item, f"A skill of {who}", {"slot", "name"},
             {"description", "passive", "enhancements", "effects", "cooldown", "soulburn",
-             "source"},
+             "source", "form", "maxed", "basic"},
         )
         passive = entry.get("passive")
         if passive is not None and type(passive) is not bool:
@@ -387,9 +395,18 @@ def _skills(raw: object, who: str) -> tuple[Skill, ...] | None:
                 entry.get("cooldown"), f"A cooldown of {who}"),
             _maybe_text(entry.get("soulburn"), f"A soulburn effect of {who}"),
             _maybe_name(entry.get("source"), f"A skill source of {who}"),
+            _form(entry.get("form"), who),
+            _maybe_text(entry.get("maxed"), f"A skill description of {who}"),
+            _maybe_text(entry.get("basic"), f"A skill description of {who}"),
         ))
     _unique([skill.slot for skill in skills], f"skill slot of {who}")
     return tuple(sorted(skills, key=lambda skill: skill.slot))
+
+
+def _form(value: object, who: str) -> str | None:
+    if value is not None and value not in SKILL_FORMS:
+        raise CatalogError(f"A skill of {who} has an unknown form")
+    return value
 
 
 def _awakenings(raw: object, who: str) -> tuple[Awakening, ...] | None:
@@ -474,7 +491,8 @@ def _require_sample_labels(catalog: HeroCatalog) -> None:
         labels.append(entry.name)
     for hero in catalog.heroes:
         for skill in hero.skills or ():
-            labels += [skill.name, skill.description, skill.soulburn, *(skill.enhancements or ())]
+            labels += [skill.name, skill.description, skill.soulburn, skill.maxed, skill.basic,
+                       *(skill.enhancements or ())]
         labels += [awakening.effect for awakening in hero.awakenings or ()]
         labels += [*(hero.imprints or ()), *(hero.skill_tree or ()), hero.zodiac,
                    *(name for name, _ in hero.stats or ())]

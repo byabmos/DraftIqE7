@@ -117,6 +117,8 @@ def _what(fact: Fact, who: str) -> str:
             return f"Inflicts injuries on {who}" + (
                 f", {_amount(fact)}" if _amount(fact) else "")
         case What.HEALTH_COST:
+            if fact.who is not Who.SELF:
+                return f"Costs {fact.whom or who} {_amount(fact)} of its Health"
             return f"Pays with {_amount(fact)} of its Health"
         case What.STAT_UP | What.STAT_DOWN:
             verb = "Raises" if fact.what is What.STAT_UP else "Lowers"

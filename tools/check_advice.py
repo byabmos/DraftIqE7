@@ -47,6 +47,8 @@ CLEAR = STEPS[-1][0]  # from this effect on a matchup counts
 class OneSnapshot:
     """What StatsBook asks of a store, for a single snapshot kept in memory."""
 
+    folder = None  # so there are no usual builds either
+
     def __init__(self, snapshot: StatsSnapshot) -> None:
         self._snapshot, self.problems = snapshot, {}
 

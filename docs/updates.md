@@ -9,6 +9,8 @@ hand is described in [hero_import.md](hero_import.md).
 |---|---|---|
 | Heroes and pictures | Updated by the app itself, straight from the [approved sources](data_sources.md) to each PC | Automatic |
 | RTA statistics | Updated by the app itself, at most once a day unless you ask: [statistics](statistics.md) | Automatic |
+| [Skill texts](data_sources.md#skill-texts-as-in-world-arena-hero-pages) | One hero page every 4 seconds, own geared heroes first, until all are here; then nothing for 60 days | Automatic, beside the others: nothing waits for it |
+| [Usual builds](statistics.md#usual-builds-and-speed) | Sets and Speed of 30 heroes a day, for your league; waits until a league is chosen | Automatic |
 | [Warfare Rules](warfare_rules.md) | Read from the notices that the hero data brings; no request of their own | Automatic, after each check of the heroes |
 | Draft rules | Come with the app | Only after the owner's review |
 | Counters and synergies | Join with M9 | Only after the owner's review |

@@ -7,6 +7,7 @@ counted: the roster's one rule, and then the rules engine.
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from draftiqe7.coach.builds import Builds
 from draftiqe7.coach.model import Basis, Reason, Situation, StyleGuess
 from draftiqe7.coach.warfare import DERIVED, WarfareEffects
 from draftiqe7.draft.state import Action, Draft, Kind, Severity, Side
@@ -19,6 +20,7 @@ class Table:
     known: frozenset[str]  # heroes in the installed data
     their_style: StyleGuess | None = None  # how the opponent seems to want to win
     warfare: WarfareEffects | None = None  # what the Warfare Rule of the match changes
+    builds: Builds | None = None  # how others build their heroes; None: nothing is known
     _free: dict[tuple[Side, str], bool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

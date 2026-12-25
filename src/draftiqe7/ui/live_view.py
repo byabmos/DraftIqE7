@@ -1055,6 +1055,10 @@ class LiveView(QWidget):
                          "overall results decide.</p>")
         lines("Why", suggestion.reasons)
         lines("Be careful", suggestion.risks)
+        if suggestion.built:
+            parts.append(f"<p style='margin: 14px 0 4px 0'><span style='color: "
+                         f"{COLOURS['accent']}; font-weight: 700'>Usually built</span><br>"
+                         f"{escape(suggestion.built)}</p>")
         self._write("".join(parts))
         self.enter_button.setText(f"Enter {name}")
         self.enter_button.setAccessibleName(f"Enter {name}")
