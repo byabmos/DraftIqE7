@@ -62,7 +62,8 @@ Nothing here is guessed, and none of it changes what the app does.
 | Who picks first | Entered by the player | Random (H1, H2, N1) |
 | Warfare Rules | **Known and stored**, no step of the draft | They change the battle, not the draft, and apply when both players are Champion or higher ([notice](https://epic7db.com/news/911-thu-update-content)), in a Mock Battle if the room has them on. See [below](#the-warfare-rule-in-a-draft) and [Warfare Rules](warfare_rules.md) |
 | Support Heroes | **Not built in** | Players below Champion may use some heroes they do not own (H1). Matters for M10 |
-| Other modes | **Not covered** | Mock Battle has modes with other pre-bans and picks; Draft Arena has no protected slot (H1) |
+| Mock Battle | **Built in**, apart from these rules | [Battle Rules](mock_battle.md): official or inferred, none checked by the owner, so a step against them is marked and never refused |
+| Draft Arena | **Not covered** | Has no Ban Protection (H1) |
 
 ## Sources
 
@@ -124,7 +125,8 @@ without a league, nothing is asked in ranked. The answer is stored with the draf
 season's list has changed. "None shown" is an answer too, since the opponent may be below Champion; so is "Another rule", when the list is unknown.
 `Draft.warfare_rule` is the rule only if it counts for advice.
 
-`Draft.match` is `ranked` or `mock`. Neither changes a rule of the draft yet; the other modes of Mock Battles are not built in.
+`Draft.match` is `ranked` or `mock`. A Mock Battle that was started on its own page also has `Draft.mock`, the round with the options of the room:
+`Round.rules` turns the ranked rules into those of the round. See [Battle Rules](mock_battle.md#in-the-app).
 
 **Old and new versions.** The format of a stored draft stays 1, and nothing in the database changes. A draft without these two loads as before: not
 asked, and ranked. A damaged value is dropped and costs no draft. Versions before 0.11 read a new draft without them, so they show a Mock Battle as

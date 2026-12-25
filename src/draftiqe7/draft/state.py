@@ -433,7 +433,8 @@ class Draft:
             rule = Shown.read(raw.get("warfare"))  # type: ignore[attr-defined]
             match = Match.read(raw.get("match"))  # type: ignore[attr-defined]
             draft = replace(draft, warfare=rule, match=match)
-            if match is Match.MOCK and (mock := Round.read(raw.get("mock"))):  # type: ignore[attr-defined]
+            mock = Round.read(raw.get("mock"))  # type: ignore[attr-defined]
+            if match is Match.MOCK and mock:
                 draft = replace(draft, mock=mock, rules=mock.rules(draft.rules))
             for kind, side, hero in raw["actions"]:  # type: ignore[index]
                 if not isinstance(hero, str):

@@ -149,6 +149,16 @@ helpful** are kept with the draft. Nothing learns from them.
 **End draft** moves the draft to **My drafts**. There you set **Won** or **Lost**, write a note,
 open a draft again to correct it, or delete it.
 
+### Mock Battle
+For a room with friends. Choose the same **Battle Rules** and options as in the room; **Check in the room** marks what no
+source settles. You can save a set of options under a name. **Start Round 1** opens the draft. After **Won** or **Lost** and
+the next button, the page shows the score and who is gone, asks who picks first, and starts the next round. Heroes of the
+**Lunatic Ban list** and earlier **Pre-bans** are greyed out in the draft and never suggested.
+
+In **Draft Mode**, enter the three heroes the game offers; the page compares them. Your roster plays no part there.
+
+If an option was wrong, press **Change the options**; the draft goes on. **Not now** puts off a round without a step.
+
 ### Library
 
 Counters, synergies and compositions, each with its reason, its limits and its sources.

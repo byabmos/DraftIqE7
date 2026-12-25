@@ -303,7 +303,7 @@ def test_adding_a_screen_is_one_line_and_it_is_made_again(window, server, clock)
     by_itself(window, clock)
     assert made == [5, 6] and shown == [(1, "read 1")]
     new = window.tabs.widget(2)
-    assert new is not page and new.typed == "abc" and window.tabs.tabText(3) == "Library"
+    assert new is not page and new.typed == "abc" and window.tabs.tabText(2) == "Library"
 
 
 def test_closing_the_window_during_an_update(opened, server, clock):  # noqa: F811

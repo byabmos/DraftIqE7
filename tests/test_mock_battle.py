@@ -293,7 +293,8 @@ def test_a_draft_of_a_version_without_battle_rules_reads_as_before():
 
 
 @pytest.mark.parametrize("damage", [
-    None, [], {}, {"match": "", "room": {}, "before": []}, {"match": "m", "room": None, "before": []},
+    None, [], {}, {"match": "", "room": {}, "before": []},
+    {"match": "m", "room": None, "before": []},
     {"match": "m", "room": {"battle_rules": "new"}, "before": []},
     {"match": "m", "room": {"battle_rules": "standard"}, "before": [{"won": 1}]},
     {"match": "m", "room": {"battle_rules": ["standard"]}, "before": 3}])
