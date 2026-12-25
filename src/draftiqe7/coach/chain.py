@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from draftiqe7.calc.formulas import START
-from draftiqe7.knowledge.openings import Openings, shipped
+from draftiqe7.knowledge.openings import Cost, Opening, Openings, shipped
 from draftiqe7.models.hero import Hero, Skill
 from draftiqe7.skills.conditions import condition
 from draftiqe7.skills.model import Fact, What, When, Who
@@ -70,7 +70,8 @@ class Step:
 class Known(StrEnum):
     TEXT = "the skill texts decide it"
     ONLY = "no other skill is known to be ready"
-    REVIEWED = "a reviewed source says so"
+    REVIEWED = "several sources say so"
+    REPORTED = "one source says so"
 
 
 @dataclass(frozen=True)
@@ -88,7 +89,7 @@ class First:
 class Begins:
     steps: tuple[First, ...]
     open: str = ""  # what nothing known decides, in words
-    source: str = ""  # the address, if a reviewed source gives the order
+    sources: tuple[str, ...] = ()  # the addresses, if the order was read somewhere
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,9 @@ def _usable(read: _Read, skill: Skill) -> bool:
     """A skill the player chooses on a turn. The data does not mark all passives: one that does
     nothing by itself, only what it sets off later, is none."""
     return skill.slot > 1 and not skill.passive and skill.slot in read.active and any(
-        fact.what is not What.NOTE and not fact.skill for fact in read.active[skill.slot])
+        fact.what is not What.NOTE and not fact.skill and (
+            not fact.if_.startswith("as ") or fact.if_.startswith(f"as {read.form}"))
+        for fact in read.active[skill.slot])
 
 
 def usable(hero: Hero) -> tuple[int, ...]:
@@ -199,8 +202,14 @@ def usable(hero: Hero) -> tuple[int, ...]:
 
 def _waits_first(read: _Read, slot: int) -> str:
     """The sentence that starts the skill on cooldown, or nothing."""
-    return next((fact.quote for fact in read.active.get(slot, ())
-                 if fact.what is What.NOTE and "starts with its cooldown" in fact.thing), "")
+    noted = next((fact.quote for fact in read.active.get(slot, ())
+                  if fact.what is What.NOTE and "starts with its cooldown" in fact.thing), "")
+    # Also where the rest of the sentence is not understood.
+    return noted or next((unread.quote for unread in reading(read.hero).unread
+                          if unread.slot == slot and _ON_COOLDOWN.search(unread.quote)), "")
+
+
+_ON_COOLDOWN = re.compile(r"\bbegins the first battle with (?:a )?full skill cooldown", re.IGNORECASE)
 
 
 def _starts_with(read: _Read, thing: str) -> float:
@@ -234,15 +243,32 @@ def opening(hero: Hero, soul: int | None = 0, known: Openings | None = None) -> 
     """In which order a hero uses its skills at the start, as far as it is known.
 
     `soul`: how much there is to begin with, 0 as long as no Warfare Rule gives any; None where
-    nobody uses a Soulburn, as in the Arena. A reviewed source comes first. Of the texts only
-    what decides something counts: a skill that gives an Extra Turn costs none, so it comes
-    before the others, and so does one that brings the state another one asks for.
+    nobody uses a Soulburn, as in the Arena. What several sources say comes first. Of the texts
+    only what decides something counts: a skill that gives an Extra Turn costs none, so it comes
+    before the others, and so does one that brings the state another one asks for. What a single
+    source says fills only what is open then.
     """
     known = known or shipped()
-    if (said := known.of(hero.id)) and (soul is not None or not any(
-            burn for _, burn in said.order)):
-        return Begins(tuple(First(slot, Known.REVIEWED, said.why, burn)
-                            for slot, burn in said.order), source=said.source.url)
+    said = known.of(hero.id)
+    if said and soul is None and any(burn for _, burn in said.order):
+        said = None
+    if said and said.reviewed:
+        return _as_read(said)
+    found = _worked_out(hero, soul, known)
+    if said and not found.steps:
+        return _as_read(said)
+    cases = [f"{one.when}, {'sources say' if one.reviewed else 'one source says'}, it begins with "
+             f"skill {one.order[0][0]}" for one in known.cases(hero.id)]
+    return replace(found, open="; ".join(filter(None, (found.open, *cases))))
+
+
+def _as_read(said: Opening) -> Begins:
+    how = Known.REVIEWED if said.reviewed else Known.REPORTED
+    return Begins(tuple(First(slot, how, said.why, burn) for slot, burn in said.order),
+                  sources=tuple(source.url for source in said.sources))
+
+
+def _worked_out(hero: Hero, soul: int | None, known: Openings) -> Begins:
     read = _read(hero)
     ready, waits, costs = [], [], []
     for skill in hero.skills or ():
@@ -252,11 +278,11 @@ def opening(hero: Hero, soul: int | None = 0, known: Openings | None = None) -> 
             waits.append(skill.slot)
         elif skill.cooldown:
             ready.append(skill.slot)
-        elif (cost := known.cost(hero.id, skill.slot)) and (
+        elif (cost := known.cost(hero.id, skill.slot)) and cost.reviewed and (
                 cost.amount <= _starts_with(read, cost.resource)):
             ready.append(skill.slot)
         else:
-            costs.append(skill.slot)
+            costs.append(_priced(skill.slot, cost))
     again = {slot: fact for slot in ready if (fact := _again(read, slot))}
     steps: list[First] = []
     burns = list(_burns(read, soul)) if soul is not None else []
@@ -279,14 +305,22 @@ def opening(hero: Hero, soul: int | None = 0, known: Openings | None = None) -> 
     return Begins(tuple(steps), _left_open(ready, waits, costs, bool(steps)))
 
 
-def _left_open(ready: list[int], waits: list[int], costs: list[int], begun: bool) -> str:
+def _priced(slot: int, cost: Cost | None) -> str:
+    if cost is None:
+        return f"what skill {slot} costs is not known"
+    price = f"costs {cost.amount} {cost.resource}" if cost.resource else (
+        "has a cooldown and costs nothing")
+    return f"skill {slot} {price}" + ("" if cost.reviewed else ", one source says")
+
+
+def _left_open(ready: list[int], waits: list[int], costs: list[str], begun: bool) -> str:
     said = []
     if len(ready) > 1:
         said.append(f"which of its skills {' and '.join(map(str, ready))} comes first")
     if waits:
         said.append(f"when skill {waits[0]} is ready: it starts on cooldown, unless its gear "
                     "changes that")
-    said += [f"what skill {slot} costs is not known" for slot in costs]
+    said += costs
     if not said and not begun:
         said.append("with what it begins")
     return "; ".join(said)
@@ -1058,6 +1092,16 @@ def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: i
 
 
 # ------------------------------------------------------------------------------------- in words
+
+def begun(found: Begins) -> str:
+    """The first skills of a hero in words, where more than habit decides their order."""
+    if len(found.steps) < 2 or found.steps[0].known is Known.ONLY:
+        return ""
+    said = [f"skill {step.slot}" + (" with a Soulburn" if step.soulburn else "") + (
+        " and an Extra Turn" if step.extra else "") for step in found.steps]
+    by = ", one source says" if found.steps[0].known is Known.REPORTED else ""
+    return f"It begins with {', then '.join(said)}{by}."
+
 
 def told(found: Sequence, name: Callable[[str], str]) -> str:
     """The start of a team in one or two short sentences, or nothing if nobody helps another."""

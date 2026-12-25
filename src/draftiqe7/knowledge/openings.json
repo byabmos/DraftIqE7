@@ -1,5 +1,512 @@
 {
  "format": 1,
- "openings": [],
- "costs": []
+ "openings": [
+  {
+   "hero": "e7:c1180",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "always",
+   "why": "Skill 3 weakens one enemy, skill 2 then spreads its debuffs.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/ruiza/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1046",
+   "order": [
+    "S2",
+    "S3"
+   ],
+   "when": "always",
+   "why": "Skill 2 strips and binds, and against a bound enemy skill 3 ignores Effect Resistance.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/lidica/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2004",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "always",
+   "why": "Skill 3 gives the buff with which skill 2 brings a Dual Attack.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/wanderer-silk/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c5070",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "always",
+   "why": "Skill 3 brings the state in which skill 2 ignores Effect Resistance.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/guard-captain-krau/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2090",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "always",
+   "why": "Venom and sleep on all enemies first, then the help for the own attackers.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/death-dealer-ray/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2046",
+   "order": [
+    "S2",
+    "S3"
+   ],
+   "when": "always",
+   "why": "Skill 2 strips first.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/faithless-lidica/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c4025",
+   "order": [
+    "S2",
+    "S3"
+   ],
+   "when": "always",
+   "why": "Skill 2 weakens everybody, skill 3 finishes the weakest.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/chaos-sect-axe/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2181",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "with the Warfare set",
+   "why": "The set resets cooldowns at the start of battle, so skill 3 need not wait.",
+   "sources": [
+    {
+     "name": "Vortex Gaming",
+     "url": "https://vortexgaming.io/en/postdetail/609118",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1191",
+   "order": [
+    "S3",
+    "S2"
+   ],
+   "when": "with the Warfare set",
+   "why": "The set resets cooldowns at the start of battle, so skill 3 need not wait.",
+   "sources": [
+    {
+     "name": "LDPlayer",
+     "url": "https://www.ldplayer.net/blog/epic-seven-december-update-guide.html",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1178",
+   "order": [
+    "S3",
+    "S1"
+   ],
+   "when": "with the Warfare set",
+   "why": "The set resets cooldowns at the start of battle, so skill 3 need not wait.",
+   "sources": [
+    {
+     "name": "Epic7Tools",
+     "url": "https://epic7tools.dev/heroes/hecate/",
+     "seen": "2026-12-25"
+    }
+   ]
+  }
+ ],
+ "costs": [
+  {
+   "hero": "e7:c5004",
+   "slot": 3,
+   "resource": "Focus",
+   "amount": 5,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/archdemons-shadow/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Game8",
+     "url": "https://game8.co/games/Epic-Seven/archives/315986",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2187",
+   "slot": 2,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/bunny-girl-great-detective-moro",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2187",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "LDPlayer",
+     "url": "https://www.ldplayer.net/weblog/epic-seven-bunny-girl-moro-build-guide.html",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/bunny-girl-great-detective-moro",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c7016",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "GameMarket",
+     "url": "https://gamemarket.gg/news/epic-seven/is-bunny-girl-mafia-yufine-worth-pulling-epic-seven-skills-and-banner",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/bunny-girl-mafia-yufine",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c5002",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "GameMarket",
+     "url": "https://gamemarket.gg/news/epic-seven/is-bunny-girl-maid-cecilia-worth-pulling-epic-seven-skills-artifact-and-banner",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/bunny-girl-maid-cecilia",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1009",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 100,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/charlotte/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1012",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 100,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/corvus/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Zathong",
+     "url": "https://zathong.com/epic-seven-corvus/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2113",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/empyrean-ilynav/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "epic7db",
+     "url": "https://epic7db.com/heroes/empyrean-ilynav",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/empyrean-ilynav",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1158",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 75,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/fenris/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Epic7Guides",
+     "url": "https://epic7guides.com/character/fenris/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2001",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/genesis-ras",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c3131",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 100,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/januta/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c3151",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 80,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/juni/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Game8 Japan",
+     "url": "https://game8.jp/epic-seven/508813",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2109",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 100,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/navy-captain-landy/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Game8 Japan",
+     "url": "https://game8.jp/epic-seven/541515",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1189",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "GameMarket",
+     "url": "https://gamemarket.gg/news/epic-seven/is-nil-worth-pulling-epic-seven-skills-banner-and-teams",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "LDPlayer",
+     "url": "https://www.ldplayer.net/weblog/epic-seven-nil-build-guide.html",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/nil",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2087",
+   "slot": 3,
+   "resource": "Focus",
+   "amount": 5,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/peacemaker-furious/",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c2188",
+   "slot": 3,
+   "resource": "Mana",
+   "amount": 60,
+   "sources": [
+    {
+     "name": "GameMarket",
+     "url": "https://gamemarket.gg/news/epic-seven/is-psyche-worth-pulling-epic-seven-skills-banner-and-teams",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "LDPlayer",
+     "url": "https://www.ldplayer.net/weblog/epic-seven-psyche-build-guide.html",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1135",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 80,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/roy-mustang/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "BlueStacks",
+     "url": "https://www.bluestacks.com/blog/game-guides/epic-seven/es-roy-mustang-hero-guide-en.html",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c5009",
+   "slot": 3,
+   "resource": "Fighting Spirit",
+   "amount": 80,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/summer-break-charlotte/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "BlueStacks",
+     "url": "https://www.bluestacks.com/blog/updates/epic-seven/es-june-2023-balance-patch-en.html",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c5072",
+   "slot": 3,
+   "resource": null,
+   "amount": 0,
+   "sources": [
+    {
+     "name": "gacha.gg",
+     "url": "https://www.gacha.gg/epic-seven/characters/swift-flagbearer-sigret",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "epic7db",
+     "url": "https://epic7db.com/heroes/swift-flagbearer-sigret",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "hero": "e7:c1030",
+   "slot": 3,
+   "resource": "Focus",
+   "amount": 5,
+   "sources": [
+    {
+     "name": "epic7x",
+     "url": "https://epic7x.com/character/yuna/",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Game8",
+     "url": "https://game8.co/games/Epic-Seven/archives/276496",
+     "seen": "2026-12-25"
+    }
+   ]
+  }
+ ]
 }

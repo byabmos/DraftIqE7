@@ -12,7 +12,7 @@ from draftiqe7.coach.battle import (
     turn_order,
     weak_element,
 )
-from draftiqe7.coach.chain import FULL, ahead, sequence, told
+from draftiqe7.coach.chain import FULL, ahead, begun, opening, sequence, told
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.interplay import Interplay
@@ -225,6 +225,7 @@ class Fight:
                 move = opening_move(fastest)
                 found.append(f"Of your four, {fastest.name} moves first" + (
                     f": skill {move[0]} {_MAY.get(move[1], move[1])}." if move else "."))
+                found.append(begun(opening(fastest, self._soul())))
             elif len(first) == 2:
                 found.append(f"Of your four, {either(map(self._name, first))} moves first: too "
                              "close to tell.")
