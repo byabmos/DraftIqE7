@@ -27,6 +27,30 @@ with the weaker element and −1 for each with the stronger, only for heroes who
 damage, front line and help that nobody brings; 1 for the playstyle. **These numbers are our own judgement and were never held against
 results**, since there are none. What a defence forbids itself by a rule for all heroes is no danger.
 
+**The page (`ui/arena_page.py`, parts in `ui/arena_parts.py`).** Three questions, one after the other: who defends, with which four, won or
+lost. The advice is there from the first defender on, 15 ms after the hero is drawn. A tap on a hero of the team exchanges it, also for one who is
+not Ready; the team is then judged like a suggested one. Undo goes back step by step and also takes back a kept result. A new hero without data is
+entered by name: a team is still suggested, and nothing is claimed about that hero. "Dangers" with no answer among the Ready heroes say so.
+
+**Own results (`db/arena.py`, database format 5).** Four tables, each row of one profile and deleted with it:
+
+| Table | Holds |
+|---|---|
+| `arena_battles` | Day and time, the four defenders, the own four, won or lost. Both teams sorted, so any order is the same team |
+| `arena_weeks` | For each Monday, how many battles the own Defense Team won and lost, or that the question was left |
+| `arena_guide` | What the player read in the Attack Guide: team, win rate, matches, day of the entry |
+| `arena_defenses` | The own Defense Team at its four places |
+
+- Only battles against exactly the same four count, since nothing says that a similar defense is alike. A team of Ready heroes that won one comes
+  first, best record before the others; the other suggestions still differ from it by two heroes. A team that only lost keeps its place and says so.
+  All teams used here before stand in a list with their numbers.
+- "You won 3 of 4" from three battles on. Below that only "1 won, 0 lost", with the remark that so few say little. Never a percentage of our own.
+- What the Attack Guide says stands by itself, with "by the Attack Guide, entered on ...". It does not change the order of the suggestions.
+- The results reach the advice only through `coach/arena.py`; a test looks through the other modules. No draft, no World Arena figure and no Arena
+  result ever count for each other.
+- The week is the one of the calendar, from Monday. When the Arena's own week turns is not known for sure.
+- A battle against a hero entered by name is not found again once the hero data has that hero, because the ID is then another one.
+
 **To see in the game (owner):** the league and server, and a picture of the Strategy Guide; what the attack screen shows of the defence;
 the help text (turn limit, bonuses, flags, reset).
 

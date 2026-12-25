@@ -138,6 +138,14 @@ class TeamView(Formation):
         """Of the reason. In a narrow window it needs one more."""
         return super()._lines() and (3 if self.width() < 700 else 2)
 
+    def _words_high(self) -> float:
+        """With another line for the names if one is too long for the width it will have."""
+        small = QFontMetricsF(title_font(9))
+        width = (self.width() - self._enemy_wide()) / 3 * 0.93
+        long = any(small.horizontalAdvance(name) > width for *_, name in self._places)
+        return super()._words_high() + long * QFontMetricsF(
+            title_font(self._name_points())).height()
+
     def _paint_words(self, painter: QPainter, box: QRectF, spot: Spot, point: Point,
                      name: str) -> None:
         """As for the fight in World Arena, but the reason is why the hero is in the team."""
