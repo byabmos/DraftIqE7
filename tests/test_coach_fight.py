@@ -224,6 +224,28 @@ def test_a_skill_that_hits_the_front_is_a_warning_and_the_opener_stands_elsewher
     assert plan.careful[0].hero == sid(8) and "stands in front: your" in plan.careful[0].text
 
 
+TAKES_AWAY = "Pierces the foremost enemy Hero with light, inflicting detain."
+REVIVES = "Revives a dead ally with 50% Health."
+
+
+def test_who_the_team_rests_on_is_kept_from_a_skill_that_takes_the_foremost():
+    """The owner's case (2026-12-25): the sturdy one the whole plan rests on stood in front."""
+    texts = {1: REVIVES}
+    sturdy = {1: {"Health": 9000, "Defense": 900}, 4: {"Health": 100, "Defense": 10}}
+    assert placed(texts, sturdy)[Spot.FRONT].hero == sid(1)
+    plan = fight(world({**texts, 8: TAKES_AWAY}, stats=sturdy))
+    at = dict(plan.places)
+    assert at[Spot.FRONT].hero != sid(1) and at[Spot.FRONT].sure
+    assert at[Spot.FRONT].text == "easiest to spare, Sample Hero 08 hits the front"
+    assert at[Spot.TOP].hero != sid(1)  # the next in line, once the first has fallen
+
+
+def test_a_skill_that_works_only_in_front_still_stands_there():
+    only = "At the start of battle, when the caster is in the front row, grants a stance."
+    at = dict(fight(world({1: f"{REVIVES} {only}", 8: TAKES_AWAY})).places)
+    assert at[Spot.FRONT].hero == sid(1) and "works only in front" in at[Spot.FRONT].text
+
+
 def test_less_than_four_heroes_are_not_placed():
     catalog = world()
     assert place(catalog.heroes[:3], (), RoleReader(catalog)) == ()

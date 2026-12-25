@@ -14,6 +14,7 @@ from draftiqe7.coach.battle import (
 )
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
+from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.model import FightPlan, Point, Reason, Spot, Threat
 from draftiqe7.coach.passives import (
     Reaction,
@@ -46,9 +47,11 @@ def _fitted(*texts: str) -> str:
 
 
 class Fight:
-    def __init__(self, enemies: Enemies, reader: RoleReader) -> None:
+    def __init__(self, enemies: Enemies, reader: RoleReader,
+                 interplay: Interplay | None = None) -> None:
         heroes = reader.heroes
         self._enemies, self._reader, self._name = enemies, reader, enemies.name
+        self._interplay = interplay
         self._mine = tuple(heroes[hero] for hero in enemies.mine if hero in heroes)
         self._theirs = tuple(heroes[hero] for hero in enemies.theirs if hero in heroes)
         self._threats = {threat.hero: threat for threat in enemies.threats()}
@@ -56,7 +59,7 @@ class Fight:
                      for hero in self._theirs}
 
     def plan(self) -> FightPlan:
-        places = place(self._mine, self._theirs, self._reader)
+        places = place(self._mine, self._theirs, self._reader, self._interplay)
         danger = self._danger()
         first = self._first(danger.hero if danger else "")
         leave = self._leave(first.hero if first else "")

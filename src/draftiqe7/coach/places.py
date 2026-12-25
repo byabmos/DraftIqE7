@@ -2,8 +2,11 @@
 
 Some skills name a place, and then it is certain. Everything else is a habit of players, and a
 weak one: sturdy in front, fragile at the back. In World Arena the player taps the target, so
-standing in front protects nobody by itself. Nothing tells the upper place from the lower one, so
-nothing is said about them. How far players keep the habit is in docs/coach.md.
+standing in front protects nobody by itself. How far players keep the habit is in docs/coach.md.
+
+It is another matter when a skill of the opponent takes "the foremost" hero, whom nobody chooses:
+then whoever the team can spare best stands there. The places count in the order of SPOTS, so when
+the one in front falls, the next is hit (owner, 2026-12-25).
 """
 
 import re
@@ -11,14 +14,21 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import permutations
 
+from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.model import Point, Spot
-from draftiqe7.coach.roles import Role, RoleReader
+from draftiqe7.coach.passives import revives
+from draftiqe7.coach.roles import Role, RoleReader, opening_move
+from draftiqe7.coach.shape import NEEDS
 from draftiqe7.models.hero import Hero
 from draftiqe7.skills.model import Fact, What, Who
 from draftiqe7.skills.reader import facts
 
 SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)
 CERTAIN, WANTED, LIKED = 10.0, 1.0, 0.4  # against habits, which differ by about 1 at most
+# What it is worth to keep somebody the team rests on out of the way of a skill that takes the
+# foremost: more than any habit, less than a skill that works only at one place.
+SPARED = 3.0
+NEXT = 0.4  # the same for the second in line, who is hit only once the first has fallen
 FRAGILE = 0.5  # below this place among all heroes a hero counts as fragile
 
 _ROW = re.compile(r"\bwhen (?:the caster is )?in the (front|back) row\b")
@@ -87,34 +97,76 @@ def aims_in_front(hero: Hero) -> tuple[int, str] | None:
                  if fact.who is Who.FRONT_ENEMY), None)
 
 
+def takes_the_front_away(hero: Hero) -> str:
+    """How a skill gets rid of the foremost enemy without killing it, however sturdy it is."""
+    return next((fact.thing for fact in facts(hero) if fact.who is Who.FRONT_ENEMY
+                 and fact.what is What.DEBUFF), "")
+
+
+def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | None = None
+           ) -> dict[str, float]:
+    """How much the team would miss each of its heroes, from 0 to 1: what only it brings, and
+    whose skills wait for it. A judgement of our own, the same as for Ban Protection."""
+    roles = {hero.id: {found.role for found in reader.of(hero.id)} for hero in mine}
+    found = {}
+    for hero in mine:
+        others = [other for other in mine if other is not hero]
+        points = sum(
+            2 for need in NEEDS if roles[hero.id] & set(need.roles)
+            and not any(roles[other.id] & set(need.roles) for other in others))
+        points += sum(2 for does in (revives, opening_move)
+                      if does(hero) and not any(map(does, others)))
+        # Who deals the damage is missed even beside a second one.
+        points += Role.DAMAGE in roles[hero.id] or Role.BRUISER in roles[hero.id]
+        if interplay:
+            points += sum(any(link.points > 0 and link.owner == other.id
+                              for link in interplay.beside(hero.id, other.id))
+                          for other in others)
+        found[hero.id] = float(points)
+    most = max(found.values(), default=0.0)
+    return {hero: points / most if most else 0.0 for hero, points in found.items()}
+
+
 def sturdiness(reader: RoleReader, hero: Hero) -> float | None:
     """From 0 to 1, its place among all heroes by base Health and Defense. None: unknown."""
     ranks = [reader.rank(hero, stat) for stat in ("Health", "Defense")]
     return None if None in ranks else sum(ranks) / 2
 
 
-def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader
-          ) -> tuple[tuple[Spot, Point], ...]:
+def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
+          interplay: Interplay | None = None) -> tuple[tuple[Spot, Point], ...]:
     """The best places for four heroes, each with its reason, or an empty one."""
     if len(mine) != len(SPOTS):
         return ()
     said = [says for hero in mine for says in _read(hero)]
-    front_is_hit = any(map(aims_in_front, theirs))
+    hits_front = [hero for hero in theirs if aims_in_front(hero)]
+    gone = any(map(takes_the_front_away, hits_front))  # then being sturdy is no help
+    needed = missed(mine, reader, interplay) if hits_front else {}
     sturdy = {hero.id: found if (found := sturdiness(reader, hero)) is not None else FRAGILE
               for hero in mine}
     habit = {hero.id: sturdy[hero.id] - (reader.rank(hero, "Attack") or 0.0) / 2 for hero in mine}
-    opens = {hero.id for hero in mine if any(f.role is Role.OPENER for f in reader.of(hero.id))}
 
     def worth(order: tuple[Hero, ...]) -> float:
         at = dict(zip(SPOTS, order, strict=True))
-        return (habit[at[Spot.FRONT].id] - habit[at[Spot.BACK].id]
-                # Whoever is hit first should not be the one who has to act first.
-                - LIKED * (front_is_hit and at[Spot.FRONT].id in opens)
+        return ((0 if gone else habit[at[Spot.FRONT].id]) - habit[at[Spot.BACK].id]
+                - SPARED * (needed.get(at[Spot.FRONT].id, 0)
+                            + NEXT * needed.get(at[Spot.TOP].id, 0))
                 + sum(says.worth for says in said if at[says.spot].id == says.hero))
 
     best = max(permutations(mine), key=worth)
-    return tuple((spot, _reason(spot, hero, said, sturdy))
-                 for spot, hero in zip(SPOTS, best, strict=True))
+    return tuple(
+        (spot, _spared(hero, hits_front[0]) if spot is Spot.FRONT and hits_front
+         and needed[hero.id] < max(needed.values())
+         and not any(says.own and says.hero == hero.id and says.spot is spot
+                     and says.worth >= CERTAIN for says in said)
+         else _reason(spot, hero, said, sturdy))
+        for spot, hero in zip(SPOTS, best, strict=True))
+
+
+def _spared(hero: Hero, enemy: Hero) -> Point:
+    slot, quote = aims_in_front(enemy)
+    return Point(hero.id, f"easiest to spare, {enemy.name} hits the front", True,
+                 f"{enemy.name}, skill {slot}: {quote}")
 
 
 def _reason(spot: Spot, hero: Hero, said: list[_Says], sturdy: dict[str, float]) -> Point:
