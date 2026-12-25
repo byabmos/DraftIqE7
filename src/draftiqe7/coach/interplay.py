@@ -52,6 +52,8 @@ AT_ONCE = 2  # what it counts that somebody acts right after
 
 def _chained(chain: Chain) -> str:
     slot, step = chain.slot, chain.step
+    if not slot and chain.kind is not Kind.TURNS:
+        return "What {ally} gives its team at the start sets off {hero}."
     if chain.kind is Kind.ACTS:
         if step.does is Does.FILLS:
             can = "can fill" if step.every else "fills"

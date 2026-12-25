@@ -263,6 +263,15 @@ def test_what_a_hero_gets_beside_anybody_is_no_link():
     assert chains(first, helps_itself).between(first.id, helps_itself.id) is None
 
 
+def test_what_a_hero_gives_when_the_fight_begins_is_no_skill_it_uses():
+    first = hero(1, ("At the start of battle, grants a barrier to all allies for 2 turns.", None),
+                 ("Attacks the enemy.", 4))
+    waits = hero(3, ("After an enemy uses a skill, when granted a barrier, activates Sample Storm. "
+                     "Sample Storm: Attacks all enemies.", None))
+    found = chains(first, waits).between(first.id, waits.id)
+    assert (found.kind, found.slot) == (Kind.SETS_OFF, 0)
+
+
 def test_a_turn_for_an_ally_of_choice_is_a_link_only_for_who_hits():
     gives = hero(1, ("Increases Combat Readiness of an ally by 100%.", 5))
     other = hero(2, ("Attacks all enemies.", 5))

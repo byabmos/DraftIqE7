@@ -849,7 +849,7 @@ QUICK = 50.0  # from here on a push of its own soon brings a hero its next turn
 class Chain:
     kind: Kind
     giver: str
-    slot: int  # the skill of the giver; 0: several
+    slot: int  # the skill of the giver; 0: none in particular, or what it does at the start
     hero: str  # whose turn it is about
     step: Step
 
@@ -927,7 +927,7 @@ class Chains:
             usual = self._usual.get(hero.id)
             if usual is None:
                 usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
-            for slot in usable(giver):
+            for slot in (0, *usable(giver)):  # 0: only what it gives when the fight begins
                 for key, step in _gets(giver, slot, hero).items():
                     if key not in usual and _good_enough(step) and (kind := _kind(step)):
                         found.append(Chain(kind, giver.id, slot, hero.id, step))
@@ -1052,7 +1052,8 @@ def _gets(giver: Hero, slot: int, hero: Hero, beside: tuple[Hero, ...] = (),
     board = _Board((giver, hero, *beside), (foe, *against), later=True)
     if giver.id in {plain.id for plain in _PLAIN.values()}:
         board.on[OTHER].add("some debuff")  # which almost every team places
-    board.use(giver.id, slot)
+    if slot:
+        board.use(giver.id, slot)
     steps = list(board.steps)
     theirs = board.copy()
     theirs.use(foe.id, 2)
