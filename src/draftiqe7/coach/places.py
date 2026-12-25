@@ -12,22 +12,18 @@ from dataclasses import dataclass
 from itertools import permutations
 
 from draftiqe7.coach.model import Point, Spot
-from draftiqe7.coach.passives import sentences
 from draftiqe7.coach.roles import Role, RoleReader
 from draftiqe7.models.hero import Hero
+from draftiqe7.skills.model import Fact, What, Who
+from draftiqe7.skills.reader import facts
 
 SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)
 CERTAIN, WANTED, LIKED = 10.0, 1.0, 0.4  # against habits, which differ by about 1 at most
 FRAGILE = 0.5  # below this place among all heroes a hero counts as fragile
 
-_ONLY_THERE = re.compile(
-    r"\bwhen the caster is in the (front|back) row, (?:grants|gains|activates)")
-_NOT_THERE = re.compile(
-    r"\bwhen the caster is in the (front|back) row, the effect is not activated")
-_EITHER = re.compile(r"\bwhen in the front row, grants ([\w ]+?), and when in the back row, "
-                     r"grants ([\w ]+)")
-_ALLY_THERE = re.compile(r"\b(foremost ally|ally in the back row)\b")
-_AIMED_IN_FRONT = re.compile(r"\bforemost enemy\b")
+_ROW = re.compile(r"\bwhen (?:the caster is )?in the (front|back) row\b")
+_THERE = ((Spot.FRONT, Who.FRONT_ALLY, "foremost ally"),
+          (Spot.BACK, Who.BACK_ALLY, "ally in the back row"))
 
 
 @dataclass(frozen=True)
@@ -44,48 +40,51 @@ class _Says:
 
 def _read(hero: Hero) -> Iterable[_Says]:
     helps: dict[Spot, list[tuple[int, _Says]]] = {}
-    for skill, quote, text in sentences(hero):
-        why = f"{hero.name}, skill {skill.slot}: {quote}"
-        if match := _NOT_THERE.search(text):
+    said = [fact for fact in facts(hero) if not fact.skill]
+    # With something for either place the hero may stand in both.
+    rows = {match[1]: fact for fact in said if (match := _ROW.search(fact.if_))
+            and fact.what is not What.NOTE}
+    for fact in said:
+        why = f"{hero.name}, skill {fact.slot}: {fact.quote}"
+        if match := _ROW.search(fact.if_):
             there = Spot.FRONT if match[1] == "front" else Spot.BACK
             where = "in front" if there is Spot.FRONT else "at the back"
-            yield _Says(hero.id, there, -CERTAIN, f"fails {where} (skill {skill.slot})", why,
-                        True)
-        elif match := _ONLY_THERE.search(text):
-            there = Spot.FRONT if match[1] == "front" else Spot.BACK
-            where = "in front" if there is Spot.FRONT else "at the back"
-            yield _Says(hero.id, there, CERTAIN, f"works only {where} (skill {skill.slot})", why,
-                        True)
-        elif match := _EITHER.search(text):
-            yield _Says(hero.id, Spot.FRONT, WANTED, f"gets its {match[1]} here", why, True)
-            yield _Says(hero.id, Spot.BACK, WANTED, f"gets its {match[2]} here", why, True)
-        elif match := _ALLY_THERE.search(text):
-            there = Spot.FRONT if match[1] == "foremost ally" else Spot.BACK
-            plain, does = _help(text)
+            if fact.what is What.NOTE:
+                yield _Says(hero.id, there, -CERTAIN, f"fails {where} (skill {fact.slot})", why,
+                            True)
+            elif len(rows) > 1:
+                yield _Says(hero.id, there, WANTED, f"gets its {fact.thing} here", why, True)
+            else:
+                yield _Says(hero.id, there, CERTAIN,
+                            f"works only {where} (skill {fact.slot})", why, True)
+            continue
+        for spot, who, name in _THERE:
+            if fact.who is not who and name not in fact.if_:
+                continue
+            plain, does = _help(fact) if fact.who is who else (0, "")
             does = f"{hero.name} {does}" if does else (
-                f"{hero.name} depends on who stands here (skill {skill.slot})")
-            helps.setdefault(there, []).append(
-                (plain, _Says(hero.id, there, -LIKED, does, why, False)))
-    for found in helps.values():  # of several sentences the one that says most
+                f"{hero.name} depends on who stands here (skill {fact.slot})")
+            helps.setdefault(spot, []).append(
+                (plain, _Says(hero.id, spot, -LIKED, does, why, False)))
+    for found in helps.values():  # of several facts the one that says most
         yield max(found, key=lambda entry: entry[0])[1]
 
 
-def _help(text: str) -> tuple[int, str]:
-    """What a skill does for the ally at a place, as far as its words are plain."""
-    if re.search(r"\bin their place\b", text):
+def _help(fact: Fact) -> tuple[int, str]:
+    """What a skill does for the ally at a place, as far as that is plain."""
+    if fact.what is What.DAMAGE_SHARE:
         return 3, "takes part of its damage"
-    if re.search(r"\bgrant\w* (?:immortality|a barrier)\b|\bimmortality\b|"
-                 r"\bdecreases damage suffered\b", text):
+    if fact.what in (What.BARRIER, What.LESS_DAMAGE) or fact.thing == "Immortality":
         return 2, "protects it"
-    if re.search(r"\bincreas\w* combat readiness of [^.]*\b(?:foremost ally|back row)", text):
+    if fact.what is What.PUSH:
         return 1, "gives it Combat Readiness"
     return 0, ""
 
 
 def aims_in_front(hero: Hero) -> tuple[int, str] | None:
     """The skill that hits whoever of the other team stands in front, and its sentence."""
-    return next(((skill.slot, quote) for skill, quote, text in sentences(hero)
-                 if _AIMED_IN_FRONT.search(text)), None)
+    return next(((fact.slot, fact.quote) for fact in facts(hero)
+                 if fact.who is Who.FRONT_ENEMY), None)
 
 
 def sturdiness(reader: RoleReader, hero: Hero) -> float | None:

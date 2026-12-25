@@ -149,7 +149,7 @@ def _what(fact: Fact, who: str) -> str:
             name = "" if fact.who is Who.SELF else who[:1].upper() + who[1:] + " "
             return f"{name}cannot {fact.thing}" if name else f"Cannot {fact.thing}"
         case What.GAIN:
-            return "Gains " + ("all " if fact.times == ALL else "") + (
+            return "Gains " + ({ALL: "all ", 2: "double "}.get(fact.times, "")) + (
                 f"{fact.amount:g} " if fact.amount else "") + fact.thing
         case What.SPEND:
             return "Uses up " + ("all its " if fact.times == ALL else "") + (
@@ -173,7 +173,7 @@ def words(fact: Fact) -> str:
     if fact.grows and fact.what is not What.GROWS and fact.thing != "reflected":
         text += f", growing with {fact.grows}"
     if fact.chance is not None and fact.chance < 100:
-        text += f" ({fact.chance}% chance)"
+        text += f" ({fact.chance}% chance)" if fact.chance else " (by chance)"
     when = "" if fact.when in (When.USE, When.ALWAYS, When.OTHER) else fact.when.value
     # The words of the condition say it better than the kind of trigger where both exist.
     if fact.if_ and (when or fact.when is When.OTHER) and fact.if_.startswith(

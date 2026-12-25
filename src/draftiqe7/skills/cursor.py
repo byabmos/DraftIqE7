@@ -7,7 +7,7 @@ sentence is unread.
 import re
 from dataclasses import dataclass, field, replace
 
-from draftiqe7.skills.conditions import STARTS, Condition, condition
+from draftiqe7.skills.conditions import STARTS, Condition, condition, unknown
 from draftiqe7.skills.model import What, When, Who
 from draftiqe7.skills.words import ADVERBS, EFFECTIVE, NUMBERS, SPELLING, STATS, VERBS, Names
 
@@ -511,6 +511,10 @@ class Cursor:
         for end in ends:
             if found := condition(" ".join(self.words[start:end])):
                 self.i = end
+                return found
+        if start == 0 and stop < self.end:  # only before a comma, where it certainly ends
+            if found := unknown(" ".join(self.words[start:stop])):
+                self.i = stop
                 return found
         return None
 

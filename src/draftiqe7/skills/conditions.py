@@ -201,6 +201,23 @@ _ABOUT = ((re.compile(r"\bthe foremost ally\b"), Who.FRONT_ALLY),
 _IN_STATES = frozenset({"has", "takes", "suffers", "decreases", "burns"})
 
 
+def unknown(text: str) -> Condition | None:
+    """A condition in words the app has never seen: kept as it is, as `When.OTHER`. None if a
+    verb inside shows that no condition ends there."""
+    if text.split()[0] not in ("when", "whenever", "if", "after", "upon", "while", "during") or any(
+            VERBS.get(word, ("", ""))[0] in _DOES and VERBS[word][1] in ("s", "ing")
+            for word in text.split()) or re.match(r"after \w+ing\b", text):
+        return None
+    return Condition((When.OTHER,), text, _about(text))
+
+
+# Verbs of effects, which no condition contains except as something somebody does.
+_DOES = frozenset({
+    "increase", "decrease", "reduce", "inflict", "grant", "gain", "recover", "heal", "revive",
+    "activate", "trigger", "counterattack", "consume", "extend", "detonate", "ignore",
+    "penetrate", "absorb", "dispel", "transfer", "deal", "steal", "make", "put", "reset"})
+
+
 def _about(text: str) -> Who | None:
     if text.startswith(("for ", "per ")):
         return None  # that is how often, not whom

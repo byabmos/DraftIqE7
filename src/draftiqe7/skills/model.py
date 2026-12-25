@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 ALL = -1  # as a number of buffs or debuffs: every one of them
+UNKNOWN_CHANCE = 0  # the text speaks of a chance without its number
 
 
 class When(StrEnum):

@@ -1,16 +1,17 @@
-"""What a hero's skills do in the fight when somebody acts, read from the skill texts.
+"""What a hero's skills do in the fight when somebody acts, asked of the facts of its skills.
 
 Two questions: what happens when this hero is attacked, and what do my own heroes set off or
-lose while it is there. Every finding quotes its sentence. Rather nothing than a guess: what no
-rule reads is not said. Whether a skill is passive is read from its words, since the data does
-not mark all of them.
+lose while it is there. Every finding quotes its sentence. Nothing here reads a text itself:
+`draftiqe7.skills` does, and what it does not understand is not said.
 """
 
-import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
-from draftiqe7.models.hero import Hero, Skill
+from draftiqe7.models.hero import Hero
+from draftiqe7.skills.conditions import condition
+from draftiqe7.skills.model import Fact, What, When, Who
+from draftiqe7.skills.reader import facts, reading
 
 
 @dataclass(frozen=True)
@@ -26,190 +27,278 @@ class Reaction:
         return f"Skill {self.slot}: {self.quote}" if self.slot else self.quote
 
 
-def sentences(hero: Hero) -> Iterable[tuple[Skill, str, str]]:
-    """Each skill with each of its sentences, as written and in small letters."""
-    for skill in hero.skills or ():
-        for part in re.split(r"(?<=[.!])\s+|\n", skill.description or ""):
-            if part:
-                yield skill, part, part.casefold().replace("’", "'")
-
-
-def _any(hero: Hero, *patterns: str, without: str = "") -> bool:
-    return any(all(re.search(pattern, text) for pattern in patterns)
-               and not (without and re.search(without, text))
-               for _, _, text in sentences(hero))
+def has(hero: Hero, *kinds: What, thing: str = "", who: Iterable[Who] = ()) -> bool:
+    """Whether a skill does one of these, with this thing and for one of these."""
+    who = tuple(who)
+    return any(fact.what in kinds and (not thing or fact.thing == thing)
+               and (not who or fact.who in who) for fact in facts(hero))
 
 
 # What my own heroes do
 
-# "Attack" is a stat as well: "inflict decreased Attack on all enemies" attacks nobody.
-ATTACKS_ALL = (r"(?<!increase )(?<!increased )(?<!decrease )(?<!decreased )\battack(?:s|ing)?\b"
-               r"(?:(?!\bbefore\b|\bdispel|\bdecreas|\binflict)[^.,])*\ball enemies\b")
+OTHERS_OF_MINE = tuple(who for who in Who if who.friendly and who is not Who.SELF)
+FOES = tuple(who for who in Who if who.hostile)
 
 
 def attacks_all(hero: Hero) -> int:
     """The skill that hits every enemy, the last one first. 0: none does."""
-    return max((skill.slot for skill, _, text in sentences(hero) if re.search(ATTACKS_ALL, text)
-                and not re.search(r"^after an ally|\ban ally (?:except for the caster )?uses",
-                                  text)), default=0)
+    return max((fact.slot for fact in facts(hero)
+                if fact.what is What.ATTACK and fact.who is Who.ENEMIES), default=0)
 
 
 def takes_extra_turns(hero: Hero) -> bool:
-    return _any(hero, r"\bextra turn\b", without=r"\b(?:enemy|ally)'s extra turn")
+    return has(hero, What.EXTRA_TURN)
 
 
 def strikes_back(hero: Hero) -> bool:
-    return _any(hero, r"\bcounterattack(?:s|ing)?\b", without=(
-        r"\bcannot\b|\bnot (?:activated|trigger|activate)|\b(?:a|extra attack,) counterattack\b"
-        r"(?! from)|\benemy counterattacks"))
+    return has(hero, What.COUNTERATTACK) or has(hero, What.BUFF, thing="Counterattack")
 
 
 def revives(hero: Hero) -> bool:
-    return _any(hero, r"\breviv(?:es|ing)\b|\bgrants? [^.]*\brevive\b|"
-                r"\bto revive (?:them|all dead allies)\b", without=r"\bcannot\b|\benemy reviv")
+    """Whether it brings others of its team back. Whoever only comes back itself does not."""
+    return has(hero, What.REVIVE, who=OTHERS_OF_MINE) or has(
+        hero, What.BUFF, thing="Revive", who=OTHERS_OF_MINE)
+
+
+def comes_back(hero: Hero) -> bool:
+    """Whether it returns by itself once it has died."""
+    return has(hero, What.REVIVE, who=(Who.SELF,))
+
+
+def forbids(hero: Hero, thing: str, to_its_own: bool = False) -> bool:
+    """Whether nobody may do that while it is there, on its own side or on the other one."""
+    return has(hero, What.FORBIDS, thing=thing, who=(
+        Who.EVERYBODY, Who.OTHERS, *(() if to_its_own else (Who.ENEMIES,))))
 
 
 def forbids_revival(hero: Hero, to_its_own: bool) -> bool:
-    """Whether nobody can revive while it is there, on its own side or on the other one."""
-    return _any(hero, r"\b(?:allies and enemies|all heroes) cannot revive\b" if to_its_own else
-                r"\b(?:enemies|all heroes) cannot revive\b")
+    return forbids(hero, "revive", to_its_own)
 
 
 def makes_immortal(hero: Hero) -> bool:
-    return _any(hero, r"\bgrant\w* [^.]*\bimmortality\b", without=r"\bcannot\b|\benemy is granted")
+    return has(hero, What.BUFF, thing="Immortality")
+
+
+def hides(hero: Hero) -> bool:
+    return has(hero, What.BUFF, thing="Stealth")
 
 
 def pushes(hero: Hero) -> bool:
     """Whether it brings somebody of its own team closer to the next turn, basic skill aside."""
-    return any(skill.slot > 1 and re.search(r"\bincreas\w* [^.]*\bcombat readiness\b", text)
-               for skill, _, text in sentences(hero))
+    return any(fact.what is What.PUSH and fact.slot > 1 for fact in facts(hero))
+
+
+def pushes_back(hero: Hero) -> bool:
+    """Whether it takes Combat Readiness from the other team, basic skill aside."""
+    return any(fact.what is What.PUSH_BACK and fact.slot > 1 for fact in facts(hero))
 
 
 def extra_attacks(hero: Hero) -> bool:
-    return strikes_back(hero) or _any(
-        hero, r"\bas an extra attack\b|\btrigger\w* a dual attack\b",
-        without=r"\bcannot\b|\bnot (?:activated|trigger)")
+    return strikes_back(hero) or has(hero, What.EXTRA_ATTACK, What.DUAL_ATTACK) or any(
+        fact.what is What.ACTIVATE and "extra attack" in fact.quote for fact in facts(hero))
+
+
+def heals_somebody(hero: Hero) -> bool:
+    return has(hero, What.HEAL) or has(hero, What.BUFF, thing="Continuous Healing")
+
+
+def gains(thing: str) -> Callable[[Hero], bool]:
+    """Whoever lives on Focus or Fighting Spirit gains it by a skill and spends it."""
+    return _GAINS.setdefault(thing, lambda hero: has(hero, What.GAIN, thing=thing))
+
+
+_GAINS: dict[str, Callable[[Hero], bool]] = {}  # the same question is the same function
 
 
 def skill_without_attack(hero: Hero) -> int:
     """The slot of a skill used on a turn that attacks nobody, or 0."""
+    found = reading(hero)
     for skill in hero.skills or ():
-        text = (skill.description or "").casefold()
-        if skill.slot > 1 and not skill.passive and skill.cooldown and not re.match(
-                r"when |after |upon |at the ", text) and not any(
-                "damage dealt" in line.casefold() for line in skill.enhancements or ()) and (
-                not re.search(r"\battacks (?!increas)|\battacking\b|\bto attack\b|"
-                              r"\battack (?:all|the) enem|\bdeal\w* [^.]*damage", text)):
+        if skill.slot < 2 or skill.passive or not skill.cooldown:
+            continue
+        does = [fact for fact in found.facts if fact.slot == skill.slot]
+        # What is not understood could be the attack.
+        if not does or any(unread.slot == skill.slot for unread in found.unread) or any(
+                "damage dealt" in line.casefold() for line in skill.enhancements or () if line):
+            continue
+        if any(fact.when is When.USE for fact in does) and not any(
+                fact.what in (What.ATTACK, What.EXTRA_DAMAGE) for fact in does):
             return skill.slot
     return 0
 
 
 # What an enemy does about it
 
-_REACTS = (  # what follows in the same sentence, and how it is said: always, or only sometimes
-    (r"\bincreas\w* (?:the )?(?:caster's )?combat readiness\b(?! of each)",
-     ("gives {enemy} Combat Readiness", "can give {enemy} Combat Readiness")),
-    (r"\bactivates?\b|\bcounterattacks?\b|\buses\b", ("sets off {enemy}", "can set off {enemy}")),
-    (r"\bcooldowns?\b", ("shortens {enemy}'s cooldowns", "can shorten {enemy}'s cooldowns")),
-)
-_SOMETIMES = re.compile(r"\b(?:when|if)\b|\b(?!100%)\d+% chance")
+def _does(set_free: list[Fact]) -> str:
+    """What such a reaction comes to: always, or only sometimes."""
+    sometimes = any(map(_only_sometimes, set_free))
+    for kinds, always, maybe in (
+            ((What.PUSH,), "gives {enemy} Combat Readiness", "can give {enemy} Combat Readiness"),
+            ((What.ACTIVATE, What.COUNTERATTACK, What.REPLACE, What.ATTACK), "sets off {enemy}",
+             "can set off {enemy}"),
+            ((What.COOLDOWN_DOWN, What.COOLDOWN_RESET), "shortens {enemy}'s cooldowns",
+             "can shorten {enemy}'s cooldowns")):
+        if any(fact.what in kinds for fact in set_free):
+            return maybe if sometimes else always
+    return "can help {enemy}" if sometimes else "helps {enemy}"
 
 
-def _reacts(text: str) -> str:
-    sometimes = bool(_SOMETIMES.search(text))
-    return next((said[sometimes] for pattern, said in _REACTS if re.search(pattern, text)),
-                "can help {enemy}" if sometimes else "helps {enemy}")
+def _only_sometimes(fact: Fact) -> bool:
+    """Whether more has to be so than that somebody sets it off, or chance decides."""
+    if fact.chance is not None and fact.chance < 100:
+        return True
+    return any(part.startswith(("when ", "if ", "with a ")) and not (
+        (known := condition(part)) and known.whens) for part in fact.if_.split(", "))
 
 
-# When, who of mine does that, how it is said, and how much it matters.
-_SET_OFF: tuple[tuple[str, Callable[[Hero], object] | None, str, int], ...] = (
-    (r"\ball heroes except for the caster cannot counterattack", strikes_back,
-     "{mine} cannot counterattack while {enemy} is there.", 9),
-    (r"\b(?:enemies|all heroes) cannot revive", revives,
-     "{mine} cannot revive anybody while {enemy} is there.", 9),
-    (r"\ball heroes [^.]*\bcannot be granted immortality", makes_immortal,
-     "{mine} cannot grant Immortality while {enemy} is there.", 9),
-    (r"\bif an enemy takes the first turn, grants immunity", None,
+def _denied(thing: str) -> Callable[[Fact], bool]:
+    return lambda fact: fact.what is What.FORBIDS and fact.thing == thing and fact.who in (
+        Who.EVERYBODY, Who.OTHERS, Who.ENEMIES)
+
+
+def _at(*whens: When, words: str = "", without: str = "") -> Callable[[Fact], bool]:
+    return lambda fact: fact.when in whens and words in fact.if_ and not (
+        without and without in fact.if_)
+
+
+def _less(thing: str, at_least: int, below: int = 1000) -> Callable[[Fact], bool]:
+    return lambda fact: (fact.what is What.STAT_DOWN and fact.thing == thing
+                         and fact.who in (Who.ENEMIES, Who.EVERYBODY)
+                         and at_least <= (fact.amount or 0) < below)
+
+
+def _takes(thing: str) -> Callable[[Fact], bool]:
+    return lambda fact: (fact.what is What.STRIP and fact.thing == thing
+                         and fact.who is Who.ENEMIES)
+
+
+# Which facts of an enemy, who of mine does that, how it is said, and how much it matters.
+FORBIDDEN = 9
+_SET_OFF: tuple[tuple[Callable[[Fact], bool], Callable[[Hero], object] | None, str, int], ...] = (
+    (_denied("counterattack"), strikes_back,
+     "{mine} cannot counterattack while {enemy} is there.", FORBIDDEN),
+    (_denied("revive"), revives,
+     "{mine} cannot revive anybody while {enemy} is there.", FORBIDDEN),
+    (_denied("revive"), comes_back,
+     "{mine} cannot come back to life while {enemy} is there.", FORBIDDEN),
+    (_denied("be granted Immortality"), makes_immortal,
+     "{mine} cannot grant Immortality while {enemy} is there.", FORBIDDEN),
+    (_less("Fighting Spirit gained", 100), gains("Fighting Spirit"),
+     "{mine} gains no Fighting Spirit while {enemy} is there.", FORBIDDEN),
+    (_less("Focus gained", 100), gains("Focus"),
+     "{mine} gains no Focus while {enemy} is there.", FORBIDDEN),
+    (lambda fact: fact.what is What.BUFF and fact.thing == "Immunity"
+     and "enemy takes the first turn" in fact.if_, None,
      "If you move first, {enemy} grants its team Immunity.", 8),
-    (r"^at the start of an enemy's extra turn\b(.*)", takes_extra_turns,
-     "An Extra Turn of {mine} {does}.", 8),
-    (r"^(?:after|when) suffering an attack that targets all allies\b(.*)", attacks_all,
-     "An attack on all by {mine} {does}.", 8),
-    (r"^when combat readiness of an enemy increases\b(.*)", pushes,
+    (_at(When.ENEMY_EXTRA_TURN), takes_extra_turns, "An Extra Turn of {mine} {does}.", 8),
+    (_at(When.ATTACKED_WITH_ALL), attacks_all, "An attack on all by {mine} {does}.", 8),
+    (_at(When.ENEMY_PUSHED), pushes,
      "Combat Readiness from {mine} also gives {enemy} some.", 7),
-    (r"\bcombat readiness increase effects of all heroes by 100%", pushes,
+    (_less("Combat Readiness increases", 100), pushes,
      "{enemy} can stop all Combat Readiness from {mine}.", 7),
-    (r"^(?:after|when) (?:an|the) enemy uses a non-attack skill\b(.*)", skill_without_attack,
+    (_at(When.ENEMY_PUSHED_BACK), pushes_back,
+     "Taking Combat Readiness away with {mine} {does}.", 7),
+    (_at(When.ENEMY_NO_ATTACK), skill_without_attack,
      "A skill of {mine} that attacks nobody {does}.", 7),
-    (r"^after an enemy counterattacks\b(.*)", strikes_back, "A counterattack of {mine} {does}.", 7),
-    (r"^when an ally suffers a counterattack\b(.*)", strikes_back,
+    (_at(When.ENEMY_COUNTERS, When.ALLY_COUNTERED), strikes_back,
      "A counterattack of {mine} {does}.", 7),
-    (r"^(?:after|when) an ally (?:suffers|is attacked by) an extra attack, counterattack\b(.*)",
-     extra_attacks, "An extra attack of {mine} {does}.", 7),
-    (r"^when an ally suffers an attack that targets all allies\b(.*)", attacks_all,
-     "An attack on all by {mine} {does}.", 6),
-    (r"\breduces the effect of combat readiness increases granted to the enemy by 50%", pushes,
+    (_at(When.ALLY_EXTRA_ATTACKED), extra_attacks, "An extra attack of {mine} {does}.", 7),
+    (_takes("Immortality"), makes_immortal, "{enemy} dispels Immortality from {mine}.", 7),
+    (_takes("Stealth"), hides, "{enemy} dispels Stealth from {mine}.", 6),
+    (_less("Combat Readiness increases", 1, 100), pushes,
      "{enemy} halves the Combat Readiness {mine} gives.", 6),
-    (r"^when an enemy revives\b(.*)", revives, "A revival by {mine} {does}.", 6),
-    (r"^at the end of someone's turn, when (?:an|the) enemy (?:has|is granted) immortality\b(.*)",
-     makes_immortal, "Immortality from {mine} {does}.", 6),
-    (r"\bfor each buff granted to (?:an|the) enemy\b", None,
+    (_less("Health recovered", 50), heals_somebody, "{enemy} halves the healing of {mine}.", 6),
+    (_at(When.ENEMY_REVIVES), revives, "A revival by {mine} {does}.", 6),
+    (_at(When.ANY_TURN_END, words="immortality"), makes_immortal,
+     "Immortality from {mine} {does}.", 6),
+    (lambda fact: "for each buff granted to an enemy" in fact.if_
+     or "for each buff granted to the enemy" in fact.if_, None,
      "Every buff on your team helps {enemy}.", 5),
-    (r"^when an ally is attacked by an enemy who has a buff\b(.*)", None,
+    (_at(When.SOULBURN, words="", without="ally uses"), None, "A Soulburn {does}.", 5),
+    (_at(When.ALLY_ATTACKED, words="who has a buff"), None,
      "Whoever attacks with a buff {does}.", 4),
-    (r"^when an ally (?:except for the caster )?suffers a critical hit"
-     r"(?=.*\b(?:counterattacks|activates?)\b)(.*)", None,
-     "A Critical Hit on its team {does}.", 3),
+    (_at(When.ENEMY_USES_SKILL), None, "Every skill of your team {does}.", 4),
+    (_at(When.ALLY_DIES, When.ANYBODY_DIES), None, "Defeating somebody of its team {does}.", 4),
+    (_at(When.ALLY_CRIT_SUFFERED), None, "A Critical Hit on its team {does}.", 3),
+    (_at(When.ALLY_ATTACKED, without="who has a buff"), None, "Attacks on its team {does}.", 3),
 )
+# Of these only what the other side feels is worth a line: not that somebody suffers less.
+_FELT = frozenset({What.PUSH, What.ACTIVATE, What.COUNTERATTACK, What.COOLDOWN_DOWN,
+                   What.COOLDOWN_RESET, What.EXTRA_TURN, What.GAIN, What.BUFF, What.BARRIER,
+                   What.REVIVE, What.CLEANSE, What.STAT_UP})
+_LOUD = frozenset({What.PUSH, What.ACTIVATE, What.COUNTERATTACK, What.COOLDOWN_RESET,
+                   What.EXTRA_TURN})
 
 
 def set_off(enemy: Hero) -> tuple[Reaction, ...]:
     """What my heroes could set off in this enemy, or cannot do while it is there, the most
     important first."""
     found = []
-    for pattern, needs, said, weight in _SET_OFF:
-        for skill, quote, text in sentences(enemy):
-            if match := re.search(pattern, text):
-                rest = match.group(1).lstrip(", ") if match.groups() else ""
-                found.append(Reaction(skill.slot, quote, said.replace("{does}", _reacts(rest)),
-                                      weight, needs))
-                break
+    all_facts = facts(enemy)
+    for fits, needs, said, weight in _SET_OFF:
+        matching = [fact for fact in all_facts if fits(fact)]
+        if "{does}" in said:
+            matching = [fact for fact in matching if not fact.skill and fact.what in (
+                _FELT if weight > 4 else _LOUD)]
+        if not matching:
+            continue
+        first = matching[0]
+        together = [fact for fact in matching if fact.quote == first.quote]
+        found.append(Reaction(first.slot, first.quote, said.replace("{does}", _does(together)),
+                              weight, needs))
     return tuple(sorted(found, key=lambda reaction: -reaction.weight))
 
 
-_HIT = re.compile(r"^(?:after|when) (?:being )?attacked\b(?! by an enemy)|"
-                  r"^at the moment (?:the caster is|of being) attacked\b|"
-                  r"\bwhen the caster is debuffed after being attacked\b")
-_WHEN_HIT = (  # what the sentence does then, how it is said, and how much that matters
-    (r"\bmaking them counterattack|\btriggers a counterattack from",
-     "Hits on {enemy} can make others of its team counterattack.", 7),
-    (r"\bcounterattack\b", "{enemy} may counterattack when attacked.", 8),
-    (r"\bincreas\w* combat readiness of all allies",
-     "Hits on {enemy} give its whole team Combat Readiness.", 8),
-    (r"\bwhen the caster does not\b.*\bincreas\w* combat readiness",
-     "Hits can give {enemy} Combat Readiness.", 7),
-    (r"\bincreas\w* combat readiness", "Hits give {enemy} Combat Readiness.", 8),
-    (r"^(?!.*evade).*\bdecreas\w* (?:skill )?cooldowns?", "Hits shorten {enemy}'s cooldowns.",
-     7),
-    (r"\breflects\b|\binflicts damage on the attacker", "{enemy} can hurt whoever attacks it.", 6),
-)
+# What happens to whoever attacks it
+
+def _when_hit(hero: Hero) -> Iterator[tuple[Fact, str, int]]:
+    """Each fact that answers a hit, how it is said, and how much that matters."""
+    for fact in facts(hero):
+        mine, may = fact.who is Who.SELF, _only_sometimes(fact) or "does not" in fact.if_
+        if fact.what is What.DAMAGE_CAP:
+            yield fact, f"One hit takes at most {fact.amount:g}% of {{enemy}}'s Health.", 4
+        elif fact.what is What.BUFF and fact.thing == "Counterattack" and mine and (
+                fact.when is When.BATTLE_START):
+            yield fact, "{enemy} counterattacks when attacked.", 9
+        elif fact.when is When.LETHAL and mine and (
+                fact.what is What.REVIVE or fact.thing == "Immortality"):
+            yield fact, "{enemy} survives the first deadly hit.", 5
+        elif fact.when is When.DIES and mine and fact.what is What.REVIVE:
+            yield fact, "{enemy} comes back to life after its first death.", 5
+        elif fact.when is When.EVADES and fact.what is What.COUNTERATTACK:
+            yield fact, "{enemy} counterattacks when it evades a hit.", 6
+        elif fact.when is When.CRIT_SUFFERED and mine:
+            if fact.what is What.COUNTERATTACK:
+                yield fact, "{enemy} counterattacks after a Critical Hit.", 7
+            elif fact.what is What.PUSH:
+                yield fact, "Critical Hits give {enemy} Combat Readiness.", 7
+        elif fact.when is When.CRIT_SUFFERED and fact.what is What.EXTRA_DAMAGE:
+            yield fact, "{enemy} can hurt whoever attacks it.", 6
+        elif fact.when is When.ATTACKED:
+            if fact.what is What.COUNTERATTACK:
+                yield fact, *(("{enemy} may counterattack when attacked.", 8) if mine else (
+                    "Hits on {enemy} can make others of its team counterattack.", 7))
+            elif fact.what is What.PUSH and fact.who in (Who.ALLIES, Who.OTHER_ALLIES):
+                yield fact, "Hits on {enemy} give its whole team Combat Readiness.", 8
+            elif fact.what is What.PUSH and mine:
+                yield fact, *(("Hits can give {enemy} Combat Readiness.", 7) if may else (
+                    "Hits give {enemy} Combat Readiness.", 8))
+            elif fact.what is What.COOLDOWN_DOWN and mine and "counterattack" not in fact.if_:
+                yield fact, "Hits shorten {enemy}'s cooldowns.", 7
+            elif fact.what is What.EXTRA_DAMAGE:
+                yield fact, "{enemy} can hurt whoever attacks it.", 6
+            elif fact.what is What.DEBUFF and fact.who is Who.ATTACKER:
+                yield fact, f"Whoever attacks {{enemy}} can suffer {fact.thing}.", 6
+            elif fact.what is What.ACTIVATE:
+                yield fact, "Hits can set off {enemy}.", 7
 
 
 def when_attacked(hero: Hero) -> tuple[Reaction, ...]:
     """Why it may be better to leave this hero alone at first, the strongest reason first."""
-    found = {}
-    for skill, quote, text in sentences(hero):
-        said = weight = None
-        if limit := re.search(r"\bdamage suffered in one attack does not exceed (\d+)% ", text):
-            said, weight = f"One hit takes at most {limit[1]}% of {{enemy}}'s Health.", 4
-        elif _HIT.search(text):
-            said, weight = next(((said, weight) for pattern, said, weight in _WHEN_HIT
-                                 if re.search(pattern, text)), (None, None))
-        elif "start of battle" in text and "adopts a counterattacking stance" in text:
-            said, weight = "{enemy} counterattacks when attacked.", 9
-        elif re.search(r"\breceiv\w* lethal damage", text) and re.search(
-                r"\bimmortality\b|\brevives\b", text) and "ally" not in text:
-            said, weight = "{enemy} survives the first deadly hit.", 5
-        if said:
-            found.setdefault(said, Reaction(skill.slot, quote, said, weight))
+    found: dict[str, Reaction] = {}
+    for fact, said, weight in _when_hit(hero):
+        found.setdefault(said, Reaction(fact.slot, fact.quote, said, weight))
+    sure = "Hits give {enemy} Combat Readiness."
+    if sure in found:
+        found.pop("Hits can give {enemy} Combat Readiness.", None)
     return tuple(sorted(found.values(), key=lambda reaction: -reaction.weight))

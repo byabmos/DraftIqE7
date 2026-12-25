@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from draftiqe7.skills.conditions import STARTS
 from draftiqe7.skills.cursor import MEANT, Context, Cursor, Draft, NotRead, Person
-from draftiqe7.skills.model import ALL, What, When, Who
+from draftiqe7.skills.model import ALL, UNKNOWN_CHANCE, What, When, Who
 from draftiqe7.skills.phrases import STARTS as PHRASE_STARTS
 from draftiqe7.skills.phrases import limit, phrase
 from draftiqe7.skills.words import (
@@ -31,6 +31,9 @@ _STACKED = re.compile(r"when (?:the target's )?([a-z ]+?) is (?:stacked to )?\d+
 _AS_DEBUFF = {verb: DEBUFFS[verb] for verb in (
     "stun", "silence", "provoke", "burn", "poison", "seal", "restrict", "immobilize", "detain",
     "target", "curse", "freeze", "bind", "beguile", "bleed", "bomb")}
+_NOBODY = frozenset({
+    *PHRASE_STARTS, *ADVERBS, *COLOUR, *HITS, *FLOURISHES, "an", "each", "one", "two", "three",
+    "their", "its", "fully", "successful", "critical", "all", "every", "for", "caster"})
 # With one of these words it is no name of an effect, but something the reader does not know.
 _NO_NAME = frozenset({
     "damage", "lethal", "same", "their", "effects", "effect", "health", "chance", "instead",
@@ -63,6 +66,7 @@ class Sentence(Cursor):
         if self.word() == "after" and self.form(1) == "ing" and self.word(1) not in (
                 "using", "attacking", "suffering", "evading"):
             self.i += 1
+        self._somebody()
         if not self.colour():
             self.action()
         while self.i < self.end:
@@ -71,6 +75,17 @@ class Sentence(Cursor):
                 self.action()
         self.settle()
         return self.drafts
+
+    def _somebody(self) -> None:
+        """ "Rhianna dispels ...": a part of the hero or a companion does it. Past the name."""
+        for n in range(1, 4):
+            word = self.word(n - 1)
+            if not word.isalpha() or word in VERBS or word in EFFECTIVE or word in STARTS or (
+                    word in _NOBODY):
+                return
+            if self.form(n) == "s" or self.word(n) in HITS or n == 1 and self.word(1) == "all":
+                self.i += n
+                return
 
     def join(self) -> None:
         """What stands between two actions."""
@@ -246,6 +261,12 @@ class Sentence(Cursor):
                 return True
             self.chance, self.fresh = value, True
             self.take("be", "being")
+            return True
+        if value is None and self.words[self.i - 1:self.i] == ["a"] and self.take("chance to"):  # the text gives no number
+            if look:
+                self.i = start
+                return True
+            self.chance, self.fresh = UNKNOWN_CHANCE, True
             return True
         self.i = start
         return False
@@ -1118,7 +1139,8 @@ class Sentence(Cursor):
     def _name_change(one: Draft) -> None:
         """ "Increases Attack for 2 turns" is a buff, "increases Attack by 30%" is none."""
         if one.what in (What.STAT_UP, What.STAT_DOWN) and one.amount is None and (
-                one.most is None and not one.grows) and one.thing != "damage dealt":
+                one.most is None and not one.grows) and one.thing != "damage dealt" and not (
+                    one.turns is None and (one.people or one.foe and not one.helps)):
             if one.turns is None:
                 raise NotRead("for how long")
             up = one.what is What.STAT_UP

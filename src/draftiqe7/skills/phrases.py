@@ -197,6 +197,10 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
          Draft(What.FORBIDS, Who.OTHERS, amount=int(match[1]), percent=True,
                thing=f"be faster than {match[1]}% of its Speed")]),
     (r"swaps with §\d+", _change),
+    (r"speed of all heroes except for the caster is limited to a maximum of (\d+)% of the "
+     r"caster's speed", lambda match: [
+         Draft(What.FORBIDS, Who.OTHERS, amount=int(match[1]), percent=True,
+               thing=f"be faster than {match[1]}% of its Speed")]),
     (r"some of the damage dealt is absorbed to heal all allies",
      lambda match: [Draft(What.HEAL, Who.ALLIES, grows="damage dealt")]),
     (r"one bleeding effect ignores effect resistance",

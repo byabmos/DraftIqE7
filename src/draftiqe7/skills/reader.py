@@ -37,7 +37,7 @@ def read(hero: Hero) -> Reading:
     facts: list[Fact] = []
     unread: list[Unread] = []
     count, missing = 0, []
-    names = {skill.name for skill in hero.skills or () if skill.name}
+    names = {name for skill in hero.skills or () if (name := getattr(skill, "name", None))}
     for skill in hero.skills or ():
         if not skill.description:
             missing.append(skill.slot)
@@ -47,6 +47,23 @@ def read(hero: Hero) -> Reading:
         unread += left
         count += many
     return Reading(tuple(facts), tuple(unread), count, tuple(missing))
+
+
+_KEPT: dict[int, tuple[Hero, Reading]] = {}
+
+
+def reading(hero: Hero) -> Reading:
+    """What was read from a hero, each hero only once. Many ask for it, in every step."""
+    kept = _KEPT.get(id(hero))
+    if kept is None:
+        if len(_KEPT) > 2000:  # more than there are heroes: data that was replaced
+            _KEPT.clear()
+        kept = _KEPT[id(hero)] = hero, read(hero)  # held, so that its id stays its own
+    return kept[1]
+
+
+def facts(hero: Hero) -> tuple[Fact, ...]:
+    return reading(hero).facts
 
 
 class _Names:
@@ -138,8 +155,8 @@ def _sentences(text: str) -> list[str]:
 def _is_passive(skill: Skill) -> bool:
     """The data does not mark all of them. A skill nobody can use has no cooldown to name, and
     its text begins with what it waits for or with what it raises."""
-    if skill.passive is not None:
-        return skill.passive
+    if (marked := getattr(skill, "passive", None)) is not None:
+        return marked
     return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|at the (?:start|end|moment)|upon|every time|increases "
                          r"(?:[\w ]+?) by \d+%|immune)\b", (skill.description or "").casefold()))
 
@@ -241,7 +258,8 @@ def _facts(skill: Skill, parts: list[_Part], names: _Names) -> Iterator[Fact]:
                         draft.if_ if When.OTHER not in draft.whens or when is When.OTHER
                         else "")))),
                     draft.limit or often,
-                    draft.whom if draft.who in _SAYS_MORE else "", part.name)
+                    draft.whom if draft.who in _SAYS_MORE or draft.whom[:1].isupper() else "",
+                    part.name)
 
 
 def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str]]:

@@ -88,6 +88,7 @@ BUFFS = {
     "skill effect nullifier": "Skill Effect Nullifier", "mind's eye": "Mind's Eye",
     "weakness shared": "Weakness Shared", "cascade": "Cascade", "torrent": "Torrent",
     "multilayer barrier": "Multilayer Barrier", "mana field": "Mana Field",
+    "offense mission": "Offense Mission", "defense mission": "Defense Mission",
     "daydream": "Daydream", "enhanced dual attack": "Enhanced Dual Attack", "loveliness": "Loveliness", "possession": "Possession",
 }
 
