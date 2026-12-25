@@ -10,6 +10,8 @@ Not World Arena. A set team of four defends without its player, one attacks it w
 | Season 2027-1 began on 6 or 7 December 2026 | [Steam news](https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=5019180&count=100&maxlength=0), 2026-11-18 | High; that the week turns at the same hour is inferred |
 | The defence attacks by element first, then the lowest share of Health | [One guide](https://e7baron.com/guides/new-player-progression-guide), 2026-09-15 | Medium |
 | **Strategy Guide in the game:** win rate and number of matches of teams that attacked the same defence; only below Legend | The notice of 2026-02-19 | High that it was added; whether it is still there is to be seen |
+| The in-game help calls it **Attack Guide**: the ten attacks with the highest win rate against a defence of four; "Copy" | [Battle rules](battle_rules.md) | High |
+| A long fight punishes the attacker (Protector's Punishment); three opponents at a time; the week is reckoned as one; from Emperor V hidden data | The same | High; the numbers are unknown |
 
 **No public statistics of attacking teams were found.** The player may read the Strategy Guide in the game and enter what it says: own
 input, so nothing stands against it.
