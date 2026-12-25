@@ -21,6 +21,7 @@ from draftiqe7.gear.wishes import Rules, Wish
 
 Progress = Callable[[float, str], None]
 ROUNDS = 4  # how often everybody may share again two at a time
+UNLIMITED = 10_000
 TRIED = 6  # builds of one hero that are tried when others have to give a piece for it
 
 
@@ -221,8 +222,14 @@ class _Table:
     def share(self) -> None:
         self._tried: dict[tuple[int, int], tuple[Build, Build]] = {}
         self.by_importance()
-        for _ in range(ROUNDS):
-            if len(self.keys) < 2 or not self.two_at_a_time():
+        for _ in range(ROUNDS if len(self.keys) > 1 else 0):
+            better = self.two_at_a_time()
+            for _ in range(len(self.keys)):  # then single pieces go round
+                self.check()
+                if not self._one_step({}, UNLIMITED):
+                    break
+                better = True
+            if not better:
                 break
         self.undo_small_ones()
 
@@ -334,7 +341,7 @@ class _Table:
             worn, builder = self.worn[key], self.builders[key]
             usable = self.free | set(worn)
             parts = {worn}
-            for build in targets[key]:
+            for build in targets.get(key, ()):
                 differs = [slot for slot in range(6)
                            if build[slot] != worn[slot] and build[slot] in usable]
                 for chosen in range(1, 1 << len(differs)):

@@ -6,7 +6,7 @@ the best build for every arrangement of sets is found directly. Different prices
 builds, which are then judged exactly and improved piece by piece. Good, not proven the best.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import combinations, permutations
 from operator import add, mul
 
@@ -27,7 +27,8 @@ _SPLITS = tuple((pair, tuple(slot for slot in range(6) if slot not in pair)) for
 _THREES = tuple(three for three in combinations(_PAIRS, 3)
                 if len({slot for pair in three for slot in pair}) == 6)
 _TWISTS = (0.4, 2.5)  # prices are also tried with one stat much cheaper or dearer
-POLISHED = 4  # how many builds are improved piece by piece
+POLISHED = 6  # how many builds, each with other sets, are improved piece by piece
+PAIRED = 1  # and then two pieces at a time
 _PULLS = 7
 CLOSE = 8  # pieces for each slot that are tried two at a time
 
@@ -211,17 +212,30 @@ class Builder:
                 for twist in _TWISTS if slope[place] else ():
                     try_prices([price * twist if at == place else price
                                 for at, price in enumerate(slope)])
-        ranked = sorted(values, key=lambda build: (-values[build], build))
-        for build in ranked[:POLISHED if thorough else 1]:
+        for build in self._unlike(values)[:POLISHED if thorough else 1]:
             value, better = self.polish(build, pool)
             values[better] = value
         if thorough:
-            value, build = self._two_at_a_time(leader(), values[leader()], pool)
-            if build not in values:
-                value, build = self.polish(build, pool)
-                values[build] = value
+            for build in sorted(values, key=lambda build: (-values[build], build))[:PAIRED]:
+                value = values[build]
+                while True:  # until neither two pieces nor one make it better
+                    found, better = self._two_at_a_time(build, value, pool)
+                    if better == build:
+                        break
+                    value, build = self.polish(better, pool)
+                    values[build] = value
         ranked = sorted(values, key=lambda build: (-values[build], build))
         return [(values[build], build) for build in ranked[:most]]
+
+    def _unlike(self, values: Mapping[Build, float]) -> list[Build]:
+        """The best build of each combination of sets, best first. Improving two that differ in
+        one piece only would give the same build twice."""
+        found: dict[tuple[tuple[str, int], ...], Build] = {}
+        for build in sorted(values, key=lambda build: (-values[build], build)):
+            code = self.total(build)[SETS_AT]
+            found.setdefault(tuple((name, times) for name, bonus in SETS.items()
+                                   if (times := (code // CODES[name] & 7) // bonus.pieces)), build)
+        return list(found.values())
 
     def _pull_to_wishes(self, try_prices: Callable[[Sequence[float]], None],
                         best: Callable[[], Build]) -> None:
