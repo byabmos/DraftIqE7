@@ -38,7 +38,7 @@ its checks and asks nobody itself (`ingest/warfare.py`, `updates/warfare.py`). I
 - **A failed look** changes nothing: the last good list stays. After 14 days without a look, and for a list older than 130 days, the app says that
   it may be out of date. A new season in words the reader does not notice at all shows only by that.
 - A rule is known by its **words**, not its name. Words the app does not know are shown and count nothing.
-- **Checked** with the 24 posts that Steam holds and 15 copies of older notices: all eight lists and changes in them and all four announcements were
+- **Checked** with the 24 posts that Steam holds and 15 copies of older notices: all eight lists and changes in them and all three announcements were
   read, Spring 2026 was reported as unknown, and nothing was found in the others.
 
 **In a draft.** `Draft.warfare` keeps the rule's id, name and words, or "None shown" or "Another rule". `Draft.match` is ranked or Mock Battle; in a
@@ -56,12 +56,12 @@ reading is forbidden (slendy.gg, E7 RTA Bot). One rule counts at most 3 points f
 | Defense | +2 | Stronger against a barrier (Arunka, Haru, Operator Sigret), or turns barriers (ae-NINGNING) | 4 |
 | | +3 | Both turns barriers and needs one (Desert Jewel Basar) | 1 |
 | | +1 | Stronger with an own barrier (Peira) | 1 |
-| Support | +2 | An effect that needs at most 10 Soul (Aubade Ludwig, Frieren), or a Soulburn for 10 that gives an extra turn (Judith, Little Queen Charlotte, Witch of the Mere Tenebria) | 5 |
-| | +1 | A Soulburn for 10 that shortens a cooldown, attacks once more or ignores Effect Resistance; takes Soul from the opponent. Ambitious Tywin has both: +2 | 54 |
+| Support | +2 | An effect that needs at most 10 Soul (Aubade Ludwig, Frieren), or a Soulburn for 10 that gives an extra turn (Judith, Little Queen Charlotte, Witch of the Mere Tenebria); Ambitious Tywin, who has two of the next row | 6 |
+| | +1 | A Soulburn for 10 that shortens a cooldown, attacks once more or ignores Effect Resistance; takes Soul from the opponent | 53 |
 | Resistance | +2 | Stuns or debuffs that always ignore it (Abyssal Yufine, Psyche) | 2 |
 | | +1 | Can ignore it, and does not depend on it (Straze, Ken) | 7 |
-| | −2 | Debuffers and crowd control who deal little damage (Peira, Tenebria) | 72 with the next row's 77 |
-| | −1 | The same with much damage, or if a skill ignores it with a Soulburn or under a condition | 149 in all |
+| | −2 | Debuffers and crowd control who deal little damage (Peira, Tenebria) | 72 |
+| | −1 | The same with much damage, or if a skill ignores it with a Soulburn or under a condition | 77 |
 
 | Playstyle | Helped by | Hindered by |
 |---|---|---|
@@ -72,7 +72,7 @@ reading is forbidden (slendy.gg, E7 RTA Bot). One rule counts at most 3 points f
 **How it was checked (2026-12-25).** Every sentence of all 394 heroes that names Evasion (21 heroes), a barrier or shield (87), Soul (29, and 386 heroes
 with a Soulburn) or Effect Resistance (42, and 65 Soulburns) was read beside the result, and the sentence behind each of the 149 losses under
 Resistance. That is one reader's judgement. **Nearly found, and rightly left out:** Zeno (lowers the enemy's Evasion); Benimaru's Multilayer
-Barrier and Ainz Ooal Gown's Mana Barrier; 80 heroes who only give barriers; Ivana, Veronica, Milim and Kane, where only a side effect ignores
+Barrier and Ainz Ooal Gown's Mana Barrier; everybody who only gives barriers; Ivana, Veronica, Milim and Kane, where only a side effect ignores
 Effect Resistance; Rinak, whose sentence is about herself; heroes with Effect Resistance of their own. **Missed:** Angel of Light Angelica and Beehoo
 under Resistance, since `coach/roles.py` takes "inflict cannot buff" for something not done.
 
