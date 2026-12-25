@@ -41,7 +41,7 @@ from draftiqe7.ui.theme import LEAST_POINTS, title_font
 from draftiqe7.ui.welcome import HeroTiles
 
 SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)  # the order in which a team is kept
-FACES_AT_ONCE = 16  # pictures read in one go, so that a long list never holds up a key
+FACES_AT_ONCE = 12  # pictures read in one go, so that a long list never holds up a key
 
 
 class Place(Face):
@@ -295,8 +295,11 @@ class HeroPicker(QWidget):
         self.tiles.setAccessibleName("Heroes to choose from. Enter or Space chooses one.")
         self.tiles.setMinimumHeight(136)
         self.tiles.tapped.connect(lambda item: self._take(item.data(Qt.ItemDataRole.UserRole)))
-        self._faces = QTimer(self, interval=0)
+        # Only pictures in view are read: there are hundreds of heroes.
+        self._faces = QTimer(self, singleShot=True, interval=0)
         self._faces.timeout.connect(self._show_faces)
+        self.tiles.verticalScrollBar().valueChanged.connect(lambda _: self._faces.start())
+        self.tiles.verticalScrollBar().rangeChanged.connect(lambda *_: self._faces.start())
         self._bare: list[tuple[QListWidgetItem, Hero]] = []  # without their picture yet
 
         layout = QVBoxLayout(self)
@@ -361,18 +364,31 @@ class HeroPicker(QWidget):
             item.setSizeHint(self.tiles.gridSize())
             self.tiles.addItem(item)
             self._bare.append((item, hero))
-        self._show_faces()
+        self._faces.start()
         self.tiles.setCurrentRow(0 if typed else -1)
         unknown = bool(typed) and not found and self._new
         self.new_button.setVisible(unknown)
         self.new_button.setText(f"Enter “{typed}” by name")
 
     def _show_faces(self) -> None:
-        now, self._bare = self._bare[:FACES_AT_ONCE], self._bare[FACES_AT_ONCE:]
-        for item, hero in now:
-            item.setIcon(self._pictures.icon(hero))
-        if bool(self._bare) != self._faces.isActive():
-            self._faces.start() if self._bare else self._faces.stop()
+        if not self.isVisible():
+            return
+        view = self.tiles.viewport().rect()
+        now = [entry for entry in self._bare
+               if self.tiles.visualItemRect(entry[0]).intersects(view)][:FACES_AT_ONCE]
+        for entry in now:
+            entry[0].setIcon(self._pictures.icon(entry[1]))
+            self._bare.remove(entry)
+        if len(now) == FACES_AT_ONCE:
+            self._faces.start()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._faces.start()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._faces.start()
 
     def _enter_first(self) -> None:
         if self.search.text().strip() and self.tiles.count():

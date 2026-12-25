@@ -128,6 +128,7 @@ class ArenaPage(QWidget):
         self._ask = QTimer(self, singleShot=True, interval=15)  # after the hero is drawn
         self._ask.timeout.connect(self._show_advice)
         self._large = False
+        self._unasked = True  # the list of heroes is not filled before the page is seen
 
         self._build(catalog, art)
         self.setAccessibleName("Arena")
@@ -411,13 +412,13 @@ class ArenaPage(QWidget):
         self._render()
         self._ask_picker()
 
-    def _ask_picker(self) -> None:
-        """Put the open question into the list of heroes."""
-        if self._profile_id is None or not self._heroes:
+    def _ask_picker(self, keys: bool = True) -> None:
+        """Put the open question into the list of heroes. `keys`: and take the keyboard."""
+        self._unasked = not self.isVisible()
+        if self._unasked or self._profile_id is None or not self._heroes:
             return
         if self.asking is None:
-            if self.isVisible():  # the arrow keys scroll, and Enter keeps no result by accident
-                self.body.setFocus()
+            self.body.setFocus()  # the arrow keys scroll, and Enter keeps no result by accident
             return
         what, place = self.asking
         owned = sorted(self._roster, key=lambda hero: (hero not in self._pool, self._name(hero)))
@@ -443,7 +444,7 @@ class ArenaPage(QWidget):
                 What.GUIDE: f"Attacker {place + 1} in the Attack Guide",
                 What.OWN_DEFENCE: f"Who stands at the place {where}?"}[what],
                 first=owned, taken=filter(None, team), back=True)
-        if self.isVisible():  # else it would take the keys away from the page in view
+        if keys:
             self.picker.search.setFocus()
 
     def _chosen(self, hero: str) -> None:
@@ -839,7 +840,10 @@ class ArenaPage(QWidget):
         super().showEvent(event)
         self.refresh()
         # Whoever goes through the tabs with the arrow keys goes on there.
-        if self.asking is not None and not isinstance(QApplication.focusWidget(), QTabBar):
+        keys = not isinstance(QApplication.focusWidget(), QTabBar)
+        if self._unasked:
+            self._ask_picker(keys)
+        elif self.asking is not None and keys:
             self.picker.search.setFocus()
 
     def state(self) -> object:

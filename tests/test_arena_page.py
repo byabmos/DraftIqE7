@@ -421,3 +421,21 @@ def test_it_never_speaks_of_a_chance(start):
     words = " ".join([said(page), page.title.text(), page.sentence.text(),
                       *(line.line.why for line in page.lines.lines if line.line)]).casefold()
     assert "chance to win" not in words and "will win" not in words and "beats" not in words
+
+
+def test_the_page_takes_no_faces_and_no_keys_before_it_is_seen(start):
+    window = start()
+    page, asked = window.arena_page, []
+    real = window.pictures.icon
+    window.tabs.setCurrentWidget(window.roster_page)
+    window.pictures.icon = lambda hero: asked.append(hero.id) or real(hero)
+    page.next_defence()
+    QTest.qWait(20)
+    assert not set(asked) and not page.picker.search.hasFocus()
+    window.tabs.setCurrentWidget(page)
+    QTest.qWait(50)
+    assert 0 < len(set(asked)) <= len(CATALOG.heroes) and page.picker.search.hasFocus()
+    window.tabs.tabBar().setFocus()
+    QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Right)
+    QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Left)
+    assert window.tabs.currentWidget() is page and window.tabs.tabBar().hasFocus()
