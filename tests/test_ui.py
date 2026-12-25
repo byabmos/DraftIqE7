@@ -51,7 +51,7 @@ def test_choices_survive_a_restart(start):
     window.roster_page.show_hero(HERO)  # setting a hero aside is in its details
     window.roster_page.set_aside.setChecked(True)
     window.roster_page.include_built.setChecked(True)
-    window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
+    window._repo.set_playstyles(window.current_profile_id(), [Playstyle.CONTROL])
     window.close()
 
     window = start()
@@ -61,7 +61,7 @@ def test_choices_survive_a_restart(start):
     page.show_hero(HERO)
     assert page.set_aside.isChecked()
     assert page.include_built.isChecked()
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
     assert status(window) == "No: set aside"
 
 
@@ -69,16 +69,16 @@ def test_switching_profiles_never_mixes_choices(start):
     window = start()
     first = window.current_profile_id()
     choose(window, Readiness.READY)
-    window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
+    window._repo.set_playstyles(window.current_profile_id(), [Playstyle.CONTROL])
 
     window.create_profile("Second")
     assert window.roster_page.readiness[HERO].currentData() is None
-    assert not window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert not window._repo.playstyles(window.current_profile_id())
     choose(window, Readiness.PLANNED)
 
     window.profiles.setCurrentIndex(window.profiles.findData(first))
     assert window.roster_page.readiness[HERO].currentData() == Readiness.READY.value
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
 
 
 def test_last_used_profile_is_reopened(start):

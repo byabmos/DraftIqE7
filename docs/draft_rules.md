@@ -60,7 +60,7 @@ Nothing here is guessed, and none of it changes what the app does.
 | Time limits | **Not built in** | Seen in the one recording: 60 seconds for a turn of two heroes, about 30 for one hero and for the final ban, more than 32 for pre-bans. No current notice was found |
 | Which heroes can be pre-banned | **Unknown** | 3★ and above in 2020 (N2) |
 | Who picks first | Entered by the player | Random (H1, H2, N1) |
-| Warfare Rules | **Not built in** | They change the battle, not the draft, and apply when both players are Champion or higher ([notice](https://epic7db.com/news/911-thu-update-content)). They matter for advice (M10) |
+| Warfare Rules | **Known and stored**, no step of the draft | They change the battle, not the draft, and apply when both players are Champion or higher ([notice](https://epic7db.com/news/911-thu-update-content)), in a Mock Battle if the room has them on. See [below](#the-warfare-rule-in-a-draft) and [Warfare Rules](warfare_rules.md) |
 | Support Heroes | **Not built in** | Players below Champion may use some heroes they do not own (H1). Matters for M10 |
 | Other modes | **Not covered** | Mock Battle has modes with other pre-bans and picks; Draft Arena has no protected slot (H1) |
 
@@ -117,6 +117,18 @@ their version, so they go on warning.
 | 2026-12-24 | Same values. Six rules confirmed by the owner, and so enforced |
 | 2026-12-24.2 | Same values. The same hero on both sides confirmed too |
 | 2026-12-24.3 | Same values. Pre-bans in Champion and above confirmed too, so every core rule is enforced |
+
+## The Warfare Rule in a draft
+`Draft.may_have_warfare` says whether a match can have one: ranked from Champion on, a Mock Battle unless its room has them off. Below Champion, or
+without a league, nothing is asked in ranked. The answer is stored with the draft in full (id, name, words), so an old draft still says it when the
+season's list has changed. "None shown" is an answer too, since the opponent may be below Champion; so is "Another rule", when the list is unknown.
+`Draft.warfare_rule` is the rule only if it counts for advice.
+
+`Draft.match` is `ranked` or `mock`. Neither changes a rule of the draft yet; the other modes of Mock Battles are not built in.
+
+**Old and new versions.** The format of a stored draft stays 1, and nothing in the database changes. A draft without these two loads as before: not
+asked, and ranked. A damaged value is dropped and costs no draft. Versions before 0.11 read a new draft without them, so they show a Mock Battle as
+ranked, and lose both only if the player corrects that draft there.
 
 ## Checked against real matches (2026-12-24)
 The publisher's match record of the owner, 96 complete matches from October to December 2026 in Silver, Gold,

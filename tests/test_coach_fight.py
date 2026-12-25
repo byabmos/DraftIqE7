@@ -64,15 +64,16 @@ def texts_of(points):
 # Reading the texts
 
 @pytest.mark.parametrize(("text", "said"), [
-    ("When attacked, has a 30% chance to counterattack.", "{enemy} may strike back when attacked."),
+    ("When attacked, has a 30% chance to counterattack.",
+     "{enemy} may counterattack when attacked."),
     ("At the start of battle and at the end of the turn, adopts a counterattacking stance for 1 "
-     "turn.", "{enemy} strikes back when attacked."),
+     "turn.", "{enemy} counterattacks when attacked."),
     ("After being attacked, increases Combat Readiness by 20%.",
-     "Hits bring {enemy} closer to its turn."),
+     "Hits give {enemy} Combat Readiness."),
     ("After being attacked, when the caster does not have a debuff, increases Combat Readiness of "
-     "the caster by 20%.", "Hits can bring {enemy} closer to its turn."),
+     "the caster by 20%.", "Hits can give {enemy} Combat Readiness."),
     ("After being attacked, increases Combat Readiness of all allies by 10%.",
-     "Hits on {enemy} bring its whole team closer to their turns."),
+     "Hits on {enemy} give its whole team Combat Readiness."),
     ("When attacked, damage suffered in one attack does not exceed 51% of max Health.",
      "One hit takes at most 51% of {enemy}'s Health."),
     ("Upon receiving lethal damage, grants immortality for 1 turn.",
@@ -126,20 +127,21 @@ def test_what_my_heroes_do(does, text, expected):
 
 @pytest.mark.parametrize(("enemy", "mine", "said"), [
     ("At the start of an enemy's extra turn, increases Combat Readiness of the caster by 40%.",
-     "Grants an extra turn.", "An extra turn of Sample B brings Sample A closer to its turn."),
+     "Grants an extra turn.", "An Extra Turn of Sample B gives Sample A Combat Readiness."),
     ("After an enemy uses a non-attack skill, activates Sample Blink.",
      "Grants all allies a barrier.", "A skill of Sample B that attacks nobody sets off Sample A."),
     ("When suffering an attack that targets all allies, activates Sample Storm.",
      "Attacks all enemies.", "An attack on all by Sample B sets off Sample A."),
     ("After suffering an attack that targets all allies, when the caster has a debuff, has a 100% "
-     "chance to counterattack.", "Attacks all enemies.", "An attack on all by Sample B can set off Sample A."),
+     "chance to counterattack.", "Attacks all enemies.",
+     "An attack on all by Sample B can set off Sample A."),
     ("All Heroes except for the caster cannot counterattack.",
      "When attacked, has a 50% chance to counterattack.",
-     "Sample B cannot strike back while Sample A is there."),
+     "Sample B cannot counterattack while Sample A is there."),
     ("All Heroes cannot revive.", "Revives all dead allies.",
-     "Sample B cannot bring anybody back while Sample A is there."),
+     "Sample B cannot revive anybody while Sample A is there."),
     ("When an enemy revives, gains 40 Fighting Spirit.", "Revives an ally.",
-     "Bringing somebody back with Sample B helps Sample A."),
+     "A revival by Sample B helps Sample A."),
 ])
 def test_what_my_heroes_could_set_off(enemy, mine, said):
     catalog = world({6: enemy, 1: mine}, names={6: "Sample A", 1: "Sample B"})
@@ -150,10 +152,10 @@ def test_what_my_heroes_could_set_off(enemy, mine, said):
 
 
 def test_moving_first_can_set_something_off_whoever_does_it():
-    catalog = world({6: "At the start of the first battle, if an enemy takes the first turn, grants "
-                        "immunity to all allies for 3 turns."})
+    catalog = world({6: "At the start of the first battle, if an enemy takes the first turn, "
+                        "grants immunity to all allies for 3 turns."})
     assert texts_of(fight(catalog).careful) == [
-        "If you move first, Sample Hero 06 makes its team immune to debuffs."]
+        "If you move first, Sample Hero 06 grants its team Immunity."]
 
 
 # When there is a plan
@@ -190,8 +192,8 @@ def test_without_a_skill_the_place_is_a_habit_and_says_so():
 
 def test_a_skill_that_works_only_in_front_beats_every_habit():
     sturdy = {3: {"Health": 9000, "Defense": 900}, 2: {"Attack": 2000, "Health": 100}}
-    at = placed({2: "At the start of battle, when the caster is in the front row, grants a stance."},
-                sturdy)
+    at = placed({2: "At the start of battle, when the caster is in the front row, grants a "
+                    "stance."}, sturdy)
     assert at[Spot.FRONT].hero == sid(2) and at[Spot.FRONT].sure
     assert at[Spot.FRONT].text == "works only in front (skill 2)"
 
@@ -297,7 +299,7 @@ def test_who_moves_first_is_said_only_where_chance_cannot_turn_it():
     assert turn_order({"a": 250, "b": 230, "c": 225}) == (("a",), ("b", "c"))
     pushes = {2: "Increases Combat Readiness of all allies by 30%."}
     said = fight(world(pushes), speeds={1: 200, 2: 250, 3: 190, 4: 180}).start
-    assert said == ("Of your four Sample Hero 02 moves first: skill 2 gives all allies Combat "
+    assert said == ("Of your four, Sample Hero 02 moves first: skill 2 gives all allies Combat "
                     "Readiness.")
     close = fight(world(pushes), speeds={1: 245, 2: 250, 3: 190, 4: 180}).start
     assert "Sample Hero 02 or Sample Hero 01" in close and "too close to tell" in close
@@ -306,7 +308,7 @@ def test_who_moves_first_is_said_only_where_chance_cannot_turn_it():
 
 def test_nobody_is_called_faster_than_the_opponent():
     said = fight(world(stats={6: {"Speed": 90}}), speeds={1: 300, 2: 250, 3: 200, 4: 150}).start
-    assert said == "Of your four Sample Hero 01 moves first."
+    assert said == "Of your four, Sample Hero 01 moves first."
 
 
 def test_a_skill_that_limits_everybodys_speed_comes_first():
@@ -323,7 +325,7 @@ def test_a_team_that_lives_on_healing_is_told_that_it_fades():
              3: "Sample stone.", 4: "Sample stone."}
     theirs = {n: {"Attack": 2000} for n in (6, 7)}
     (careful,) = fight(world(heals, stats=theirs)).careful
-    assert careful.hero == sid(1) and "healing fades" in careful.text
+    assert careful.hero == sid(1) and "Battle Frenzy weakens healing" in careful.text
     assert "turn" not in careful.text and "2024" in careful.why  # the only table is old
     ends = fight(world(heals, stats=theirs | {4: {"Attack": 2000}} ) )
     assert texts_of(ends.careful) == texts_of([careful])  # hero 4 attacks nobody

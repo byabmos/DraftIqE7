@@ -6,6 +6,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from draftiqe7.account.changes import (
+    Changes,
+    SpeedChange,
+    changed_gear,
+    file_speeds,
+    unread,
+)
 from draftiqe7.account.model import (
     Account,
     AccountHero,
@@ -119,19 +126,24 @@ class ImportRepository:
             previous = gear_state.raw(self._db, profile_id)
             set_by_app = gear_state.set_by_app(self._db, profile_id)
             by_hand = set(state.get("hand", ()))
+            last = self.latest(profile_id)  # what the new file is compared with
+            speeds_before = self.speeds(profile_id)
+            imported = f"{datetime.now():%Y-%m-%d %H:%M}"
+            readiness = []
             self._db.execute(
                 "DELETE FROM imports WHERE profile_id = ? AND id NOT IN (SELECT id FROM imports "
                 "WHERE profile_id = ? ORDER BY id DESC LIMIT ?)",
                 (profile_id, profile_id, KEPT - 1))
             import_id = self._db.execute(
                 "INSERT INTO imports (profile_id, format, imported) VALUES (?, ?, ?)",
-                (profile_id, preview.account.format, f"{datetime.now():%Y-%m-%d %H:%M}"),
+                (profile_id, preview.account.format, imported),
             ).lastrowid
             self._store(import_id, preview.account, preview.hero_ids())
             roster = self._roster(profile_id)
             for line in preview.lines:
                 old = roster.get(line.hero_id)
-                new = after(old, line.hero_id, line.speed, choices, line.proposal.readiness)
+                new = after(old, line.hero_id, line.speed, choices, line.proposal.readiness,
+                            speeds_before.get(line.hero_id))
                 if new is None or new == old:
                     continue
                 self._write_entry(profile_id, line.hero_id, new)
@@ -142,6 +154,8 @@ class ImportRepository:
                     (import_id, line.hero_id, *before, new.readiness.value,
                      int(new.unavailable), new.speed))
                 (added if old is None else changed).append(line.hero_id)
+                if old is not None and old.readiness is not new.readiness:
+                    readiness.append((line.hero_id, old.readiness.value, new.readiness.value))
                 if old is None or old.readiness is not new.readiness:
                     if line.hero_id in choices.chosen:  # picked for this hero by the player
                         by_hand.add(line.hero_id)
@@ -150,12 +164,47 @@ class ImportRepository:
                         by_hand.discard(line.hero_id)
                         set_by_app[line.hero_id] = new.readiness.value
             # Its gear has been used: nothing is left to offer, and an older repair is over.
+            found = self._compare(last, preview, self._roster(profile_id), tuple(added),
+                                  tuple(readiness))
             gear_state.write(self._db, profile_id, {
+                "summary": found.to_dict() | {"at": imported},
                 "app": set_by_app, "hand": sorted(by_hand), "asked": True,
                 "previous": gear_state.without_previous(previous),
                 "written_hand": sorted(by_hand),
             })
         return ImportResult(tuple(added), tuple(changed))
+
+    def _compare(self, last: StoredImport | None, preview: Preview,
+                 roster: Mapping[str, RosterEntry], added: tuple[str, ...],
+                 readiness: tuple[tuple[str, str, str], ...]) -> Changes:
+        """This file beside the one before it, for the summary kept with the import."""
+        account, hero_ids = preview.account, preview.hero_ids()
+        could_not = unread(account, preview.unmatched, preview.ambiguous)
+        if last is None:
+            return Changes(None, added, readiness=readiness, unread=could_not)
+        now, before = set(hero_ids.values()), set(last.hero_ids.values())
+        gear = changed_gear(last.account, last.hero_ids, account, hero_ids) - set(added)
+        old, new = file_speeds(last.account, last.hero_ids), file_speeds(account, hero_ids)
+        speeds = []
+        for hero_id in new:
+            if hero_id in old and hero_id not in added and old[hero_id] != new[hero_id]:
+                entry = roster.get(hero_id)
+                kept = entry.speed if entry and entry.speed != new[hero_id] else None
+                speeds.append(SpeedChange(hero_id, old[hero_id], new[hero_id], kept))
+        order = list(hero_ids.values())
+        return Changes(last.imported, added, tuple(sorted(gear, key=order.index)),
+                       tuple(speeds), readiness, tuple(sorted(before - now)), could_not)
+
+    def changes(self, profile_id: int) -> Changes | None:
+        """The summary of the import in use. None if it was made before summaries were."""
+        latest = self._latest(profile_id)
+        stored = gear_state.read(self._db, profile_id).get("summary")
+        if latest is None or not stored or stored.get("at") != latest[1]:
+            return None
+        try:
+            return Changes.from_dict(stored)
+        except (KeyError, TypeError, ValueError):
+            return None
 
     def _store(self, import_id: int, account: Account, hero_ids: Mapping[int, str]) -> None:
         self._db.executemany(

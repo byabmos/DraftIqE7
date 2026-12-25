@@ -21,6 +21,7 @@ class Basis(StrEnum):
     RULE = "draft rule"
     FACT = "hero data"
     STYLE = "your playstyle"
+    WARFARE = "Warfare Rule"  # derived from its words and the skill texts, never counted
 
 
 # Only these can support a suggestion. The others may change its place among others.
@@ -247,10 +248,16 @@ class StyleGuess:
     confidence: Confidence
     why: tuple[Point, ...] = ()
 
+    @property
+    def said(self) -> str:
+        """The same within a sentence: "looks like ..."."""
+        return self.text[0].lower() + self.text[1:]
+
 
 @dataclass(frozen=True)
 class Situation:
-    """Everything advice depends on. The same situation always gives the same advice."""
+    """Everything advice depends on. The same situation always gives the same advice. The Warfare
+    Rule of the match belongs to the draft (`Draft.warfare_rule`)."""
 
     draft: Draft
     roster: Mapping[str, RosterEntry] = field(default_factory=dict)
@@ -258,7 +265,6 @@ class Situation:
     playstyles: frozenset[Playstyle] = frozenset()  # the chosen ones; nothing learned enters
     group: str | None = None  # whose statistics: a league, or the top players if asked for
     target: Target | None = None  # the place being filled, if not the one due by the rules
-    warfare: str | None = None  # the Warfare Rule of this match, by its id
 
 
 @dataclass(frozen=True)

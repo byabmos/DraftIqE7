@@ -78,9 +78,10 @@ def test_every_screen_and_state_is_drawn_without_an_error(open_window, capfd):  
         window.roster_page.search.setText("nothing")
         window.grab()
         window.roster_page.search.clear()
-        window.tabs.setCurrentWidget(window.playstyle_page)
-        window.playstyle_page.boxes[Playstyle.CONTROL].click()
+        window.care.start_first("style")
+        window.care.start.styles.boxes[Playstyle.CONTROL].click()
         window.grab()
+        window.care.leave_first_steps()
         window.tabs.setCurrentWidget(page)
     page.end_draft()
     for dialog in (page.history_dialog(), window.report_dialog()):

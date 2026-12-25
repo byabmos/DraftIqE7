@@ -8,7 +8,6 @@ between heroes for whom there is evidence.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from draftiqe7.coach import warfare
 from draftiqe7.coach.evidence import Library, Observations, listed
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
 from draftiqe7.models.hero import Hero
@@ -45,11 +44,10 @@ SEEN = 20  # how many of the most picked heroes the roster is held against
 
 
 class Roles:
-    """The roles of every hero, from the hero data and from reviewed entries, under the Warfare
-    Rule of a match if it has one."""
+    """The roles of every hero, from the hero data and from reviewed entries."""
 
-    def __init__(self, reader: RoleReader, library: Library, rule: str | None = None) -> None:
-        self._reader, self._library, self._rule = reader, library, rule
+    def __init__(self, reader: RoleReader, library: Library) -> None:
+        self._reader, self._library = reader, library
         self._known: dict[str, tuple[RoleFinding, ...]] = {}
 
     def of(self, hero: str) -> tuple[RoleFinding, ...]:
@@ -59,8 +57,7 @@ class Roles:
                 for role in reviewed_roles(item.entry, hero):
                     found.setdefault(role, RoleFinding(
                         role, f"A reviewed entry says so: {item.entry.claim}"))
-            self._known[hero] = warfare.roles(self._rule, hero, tuple(
-                found[role] for role in Role if role in found))
+            self._known[hero] = tuple(found[role] for role in Role if role in found)
         return self._known[hero]
 
     def hero(self, hero: str) -> Hero | None:

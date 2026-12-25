@@ -56,6 +56,15 @@ class Notice:
 Token = tuple[str, object]
 
 
+def steam_posts(content: bytes) -> list[dict]:
+    """The publisher's own posts in an answer of Steam's news service, not those of others."""
+    try:
+        return [post for post in json.loads(content.decode("utf-8-sig"))["appnews"]["newsitems"]
+                if post["feedname"] == "steam_community_announcements"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise NoticeError("Steam's news has another form") from error
+
+
 def _plain(text: str) -> str:
     text = html.unescape(text).replace("\u00a0", " ").replace("\u202f", " ")
     text = "".join(char for char in text if char.isprintable() or char == "\n")
@@ -64,7 +73,7 @@ def _plain(text: str) -> str:
     return re.sub(r" ?\n[\n ]*", "\n", text).strip()
 
 
-def _steam_tokens(content: str) -> Iterator[Token]:
+def steam_tokens(content: str) -> Iterator[Token]:
     """Steam's own markup, much like BBCode. A bracket meant as text is escaped."""
     def text(part: str) -> str:
         part = re.sub(r"\[img[^\]]*\].*?\[/img\]", "", part, flags=re.DOTALL)
@@ -165,7 +174,7 @@ def patch_day(title: str, posted: date) -> date:
 
 def steam_notice(title: str, posted: date, content: str) -> Notice | None:
     """The notice in one post of the publisher, or None if it changes no balance."""
-    sections = _sections(_steam_tokens(content))
+    sections = _sections(steam_tokens(content))
     return Notice(patch_day(title, posted), "steamnews", sections) if sections else None
 
 

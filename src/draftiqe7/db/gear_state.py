@@ -23,7 +23,7 @@ def read(db: sqlite3.Connection, profile_id: int) -> dict:
         state = json.loads(stored) if stored else {}
         if not isinstance(state, dict):
             return {}
-        kinds = {"app": dict, "hand": list, "repair": dict}
+        kinds = {"app": dict, "hand": list, "repair": dict, "summary": dict}
         return {name: value for name, value in state.items()
                 if isinstance(value, kinds.get(name, object))}
     except (ValueError, RecursionError):
@@ -54,7 +54,8 @@ def go_back(db: sqlite3.Connection, profile_id: int, restored: list[str]) -> Non
     since = set(state.get("hand", ())) - set(state.get("written_hand", ())) - set(restored)
     previous = state.get("previous")
     if "previous" not in state:  # further back than one step: the older records speak
-        earlier = {name: value for name, value in state.items() if name != "repair"}
+        earlier = {name: value for name, value in state.items()
+                   if name not in ("repair", "summary")}
         earlier["app"] = {hero_id: value for hero_id, value in state.get("app", {}).items()
                           if hero_id not in restored}
         previous = json.dumps(earlier)

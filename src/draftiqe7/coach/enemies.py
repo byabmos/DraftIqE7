@@ -114,8 +114,8 @@ class Enemies:
         if looks := self.table.their_style:  # decides a little between those with a reason
             for hero, found in reasons.items():
                 if any(self.roles.set(hero) & set(WANTED.get(s, ())) for s in looks.styles):
-                    found.append(Reason(Basis.MET, f"It would fit: their team {looks.text[0].lower()}"
-                                        f"{looks.text[1:]}. That is a guess.", 1))
+                    found.append(Reason(Basis.MET, f"It would fit: their team {looks.said}. That "
+                                        "is a guess.", 1))
         ranked = sorted(reasons, key=lambda hero: (
             -sum(r.points for r in reasons[hero]), -self.seen.popularity(hero), hero))
         return tuple(Likely(hero, tuple(sorted(reasons[hero], key=lambda r: -r.points)),

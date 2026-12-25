@@ -146,8 +146,8 @@ class Fight:
         if middle is None or middle > SOFT:
             return 0, ""
         return 2 if middle <= FRAIL else 1, (
-            f"Its base Health and Defense are in the lower {'third' if middle <= FRAIL else 'half'} "
-            "of all heroes. Its gear is not known.")
+            "Its base Health and Defense are in the lower "
+            f"{'third' if middle <= FRAIL else 'half'} of all heroes. Its gear is not known.")
 
     def _leave(self, first: str) -> tuple[Point, ...]:
         """Whom it does not pay to attack at first, by the words of its own skill."""
@@ -206,11 +206,11 @@ class Fight:
             if len(first) == 1:
                 fastest = next(hero for hero in speeds if hero.id == first[0])
                 move = opening_move(fastest)
-                found.append(f"Of your four {fastest.name} moves first" + (
+                found.append(f"Of your four, {fastest.name} moves first" + (
                     f": skill {move[0]} {_MAY.get(move[1], move[1])}." if move else "."))
             elif len(first) == 2:
-                found.append(f"Of your four {either(map(self._name, first))} moves first: too close "
-                             "to tell.")
+                found.append(f"Of your four, {either(map(self._name, first))} moves first: too "
+                             "close to tell.")
         ahead = [hero for hero in self._theirs if _any_text(
             hero, "at the start of the first battle, increases combat readiness by")]
         found += [f"{hero.name} starts ahead of its Speed." for hero in ahead[:1]]
@@ -228,7 +228,8 @@ class Fight:
         if not heal or len(keep) < 2 or ends or theirs < 2:
             return None
         return Point(self._mine[min(heal)].id,
-                     "In a long fight healing fades: do not wait too long.", True, FRENZY)
+                     "Battle Frenzy weakens healing in a long fight: do not wait too long.", True,
+                     FRENZY)
 
 
 def _dated(reason: Reason) -> str:

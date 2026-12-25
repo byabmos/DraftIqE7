@@ -20,8 +20,10 @@ SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)
 CERTAIN, WANTED, LIKED = 10.0, 1.0, 0.4  # against habits, which differ by about 1 at most
 FRAGILE = 0.5  # below this place among all heroes a hero counts as fragile
 
-_ONLY_THERE = re.compile(r"\bwhen the caster is in the (front|back) row, (?:grants|gains|activates)")
-_NOT_THERE = re.compile(r"\bwhen the caster is in the (front|back) row, the effect is not activated")
+_ONLY_THERE = re.compile(
+    r"\bwhen the caster is in the (front|back) row, (?:grants|gains|activates)")
+_NOT_THERE = re.compile(
+    r"\bwhen the caster is in the (front|back) row, the effect is not activated")
 _EITHER = re.compile(r"\bwhen in the front row, grants ([\w ]+?), and when in the back row, "
                      r"grants ([\w ]+)")
 _ALLY_THERE = re.compile(r"\b(foremost ally|ally in the back row)\b")
@@ -52,7 +54,8 @@ def _read(hero: Hero) -> Iterable[_Says]:
         elif match := _ONLY_THERE.search(text):
             there = Spot.FRONT if match[1] == "front" else Spot.BACK
             where = "in front" if there is Spot.FRONT else "at the back"
-            yield _Says(hero.id, there, CERTAIN, f"works only {where} (skill {skill.slot})", why, True)
+            yield _Says(hero.id, there, CERTAIN, f"works only {where} (skill {skill.slot})", why,
+                        True)
         elif match := _EITHER.search(text):
             yield _Says(hero.id, Spot.FRONT, WANTED, f"gets its {match[1]} here", why, True)
             yield _Says(hero.id, Spot.BACK, WANTED, f"gets its {match[2]} here", why, True)
@@ -75,7 +78,7 @@ def _help(text: str) -> tuple[int, str]:
                  r"\bdecreases damage suffered\b", text):
         return 2, "protects it"
     if re.search(r"\bincreas\w* combat readiness of [^.]*\b(?:foremost ally|back row)", text):
-        return 1, "pushes it forward"
+        return 1, "gives it Combat Readiness"
     return 0, ""
 
 
@@ -121,8 +124,8 @@ def _reason(spot: Spot, hero: Hero, said: list[_Says], sturdy: dict[str, float])
     helped = [says for says in said if not says.own and says.hero != hero.id and says.spot is spot]
     if found := (*own, *helped):
         return Point(hero.id, found[0].text, True, found[0].why)
-    why = ("Only a habit of many players. The opponent chooses whom to attack, so standing in front "
-           "protects nobody by itself, and no skill here asks for it.")
+    why = ("Only a habit of many players. The opponent chooses whom to attack, so standing in "
+           "front protects nobody by itself, and no skill here asks for it.")
     if spot is Spot.FRONT and sturdy[hero.id] >= FRAGILE:
         return Point(hero.id, "many put a sturdy hero here", False, why)
     if spot is Spot.BACK and sturdy[hero.id] < FRAGILE:

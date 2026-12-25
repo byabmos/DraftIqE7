@@ -3,7 +3,6 @@
 import math
 from dataclasses import replace
 
-from draftiqe7.coach import warfare
 from draftiqe7.coach.battle import WEAK_ELEMENT, certainly_faster, weak_element
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
@@ -98,7 +97,7 @@ class PickJudge:
             (reasons if coming.points > 0 else risks).append(coming)
         if weak := self._weak_element(hero):
             risks.append(weak)
-        for under in warfare.reasons(self.table.situation.warfare, hero):
+        if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
         reasons += self._order(joined)
         reasons += self._shape(hero, loses)
@@ -133,7 +132,7 @@ class PickJudge:
             who = self.name(first.enemy)
             text = f"Nobody of yours answers {who} yet" + (
                 f", who beats {listed(map(self.name, first.beats))}" if first.beats else "")
-            text += (", and cannot be banned" if first.enemy in self.fixed else "")
+            text += (", and it has Ban Protection" if first.enemy in self.fixed else "")
             text += f". {self.name(hero)} does" + (
                 f", and {listed(others)} too." if others else ".")
             return [*reasons, self._leading(
@@ -354,8 +353,8 @@ class PickJudge:
         text = (f"Banned at the end after {stats.ban.value:.0%} of {stats.ban.sample:,} picks "
                 f"among {self.seen.players.lower()}")
         return Reason(
-            Basis.MET, f"{text}. As your third pick it cannot be." if self.safe_now else
-            f"{text}. Only your third pick is safe from that.",
+            Basis.MET, f"{text}. Your third pick has Ban Protection." if self.safe_now else
+            f"{text}. Only your third pick has Ban Protection.",
             points if self.safe_now else -points, sample=stats.ban.sample, day=stats.ban.date,
             source=self.seen.players, brief="Often banned at the end")
 
@@ -438,8 +437,8 @@ class PickJudge:
             return None
         good = better > worse
         return Reason(
-            Basis.MET, f"Their team {looks.text[0].lower()}{looks.text[1:]}. Of the {len(met)} most "
-            f"met heroes who would fit that, it did clearly {'better' if good else 'worse'} "
+            Basis.MET, f"Their team {looks.said}. Of the {len(met)} most met "
+            f"heroes who would fit that, it did clearly {'better' if good else 'worse'} "
             f"against {max(better, worse)}. What they will pick is a guess.",
             points if good else -points, sample=min(pair.win.sample for pair, _ in met),
             day=met[0][0].win.date, source=self.seen.players,
@@ -450,8 +449,7 @@ class PickJudge:
     def _order(self, joined: bool) -> list[Reason]:
         found = []
         if self.protected:
-            text = (f"This is your {PLACES.get(self.place, self.place)} pick, which the opponent "
-                    "cannot ban at the end")
+            text = f"This is your {PLACES.get(self.place, self.place)} pick, with Ban Protection"
             found.append(Reason(
                 Basis.RULE, f"{text}, so it is a safe place for half of a combination." if joined
                 else f"{text}.", 1 if joined else 0))
@@ -476,14 +474,19 @@ class PickJudge:
             found.append(Reason(Basis.FACT, f"Role: {listed(findings)}.",
                                 why=" ".join(findings.values())))
         roles = frozenset(findings)
-        fits = [(text, fitting_plainly(style, roles, self.lacking))
+        fits = [(style, text, fitting_plainly(style, roles, self.lacking))
                 for style in Playstyle if style in self.styles
                 and (text := fitting(style, roles, self.lacking))]
-        behind = " Its results speak against it, so that counts nothing." if loses else ""
-        return found + [Reason(Basis.STYLE, text + behind, 0 if loses else points,
-                               plain=found[0].plain if filled else plain)
-                        for (text, plain), points in zip(fits, (*STYLE, *[0] * len(fits)),
-                                                         strict=False)]
+        ruled = self.table.warfare.styles() if self.table.warfare else {}
+        for (style, text, plain), points in zip(fits, (*STYLE, *[0] * len(fits)), strict=False):
+            if loses:
+                text, points = f"{text} Its results speak against it, so that counts nothing.", 0
+            elif points and (change := ruled.get(style)):
+                points += 1 if change.helps else -1
+                text += f" {change.text}, under this Warfare Rule."
+            found.append(Reason(Basis.STYLE, text, points,
+                                plain=found[0].plain if filled else plain))
+        return found
 
     def _weak_element(self, hero: str) -> Reason | None:
         """A small risk for whoever has to hit. Counted matches hold it already, so it counts only

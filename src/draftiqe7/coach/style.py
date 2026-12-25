@@ -100,8 +100,9 @@ class StyleReader:
         if sure is Confidence.HIGH and len(known) < SURE_FROM:
             sure = Confidence.MEDIUM
         styles = (first, second) if likely[second] >= NEAR * likely[first] else (first,)
+        why = *self._why_picks(known, safe, first), *self._why_bans(bans, first)
         return StyleGuess(styles, "Looks like " + " or ".join(STYLE_NAMES[s] for s in styles),
-                          sure, (*self._why_picks(known, safe, first), *self._why_bans(bans, first)))
+                          sure, why)
 
     def _balanced(self, picks: list[str]) -> StyleGuess | None:
         if len(picks) < SURE_FROM or missing(picks, self._roles):
@@ -119,7 +120,7 @@ class StyleReader:
             fitting = [f for f in self._roles.of(hero) if f.role in WANTED[style]]
             if fitting:
                 text = listed(f.role.value for f in fitting).capitalize()
-                found.append(Point(hero, text + (", and cannot be banned" if hero in safe else ""),
+                found.append(Point(hero, text + (", with Ban Protection" if hero in safe else ""),
                                    False, " ".join(f.why for f in fitting)))
         return found
 

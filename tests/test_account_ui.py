@@ -141,7 +141,7 @@ def test_what_is_ticked_is_shown_first_and_then_done(app, save_file):
     assert run.after("Sample Hero 2") == "Not added"
     text = run.page.summary.text()
     assert "0 new, 1 already yours" in text and "Readiness: 1 Built" in text
-    assert "1 speed filled in" in text
+    assert "1 speed updated" in text  # 240 was there before, so nothing is "filled in"
     run.page.store()
     assert run.roster() == {
         "sample:1": RosterEntry("sample:1", Readiness.BUILT, speed=231)}

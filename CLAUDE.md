@@ -15,6 +15,7 @@ Build a reliable Windows desktop application for Epic Seven Real-Time Arena (RTA
 - Third-party data and artwork never go into the repository, the app or the installer, and never leave the household.
 - The key maker for access keys and its private key stay separate from the app, the installer and the repository.
 - Record provenance, license, credit and date for every data source.
+- Call everything by the game's own name, exactly as the game writes it (owner, 2026-12-25): the list is in `docs/game_terms.md`.
 
 ## Planned stack
 - Python 3.11+

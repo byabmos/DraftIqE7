@@ -37,7 +37,8 @@ _CONDITION = re.compile(  # when something happens, not what the skill does
     r"|after (?:being|using|attacking|receiving|suffering|every|an?|the)\b|after \w+(?<!ing)\b)"
     r"[^,]*,\s*")
 _NOT_DONE = re.compile(
-    r"\b(?:immune to|immunity to (?:stun|sleep|fear|provoke|silence)|unaffected|cannot|"
+    r"\b(?:immune to|immunity to (?:stun|sleep|fear|provoke|silence)|unaffected|"
+    r"cannot(?! buff\b)|"  # "cannot buff" is the name of a debuff
     r"not (?:applied|activated))\b")
 
 _STOPS = {"stun": r"stuns?\b|stunning", "sleep": r"\bsleep", "silence": r"silenc",
@@ -49,7 +50,7 @@ _WEAKENS = {
     "less Speed": r"decreas\w* speed", "less Hit Chance": r"decreas\w* hit chance",
     "bleed": r"\bbleed", "burn": r"\bburn", "poison": r"\bpoison\w*(?! mist)", "bomb": r"\bbomb",
     "venom": r"\bvenom", "no healing": r"unhealable|unable to be healed",
-    "no buffs": r"unable to be buffed|cannot be buffed", "restrict": r"\brestrict",
+    "no buffs": r"unable to be buffed|cannot (?:be )?buff", "restrict": r"\brestrict",
     "seal": r"\bseal", "bind": r"\bbind", "curse": r"\bcurse", "beguile": r"beguil",
     "collapse": r"\bcollapse",
     "rupture": r"\brupture", "barrier inversion": r"barrier inversion",
@@ -193,10 +194,10 @@ def _bruiser(reader: RoleReader, hero: Hero) -> str:
         if any(_COUNTERS.search(sentence) and not re.search(
                 r"cannot|activated by|triggered by", sentence)
                for sentence in re.split(r"\.", skill.whole)):
-            return f"{sturdy}, and skill {skill.slot} strikes back when attacked."
+            return f"{sturdy}, and skill {skill.slot} counterattacks."
         if basic and any(_PUSH.search(part) and not _ALLY.search(part) for part in skill.parts):
             return (f"{sturdy}, basic damage grows with Health or Defense, and skill {skill.slot} "
-                    "brings extra turns closer.")
+                    "gives it Combat Readiness.")
     return ""
 
 
@@ -269,7 +270,7 @@ def _crowd_control(reader: RoleReader, hero: Hero) -> str:
             if found := _named(_STOPS, sentence):
                 return f"Skill {skill.slot} stops enemies from acting freely: {_listed(found)}."
             if _ALL_ENEMIES.search(sentence) and _LOWER.search(sentence):
-                return f"Skill {skill.slot} pushes all enemies back in the turn order."
+                return f"Skill {skill.slot} lowers Combat Readiness of all enemies."
     return ""
 
 

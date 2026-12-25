@@ -82,7 +82,7 @@ def _combinations(enemies: Enemies, side: Side, title: str) -> list[Line]:
     for item in items.values():
         whole = team.issuperset(item.entry.heroes)
         lines.append(Line(f"{title}: {listed(map(name, item.entry.heroes))}",
-                          item.entry.claim if whole else "The final ban broke it apart.",
+                          item.entry.claim if whole else "The ban broke it apart.",
                           whole is good))
     return lines
 
@@ -93,7 +93,7 @@ def _final_ban(enemies: Enemies, bans: BanJudge) -> list[Line]:
         return []
     for_it = [reason.text for reason in bans.final_ban(chosen[0], MINE).reasons
               if reason.points > 0 and reason.basis in EVIDENCE]
-    return [Line(f"Your final ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
+    return [Line(f"Your ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
 
 
 def _speeds(enemies: Enemies) -> list[Line]:

@@ -557,18 +557,6 @@ def test_the_details_go_back_into_the_tabs_in_a_narrower_window(start):
     assert page.panel.second.isHidden()
 
 
-@pytest.mark.parametrize("size, columns", [
-    ((1000, 640), 1), ((1366, 768), 2), ((1920, 1080), 3), ((3440, 1440), 3),
-    ((1080, 1920), 1)])
-def test_playstyle_cards_are_arranged_for_each_shape(start, size, columns):
-    window, page = shaped(start, size, "playstyle_page")
-    cards = [box.parentWidget() for box in page.boxes.values()]
-    assert page.columns == columns and len({card.x() for card in cards}) == columns
-    assert page._scroll.horizontalScrollBar().maximum() == 0
-    if size[0] >= 3000:
-        assert page.content.width() < page.width() - 200
-
-
 def ended_drafts(window, count=3):
     page = window.draft_page
     page.show_profile(window.current_profile_id())
@@ -658,13 +646,13 @@ def test_nothing_is_cut_in_a_small_window_with_large_text(large_text, start, den
     window = start((1000, 640))
     page = window.roster_page
     theme.set_density(QApplication.instance(), density)
-    for name in ("roster_page", "playstyle_page", "settings_page", "draft_page",
+    for name in ("roster_page", "settings_page", "draft_page",
                  "library_page", "stats_page", "import_page"):
         window.tabs.setCurrentWidget(getattr(window, name))
         settle(window)
         assert window.width() == 1000 >= window.minimumSizeHint().width(), name
     # The window's least height is the draft screen's; the screens of this step stay below it.
-    for screen in (window.roster_page, window.playstyle_page, window.settings_page):
+    for screen in (window.roster_page, window.settings_page):
         assert screen.minimumSizeHint().height() <= window.draft_page.minimumSizeHint().height()
     window.tabs.setCurrentWidget(page)
     settle(window)
@@ -686,7 +674,7 @@ def test_columns_that_are_only_read_give_way_in_a_narrow_list(large_text, start)
     assert not page.table.isColumnHidden(ELEMENT)
 
 
-@pytest.mark.parametrize("page_name", ["roster_page", "playstyle_page"])
+@pytest.mark.parametrize("page_name", ["roster_page"])
 def test_a_very_large_screen_gets_larger_text_and_cards(start, page_name):
     window, page = shaped(start, (1920, 1080), page_name)
     label = page.findChild(QLabel)

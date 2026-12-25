@@ -54,7 +54,7 @@ class Ranking:
         """The others as the next pick of this turn, once this hero is entered."""
         draft = self._table.draft.add(Action(Kind.PICK, Side.MINE, hero))
         table = Table(replace(self._table.situation, draft=draft, target=None), self._table.known,
-                      self._table.their_style)
+                      self._table.their_style, self._table.warfare)
         return Ranking(table, self._library, self._seen, self._roles, self._names, others)
 
     def with_third(self) -> tuple[list[Suggestion], str | None, str]:
@@ -89,4 +89,4 @@ class Ranking:
     def _why_third(self, hero: str) -> str:
         often = self._banned(hero) >= OFTEN_BANNED[-1][0]
         return ("Often banned at the end" if often else "Your team would miss it most") + (
-            ". The third pick cannot be banned.")
+            ". The third pick gets Ban Protection.")

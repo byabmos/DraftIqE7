@@ -50,8 +50,8 @@ ATTACKS_ALL = (r"(?<!increase )(?<!increased )(?<!decrease )(?<!decreased )\batt
 def attacks_all(hero: Hero) -> int:
     """The skill that hits every enemy, the last one first. 0: none does."""
     return max((skill.slot for skill, _, text in sentences(hero) if re.search(ATTACKS_ALL, text)
-                and not re.search(r"^after an ally|\ban ally (?:except for the caster )?uses", text)),
-               default=0)
+                and not re.search(r"^after an ally|\ban ally (?:except for the caster )?uses",
+                                  text)), default=0)
 
 
 def takes_extra_turns(hero: Hero) -> bool:
@@ -102,10 +102,9 @@ def skill_without_attack(hero: Hero) -> int:
 
 _REACTS = (  # what follows in the same sentence, and how it is said: always, or only sometimes
     (r"\bincreas\w* (?:the )?(?:caster's )?combat readiness\b(?! of each)",
-     ("brings {enemy} closer to its turn", "can bring {enemy} closer to its turn")),
+     ("gives {enemy} Combat Readiness", "can give {enemy} Combat Readiness")),
     (r"\bactivates?\b|\bcounterattacks?\b|\buses\b", ("sets off {enemy}", "can set off {enemy}")),
-    (r"\bcooldowns?\b", ("brings {enemy}'s skills back sooner",
-                         "can bring {enemy}'s skills back sooner")),
+    (r"\bcooldowns?\b", ("shortens {enemy}'s cooldowns", "can shorten {enemy}'s cooldowns")),
 )
 _SOMETIMES = re.compile(r"\b(?:when|if)\b|\b(?!100%)\d+% chance")
 
@@ -119,42 +118,42 @@ def _reacts(text: str) -> str:
 # When, who of mine does that, how it is said, and how much it matters.
 _SET_OFF: tuple[tuple[str, Callable[[Hero], object] | None, str, int], ...] = (
     (r"\ball heroes except for the caster cannot counterattack", strikes_back,
-     "{mine} cannot strike back while {enemy} is there.", 9),
+     "{mine} cannot counterattack while {enemy} is there.", 9),
     (r"\b(?:allies and enemies|all heroes) cannot revive", revives,
-     "{mine} cannot bring anybody back while {enemy} is there.", 9),
+     "{mine} cannot revive anybody while {enemy} is there.", 9),
     (r"\ball heroes [^.]*\bcannot be granted immortality", makes_immortal,
-     "{mine} cannot make anybody immortal while {enemy} is there.", 9),
+     "{mine} cannot grant Immortality while {enemy} is there.", 9),
     (r"\bif an enemy takes the first turn, grants immunity", None,
-     "If you move first, {enemy} makes its team immune to debuffs.", 8),
+     "If you move first, {enemy} grants its team Immunity.", 8),
     (r"^at the start of an enemy's extra turn\b(.*)", takes_extra_turns,
-     "An extra turn of {mine} {does}.", 8),
+     "An Extra Turn of {mine} {does}.", 8),
     (r"^(?:after|when) suffering an attack that targets all allies\b(.*)", attacks_all,
      "An attack on all by {mine} {does}.", 8),
     (r"^when combat readiness of an enemy increases\b(.*)", pushes,
-     "Every push of {mine} brings {enemy} closer to its turn.", 7),
+     "Combat Readiness from {mine} also gives {enemy} some.", 7),
     (r"\bcombat readiness increase effects of all heroes by 100%", pushes,
-     "{enemy} can stop every push of {mine}.", 7),
+     "{enemy} can stop all Combat Readiness from {mine}.", 7),
     (r"^(?:after|when) (?:an|the) enemy uses a non-attack skill\b(.*)", skill_without_attack,
      "A skill of {mine} that attacks nobody {does}.", 7),
-    (r"^after an enemy counterattacks\b(.*)", strikes_back, "When {mine} strikes back, that {does}.", 7),
+    (r"^after an enemy counterattacks\b(.*)", strikes_back, "A counterattack of {mine} {does}.", 7),
     (r"^when an ally suffers a counterattack\b(.*)", strikes_back,
-     "When {mine} strikes back, that {does}.", 7),
+     "A counterattack of {mine} {does}.", 7),
     (r"^(?:after|when) an ally (?:suffers|is attacked by) an extra attack, counterattack\b(.*)",
      extra_attacks, "An extra attack of {mine} {does}.", 7),
     (r"^when an ally suffers an attack that targets all allies\b(.*)", attacks_all,
      "An attack on all by {mine} {does}.", 6),
     (r"\breduces the effect of combat readiness increases granted to the enemy by 50%", pushes,
-     "A push of {mine} counts only half while {enemy} is there.", 6),
-    (r"^when an enemy revives\b(.*)", revives, "Bringing somebody back with {mine} {does}.", 6),
+     "{enemy} halves the Combat Readiness {mine} gives.", 6),
+    (r"^when an enemy revives\b(.*)", revives, "A revival by {mine} {does}.", 6),
     (r"^at the end of someone's turn, when (?:an|the) enemy (?:has|is granted) immortality\b(.*)",
      makes_immortal, "Immortality from {mine} {does}.", 6),
-    (r"\bfor each buff granted to (?:an|the) enemy\b", None, "Every buff on your team helps {enemy}.",
-     5),
+    (r"\bfor each buff granted to (?:an|the) enemy\b", None,
+     "Every buff on your team helps {enemy}.", 5),
     (r"^when an ally is attacked by an enemy who has a buff\b(.*)", None,
      "Whoever attacks with a buff {does}.", 4),
     (r"^when an ally (?:except for the caster )?suffers a critical hit"
      r"(?=.*\b(?:counterattacks|activates?)\b)(.*)", None,
-     "A critical hit on its team {does}.", 3),
+     "A Critical Hit on its team {does}.", 3),
 )
 
 
@@ -177,14 +176,14 @@ _HIT = re.compile(r"^(?:after|when) (?:being )?attacked\b(?! by an enemy)|"
                   r"\bwhen the caster is debuffed after being attacked\b")
 _WHEN_HIT = (  # what the sentence does then, how it is said, and how much that matters
     (r"\bmaking them counterattack|\btriggers a counterattack from",
-     "Hits on {enemy} can make others of its team strike back.", 7),
-    (r"\bcounterattack\b", "{enemy} may strike back when attacked.", 8),
+     "Hits on {enemy} can make others of its team counterattack.", 7),
+    (r"\bcounterattack\b", "{enemy} may counterattack when attacked.", 8),
     (r"\bincreas\w* combat readiness of all allies",
-     "Hits on {enemy} bring its whole team closer to their turns.", 8),
+     "Hits on {enemy} give its whole team Combat Readiness.", 8),
     (r"\bwhen the caster does not\b.*\bincreas\w* combat readiness",
-     "Hits can bring {enemy} closer to its turn.", 7),
-    (r"\bincreas\w* combat readiness", "Hits bring {enemy} closer to its turn.", 8),
-    (r"^(?!.*evade).*\bdecreas\w* (?:skill )?cooldowns?", "Hits bring {enemy}'s skills back sooner.",
+     "Hits can give {enemy} Combat Readiness.", 7),
+    (r"\bincreas\w* combat readiness", "Hits give {enemy} Combat Readiness.", 8),
+    (r"^(?!.*evade).*\bdecreas\w* (?:skill )?cooldowns?", "Hits shorten {enemy}'s cooldowns.",
      7),
     (r"\breflects\b|\binflicts damage on the attacker", "{enemy} can hurt whoever attacks it.", 6),
 )
@@ -201,7 +200,7 @@ def when_attacked(hero: Hero) -> tuple[Reaction, ...]:
             said, weight = next(((said, weight) for pattern, said, weight in _WHEN_HIT
                                  if re.search(pattern, text)), (None, None))
         elif "start of battle" in text and "adopts a counterattacking stance" in text:
-            said, weight = "{enemy} strikes back when attacked.", 9
+            said, weight = "{enemy} counterattacks when attacked.", 9
         elif re.search(r"\breceiv\w* lethal damage", text) and re.search(
                 r"\bimmortality\b|\brevives\b", text) and "ally" not in text:
             said, weight = "{enemy} survives the first deadly hit.", 5

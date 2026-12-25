@@ -21,6 +21,21 @@ rules, but nobody has tried one. The file itself does not name its version.
 5. **Undo this import…** takes the last import back in one step. **Show the gear** lists what an
    imported hero wears.
 
+## What a new import says
+After each import, and later under **What changed** beside the last import, the app says how
+many heroes are **new** (added to your heroes), have **changed gear**, **changed speed** or
+**changed readiness**, are **not in the file any more** (they stay yours), and what **could not be
+read**. A tap on a line shows who. Each profile has its own; the first import of a profile has
+nothing to compare with. Undoing an import brings the summary of the one before it back.
+
+- The file gives a piece of gear no number that lasts, so worn gear is recognised by what it is:
+  slot, set, rarity, level, enhancement, main stat and substats. The order in the file never
+  matters. A piece swapped for one alike in all of these is not noticed.
+- Changed speed compares what the two files say. Where your heroes keep another number, it says
+  so.
+- Heroes are compared by the hero the app recognised. After an update of the hero data, a name
+  that was unknown before counts as a new hero.
+
 | Choice under Change details | Preset | Effect |
 |---|---|---|
 | Tick on a new hero | On | Adds the hero. Untick any you do not own: the file does not prove it |
@@ -28,6 +43,9 @@ rules, but nobody has tried one. The file itself does not name its version.
 | Ticked heroes are | As their gear says | Or one readiness for all of them |
 | Readiness of one hero | As the gear says | Yours then: no later import changes it by itself |
 | Speeds, for all heroes in the file | Fill in my gaps | May instead replace yours too, or take none |
+
+"Fill in my gaps" also updates a speed that is still exactly what the last file said, so that a
+new file is followed. A speed you typed stays.
 
 A hero set aside ("I can't use this hero right now", in its details on the Roster page) stays
 set aside. Every import belongs to the profile it was made in. If you edited an imported hero
@@ -134,10 +152,12 @@ itself never enters the repository.
 | `account/readiness.py` | The table of readiness from gear |
 | `account/groups.py` | Who is used in RTA now |
 | `db/builds.py` | Storing, reading and undoing imports |
+| `account/changes.py` | What a new file changed, compared with the one before |
 | `db/repair.py` | The one-time repair and its undo |
 | `db/gear_state.py` | Who set each readiness, in the setting `gear:<profile>` |
 | `ui/gear_repair.py` | The offer above the pages |
 | `ui/import_page.py`, `ui/gear_view.py` | The page, and the gear of one imported hero |
+| `ui/import_changes.py` | The summary on the page |
 
 Another format needs its own reader in `READERS`, a real file, a passed test and the owner's
 agreement. Two formats are never assumed to be alike.
@@ -149,6 +169,6 @@ upgrade is one transaction. Imported gear and builds are stored as read and
 never edited; builds that the player or the app tries out must get tables of their own. The last
 two imports of a profile are kept, so that undoing one brings the one before it back. Every
 roster row an import changed is stored with its values before and after.
-The repair and the notes of who set what need no new format: they are one entry per profile in
-`app_settings`, carried by backups. A database of 0.9 has no such entry; there the record each
+The repair, the notes of who set what and the summary of the last import need no new format:
+they are one entry per profile in `app_settings`, carried by backups. A database of 0.9 has no such entry; there the record each
 import keeps for its undo tells what the app set.

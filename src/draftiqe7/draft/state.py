@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from draftiqe7.draft.rules import FIRST, Rule, RuleSet, Trust
+from draftiqe7.draft.warfare import NONE_SHOWN, Match, Shown, may_apply
 
 SCHEMA_VERSION = 1
 
@@ -82,6 +83,8 @@ class Draft:
     league: str | None = None
     actions: tuple[Action, ...] = ()
     undone: tuple[Action, ...] = ()  # newest last
+    warfare: Shown | None = None  # what the player answered; None: not asked or not answered
+    match: Match = Match.RANKED
 
     def __post_init__(self) -> None:
         self.rules.pre_bans(self.league)  # refuses an unknown league
@@ -107,6 +110,23 @@ class Draft:
         """Picks of this side that the other cannot ban."""
         places = self.rules["protected_picks"].value or []
         return tuple(h for place, h in enumerate(self.picks(side), 1) if place in places)
+
+    # The Warfare Rule, which changes the fight and no step of the draft
+
+    @property
+    def may_have_warfare(self) -> bool:
+        """Whether this match can have a rule. In ranked never below Champion.
+
+        A Mock Battle whose room has the rules switched off is stored as NONE_SHOWN.
+        """
+        return may_apply(self.league, self.rules.leagues, self.match,
+                         switched_on=self.warfare != NONE_SHOWN)
+
+    @property
+    def warfare_rule(self) -> Shown | None:
+        """The rule that counts for advice, if there is one and this match can have it."""
+        rule = self.warfare
+        return rule if rule is not None and rule.is_rule and self.may_have_warfare else None
 
     # What comes next
 
@@ -340,7 +360,8 @@ class Draft:
             "schema_version": SCHEMA_VERSION, "rules": self.rules.version,
             "first": self.first.value, "league": self.league,
             "actions": [[a.kind.value, a.side.value, a.hero] for a in self.actions],
-        }
+        } | ({"warfare": self.warfare.to_dict()} if self.warfare else {}) | (
+            {"match": self.match.value} if self.match is not Match.RANKED else {})
 
     @classmethod
     def read(cls, text: str, known: dict[str, RuleSet]) -> "Draft":
@@ -357,6 +378,9 @@ class Draft:
 
         It is a record of what happened, so a step against a rule that was confirmed
         only later stays readable. Only what makes no sense is refused.
+
+        The format has stayed 1 with the Warfare Rule and the kind of match: a draft that
+        names neither was not asked and is ranked, and versions before 0.11 pass over both.
         """
         try:
             if raw["schema_version"] != SCHEMA_VERSION:  # type: ignore[index]
@@ -364,6 +388,9 @@ class Draft:
             if raw["rules"] not in known:  # type: ignore[index]
                 raise DraftError("This draft uses rules the app does not have")
             draft = cls(known[raw["rules"]], Side(raw["first"]), raw["league"])  # type: ignore[index]
+            rule = Shown.read(raw.get("warfare"))  # type: ignore[attr-defined]
+            match = Match.read(raw.get("match"))  # type: ignore[attr-defined]
+            draft = replace(draft, warfare=rule, match=match)
             for kind, side, hero in raw["actions"]:  # type: ignore[index]
                 if not isinstance(hero, str):
                     raise DraftError("The saved draft is damaged")
@@ -374,6 +401,6 @@ class Draft:
                 draft = replace(draft, actions=(*draft.actions, action))
         except DraftError:
             raise
-        except (KeyError, TypeError, ValueError) as error:
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DraftError("The saved draft is damaged") from error
         return draft

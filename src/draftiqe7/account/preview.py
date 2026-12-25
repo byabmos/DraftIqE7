@@ -30,6 +30,7 @@ class HeroLine:
     copies: tuple[AccountHero, ...]
     entry: RosterEntry | None  # what the roster holds so far
     proposal: Proposal  # what the gear says
+    speed_before: int | None = None  # what the last import's file said
 
     @property
     def is_new(self) -> bool:
@@ -43,7 +44,8 @@ class HeroLine:
 
     @property
     def speed_differs(self) -> bool:
-        return bool(self.speed and self.entry and self.entry.speed not in (None, self.speed))
+        return bool(self.speed and self.entry and self.entry.speed not in (
+            None, self.speed, self.speed_before))
 
 
 @dataclass(frozen=True)
@@ -81,8 +83,8 @@ class _Finder:
         return self._found.get(key(name), [])
 
 
-def make_preview(account: Account, catalog: HeroCatalog,
-                 roster: Mapping[str, RosterEntry]) -> Preview:
+def make_preview(account: Account, catalog: HeroCatalog, roster: Mapping[str, RosterEntry],
+                 speeds_before: Mapping[str, int] | None = None) -> Preview:
     finder = _Finder((hero.id, hero.name) for hero in catalog.heroes)
     copies: dict[str, list[AccountHero]] = {}
     unmatched: dict[str, None] = {}
@@ -103,18 +105,21 @@ def make_preview(account: Account, catalog: HeroCatalog,
     return Preview(
         account,
         tuple(HeroLine(hero.id, hero.name, tuple(copies[hero.id]), roster.get(hero.id),
-                       best(worn.get(copy.place, ()) for copy in copies[hero.id]))
+                       best(worn.get(copy.place, ()) for copy in copies[hero.id]),
+                       (speeds_before or {}).get(hero.id))
               for hero in catalog.heroes if hero.id in copies),
         tuple(unmatched), tuple(ambiguous),
         tuple(strange) if catalog.artifacts else (), bool(catalog.artifacts))
 
 
 def after(entry: RosterEntry | None, hero_id: str, speed: int | None, choices: Choices,
-          proposed: Readiness = Readiness.IN_PROGRESS) -> RosterEntry | None:
+          proposed: Readiness = Readiness.IN_PROGRESS,
+          before: int | None = None) -> RosterEntry | None:
     """The one rule for what an import does to a hero. `proposed` is what the gear says.
 
     A hero the player owns keeps everything the player has not released. "Unavailable" is
-    never touched: no file knows of it.
+    never touched: no file knows of it. A speed that is still exactly what the last file
+    said (`before`) came from the file, so filling gaps lets it follow the new one.
     """
     wanted = choices.chosen.get(hero_id) or choices.readiness or proposed
     if entry is None:
@@ -124,7 +129,7 @@ def after(entry: RosterEntry | None, hero_id: str, speed: int | None, choices: C
         return RosterEntry(hero_id, wanted, speed=taken)
     readiness = wanted if hero_id in choices.replace_readiness else entry.readiness
     replace = choices.speeds is Speeds.REPLACE or (
-        choices.speeds is Speeds.FILL_GAPS and entry.speed is None)
+        choices.speeds is Speeds.FILL_GAPS and entry.speed in (None, before))
     return RosterEntry(hero_id, readiness, entry.unavailable,
                        speed if replace and speed else entry.speed)
 

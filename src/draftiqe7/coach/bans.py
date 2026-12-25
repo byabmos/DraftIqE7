@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 
-from draftiqe7.coach import warfare
 from draftiqe7.coach.evidence import (
     MIN_BATTLES,
     MOST_OBSERVED,
@@ -63,7 +62,6 @@ class BanJudge:
         self._groups = [group for group in style_groups(styles, self.pool, roles)
                         if len(group[2]) >= STYLE_ENOUGH]
         self._carriers = style_groups(styles, table.draft.lineup(MINE), roles)
-        self._rule = table.situation.warfare
 
     # Before the picks
 
@@ -119,7 +117,7 @@ class BanJudge:
                 Basis.RULE, "You have it ready yourself, and a pre-ban takes it from both sides."
                 + ("" if first else " But the opponent picks first and may take it."),
                 -4 if first else -2))
-        for under in warfare.reasons(self._rule, hero):
+        if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
         unknown = ["Whether the opponent owns or wants it."]
         if not met and hero not in self.library.heroes:
@@ -159,8 +157,8 @@ class BanJudge:
             hit = sorted(beaten & heroes)
             if points := next((points for least, points in STYLE_CARRIERS if len(hit) >= least), 0):
                 found.append(Reason(
-                    Basis.STYLE, f"{STYLE_NAMES[style]} rests on {listed(map(self.name, hit))} here, "
-                    "and it does clearly better against "
+                    Basis.STYLE, f"{STYLE_NAMES[style]} rests on {listed(map(self.name, hit))} "
+                    "here, and it does clearly better against "
                     f"{'both' if len(hit) == 2 else 'all of them' if hit[1:] else 'that hero'}.",
                     points, tuple(hit), brief=f"Breaks {STYLE_NAMES[style]}",
                     plain=broken_plainly(style, who) if hit[1:] else self._strong_against(hit)))
@@ -310,7 +308,7 @@ class BanJudge:
         if by is MINE:
             reasons += self._beats_carriers({one for r in reasons if r.points > 0
                                              for one in r.heroes if one in facing})
-        for under in warfare.reasons(self._rule, hero):
+        if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
         if overall and not overall.effect:
             reasons.append(overall)

@@ -26,7 +26,7 @@ In place:
   portrait and sources in one fixed layout, with gaps marked unknown
 - a [learning foundation](docs/learning.md), tested on simulated matches only and
   not connected to the app
-- playstyle screen with plain-language explanations
+- a first start that asks for your heroes, your playstyle and your league
 - a dark-only interface in charcoal, gold and subtle purple, with the heroes' artwork
 - local database, saved settings and error logging
 - one running copy at a time, a warning if a change cannot be saved, and a

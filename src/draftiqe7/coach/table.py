@@ -7,7 +7,8 @@ counted: the roster's one rule, and then the rules engine.
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from draftiqe7.coach.model import Situation, StyleGuess
+from draftiqe7.coach.model import Basis, Reason, Situation, StyleGuess
+from draftiqe7.coach.warfare import DERIVED, WarfareEffects
 from draftiqe7.draft.state import Action, Draft, Kind, Severity, Side
 from draftiqe7.roster import eligible_hero_ids
 
@@ -17,6 +18,7 @@ class Table:
     situation: Situation
     known: frozenset[str]  # heroes in the installed data
     their_style: StyleGuess | None = None  # how the opponent seems to want to win
+    warfare: WarfareEffects | None = None  # what the Warfare Rule of the match changes
     _free: dict[tuple[Side, str], bool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -32,6 +34,17 @@ class Table:
     @property
     def draft(self) -> Draft:
         return self.situation.draft
+
+    def under_the_rule(self, hero: str) -> Reason | None:
+        """What the Warfare Rule of this match makes of a hero, for either side: whom it helps is
+        worth more as a pick and as a ban, and a loss of an opponent's hero is good news."""
+        found = self.warfare.of(hero) if self.warfare else ()
+        if not found or not (points := self.warfare.points(hero)):
+            return None
+        return Reason(
+            Basis.WARFARE, f"{self.warfare.rule.name}: " + ". ".join(c.text for c in found) + ".",
+            points, why=" ".join(c.why for c in found), watch=(DERIVED,),
+            brief=found[0].text, plain="Stronger under this Warfare Rule" if points > 0 else "")
 
     def candidates(self) -> list[str]:
         """Who may be suggested for a pick, now or, on the opponent's turn, for the next one."""

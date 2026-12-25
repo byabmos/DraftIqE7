@@ -16,11 +16,11 @@ from coach_world import (
     roster,
     suggested,
 )
-from draftiqe7.coach import warfare
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.model import Basis, Situation
 from draftiqe7.draft.rules import current_rules
 from draftiqe7.draft.state import Action, Draft, Kind
+from draftiqe7.draft.warfare import WarfareRule
 from draftiqe7.knowledge.entries import Confidence
 from draftiqe7.roster import Playstyle
 from stats_samples import sid
@@ -61,7 +61,7 @@ def test_the_guess_says_what_it_rests_on_and_that_it_is_none_of_the_facts():
     guess = looks(Coach(CATALOG), 1, 6, 11, 16)
     assert [point.hero for point in guess.why] == [sid(n) for n in (1, 6, 11, 16)]
     assert "Crowd control" in guess.why[0].text and guess.why[0].why
-    assert "cannot be banned" in guess.why[2].text  # their third pick
+    assert "Ban Protection" in guess.why[2].text  # their third pick
     assert not any(point.sure for point in guess.why)
 
 
@@ -82,7 +82,7 @@ def test_what_they_pre_ban_counts_a_little(tmp_path):
     pairs = {(30, n): GOOD if n % 5 == 1 else (2_000, 0.5, 0.0) for n in range(1, 41) if n != 30}
     coach = Coach(CATALOG, None, matches(tmp_path, enemies=pairs))
     def sure(bans):
-        guess = looks(coach, 1, 5, 7, 6, bans=bans, group="top")
+        guess = looks(coach, 1, 2, 6, 5, bans=bans, group="top")
         assert guess.styles[0] is Playstyle.CONTROL
         return ORDER.index(guess.confidence), guess.why
     plain, _ = sure((37, 38, 39, 40))
@@ -142,9 +142,9 @@ def test_who_is_banned_at_the_end_gets_the_reason_for_the_ban():
     entered = ask(coach, over).entered
     assert entered[sid(8)] == "Strong against your Sample Hero 01"
     assert entered[sid(5)] == "Probably: strong against their Sample Hero 02"
-    none = draft.add(Action(Kind.FINAL_BAN, MINE, sid(13))).add(
+    none = draft.add(Action(Kind.FINAL_BAN, MINE, sid(14))).add(
         Action(Kind.FINAL_BAN, THEIRS, sid(1)))
-    assert not {sid(13), sid(1)} & set(ask(coach, none).entered)  # not why it was picked
+    assert not {sid(14), sid(1)} & set(ask(coach, none).entered)  # not why it was picked
 
 
 def test_their_pre_ban_is_explained_by_how_their_team_looks(tmp_path):
@@ -220,28 +220,46 @@ def test_a_weak_element_is_a_small_risk_that_is_never_counted_twice(counted, tmp
     assert risk.brief == "Weak element against Sample Hero 02"
 
 
-def test_an_unknown_warfare_rule_changes_nothing_and_the_advice_says_so():
+def under(draft, wording):
+    """The draft as a match in Champion with this Warfare Rule."""
+    return replace(draft, league="champion", warfare=WarfareRule("Sample Rule", wording).shown)
+
+
+RESISTANCE = "Increases Effect Resistance by 30%."
+
+
+def test_a_warfare_rule_the_app_does_not_know_changes_nothing_and_that_is_said():
     coach = Coach(CATALOG, library(reviewed("counter-a", (3,), (2,))))
-    draft = drafted(THEIRS, picks=(2,))
-    plain, ruled = ask(coach, draft), ask(coach, draft, warfare="sample-rule")
+    draft = replace(drafted(THEIRS, picks=(2,)), league="champion")
+    plain, ruled = ask(coach, draft), ask(coach, under(draft, "Everybody sings."))
     assert ruled.suggestions == plain.suggestions
-    assert any("Warfare Rule of this match" in note.text for note in ruled.notes)
+    assert any("counts nothing" in note.text for note in ruled.notes)
+    assert "Warfare Rules" in ruled.notes[-1].text
 
 
-def test_a_warfare_rule_reaches_roles_picks_and_bans(monkeypatch):
-    """The one place where the rules enter is enough for everything that judges a hero."""
-    from draftiqe7.coach.model import Reason
-    from draftiqe7.coach.roles import Role, RoleFinding
-    monkeypatch.setattr(warfare, "reasons", lambda rule, hero: (
-        Reason(Basis.RULE, "Sample rule.", 9),) if rule and hero == sid(3) else ())
-    monkeypatch.setattr(warfare, "roles", lambda rule, hero, found: (
-        RoleFinding(Role.CONTROL, "Sample rule."),) if rule else found)
+def test_a_warfare_rule_counts_for_picks_and_bans_and_never_supports():
+    """More Effect Resistance for all: whoever stuns is worth less, on either side."""
     coach = Coach(CATALOG, library(reviewed("counter-a", (3,), (2,))))
-    def points(draft, **changes):
-        judged, _ = coach.about(Situation(draft, EVERYBODY, playstyles=CONTROL, **changes), sid(3))
-        return judged.points(Basis.RULE), judged.points(Basis.STYLE)
-    for draft in (drafted(THEIRS, picks=(2,)), Draft(current_rules(), MINE)):
-        without, under = points(draft), points(draft, warfare="sample-rule")
-        assert under[0] == without[0] + 9
-    assert points(drafted(THEIRS, picks=(2,)), warfare="sample-rule")[1] == 3
-    assert points(drafted(THEIRS, picks=(2,)))[1] == 0
+    for draft in (drafted(THEIRS, picks=(2,)), Draft(current_rules(), MINE),
+                  drafted(THEIRS, picks=(11, 1, 5, 8, 12, 3, 13, 14, 17, 18))):
+        judged, _ = coach.about(Situation(under(draft, RESISTANCE), EVERYBODY), sid(11))
+        (risk,) = [r for r in judged.risks if r.basis is Basis.WARFARE]
+        assert risk.points == -2 and "resisted more often" in risk.text and risk.why
+        assert "Derived from the rule's words" in risk.watch[0] and not judged.supported
+        below, _ = coach.about(Situation(replace(under(draft, RESISTANCE), league="master"),
+                                         EVERYBODY), sid(11))
+        assert below.points(Basis.WARFARE) == 0  # there is no such rule below Champion
+    said = [note.text for note in ask(coach, under(drafted(), RESISTANCE)).notes]
+    assert any("Sample Rule" in text and "Derived" in text for text in said)
+    assert "Warfare Rules" not in said[-1]
+
+
+def test_a_warfare_rule_moves_the_worth_of_a_style_and_says_so():
+    coach = Coach(CATALOG, library(reviewed("counter-a", (3,), (2,))))
+    draft = under(drafted(THEIRS, picks=(2,)), RESISTANCE)
+    judged, _ = coach.about(Situation(draft, EVERYBODY, playstyles=CONTROL), sid(11))
+    assert judged.points(Basis.STYLE) == 2
+    assert "under this Warfare Rule" in next(
+        r.text for r in judged.reasons if r.basis is Basis.STYLE)
+    notes = [note.text for note in ask(coach, draft, playstyles=CONTROL).notes]
+    assert any(text.startswith("It works against Control") for text in notes)

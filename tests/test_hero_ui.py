@@ -138,7 +138,7 @@ def test_new_heroes_arrive_unowned_and_choices_are_kept(tmp_path, start):
     page = window.roster_page
     pick(page.readiness["sample:2"], Readiness.READY.value)
     page.speed["sample:2"].setValue(180)
-    window.playstyle_page.boxes[Playstyle.CONTROL].setChecked(True)
+    window._repo.set_playstyles(window.current_profile_id(), [Playstyle.CONTROL])
     window.close()
 
     # A release without hero 2 and with a new hero 3.
@@ -146,7 +146,7 @@ def test_new_heroes_arrive_unowned_and_choices_are_kept(tmp_path, start):
     window = start()
     assert window.roster_page.readiness["sample:3"].currentData() is None
     assert "Owned: 0" in window.roster_page.summary.text()
-    assert window.playstyle_page.boxes[Playstyle.CONTROL].isChecked()
+    assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
     window.close()
 
     # Hero 2 returns: the player's choices are still there.
