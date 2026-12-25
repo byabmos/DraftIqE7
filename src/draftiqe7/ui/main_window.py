@@ -344,8 +344,15 @@ class MainWindow(QMainWindow):
         page.draft_wanted.connect(lambda: self.tabs.setCurrentWidget(self.draft_page))
         page.wanted.connect(lambda: self.tabs.setCurrentWidget(self.mock_page))
         self.draft_page.kept.connect(page.round_ended)
+        self.tabs.currentChanged.connect(lambda _: self._end_practice_for_mock())
         self.mock_page = page
         return page
+
+    def _end_practice_for_mock(self) -> None:
+        """A Mock Battle drafts on the Draft page, so it must find the real draft there."""
+        if self.tabs.currentWidget() is self.mock_page and self.draft_page.practice.on:
+            self.draft_page.practice.stop(follow=False)
+            self.mock_page.refresh()
 
     def _stats_page(self) -> ProfileStatsPage:
         page = ProfileStatsPage(self.settings, self.stats_book, self.catalog, self.pictures,
@@ -444,7 +451,8 @@ class MainWindow(QMainWindow):
 
     def _busy(self) -> bool:
         """New data must not come into a draft, nor under an open question or list."""
-        return bool(self.draft_page.draft.actions or self.import_page.checking
+        return bool(self.draft_page.draft.actions or self.draft_page.practice.on
+                    or self.import_page.checking
                     or self.library_page.reviewing or QApplication.activeModalWidget()
                     or QApplication.activePopupWidget())
 

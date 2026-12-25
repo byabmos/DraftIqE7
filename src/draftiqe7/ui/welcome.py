@@ -1,8 +1,10 @@
-"""The first start: your heroes, how you like to win, your league.
+"""The startup guide: your heroes, check them, style and league, a practice draft, done.
 
 It takes the whole window, is offered at the first start and for a new profile, can be left
 at any time and comes back from Settings. Everything is stored as it is chosen. For the way
-through the optimizer's file the Import page does the work, under a strip that leads back.
+through the optimizer's file the Import page does the work, under a strip that leads back;
+the practice draft is the real Draft page. The tester version also says that it is one, how
+to report and what to watch for.
 """
 
 import logging
@@ -11,6 +13,7 @@ import sqlite3
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -24,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7 import edition
 from draftiqe7.account.groups import in_use
 from draftiqe7.account.reading import READERS
 from draftiqe7.branding import ICON, PRODUCT
@@ -39,6 +43,7 @@ from draftiqe7.ui.controls import Button, FadeLabel
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.playstyle_page import StyleCards
+from draftiqe7.ui.roster_page import READINESS_LABELS
 from draftiqe7.ui.saving import save
 from draftiqe7.ui.theme import COLOURS, GAP, LARGE_TEXT, is_large
 from draftiqe7.updates.heroes import FIRST_SIZE
@@ -47,10 +52,32 @@ log = logging.getLogger("draftiqe7")
 
 SETTING = "first_steps"  # "open" or "left"; absent on an installation that never saw it
 OPEN, LEFT = "open", "left"
-STEP = "first_start_step"  # where it was left while open, so that it goes on there
+STEP = "first_start_step"  # where it was left, so that it goes on there
+MENTIONED = "startup_guide_mentioned"  # the one line for who used the app before it came
 
-HEROES, STYLE, LEAGUE = "heroes", "style", "league"
-STEPS = {HEROES: "Your heroes", STYLE: "Your style", LEAGUE: "Your league"}
+HEROES, CHECK, STYLE, PRACTICE, DONE = "heroes", "check", "style", "practice", "done"
+STEPS = {HEROES: "Your heroes", CHECK: "Check them", STYLE: "Style and league",
+         PRACTICE: "Practice draft", DONE: "Done"}
+_FORMER = {"league": STYLE}  # what 0.11 stored for its third step
+_NEXT = {HEROES: "Next: check who is ready", CHECK: "Next: style and league",
+         STYLE: "Next: a practice draft", PRACTICE: "Skip the practice",
+         DONE: "Done: start a draft"}
+# The tester version's own words: what it is, how to say something, what to look out for.
+TESTER_PARTS = (
+    ("This is a test version", (
+        "It has been used in very few real drafts. If something is odd, that is useful.",
+        "It is for our household. Please do not pass it on, nor its data.")),
+    ("A report, a question or a wish", (
+        "Press Report a Bug at the top right. Write what happened or what you wish for.",
+        "Read each tab, then Save report. It is a file on your PC: hand it to the one who "
+        "gave you the app. A short message with a few words is also fine.")),
+    ("What to watch for", (
+        "Was the app fast enough to tap while the game clock ran?",
+        "Was a suggestion strange? Was the list ever empty?",
+        "Was any word hard to understand?",
+        "Is a hero marked Ready that has no gear, or the other way round?",
+        "Did a number or a skill text look old or wrong?")),
+)
 _WIDEST = 1000  # of the column in the middle
 _SIDE_BY_SIDE = 900  # from this width on the two ways stand beside each other
 _TILE, _FACE = QSize(122, 132), 68  # room for a name on two lines
@@ -72,13 +99,19 @@ def is_open(settings: AppSettings, profiles: ProfileRepository,
     return stated == OPEN and (settings.get(STEP) is not None or is_fresh(profiles, drafts))
 
 
+def step_of(stored: str | None) -> str:
+    """The step a stored name stands for."""
+    stored = _FORMER.get(stored, stored)
+    return stored if stored in STEPS else HEROES
+
+
 class _StepBar(QWidget):
-    """The three steps as hexagons, with a tick on those gone by."""
+    """The steps as hexagons, with a tick on those gone by."""
 
     def __init__(self) -> None:
         super().__init__()
         self.at = 0
-        self.setFixedHeight(76)
+        self.setFixedHeight(92)
 
     def show_step(self, at: int) -> None:
         self.at = at
@@ -87,7 +120,7 @@ class _StepBar(QWidget):
         self.update()
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(300, 76)
+        return QSize(300, 92)
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
@@ -100,7 +133,7 @@ class _StepBar(QWidget):
             gold = QColor(COLOURS["accent" if reached else "border_strong"])
             if number:
                 painter.setPen(QPen(gold, 2))
-                painter.drawLine(QPointF(x - wide + 24, 22), QPointF(x - 24, 22))
+                painter.drawLine(QPointF(x - wide + 22, 22), QPointF(x - 22, 22))
             hexagon = QPolygonF([QPointF(x + dx, 22 + dy) for dx, dy in (
                 (0, -21), (19, -10.5), (19, 10.5), (0, 21), (-19, 10.5), (-19, -10.5))])
             painter.setPen(QPen(gold, 2))
@@ -111,8 +144,9 @@ class _StepBar(QWidget):
             painter.drawText(QRectF(x - 20, 2, 40, 40), Qt.AlignmentFlag.AlignCenter,
                              "✓" if number < self.at else str(number + 1))
             painter.setPen(QColor(COLOURS["text" if number == self.at else "muted"]))
-            painter.drawText(QRectF(x - wide / 2, 48, wide, 28),
-                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
+            painter.drawText(QRectF(x - wide / 2 + 2, 48, wide - 4, 44),
+                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
+                             | Qt.TextFlag.TextWordWrap, name)
 
 
 class HeroTiles(QListWidget):
@@ -169,6 +203,10 @@ def _marked(face: QIcon) -> QIcon:
     return made
 
 
+def wrapped_move() -> QLabel:
+    return QLabel("This hero is:", objectName="muted")
+
+
 def scrolled(body: QWidget) -> QScrollArea:
     body.setObjectName("scrollBody")
     area = QScrollArea()
@@ -184,11 +222,12 @@ class FirstStart(QWidget):
     left = Signal()  # skipped
     finished = Signal()
     import_wanted = Signal()
+    practice_wanted = Signal()
 
     def __init__(self, window, parent: QWidget | None = None) -> None:
         super().__init__(parent, objectName="root")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setAccessibleName("First start")
+        self.setAccessibleName("Startup guide")
         self._window = window
         self._profile_id: int | None = None
         self._added: set[str] = set()  # tapped in this visit: only these can be untapped
@@ -201,6 +240,8 @@ class FirstStart(QWidget):
         mark.setAccessibleName(f"{PRODUCT} logo")
         head.addWidget(mark)
         head.addWidget(QLabel(PRODUCT, objectName="appTitle"))
+        self.edition_mark = QLabel("TEST VERSION", objectName="caption")
+        head.addWidget(self.edition_mark)
         head.addStretch()
         self.skip_button = Button("Skip for now", objectName="tool")
         self.skip_button.clicked.connect(self.left)
@@ -215,10 +256,13 @@ class FirstStart(QWidget):
         self.pages = QStackedWidget()
         self._ways = self._ways_page()
         self._tap = self._tap_page()
+        self._check = self._check_page()
         self.styles = StyleCards(window._repo)
-        self._style = self._under_title(self.styles)
-        self._league = self._league_page()
-        for page in (self._ways, self._tap, self._style, self._league):
+        self._style = self._style_page()
+        self._practice = self._practice_page()
+        self._done = self._done_page()
+        for page in (self._ways, self._tap, self._check, self._style, self._practice,
+                     self._done):
             self.pages.addWidget(page)
 
         self.back_button = Button(icon("undo"), "Back")
@@ -341,41 +385,135 @@ class FirstStart(QWidget):
             button.setMinimumHeight(44)
             button.clicked.connect(lambda _=False, chosen=league: self._choose_league(chosen))
             self.leagues[league] = button
-        return self._under_title(row_of(*self.leagues.values(), gap=10))
+        return row_of(*self.leagues.values(), gap=10)
+
+    def _style_page(self) -> QScrollArea:
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
+        layout.addWidget(self.styles)
+        asked = wrapped("Which league are you in?", "heroName")
+        layout.addWidget(asked)
+        layout.addWidget(self._league_page())
+        return self._under_title(content)
+
+    def _check_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        self.groups: dict[Readiness, Button] = {}
+        exclusive = QButtonGroup(self)
+        for readiness in Readiness:
+            button = Button()
+            button.setCheckable(True)
+            button.clicked.connect(lambda _=False, r=readiness: self._show_group(r))
+            exclusive.addButton(button)
+            self.groups[readiness] = button
+        self.group = Readiness.READY
+        self.checked = HeroTiles()
+        self.checked.setAccessibleName("Heroes of this group. Choose one, then say what it is.")
+        self.checked.currentItemChanged.connect(lambda *_: self._allow_moves())
+        self.check_said = wrapped()
+        self.moves: dict[Readiness, Button] = {}
+        for readiness in Readiness:
+            button = Button(READINESS_LABELS[readiness])
+            button.setAccessibleName(f"Set this hero to {READINESS_LABELS[readiness]}")
+            button.clicked.connect(lambda _=False, r=readiness: self._move(r))
+            self.moves[readiness] = button
+        layout.addWidget(row_of(*self.groups.values()))
+        layout.addWidget(self.checked, 1)
+        layout.addWidget(self.check_said)
+        layout.addWidget(row_of(wrapped_move(), *self.moves.values()))
+        return page
+
+    def _practice_page(self) -> QScrollArea:
+        panel = QFrame(objectName="panel")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(12)
+        for text in ("Each side pre-bans heroes, which nobody can use then. You pick in turns, "
+                     "five heroes each. Then each side bans one of the other side's heroes. "
+                     "The third pick has Ban Protection.",
+                     "In practice the app plays the opponent. It is an exercise, not a strong "
+                     "player. Nothing is saved or counted."):
+            layout.addWidget(wrapped(text))
+        self.practice_said = wrapped(name="muted")
+        layout.addWidget(self.practice_said)
+        self.practice_button = Button("Start the practice draft", objectName="primary")
+        self.practice_button.setMinimumHeight(48)
+        self.practice_button.clicked.connect(self.practice_wanted)
+        layout.addWidget(self.practice_button, 0, Qt.AlignmentFlag.AlignLeft)
+        return self._under_title(panel)
+
+    def _done_page(self) -> QScrollArea:
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(GAP)
+        layout.addWidget(wrapped("To practise again: Practice, beside New draft. This guide is "
+                                 "in Settings, Startup guide."))
+        self.tester_parts: list[QFrame] = []
+        for title, lines in TESTER_PARTS:
+            card = QFrame(objectName="panel")
+            inside = QVBoxLayout(card)
+            inside.setContentsMargins(18, 12, 18, 14)
+            inside.setSpacing(6)
+            inside.addWidget(wrapped(title, "heroName"))
+            for line in lines:
+                inside.addWidget(wrapped(line))
+            layout.addWidget(card)
+            self.tester_parts.append(card)
+        return self._under_title(content)
 
     # Going through it
 
     def start(self, step: str = HEROES) -> None:
         self._added = set()
         self.search.clear()
-        self.show_step(step if step in STEPS else HEROES)
+        self.show_step(step_of(step))
 
     def show_step(self, step: str) -> None:
         self.step = step
         self._profile_id = self._window.current_profile_id()
         save(self, lambda: self._window.settings.set(STEP, step))
+        self.edition_mark.setVisible(edition.is_tester())
         self.bar.show_step(list(STEPS).index(step))
         self.back_button.setVisible(step != HEROES)
-        self.next_button.setText("Done: start a draft" if step == LEAGUE else "Next")
-        self._make_gold(self.next_button, step != HEROES)
+        self.next_button.setText(_NEXT[step])
+        self._make_gold(self.next_button, step not in (HEROES, PRACTICE))
         if step == HEROES:
             self._say("Which heroes do you have?", "Everything else is worked out from them.")
             self.pages.setCurrentWidget(self._ways)
             self.refresh()
             self._focus(self.file_button)
+        elif step == CHECK:
+            self._say("Who is ready?", "Only Ready heroes are suggested.")
+            self.pages.setCurrentWidget(self._check)
+            self._show_group(Readiness.READY)
+            self._focus(self.groups[Readiness.READY])
         elif step == STYLE:
             self._say("How do you like to win?",
-                      "Tap one or more. Your picks and pre-bans follow it. You can change it "
-                      "in every draft.")
+                      "Tap one or more. It changes the order of the suggestions and never hides "
+                      "a hero.")
             save(self, lambda: self.styles.show_profile(self._profile_id))
+            self._show_league()
             self.pages.setCurrentWidget(self._style)
             self._focus(next(iter(self.styles.boxes.values())))
+        elif step == PRACTICE:
+            self._say("Now try a draft", "From the pre-bans to the last ban.")
+            self.pages.setCurrentWidget(self._practice)
+            self.refresh()
+            self._focus(self.practice_button if self.practice_button.isEnabled()
+                        else self.next_button)
         else:
-            self._say("Which league are you in?",
-                      "So that the figures of your league are used.")
-            self._show_league()
-            self.pages.setCurrentWidget(self._league)
-            self._focus(self.leagues[self._rank().current])
+            self._say("That is all. Have fun.",
+                      "You tap what happens in the game; the app suggests, you decide.")
+            for card in self.tester_parts:
+                card.setVisible(edition.is_tester())
+            self.pages.setCurrentWidget(self._done)
+            self._focus(self.next_button)
 
     def _say(self, title: str, sentence: str) -> None:
         self.title.setText(title)
@@ -390,22 +528,101 @@ class FirstStart(QWidget):
         button.style().polish(button)
 
     def _next(self) -> None:
-        if self.step == LEAGUE:
+        order = list(STEPS)
+        if self.step == DONE:
             self.finished.emit()
         else:
-            self.show_step(STYLE if self.step == HEROES else LEAGUE)
+            self.show_step(order[order.index(self.step) + 1])
 
     def _back(self) -> None:
-        if self.pages.currentWidget() is self._tap or self.step == STYLE:
+        order = list(STEPS)
+        place = order.index(self.step)
+        if self.pages.currentWidget() is self._tap:
             self.show_step(HEROES)
         else:
-            self.show_step(STYLE)
+            self.show_step(order[max(place - 1, 0)])
+
+    # Checking who is ready
+
+    def _roster(self) -> dict:
+        try:
+            return self._window._repo.roster(self._profile_id)
+        except sqlite3.Error:
+            log.warning("The roster could not be read", exc_info=True)
+            return {}
+
+    def _show_group(self, readiness: Readiness, keep: int = 0) -> None:
+        self.group = readiness
+        window, roster = self._window, self._roster()
+        known = {hero.id: hero for hero in window.catalog.heroes}
+        self._heroes.update(known)
+        for level, button in self.groups.items():
+            many = sum(entry.readiness is level and hero in known
+                       for hero, entry in roster.items())
+            mark = "✓ " if level is readiness else ""
+            button.setText(f"{mark}{READINESS_LABELS[level]}: {many}")
+            button.setChecked(level is readiness)
+            button.setAccessibleName(f"{READINESS_LABELS[level]}, {many} heroes")
+        self.checked.clear()
+        for hero in window.catalog.heroes:
+            entry = roster.get(hero.id)
+            if entry is None or entry.readiness is not readiness:
+                continue
+            name = f"{hero.name} (set aside)" if entry.unavailable else hero.name
+            item = QListWidgetItem(window.pictures.icon(hero), name)
+            item.setData(Qt.ItemDataRole.UserRole, hero.id)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
+            item.setToolTip(name)
+            item.setSizeHint(_TILE)
+            self.checked.addItem(item)
+        if self.checked.count():
+            self.checked.setCurrentRow(min(keep, self.checked.count() - 1))
+        self._allow_moves()
+        built = False
+        try:
+            built = window._repo.get(self._profile_id).include_built
+        except sqlite3.Error:
+            log.warning("The profile could not be read", exc_info=True)
+        team = current_rules().team_size
+        ready = len(eligible_hero_ids(roster, known, include_built=built))
+        if not known:
+            said = "No hero data yet. Go on; you can check your heroes later on Roster."
+        elif not roster:
+            said = "No heroes yet. Go back and add them."
+        else:
+            said = ("A hero in the wrong group? Choose it, then the right word. If you "
+                    "imported, the gear decided this; you know your heroes better.")
+            if ready < team:
+                said = (f"{team - ready} more Ready {'hero' if team - ready == 1 else 'heroes'} "
+                        f"needed for a team of five. {said}")
+        self.check_said.setText(said)
+
+    def _allow_moves(self) -> None:
+        chosen = self.checked.currentItem() is not None
+        for readiness, button in self.moves.items():
+            button.setEnabled(chosen and readiness is not self.group)
+
+    def _move(self, readiness: Readiness) -> None:
+        item = self.checked.currentItem()
+        if item is None:
+            return
+        place, hero = self.checked.currentRow(), item.data(Qt.ItemDataRole.UserRole)
+        if save(self, lambda: self._window._repo.set_readiness(
+                self._profile_id, hero, readiness)):
+            self._show_group(self.group, place)
+            self._focus(self.checked if self.checked.count() else self.groups[self.group])
 
     # Heroes
 
     def _collect(self) -> None:
         self._window.updates_section.collect()
         self.refresh()
+
+    def show_progress(self, text: str, done: int, total: int) -> None:
+        """How far the collection of hero data has come."""
+        if not self.data_panel.isHidden():
+            count = f": {done} of {total}" if total else ""
+            self.data_words.setText(f"{text}{count}. You can go on while it does that.")
 
     def refresh(self) -> None:
         """What depends on the hero data and on a running collection."""
@@ -416,11 +633,15 @@ class FirstStart(QWidget):
         if not have:
             problem = updates.of(self._window.hero_channel).problem if updates else None
             self.data_words.setText(
-                "Getting heroes and pictures in the background. This takes a while."
+                "Getting heroes and pictures in the background. This takes a while. "
+                "You can go on while it does that."
                 if running else
                 f"That did not work: {problem}" if problem else
                 f"First the app needs the heroes: {FIRST_SIZE}, once, with the internet. "
                 "Another PC of your household can also give them as a data pack.")
+        self.practice_button.setEnabled(have)
+        self.practice_said.setText("" if have else "It needs the hero data, which is not there "
+                                   "yet. You can practise later.")
         self.collect_button.setEnabled(not running)
         self.pack_button.setEnabled(not running)
         for button in (self.file_button, self.tap_button):
@@ -433,12 +654,14 @@ class FirstStart(QWidget):
         self.have.setText(f"This profile has {owned} {'hero' if owned == 1 else 'heroes'} "
                           "already. Press Next to keep them.")
         self.have.setVisible(bool(owned))
-        if owned:
-            self._make_gold(self.next_button, self.step != HEROES)
+        if owned and self.step == HEROES:
+            self._make_gold(self.next_button, True)
 
     def catalog_changed(self) -> None:
         if self.pages.currentWidget() is self._tap:
             self.show_step(HEROES)  # the faces are new
+        elif self.step == CHECK:
+            self._show_group(self.group)
         else:
             self.refresh()
 
@@ -471,7 +694,7 @@ class FirstStart(QWidget):
         self._say("Tap the heroes you have geared",
                   "Those used in RTA right now come first." if used else
                   "No statistics on this PC yet, so they stand in their usual order.")
-        self.next_button.setText("Next")
+        self.next_button.setText(_NEXT[HEROES])
         self._make_gold(self.next_button, True)
         self.back_button.show()
         self.pages.setCurrentWidget(self._tap)
@@ -565,18 +788,18 @@ class FirstStart(QWidget):
 
 
 class ReturnStrip(QFrame):
-    """Above the pages while the file is chosen: what to do, and the way on."""
+    """Above the pages while the file is chosen: what to do, and the way on. The same
+    strip says once, to who used the app before there was a startup guide, that it exists."""
 
     next_wanted = Signal()
     left = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent, objectName="panel")
-        self.setAccessibleName("First start")
+        self.setAccessibleName("Startup guide")
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.text = wrapped("First start, your heroes: choose your file and press Yes, take "
-                            "them. Then go on.")
-        self.next_button = Button("Next: how you like to win")
+        self.text = wrapped()
+        self.next_button = Button()
         self.next_button.clicked.connect(self.next_wanted)
         self.leave_button = Button("Skip for now", objectName="tool")
         self.leave_button.clicked.connect(self.left)
@@ -585,3 +808,18 @@ class ReturnStrip(QFrame):
         layout.setSpacing(4)
         layout.addWidget(self.text)
         layout.addWidget(row_of(self.next_button, self.leave_button))
+        self.as_return()
+
+    def _show(self, note: bool, text: str, go: str, leave: str) -> None:
+        self.note = note
+        self.text.setText(text)
+        self.next_button.setText(go)
+        self.leave_button.setText(leave)
+
+    def as_return(self) -> None:
+        self._show(False, "Startup guide, your heroes: choose your file and press Yes, take "
+                   "them. Then go on.", "Next: check who is ready", "Skip for now")
+
+    def as_note(self) -> None:
+        self._show(True, "There is a startup guide now. Settings, Startup guide opens it.",
+                   "Show me around", "Close")

@@ -7,7 +7,7 @@ and saving are the very same ones.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from html import escape
 
@@ -45,6 +45,7 @@ from draftiqe7.ui.fight_view import (
 )
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.live_parts import INK, STEP_MS, THIRD, Band, Board, Option, TeamRow
+from draftiqe7.ui.practice_parts import PracticeBar, PracticeStart
 from draftiqe7.ui.rules_dialog import RulesDialog
 from draftiqe7.ui.theme import COLOURS, PAGE, pick, title_font
 
@@ -59,6 +60,7 @@ HAPPENED = "What happened? For example: “I sent my hero into that one, and it 
 
 
 class Stage(Enum):
+    PRACTICE = "a practice draft begins"
     RULE = "which Warfare Rule"
     FIRST = "who picks first"
     CHOOSE = "enter a hero"
@@ -68,6 +70,7 @@ class Stage(Enum):
 # The order of the steps. The first one that is open is the one to show, so a step that comes
 # before others, like the rule of a match, is one more line above them.
 OPEN = (
+    (Stage.PRACTICE, lambda page: page.practice.on and not page.practice.started),
     (Stage.END, lambda page: page.target is None),
     (Stage.RULE, lambda page: page.rule_open),
     (Stage.FIRST, lambda page: page.first_pick_open),
@@ -92,12 +95,18 @@ def protected_place(draft: Draft, place: int) -> bool:
 def step_of(draft: Draft, target: Target | None, name, *, ask_first: bool = False,
             ask_rule: bool = False,
             result: str | None = None, plan=None, fight: FightPlan | None = None,
-            why: str = "") -> Step:
+            why: str = "", practising: bool = False) -> Step:
     """The words for this moment. The order of the steps is the draft's own.
 
     `why`: the reason of the hero being corrected. In a small window it is read here.
     """
     if target is None:
+        if practising:
+            if says_something(fight):
+                return Step((PLACES if fight.places else LINES).upper(),
+                            "Your plan for the fight. This was practice: nothing is saved.",
+                            None)
+            return Step("PRACTICE OVER", "These are the two teams. Nothing is saved.", None)
         if result is None and says_something(fight):
             return Step((PLACES if fight.places else LINES).upper(),
                         "Place them like this. When the battle is over, tap Won or Lost."
@@ -272,17 +281,24 @@ class LiveView(QWidget):
         self.details_button = Button(icon("info"), "Details",
                                      toolTip="Everything about this draft on one screen")
         self.details_button.clicked.connect(lambda _=False: page.show_live(False))
+        self.practice_button = Button(
+            "Practice", toolTip="Practise a draft against the app. Nothing is saved.")
+        self.practice_button.clicked.connect(lambda _=False: page.practice.start())
         self.rules_button = Button(icon("question"), "Rules",
                                    toolTip="Warfare Rules, and how a battle goes on")
         self.rules_button.clicked.connect(self.show_rules)
+        self.banner = PracticeBar()
+        self.banner.stopped.connect(page.practice.stop)
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(self.style_button)
         bar.addWidget(self.rule_button)
         self.room = QLabel(objectName="muted")  # Battle Rules, round and score of a Mock Battle
         bar.addWidget(self.room)
+        bar.addWidget(self.banner, 1)
         bar.addStretch()
         bar.addWidget(self.rules_button)
+        bar.addWidget(self.practice_button)
         bar.addWidget(self.new_button)
         bar.addWidget(self.details_button)
 
@@ -391,6 +407,9 @@ class LiveView(QWidget):
         self.fight = FightView(page._pictures, page._art, page._heroes.get, page._name)
         self.fight.asked.connect(self.explain_plan)
         self._make_end()
+        self.start = PracticeStart()
+        self.start.chosen.connect(self._begin_practice)
+        self.start.roster_wanted.connect(lambda: page._follow(Go.ROSTER))
         self.foot = QLabel(objectName="muted")
         self.foot.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
 
@@ -403,6 +422,7 @@ class LiveView(QWidget):
         self._notice_at = layout.count()  # the page's messages come here
         layout.addWidget(self._actions)
         layout.addWidget(self._asking)
+        layout.addWidget(self.start)
         layout.addWidget(self._ruling)
         layout.addWidget(self.rules_said)
         layout.addLayout(self._looking)
@@ -419,7 +439,9 @@ class LiveView(QWidget):
         layout.addLayout(below)
         layout.addStretch()  # takes what is left where nothing else wants it
 
-        for button in (self.style_button, self.rule_button, self.rules_button, self.new_button, self.details_button,
+        for button in (self.style_button, self.rule_button, self.rules_button, self.new_button,
+                       self.details_button, self.practice_button, self.again_button,
+                       self.done_button,
                        self.undo_button, *self._also.values(), *self.first.values(), self.nothing_button,
                        self.enter_button, self.back_button, *self.results.values(),
                        *self.answers.values(), self.next_button):
@@ -430,7 +452,9 @@ class LiveView(QWidget):
         # the page sees to that.
         self.tappable = (*self.board.cards, *(card.why for card in self.board.cards),
                          *self.first.values(), *self.results.values(), self.enter_button,
-                         self.next_button, self.new_button, *self.answers.values())
+                         self.next_button, self.new_button, *self.answers.values(),
+                         *self.start.buttons.values(), self.practice_button, self.again_button,
+                         self.done_button, self.banner.stop_button)
 
     def _make_end(self) -> None:
         page = self._page
@@ -471,6 +495,18 @@ class LiveView(QWidget):
         self.next_button = Button("Start the next draft", objectName="primary")
         self.next_button.clicked.connect(page.end_draft)
         end.addWidget(self.next_button)
+        self.again_button = Button("Again", toolTip="Another practice draft")
+        self.again_button.clicked.connect(lambda _=False: page.practice.again())
+        self.done_button = Button("Done", objectName="primary",
+                                  toolTip="Back to your own draft")
+        self.done_button.clicked.connect(lambda _=False: page.practice.stop())
+        self._practised = QWidget()  # instead of the result, which practice never asks
+        closing = QHBoxLayout(self._practised)
+        closing.setContentsMargins(0, 0, 0, 0)
+        closing.setSpacing(12)
+        closing.addWidget(self.again_button, 1)
+        closing.addWidget(self.done_button, 1)
+        end.addWidget(self._practised)
         self.lineup = Lineup(page._pictures, page._art)
         end.addWidget(self.lineup, 1)
         end.addStretch()
@@ -520,8 +556,13 @@ class LiveView(QWidget):
             due = target.kind, number
         self._due = due
         self._show_teams()
-        self.undo_button.setEnabled(page.undo_button.isEnabled() or page.first_pick_answered
-                                    or page.rule_answered)
+        practising, waiting = page.practice.on, page.practice.waiting
+        self.undo_button.setEnabled(page.practice.can_undo if practising else (
+            page.undo_button.isEnabled() or page.first_pick_answered or page.rule_answered))
+        self.undo_button.setVisible(self.stage is not Stage.PRACTICE)
+        if self.stage is Stage.PRACTICE:
+            self.start.show_state(page.practice.missing(), page.practice.figures.words,
+                                  bool(page._heroes))
         if self.stage is Stage.RULE:
             self._offer_rules()
         self._fit_bar()
@@ -540,13 +581,19 @@ class LiveView(QWidget):
             self.next_button.setObjectName("primary" if result else "")
             self.lineup.show_teams(*([(page._heroes.get(hero), page._name(hero))
                                       for hero in draft.lineup(side)] for side in Side))
-        self.foot.setText(page.whose_figures())
+        self.banner.say(page.practice.all_heroes)
+        self.foot.setText(page.practice.figures.words if practising else page.whose_figures())
         self.foot.setToolTip(self.foot.text())
         self._say(None)
         stage, self._last = self._last, self.stage
         if self.stage is not stage:
             self.take_keys()
         self.list_changed()
+        if waiting:  # the search field is out of view; the keys must not reach a button
+            if QApplication.focusWidget() in (page.search, None):
+                self.setFocus()
+        elif practising and self.stage is Stage.CHOOSE and QApplication.focusWidget() is self:
+            page.search.setFocus()
 
     def _show_teams(self) -> None:
         """Both rows, with what the last advice says about who is in them."""
@@ -587,10 +634,17 @@ class LiveView(QWidget):
 
     def _say(self, plan) -> None:
         page = self._page
-        self.step = step_of(page.draft, page.target, page._name,
-                            ask_first=self.stage is Stage.FIRST,
-                            ask_rule=self.stage is Stage.RULE, result=page._result(), plan=plan,
-                            fight=self.plan, why=self._why_entered())
+        if self.stage is Stage.PRACTICE:
+            self.step = Step("WHO PICKS FIRST?", "A practice draft. Tap one.", None)
+        else:
+            self.step = step_of(page.draft, page.target, page._name,
+                                ask_first=self.stage is Stage.FIRST,
+                                ask_rule=self.stage is Stage.RULE, result=page._result(),
+                                plan=plan, fight=self.plan, why=self._why_entered(),
+                                practising=page.practice.on)
+            if page.practice.waiting:
+                self.step = replace(self.step, hint="The practice opponent is choosing.",
+                                    note="")
         self.title.setText(self.step.title)
         self.title.set_ink(INK.get(self.step.side, "text"))
         self.hint.setText(self.step.hint)
@@ -611,9 +665,14 @@ class LiveView(QWidget):
         return (self.stage is Stage.CHOOSE and target.place is None and target.side is MINE)
 
     @property
+    def entering(self) -> bool:
+        """Whether the player enters a hero now; in practice not for the other side."""
+        return self.stage is Stage.CHOOSE and not self._page.practice.waiting
+
+    @property
     def _few(self) -> bool:
         """A final ban: every hero that can be tapped has a card."""
-        return self.stage is Stage.CHOOSE and self._page.target.kind is Kind.FINAL_BAN
+        return self.entering and self._page.target.kind is Kind.FINAL_BAN
 
     def _why_entered(self) -> str:
         """Why the hero was taken or banned whose place is being corrected."""
@@ -668,17 +727,18 @@ class LiveView(QWidget):
             self._options(())  # the other side's ban: nothing is suggested, all are shown
         for original, also in self._also.items():
             also.setVisible(not original.isHidden() and self.stage is Stage.CHOOSE and not (
-                self.lowest and original is page.skip_button))
+                page.practice.on or self.lowest and original is page.skip_button))
         self._actions.setVisible(any(
             not also.isHidden() for also in self._also.values()
             if also.parentWidget() is self._actions))
         target = page.target
-        if typed or target is None:
+        if typed or target is None or page.practice.waiting:
             said = ""
         elif target.side is MINE:
             beside = (self.advising and bool(self.board.options)
                       and not self._narrowing)  # else the pictures are not there
-            said = (("Or another of your ready heroes" if beside else "Your ready heroes")
+            ready = "heroes" if page.practice.all_heroes else "ready heroes"
+            said = ((f"Or another of your {ready}" if beside else f"Your {ready}")
                     if target.kind is Kind.PICK else "Or any other hero" if beside else "")
         else:
             said = "Met most often first" if any(
@@ -735,7 +795,7 @@ class LiveView(QWidget):
             button.setFixedHeight(round(max(76, min(300, high * 0.24)) * step))
         self._size_results()
         for button in (*self.answers.values(), self.next_button, self.enter_button,
-                       self.back_button):
+                       self.back_button, self.again_button, self.done_button):
             button.setFont(sized(self.font(), (base + (1 if low or narrow else 3)) * step - base,
                                  True))
             button.setMinimumWidth(60)
@@ -780,13 +840,16 @@ class LiveView(QWidget):
                 76 if high < 760 else 130 if high < 1300 else 170)
         for button in self.results.values():
             button.setFixedHeight(round(tall * step))
-        self.how_ended.setVisible(planned and wide >= 700)
+        self.how_ended.setVisible(planned and wide >= 700 and not self._page.practice.on)
 
     def _fit_bar(self) -> None:
         """Words on the buttons at the top, as far as there is room. "Details" keeps its own."""
         styles = self._styles()
         metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
-        room = self.width() - 40 - 4 * 54 - metrics.horizontalAdvance("RulesNew draftDetails")
+        room = self.width() - 40 - 4 * 54 - metrics.horizontalAdvance(
+            "RulesNew draftDetails") - metrics.horizontalAdvance("Practice") - 40
+        if self._page.practice.on:  # no New draft, Practice or Details, but the banner
+            room = self.width() - 40 - 2 * 54 - 4 * 54 - metrics.horizontalAdvance("Rules")
         said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
         for text in ((f"Playstyle: {said}",) if styles else ()) + (said, ""):
             self.style_button.setText(text)
@@ -833,7 +896,10 @@ class LiveView(QWidget):
 
     def fit(self) -> None:
         """Which parts are in view, and how high the pictures may be."""
-        page, choosing = self._page, self.stage is Stage.CHOOSE
+        page, choosing = self._page, self.entering
+        practising = page.practice.on
+        self.banner.setVisible(practising)
+        self.start.setVisible(self.stage is Stage.PRACTICE)
         reading = self.reading is not None
         typed = bool(page.search.text().strip())
         ended, planned = self.stage is Stage.END, self.plan is not None
@@ -847,11 +913,19 @@ class LiveView(QWidget):
         self.end.setVisible(ended and not reading)
         self._layout.setStretchFactor(self.end, 0 if planned else 1)
         # Below the plan nothing but the question how it ended. "New draft" skips it.
-        self.next_button.setVisible(not planned)
-        self.new_button.setVisible(bool(page.draft.actions) and (not ended or planned))
+        self.next_button.setVisible(not planned and not practising)
+        self.new_button.setVisible(bool(page.draft.actions) and (not ended or planned)
+                                   and not practising)
+        self.practice_button.setVisible(not practising)
+        self.details_button.setVisible(not practising)
+        for part in (*self.results.values(), self.how_ended):
+            part.setVisible(not practising)
+        if practising:
+            self.after.hide()
+        self._practised.setVisible(practising and ended)
         self._size_results()
         for team in self.teams.values():  # the plan shows them too, and needs the height
-            team.setVisible(not (planned and (self.width() < 700 or self.lowest or (
+            team.setVisible(self.stage is not Stage.PRACTICE and not (planned and (self.width() < 700 or self.lowest or (
                 self.width() < 1200 and self.height() < 760))))
         self.reasons.setVisible(reading)
         if self.borrowing:
@@ -1021,6 +1095,10 @@ class LiveView(QWidget):
     def _answer_first(self, side: Side) -> None:
         self._page.answer_first(side)
 
+    def _begin_practice(self, side: Side | None) -> None:
+        self._page.practice.begin(side)
+        self._page._arm(self._page._pressed_at)
+
     # The Warfare Rule of this match, and all rules in short
 
     def show_rules(self) -> None:
@@ -1109,7 +1187,10 @@ class LiveView(QWidget):
         key = event.key()
         plain = not event.modifiers() & (Qt.KeyboardModifier.ControlModifier
                                          | Qt.KeyboardModifier.AltModifier)
-        if plain and self.stage is Stage.FIRST and key in (Qt.Key.Key_M, Qt.Key.Key_O):
+        if plain and self.stage is Stage.PRACTICE and key in (
+                Qt.Key.Key_M, Qt.Key.Key_O, Qt.Key.Key_C):
+            self._begin_practice({Qt.Key.Key_M: MINE, Qt.Key.Key_O: THEIRS}.get(key))
+        elif plain and self.stage is Stage.FIRST and key in (Qt.Key.Key_M, Qt.Key.Key_O):
             self._answer_first(MINE if key == Qt.Key.Key_M else THEIRS)
         elif plain and self.stage is Stage.END and key in (Qt.Key.Key_W, Qt.Key.Key_L):
             self._say_result(WON if key == Qt.Key.Key_W else LOST)

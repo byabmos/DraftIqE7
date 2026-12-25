@@ -29,24 +29,35 @@ remove your data too, delete the data folder.
 
 Only one copy of the app can run at a time.
 
-## 2. First start
+## 2. First start: the startup guide
 
-At the first start, and for every new profile, the app asks three things. Everything is kept as
-you choose it. **Skip for now** leaves at any time.
+At the first start, and for every new profile, the app takes you through five steps. Everything
+is kept as you choose it. **Skip for now** leaves at any time. Closing the app in the middle
+goes on at the same step.
 
-1. **Which heroes do you have?** **Choose the file** reads the save file of the Fribbels
-   optimizer (see [Import](#import)); afterwards press **Next: how you like to win** at the top.
-   Or press **Show me the heroes** and tap each one you have geared: it counts as **Ready**.
-   Those used in RTA now come first. Tapping again takes back what you just tapped; heroes you
-   had before are changed on **Roster**.
-2. **How do you like to win?** Tap one or more styles, each with one sentence. They change the
-   order of suggestions and never hide a hero. You can change the style in every draft.
-3. **Which league are you in?** **Done** opens the draft.
+1. **Your heroes.** **Choose the file** reads the save file of the Fribbels optimizer (see
+   [Import](#import)); afterwards press **Next: check who is ready** at the top. Or press
+   **Show me the heroes** and tap each one you have geared: it counts as **Ready**. Those used
+   in RTA now come first. Tapping again takes back what you just tapped; heroes you had before
+   are changed on **Roster**.
+2. **Check them.** One group at a time: Ready, Built (improvable), In progress, Planned. Choose
+   a hero, then the right word. Only Ready heroes are suggested.
+3. **Style and league.** Tap one or more styles. They change the order of suggestions and never
+   hide a hero. Then tap your league, or **I don't know**.
+4. **A practice draft** (see [Practice](#practice)). You can skip it.
+5. **Done.**
 
-Without hero data the first screen offers **Collect hero data** (about 140 MB, once; about
-400 MB of free space) or **Import a data pack** from another PC of your household.
+Without hero data the first step offers **Collect hero data** (about 140 MB, once; about
+400 MB of free space) or **Import a data pack** from another PC of your household. You can go on
+while the collection runs.
 
-To go through it again: **Settings, First start, Start it again**.
+To go through it again: **Settings, Startup guide, Show me around**. After **Skip for now** it
+opens where you left it. If you used the app before there was a guide, one line says once that
+it exists; nothing opens by itself.
+
+The **tester version** shows **TEST VERSION** in the guide, and its last step also says that it
+is a test version, how to send a report, a question or a wish (**Report a Bug**, **Save
+report**: a file on your PC that you pass on yourself) and what to watch for.
 
 ### Why there may be no suggestions yet
 
@@ -160,6 +171,24 @@ helpful** are kept with the draft. Nothing learns from them.
 **End draft** moves the draft to **My drafts**. There you set **Won** or **Lost**, write a note,
 open a draft again to correct it, or delete it.
 
+### Practice
+
+**Practice**, beside **New draft**, lets you try a draft, a hero or a playstyle without losing
+points. It asks only who picks first (**I pick first**, **Opponent picks first**, **By chance**;
+keys M, O, C). The app then takes the other side's pre-bans, picks and ban by itself, one after
+the other. The suggestions for you are the real ones. **PRACTICE** stands at the top all the
+time.
+
+- The practice opponent is invented. It takes heroes as often as top players or your league take
+  them, and bans one of yours that is often banned, never the one with Ban Protection. It is not
+  a strong player. Without match figures it draws from the hero list and says so.
+- **Undo** takes back your last step together with what the opponent did after it.
+- At the end you see the plan for the fight, then **Again** or **Done**. It never asks won or
+  lost. Nothing is saved, counted or listed in My drafts.
+- A real draft you had begun is put aside and comes back with **Done** or **Stop**.
+- With fewer than five Ready heroes it says how many are missing. You can go on; then all heroes
+  you own are suggested, also those not Ready, and it says so.
+
 ### Mock Battle
 For a room with friends. Choose the same **Battle Rules** and options as in the room; **Check in the room** marks what no
 source settles. You can save a set of options under a name. **Start Round 1** opens the draft. After **Won** or **Lost** and
@@ -223,7 +252,7 @@ No other program's file is read. More: [account import](account_import.md).
 | Section | For |
 |---|---|
 | Updates | Keeping hero data and statistics current |
-| First start | Going through the first start again |
+| Startup guide | Going through the startup guide again; which edition this is |
 | Backup and restore | Keeping your data safe or moving it |
 | Your own pictures | Using your pictures of heroes |
 | Signed files | Opening knowledge the owner has signed |
