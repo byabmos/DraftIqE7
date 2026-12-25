@@ -26,7 +26,7 @@ from draftiqe7.draft.unlisted import unlisted_id
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import sized, write
-from draftiqe7.ui.controls import Button, FadeLabel, colour
+from draftiqe7.ui.controls import Button, FadeLabel, colour, rounded
 from draftiqe7.ui.fight_view import (
     CENTRE,
     SPOT_WORDS,
@@ -40,7 +40,7 @@ from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.live_parts import Face, fitted
 from draftiqe7.ui.motion import Blend
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.theme import LEAST_POINTS, title_font
+from draftiqe7.ui.theme import LEAST_POINTS, RADIUS, title_font
 from draftiqe7.ui.welcome import HeroTiles
 
 SPOTS = (Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK)  # the order in which a team is kept
@@ -315,6 +315,43 @@ class DefenceView(TeamView):
         painter.drawPolyline([QPointF(x, y - 5), QPointF(x - 5, y), QPointF(x, y + 5)])
 
 
+class _Small(QWidget):
+    """A face with the whole name beside it, however narrow the place is."""
+
+    def __init__(self, pictures: HeroPictures) -> None:
+        super().__init__()
+        self._pictures = pictures
+        self._hero: Hero | None = None
+        self.name = ""
+        self.setFixedHeight(58)
+        self.setMinimumWidth(60)
+
+    def show_hero(self, hero: Hero | None, name: str) -> None:
+        self._hero, self.name = hero, name
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing
+                               | QPainter.RenderHint.SmoothPixmapTransform)
+        box, base = QRectF(self.rect()).adjusted(1, 1, -1, -1), self.font()
+        shape = rounded(box, RADIUS - 3)
+        painter.fillPath(shape, colour("raised"))
+        painter.setPen(QPen(colour("border"), 1))
+        painter.drawPath(shape)
+        side = 34.0 if box.width() < 170 else 46.0
+        face = QRectF(box.left() + 5, box.center().y() - side / 2, side, side)
+        if self._hero is not None:
+            self._pictures.icon(self._hero).paint(painter, face.toRect())
+        words = QRectF(face.right() + 6, 0, box.right() - face.right() - 9, box.height() - 6)
+        font, high = fitted(self.name, lambda p: sized(base, p - base.pointSizeF(), True),
+                            base.pointSizeF() + 0.5, LEAST_POINTS, words.width(),
+                            words.height(), 3)
+        words.setTop(box.center().y() - high / 2)
+        write(painter, words, self.name, font, colour("text"),
+              max(1, round(high / QFontMetricsF(font).height())))
+
+
 class SoFar(QWidget):
     """The team suggested while the defenders are still being entered: four faces with their
     names. It changes with every defender, so it takes little room, and the reasons come with
@@ -329,20 +366,15 @@ class SoFar(QWidget):
         layout.addWidget(QLabel("YOUR TEAM SO FAR", objectName="caption"))
         row = QHBoxLayout()
         row.setSpacing(6)
-        self.places = [Place(Side.MINE, number, pictures) for number in range(len(SPOTS))]
+        self.places = [_Small(pictures) for _ in SPOTS]
         for place in self.places:
-            place.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             row.addWidget(place, 1)
         layout.addLayout(row)
 
     def show_team(self, team: Iterable[tuple[Hero | None, str, str]]) -> None:
         for place, spot, (hero, name, why) in zip(self.places, SPOTS, team, strict=True):
-            place.show_place(hero, name, banned=False, protected=False, due=False)
+            place.show_hero(hero, name)
             place.setAccessibleName(f"{SPOT_WORDS[spot]}: {name}. {why}")
-
-    def set_row(self, height: int) -> None:
-        for place in self.places:
-            place.setFixedHeight(height)
 
 
 class Lines(QWidget):

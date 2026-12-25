@@ -1088,9 +1088,6 @@ class ArenaPage(QWidget):
         there = 0 if self.defence_view.isHidden() else max(204, min(
             460, round(room * (0.44 if beside else 0.25 if own else 0.3))))
         self.defence_view.setFixedHeight(max(1, there))
-        # A long name in a narrow place has three lines.
-        column = wide / 2 if beside else wide
-        self.so_far.set_row(74 if 520 < column < 620 else 58)  # and a very narrow one a small face
         grid, least = self._grid, 0
         if beside:
             self.team_view.setMinimumHeight(240)
