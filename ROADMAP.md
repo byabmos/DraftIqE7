@@ -15,7 +15,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | **Used by the owner in 15 drafts** (2026-12-25): 10 won, 4 lost, 1 open. [17 findings](docs/execution/owner_feedback_0.10.md) |
 | 0.11 | Warfare Rules, Battle Rules of a Mock Battle, the playstyle as the base of everything, the opponent's playstyle, reasons everywhere, Team Formation and how to play it ([plan](docs/execution/assignments/v011.md)) | **Handed to the owner** (2026-12-25), checked on Windows with a copy of their data and over 0.10.0 |
 | 0.11.1 | Skills and passives count before every pick and final ban, and Ban Protection goes to the hero the team rests on ([G18 to G20](docs/execution/owner_feedback_0.10.md)) | **Used by the owner** since 2026-12-25; checked on Windows with a copy of their data and over 0.10.0. Research on how heroes are played: 109 of 394, not in the app yet |
-| 0.12 | Arena mode, [new, simpler look](docs/design/redesign.md) with the startup guide and a practice draft, news, the hour of the figures, nicknames ([plan](docs/execution/assignments/v012.md)) | **Built** (2026-12-25), version 0.12.0. Its pages looked at on the owner's PC from source, but for Heroes and Meta; the package has not been built yet |
+| 0.12 | Arena mode, [new, simpler look](docs/design/redesign.md) with the startup guide and a practice draft, news, the hour of the figures, nicknames ([plan](docs/execution/assignments/v012.md)) | **Built** (2026-12-25), version 0.12.0. Built and checked on the owner's PC; the update over 0.11.1 is still to be tested, so not handed over yet |
 | 0.12, tester version | The same program as a zip with installer and readme, for people of the household; reports, questions and wishes go to a private channel ([difference](docs/execution/assignments/v012.md)) | After the owner has used the normal 0.12 |
 | 0.13 | Usual builds and how good the own gear is (F18, F57), RTA terms (F55) | After 0.12 and the tester version |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
@@ -25,7 +25,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-24)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 2,598 automated tests at 0.11.1. On Linux 2,596 passed and 2 were skipped. On the owner's
+- **Tests**: 2,896 automated tests at 0.12.0. On Linux 2,894 passed and 2 were skipped. On the owner's
   Windows 11 PC 1,308 passed at 0.9.1; the display tests did not finish there and 0.9.2 was not repeated.
 - **Package**: built with an installer on the owner's Windows 11 PC, checked there and started
   with a copy of their data.

@@ -238,5 +238,11 @@ session the `work/…` branches are gone: build what is not merged from the assi
   real artwork. Found and repaired there: figures on Home were cut off in straight lines. From source it opened in 7.4 and 10.4 s, slower than the 2.6 to 3.1 s of the packaged
   0.11.1: measure again with the package. No package of 0.12 has been built yet.
 - **2026-12-25** The owner uses 0.11.1: the three drafts finished since it was installed were all won. Too few to say anything.
+- **2026-12-25** 0.12.0 (`c7bc0c8`) built on the owner's Windows 11, **not handed over yet**. Linux: 2,894 passed, 2 skipped. On Windows: self-check and package
+  check passed, installer made (SHA-256 begins 35f1c4b0), all pages looked at with the real artwork and a copy of the data; format 4 became 5 and no old table changed but the window's
+  place. To do: safety copy, test installer over 0.11.1 with the owner's app closed. Earlier builds of 0.12.0 (`dc53a55`, `0f23c59`) must not be given to anybody.
+- **2026-12-25** Start: the PC was slower in the evening than at noon, also for 0.11.1. In turn, at the same moment: 0.11.1 10.0 and 9.7 s, 0.12.0 5.8 and 6.9 s. What helped: faces of the
+  list, the version before and the skills are read only when needed, and no clean-up of memory while the window is built. The owner's limit is 10 s on a slow PC. What is left is Qt putting
+  2,300 parts together; the next step would be to build pages only when they are opened.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
