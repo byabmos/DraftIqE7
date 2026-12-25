@@ -198,8 +198,8 @@ def _is_passive(skill: Skill) -> bool:
     its text begins with what it waits for or with what it raises."""
     if (marked := getattr(skill, "passive", None)) is not None:
         return marked
-    if skill.form and skill.cooldown:
-        return False  # whoever has a page there names the turns of active skills only
+    if getattr(skill, "form", None) and skill.cooldown:
+        return False  # the hero pages name turns of active skills only
     return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|"
                          r"at the (?:start|end|moment)|upon|every time|immune)\b|"
                          r"increases (?!combat readiness)[\w ]+? by \d+%|"
