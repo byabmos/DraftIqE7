@@ -115,7 +115,7 @@ class _StepBar(QWidget):
                              Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
 
 
-class _Tiles(QListWidget):
+class HeroTiles(QListWidget):
     """Faces to tap. Space and Enter do the same as a tap."""
 
     tapped = Signal(object)  # the item
@@ -169,7 +169,7 @@ def _marked(face: QIcon) -> QIcon:
     return made
 
 
-def _scrolled(body: QWidget) -> QScrollArea:
+def scrolled(body: QWidget) -> QScrollArea:
     body.setObjectName("scrollBody")
     area = QScrollArea()
     area.setWidgetResizable(True)
@@ -256,7 +256,7 @@ class FirstStart(QWidget):
         layout.setContentsMargins(0, 24, 0, 0)
         layout.addWidget(content)
         layout.addStretch(1)
-        return _scrolled(body)
+        return scrolled(body)
 
     def _card(self, title: str, words: str, extra: str, button: Button) -> QFrame:
         card = QFrame(objectName="panel")
@@ -325,7 +325,7 @@ class FirstStart(QWidget):
         self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
-        self.tiles = _Tiles()
+        self.tiles = HeroTiles()
         self.tiles.tapped.connect(self._tapped)
         self.count = wrapped(name="muted")
         layout.addWidget(self.search)

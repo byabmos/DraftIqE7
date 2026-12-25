@@ -5,10 +5,11 @@ situation can be tested by itself.
 """
 
 import json
-from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
+from draftiqe7.draft.mock_battle import Round
 from draftiqe7.draft.rules import FIRST, Rule, RuleSet, Trust
 from draftiqe7.draft.warfare import NONE_SHOWN, Match, Shown, may_apply
 
@@ -52,6 +53,7 @@ class Problem:
     severity: Severity
     message: str
     rule: str | None = None  # the rule it is about, if any
+    brief: str = ""  # in a few words, for a list
 
     @property
     def about_hero(self) -> bool:
@@ -85,6 +87,24 @@ class Draft:
     undone: tuple[Action, ...] = ()  # newest last
     warfare: Shown | None = None  # what the player answered; None: not asked or not answered
     match: Match = Match.RANKED
+    mock: Round | None = None  # of a Mock Battle; `rules` are then those of this round
+    # The class of each hero, for No Duplicate Classes. It is hero data and not stored: whoever
+    # shows the draft gives it. Without it nothing is said about classes.
+    classes: Mapping[str, str | None] = field(default_factory=dict, compare=False, repr=False)
+
+    @classmethod
+    def for_round(cls, round_: Round, ranked: RuleSet, league: str | None = None,
+                  classes: Mapping[str, str | None] | None = None) -> "Draft":
+        """An empty draft for this round of a Mock Battle."""
+        return cls(round_.rules(ranked), Side.MINE, league, match=Match.MOCK, mock=round_,
+                   warfare=None if round_.room.warfare else NONE_SHOWN, classes=classes or {})
+
+    def under(self, round_: Round, ranked: RuleSet) -> "Draft":
+        """The same steps after the options of the room were corrected. A step that does not
+        fit them stays and is marked."""
+        warfare = self.warfare if self.warfare != NONE_SHOWN else None
+        return replace(self, rules=round_.rules(ranked), mock=round_,
+                       warfare=warfare if round_.room.warfare else NONE_SHOWN)
 
     def __post_init__(self) -> None:
         self.rules.pre_bans(self.league)  # refuses an unknown league
@@ -100,6 +120,11 @@ class Draft:
 
     def pre_banned(self) -> frozenset[str]:
         return frozenset(a.hero for a in self.actions if a.kind is Kind.PRE_BAN)
+
+    def barred(self) -> dict[str, str]:
+        """Heroes neither side can choose because of an earlier round, each with the reason.
+        Empty in a Rank Battle. Those pre-banned in this round are not among them."""
+        return self.mock.lunatic_ban_list | self.mock.earlier_pre_bans if self.mock else {}
 
     def lineup(self, side: Side) -> tuple[str, ...]:
         """The heroes that fight: the picks without those the other side banned."""
@@ -181,19 +206,33 @@ class Draft:
         return look[action.kind](action)
 
     @staticmethod
-    def _broken(rule: Rule, message: str) -> Problem:
+    def _broken(rule: Rule, message: str, brief: str = "") -> Problem:
         severity = Severity.BLOCKED if rule.enforced else Severity.WARNING
         if rule.trust is Trust.OFFICIAL:
             message += " This rule is official but not checked in the game yet."
         elif not rule.enforced:
             message += " This rule is not confirmed yet."
-        return Problem(severity, message, rule.name)
+        return Problem(severity, message, rule.name, brief)
 
-    def _season_ban(self, hero: str) -> list[Problem]:
-        rule = self.rules["season_banned_heroes"]
+    def _banned_before(self, hero: str) -> list[Problem]:
+        """For the season, or in an earlier round of a Mock Battle."""
+        found, rule = [], self.rules["season_banned_heroes"]
         if hero in (rule.value or []):
-            return [self._broken(rule, "This hero is banned for the whole season.")]
-        return []
+            found.append(self._broken(rule, "This hero is banned for the whole season."))
+        for name in ("earlier_pre_bans", "lunatic_ban_list"):
+            if name in self.rules.rules and hero in self.rules[name].value:
+                why = self.rules[name].value[hero]
+                return [*found, self._broken(self.rules[name], f"{why}.", why)]
+        return found
+
+    def _class_taken(self, action: Action) -> list[Problem]:
+        """In No Duplicate Classes, whether the team has a hero of this class."""
+        own = self.classes.get(action.hero)
+        if own is None or "different_classes" not in self.rules.rules or not any(
+                self.classes.get(hero) == own for hero in self.picks(action.side)):
+            return []
+        return [self._broken(self.rules["different_classes"],
+                             f"This team already has the class {own}.", "Class already picked")]
 
     def _check_pre_ban(self, action: Action) -> list[Problem]:
         found = []
@@ -211,7 +250,7 @@ class Draft:
             found.append(self._broken(unavailable, "That hero has been picked."))
         elif any(self.picks(side) for side in Side):
             found.append(Problem(Severity.NOTE, "Pre-bans come before the picks."))
-        return found + self._season_ban(action.hero)
+        return found + self._banned_before(action.hero)
 
     def _check_pick(self, action: Action) -> list[Problem]:
         own = self.picks(action.side)
@@ -222,15 +261,16 @@ class Draft:
         if any(a.kind is Kind.FINAL_BAN for a in self.actions):
             return [Problem(Severity.BLOCKED, "The final bans have begun.")]
         found = []
-        if self._open_places()[0] is not action.side:
-            found.append(self._broken(self.rules["pick_order"], "It is the other side's turn."))
+        order = self.rules["pick_order"]  # unknown: both choose at the same time
+        if order.trust is not Trust.UNKNOWN and self._open_places()[0] is not action.side:
+            found.append(self._broken(order, "It is the other side's turn."))
         unavailable = self.rules["pre_banned_unavailable"]
         if unavailable.value and action.hero in self.pre_banned():
             found.append(self._broken(unavailable, "That hero was pre-banned."))
         both = self.rules["same_hero_both_sides"]
         if both.value is False and action.hero in self.picks(action.side.other):
             found.append(self._broken(both, "The other side has picked that hero."))
-        return found + self._season_ban(action.hero)
+        return found + self._class_taken(action) + self._banned_before(action.hero)
 
     def _check_final_ban(self, action: Action) -> list[Problem]:
         target = action.side.other
@@ -361,7 +401,8 @@ class Draft:
             "first": self.first.value, "league": self.league,
             "actions": [[a.kind.value, a.side.value, a.hero] for a in self.actions],
         } | ({"warfare": self.warfare.to_dict()} if self.warfare else {}) | (
-            {"match": self.match.value} if self.match is not Match.RANKED else {})
+            {"match": self.match.value} if self.match is not Match.RANKED else {}) | (
+            {"mock": self.mock.to_dict()} if self.mock else {})
 
     @classmethod
     def read(cls, text: str, known: dict[str, RuleSet]) -> "Draft":
@@ -380,7 +421,8 @@ class Draft:
         only later stays readable. Only what makes no sense is refused.
 
         The format has stayed 1 with the Warfare Rule and the kind of match: a draft that
-        names neither was not asked and is ranked, and versions before 0.11 pass over both.
+        names neither was not asked and is ranked, and versions before 0.11 pass over both,
+        and over the round of a Mock Battle.
         """
         try:
             if raw["schema_version"] != SCHEMA_VERSION:  # type: ignore[index]
@@ -391,6 +433,9 @@ class Draft:
             rule = Shown.read(raw.get("warfare"))  # type: ignore[attr-defined]
             match = Match.read(raw.get("match"))  # type: ignore[attr-defined]
             draft = replace(draft, warfare=rule, match=match)
+            mock = Round.read(raw.get("mock"))  # type: ignore[attr-defined]
+            if match is Match.MOCK and mock:
+                draft = replace(draft, mock=mock, rules=mock.rules(draft.rules))
             for kind, side, hero in raw["actions"]:  # type: ignore[index]
                 if not isinstance(hero, str):
                     raise DraftError("The saved draft is damaged")

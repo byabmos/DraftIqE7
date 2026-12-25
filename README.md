@@ -34,6 +34,8 @@ In place:
 - **Report a Bug**: crash recording and a privacy-filtered report you save yourself
 - **draft screen**: see below. Built after an approved [layout](docs/design/draft_screen.png), in the
   look described in the [visual system](docs/design/visual_system.md)
+- **Mock Battle**: the [Battle Rules](docs/mock_battle.md) of a room with friends, round by round, with the
+  score and the heroes who are gone
 - **real hero data**, imported by you: see below. The app itself contains none
 
 ## Hero data
