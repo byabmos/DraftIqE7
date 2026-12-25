@@ -48,3 +48,15 @@ exist, no address of a source that is closed to us. 62 points have no date. 319 
 - Three of the four researchers were cut off by the usage limit after their files were complete, so their own remarks are missing.
 - **Before it counts in the app:** the slot a hero is usually taken in, as a habit of other players, and sets for F57. Reasons in words only
   once each was held against the skill text. Next rounds: the other 315 heroes, one researcher at a time to save usage.
+
+### Round 2 (2026-12-25): the next 30 heroes, 206 points
+- All 30 have a current source, but nearly everything rests on two sites, and the reasons of one of them read as written by a machine.
+  No written guide was found for the heroes tried. Useful: the usual slot, sets, and an order of skills for some heroes.
+- **15 heroes whose skills a site describes differently from our texts.** For five of them one of our disputed texts comes from a notice of the publisher (Lethe,
+  Chaos Sect Axe, Faithless Lidica, Little Queen Charlotte, Schuri), and the pages of the site carry no date, so the site proves nothing
+  against us; for Lethe, Little Queen Charlotte and Schuri our own notes ask for a check in the game or cover other skills. **To check in the game:** Moro (skill 3), Peira (3), Holiday Yufine (2),
+  Wanderer Silk (3), Astromancer Elena (3), Festive Eda (3), Blooming Lidica (3), Politis (3), Nahkwol (3), Little Queen Charlotte (2), Schuri (3).
+  Until then our texts stay as they are.
+- **Decision of the director:** no further rounds for now. 109 heroes are collected, among them all the most picked ones and all the
+  owner's geared ones. The other 285 are seldom picked, so the same sites would say even less. First the findings are used (slot, sets); then after each patch
+  the heroes it changed.
