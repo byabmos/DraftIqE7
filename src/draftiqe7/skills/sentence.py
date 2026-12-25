@@ -30,6 +30,10 @@ class Sentence(Verbs):
         if self.word() == "after" and self.form(1) == "ing" and self.word(1) not in (
                 "using", "attacking", "suffering", "evading"):
             self.i += 1
+        if self.word() == "after" and self.word(1) in _SHOWING:
+            self.i += 2
+            self.i = self.colour_end()
+            self.need(",")
         if self.word() == "before" and self.word(1) in _SHOWING:
             self.i += 2
             self.take(",")
@@ -51,7 +55,7 @@ class Sentence(Verbs):
         for n in range(1, 4):
             word = self.word(n - 1)
             if not word.isalpha() or word in VERBS or word in EFFECTIVE or word in STARTS or (
-                    word in _NOBODY):
+                    word in _NOBODY or word in MEASURES):
                 return
             if self.form(n) == "s" or self.word(n) in HITS or n == 1 and self.word(1) == "all":
                 self.i += n

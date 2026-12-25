@@ -44,7 +44,8 @@ def _push_effect(match: re.Match) -> list[Draft]:
            else Who.ALLIES if "all allies" in said else Who.SELF)
     much = re.search(r"(\d+)%", said)
     return [Draft(What.STAT_UP if said.startswith("amplifies") else What.STAT_DOWN, who,
-                  thing="Combat Readiness decreases" if "decreased" in said
+                  thing="Combat Readiness decreases" if re.search(
+                      "decreased|readiness decreases", said)
                   else "Combat Readiness increases" + (" by Speed" if "by speed" in said else ""),
                   percent=True, amount=int(much[1]) if much else 100)]
 
@@ -81,6 +82,11 @@ def _change(match: re.Match) -> list[Draft]:
     return [Draft(What.CHANGE, Who.SELF, thing=match[0])]
 
 
+def _turns_into(match: re.Match) -> list[Draft]:
+    """ "When Focus is full, changes to X": then the skill is X."""
+    return [Draft(What.REPLACE, Who.SELF, thing=match[1], whens=(When.USE,))]
+
+
 def _resource_start(match: re.Match) -> list[Draft]:
     return [Draft(What.GAIN, Who.SELF, thing="Fighting Spirit", amount=int(match[1]),
                   whens=(When.BATTLE_START,))]
@@ -113,7 +119,7 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
          "Combat Readiness increases", "Combat Readiness decreases")]),
     (r"unaffected by decreases to combat readiness",
      lambda match: [Draft(What.IMMUNE, Who.SELF, thing="Combat Readiness decreases")]),
-    (r"unaffected by effects that reduce combat readiness increases",
+    (r"unaffected by effects that reduce combat readiness increases(?: the caster receives)?",
      lambda match: [Draft(What.IMMUNE, Who.SELF, thing="fewer Combat Readiness increases")]),
     (r"begins the first battle with (?:a )?full (?:skill )?cooldown count",
      _notes(FULL_COOLDOWN)),
@@ -124,6 +130,7 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
      r"not activate when) (?:an |a )?(?:extra attacks?|counterattacks?|counterattacking)"
      r"(?:(?: ,)? (?:or )?(?:a |an )?(?:extra attacks?|counterattacks?|dual attacks?))*",
      _notes("not set off by extra attacks, counterattacks or Dual Attacks")),
+    (r"does not cost any soul", _notes("costs no Soul")),
     (r"does not cost any souls? to activate the caster's first soulburn",
      _notes("its first Soulburn costs no Soul")),
     (r"(?:§\d+ )?only applies to pvp", _notes("only against other players")),
@@ -132,9 +139,25 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
      _notes("stays for the whole battle")),
     (r"the rate of (?:this|the [a-z ]+?) effect does not change after it is activated",
      _notes("its strength is fixed when it begins")),
-    (r"this effect is dispelled after attacking", _notes("ends after an attack")),
+    (r"this (?:effect|stackable increased attack) is dispelled after attacking", _notes("ends after an attack")),
     (r"this effect is dispelled only when the ally in the back row is defeated",
      _notes("ends when the ally in the back row is defeated")),
+    (r"this effect is activated after all of the attacker's effects have occurred",
+     _notes("after everything the attack does")),
+    (r"this effect will not be applied to the combat readiness increase effect triggered by the "
+     r"same skill", _notes("not for Combat Readiness from the same skill")),
+    (r"consumes (\d+)% of the current health of (the ally granted [a-z]+)",
+     lambda match: [Draft(What.HEALTH_COST, Who.ALLY, whom=match[2], amount=int(match[1]),
+                          percent=True)]),
+    (r"changes to (§\d+)", _turns_into),
+    (r"the lower stat between attack and defense becomes equal to the higher stat", _change),
+    (r"inflicts damage according to the attack of the ally with the highest attack",
+     lambda match: [Draft(What.GROWS, Who.SELF, thing="damage",
+                          grows="Attack of the ally with the highest Attack")]),
+    (r"triggers all the bleeding effects currently inflicted on the enemy",
+     lambda match: [Draft(What.DETONATE, Who.ENEMY, thing="Bleed", helps=False)]),
+    (r"(?:the )?caster's skill cooldown is reset",
+     lambda match: [Draft(What.COOLDOWN_RESET, Who.SELF, helps=True)]),
     (r"the effect is not activated", _notes("does nothing")),
     (r"this skill effect does not stack with other passive skills of the same name",
      _notes("does not add up with the same skill of another hero")),
@@ -157,8 +180,8 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
     (rf"({_SIDES}) cannot ((?:counterattack|revive|be granted immortality)(?:(?: and cannot| or| "
      r"and) (?:counterattack|revive|be granted immortality))*)", _forbids),
     (r"(?:reduces|decreases) the effect of (?:combat readiness increases (?:granted to the enemy|"
-     r"provided by speed)|decreased combat readiness debuffs inflicted on (?:all allies|the "
-     r"caster)) by \d+%|decreases combat readiness increase effects of all heroes by \d+%|"
+     r"provided by speed)|(?:decreased combat readiness debuffs|combat readiness decreases) "
+     r"inflicted on (?:all allies|the caster)) by \d+%|decreases combat readiness increase effects of all heroes by \d+%|"
      r"amplifies the effect of combat readiness increases the caster receives by \d+%|"
      r"combat readiness increase effects of all heroes is not applied", _push_effect),
     (r"decreases the amount of (soul|focus|fighting spirit|resources) (?:gained|acquired) by the "
@@ -170,14 +193,15 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
     (r"(?:this attack|this skill|§\d+)? ?(?:changes into|becomes) an attack that target'?s all "
      r"enemies", _all_instead),
     (r"(?:(?:this|increased attack|the caster's increased defense|penetration increase|the fixed "
-     r"damage increase|promotion|§\d+) )?(?:effect )?can (?:only )?(?:stack|be applied) up to "
+     r"damage increase|promotion|§\d+|(?:the )?(?:[a-z]+ ){1,2}increase) )?(?:effect )?"
+     r"(?:of the caster )?can (?:only )?(?:stack|be applied) up to "
      r"(\d+|three|five) times|stacking up to (\d+) times", _stacks),
     (r"nullifying damage from skills",
      lambda match: [Draft(What.IMMUNE, Who.SELF, thing="damage from skills")]),
     (r"doubles effect chance|doubles the effects of combat readiness increase and fighting spirit "
-     r"gained|doubles (?:the )?(?:effects?|amount)(?: of [a-z ]+?(?: gained| decrease)?)?"
+     r"gained|doubles amount recovered|doubles (?:the )?(?:effects?|amount)(?: of [a-z ]+?(?: gained| decrease)?)?"
      r"(?= ,| and|$)", _change),
-    (r"(?:chance to activate §\d+|effect chance|acquired fighting spirit|amount recovered|all "
+    (r"(?:chance to activate §\d+|effect chance|acquired fighting spirit|amount recovered|combat readiness increase amount|all "
      r"counterattack chances of the caster|the amount of fighting spirit gained|damage dealt and "
      r"injuries) (?:is|are) doubled", _change),
     (r"double the amount of focus gained", _change),
@@ -244,7 +268,8 @@ STARTS = frozenset({
     "stacking", "doubles", "chance", "acquired", "amount", "damage", "[", "will", "concealment",
     "illusion", "volatility", "one", "double", "poison", "amplifies", "combat", "as", "some",
     "spreading", "redistributes", "health", "increases", "swaps", "speed", "nullifying",
-    "elite", "injuries", "effects"})
+    "elite", "injuries", "effects", "inflicts", "triggers", "caster's", "attack", "defense",
+    "additional", "consumes"})
 
 
 def phrase(rest: str) -> tuple[list[Draft], int] | None:

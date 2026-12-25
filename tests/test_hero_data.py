@@ -148,7 +148,7 @@ def test_bad_data_is_refused(raw):
 
 def test_data_from_a_newer_app_says_so():
     with pytest.raises(CatalogError, match="newer version"):
-        parse_catalog(dataset(schema_version=5))
+        parse_catalog(dataset(schema_version=6))
 
 
 def test_data_from_a_source_that_is_not_approved_is_refused():

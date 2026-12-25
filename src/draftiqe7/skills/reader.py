@@ -19,9 +19,20 @@ _CALLED = re.compile(
     r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*(?!Attacks|Grants|Increases)"
     r"[A-Z][\w'\-]*[!?]?)*)")
 _MISSPELT = (("lncinerate", "Incinerate"),
-             ("extra attack, counterattack, or", "extra attack or counterattack or"))
+             ("extra attack, counterattack, or", "extra attack or counterattack or"),
+             ("arandom", "a random"), ("casterfor", "caster for"),
+             ("anddecreased", "and decreased"),
+             ("Readiness the caster", "Readiness of the caster"))
+# Other ways to write the same: "30.0%", "(Greater)to", and a target with its condition behind it.
+_REWRITTEN = ((re.compile(r"(\d)\.0(?=%)"), r"\1"), (re.compile(r"\)(?=[a-z])"), ") "),
+              (re.compile(r"\bagainst a target (?=inflicted with )"), "when the target is "),
+              # What the two do then follows in sentences of its own.
+              (re.compile(r"\b[A-Z][a-z]+ and [A-Z][a-z]+ launch a coordinated attack\."), ""),
+              (re.compile(r"\bBy restoring balance[^,.]*, "), ""),
+              (re.compile(r", which enhances (?=[A-Z])[\w' ]+(?=\.)"), ""))
 _NO_SKILLS = {*STATS, *RESOURCES, *BUFFS, *DEBUFFS, "soulburn", "dual attack"}
-_ENDS = re.compile(r"(?<=[.!])\s+|\n+")
+_ENDS = re.compile(r"(?<=\.)\s+|(?<=!)\s+(?=[^a-z\s])|\n+")
+_EXPLAINED = re.compile(r"([A-Z][\w'! ]{2,40}?) \((?:Undispellable|Dispellable)\) - ")
 
 
 @dataclass
@@ -71,7 +82,9 @@ class _Names:
     """Names of skills become one word each, so that nothing in them is taken for an effect."""
 
     def __init__(self, text: str, known: set[str]) -> None:
-        text = re.sub(r"(\d),(\d{3})", r"\1\2", text.replace("’", "'").replace("§", ""))
+        text = re.sub(r"(\d),(\d{3})", r"\1\2", re.sub("[’‘]", "'", text).replace("§", ""))
+        for pattern, same in _REWRITTEN:
+            text = pattern.sub(same, text)
         for wrong, right in _MISSPELT:
             text = text.replace(wrong, right)
         found = {match[1].strip() for match in _HEAD.finditer(text)}
@@ -110,6 +123,14 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
             about = Context()
             sentence = sentence[form.end():]
         quote = names.back(sentence)
+        given = None  # "Sample Might (Undispellable) - Increases Speed by 20%."
+        if explained := _EXPLAINED.match(sentence):
+            given = next((one for part in parts for one, _ in part.drafts if one.what is What.BUFF
+                          and one.thing.casefold() == explained[1].casefold()), None)
+            if given is None:
+                unread.append(Unread(skill.slot, quote))
+                continue
+            sentence = sentence[explained.end():]
         plain = sentence.rstrip(". ,").strip()
         if said := limit(" ".join(tokens(plain))):
             if _limited(parts, *said):
@@ -129,6 +150,13 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
         except NotRead:
             unread.append(Unread(skill.slot, quote))
             continue
+        if given:  # it holds for whoever has it, as long as it lasts
+            for one in drafts:
+                one.who, one.whom, one.whens, one.turns = (
+                    given.who, given.whom, given.whens, given.turns)
+                one.if_ = ", ".join(filter(None, (one.if_, f"with {given.thing}")))
+            parts[-1].drafts += [(draft, quote) for draft in drafts]
+            continue
         parts[-1].drafts += [(draft, quote) for draft in drafts]
         about.drafts = drafts
         about.friend = next(((Who.ALLY, "") for one in drafts if one.helps and one.who in (
@@ -137,7 +165,7 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
             (one.who, one.whom) for one in drafts if one.what is What.ATTACK), about.foe)
     if passive := _is_passive(skill):
         _standing(parts)
-    found = list(_facts(skill, parts, names))
+    found = list(_facts(skill, parts, names, " ".join(one.quote for one in unread)))
     if not passive and found and not unread and _is_said_to_hit(skill, found):
         foe = next((fact.who for fact in found if fact.who.hostile), Who.ENEMY)
         found.insert(0, Fact(skill.slot, What.ATTACK, foe, found[0].quote))
@@ -170,9 +198,12 @@ def _is_passive(skill: Skill) -> bool:
     its text begins with what it waits for or with what it raises."""
     if (marked := getattr(skill, "passive", None)) is not None:
         return marked
+    if getattr(skill, "form", None) and skill.cooldown:
+        return False  # the hero pages name turns of active skills only
     return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|"
-                         r"at the (?:start|end|moment)|upon|every time|increases "
-                         r"(?:[\w ]+?) by \d+%|immune)\b", (skill.description or "").casefold()))
+                         r"at the (?:start|end|moment)|upon|every time|immune)\b|"
+                         r"increases (?!combat readiness)[\w ]+? by \d+%|"
+                         r"grants \d+% (?:additional )?damage (?:share|reduction)", (skill.description or "").casefold()))
 
 
 def _standing(parts: list[_Part]) -> None:
@@ -228,6 +259,9 @@ def _limited(parts: list[_Part], what: str, often: str) -> bool:
         for one in what.split(" and "):
             if one.startswith("§"):
                 here = [draft for draft, _ in everything if draft.thing == one]
+            elif named := [draft for draft, _ in everything if draft.what is What.BUFF
+                           and draft.thing.casefold() == one]:
+                here = named
             else:
                 here = next(([draft for draft, quote in everything if fits(draft, quote)]
                              for pattern, fits in _MEANT if re.fullmatch(pattern, one.strip())),
@@ -249,19 +283,24 @@ def _last(parts: list[_Part]) -> list[Draft]:
     return []
 
 
+_UNKNOWN_START = "by something the app does not understand"
 _WHILE_READY = re.compile(r"\bavailable according to|\b(?:is|is not) on cooldown\b")
 _HOLDS = (What.IMMUNE, What.FORBIDS, What.DAMAGE_CAP, What.DAMAGE_SHARE)
 _CAN_HOLD = (What.LESS_DAMAGE, What.STAT_UP, What.STAT_DOWN)
 _SAYS_MORE = (Who.ALLY_BY_STAT, Who.ENEMY_BY_STAT, Who.SOME_ALLIES, Who.SOME_ENEMIES)
 
 
-def _facts(skill: Skill, parts: list[_Part], names: _Names) -> Iterator[Fact]:
+def _facts(skill: Skill, parts: list[_Part], names: _Names, unread: str) -> Iterator[Fact]:
     starters: dict[str, list[Draft]] = {}  # by the follow-up skill they set off
     for part in parts:
         for draft, _ in part.drafts:
             if draft.what in (What.ACTIVATE, What.REPLACE, What.COUNTERATTACK) and draft.thing:
                 starters.setdefault(names.back(draft.thing), []).append(draft)
     for part in parts:
+        if part.name and part.name not in starters and part.name in unread:
+            for draft, _ in part.drafts:  # what sets it off stands in what was not read
+                draft.whens = (When.OTHER,)
+                draft.if_ = ", ".join(filter(None, (_UNKNOWN_START, draft.if_)))
         for draft, quote in part.drafts:
             for when, more, often in _set_off(draft, starters.get(part.name, ())):
                 yield Fact(

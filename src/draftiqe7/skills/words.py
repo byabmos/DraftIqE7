@@ -75,7 +75,7 @@ DEBUFFS = {
     "barrier inversion": "Barrier Inversion", "vampiric touch": "Vampiric Touch",
     "extinction": "Extinction", "omen": "Omen", "freeze": "Freeze",
     "random debuff": "Random Debuff", "random debuffs": "Random Debuff",
-    "unable to be buffed": "Cannot Buff", "unable to be healed": "Unhealable",
+    "unable to counterattack": "Cannot Counterattack", "unable to be buffed": "Cannot Buff", "unable to be healed": "Unhealable",
 }
 # Buffs that are named by a word of their own; others are kept as the text names them.
 BUFFS = {
@@ -85,6 +85,7 @@ BUFFS = {
     "continuous healing": "Continuous Healing", "swift attack": "Swift Attack",
     "vampirism": "Vampirism", "counterattack": "Counterattack", "revive": "Revive",
     "damage limit": "Damage Limit", "reflect": "Reflect", "random buff": "Random Buff",
+    "random buffs": "Random Buff",
     "skill effect nullifier": "Skill Effect Nullifier", "mind's eye": "Mind's Eye",
     "weakness shared": "Weakness Shared", "cascade": "Cascade", "torrent": "Torrent",
     "multilayer barrier": "Multilayer Barrier", "mana field": "Mana Field",
@@ -169,6 +170,6 @@ FLOURISHES = frozenset({
     "wiggles", "swears", "traps", "lures", "stops", "hosts", "entertains", "strengthens",
     "takes", "fabricates", "analyzes", "drives", "amplifies", "reconstructs", "manifests",
     "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch",
-    "spills"})
+    "spills", "enhances"})
 # Colour at the start of a sentence, which does nothing by itself.
 COLOUR = frozenset({"with", "as", "through", "by", "in", "without"})

@@ -10,6 +10,7 @@ for the player to check: a text is never guessed.
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -17,7 +18,7 @@ from draftiqe7.ingest.adapters import key
 from draftiqe7.ingest.notices import Notice, Row
 from draftiqe7.ingest.sources import E7BARON, STEAMNEWS
 from draftiqe7.ingest.texts import EffectFinder, stem
-from draftiqe7.models.hero import HeroCatalog
+from draftiqe7.models.hero import AWAKENED, HeroCatalog
 
 SOURCES = {entry["id"]: entry for entry in (STEAMNEWS, E7BARON)}
 CLEAR = 0.5  # how much more of the old than of the new wording a text must hold, or the reverse
@@ -65,6 +66,11 @@ def _bag(text: str) -> Counter:
 
 def _alike(a: Counter, b: Counter) -> float:
     return (a & b).total() / max((a | b).total(), 1)
+
+
+def likeness(a: str, b: str) -> float:
+    """How much of their words two texts share, from 0 to 1."""
+    return _alike(_bag(a), _bag(b))
 
 
 def leaning(have: str, row: Row) -> str | None:
@@ -135,8 +141,10 @@ class _Hero:
     """One hero's changes, in order of date."""
 
     def __init__(self, hero: dict, equipment: dict | None, finder: EffectFinder,
-                 effects: dict[str, str], report: PatchReport) -> None:
-        self.hero, self.equipment = hero, equipment
+                 effects: dict[str, str], report: PatchReport, read: date | None = None
+                 ) -> None:
+        """`read`: the day the hero's page was read, if its skills are from there."""
+        self.hero, self.equipment, self.read = hero, equipment, read
         self.finder, self.effects, self.report = finder, effects, report
         self.from_notice: dict[date, set[int]] = {}  # day: slots that got its text
         self.runes: dict[date, list[str]] = {}  # day: skill tree bonuses that changed
@@ -160,7 +168,8 @@ class _Hero:
             chains.setdefault((slot, kind), []).append((notice, row))
         for skill in skills:
             slot = skill["slot"]
-            self._texts(skill, chains.get((slot, "skill")), chains.get((slot, "awakened")))
+            texts = self._forms if skill.get("form") else self._texts
+            texts(skill, chains.get((slot, "skill")), chains.get((slot, "awakened")))
             if chain := chains.get((slot, "soulburn")):
                 self._soulburn(skill, chain)
             if chain := chains.get((slot, "enhancements")):
@@ -217,14 +226,51 @@ class _Hero:
             for name in ("passive", "cooldown"):
                 skill.pop(name, None)
 
+    def _forms(self, skill: dict, base, awakened) -> None:
+        """A skill from the hero's page: each form has its own rows. A page read after the
+        notice is only doubted where it plainly still says what the notice took away."""
+        improved = skill["form"] == AWAKENED
+        rows = [("description" if improved else None, awakened),
+                ("maxed" if improved and skill.get("maxed") else "description", base)]
+        done = set()
+        for place, chain in rows:
+            if not chain or place is None or place in done:
+                continue
+            done.add(place)
+            notice, row = chain[-1]
+            state = standing(skill[place], chain)
+            if state == "unsure":
+                state = "current" if self._read_after(notice) else state
+            if state == "old" and row.after:
+                skill[place] = row.after
+                if place == "description":
+                    skill["source"] = notice.source
+                    skill["effects"] = list(dict.fromkeys(
+                        self.effects[key(name)] for name in self.finder.find(row.after)))
+                    self.from_notice.setdefault(notice.day, set()).add(skill["slot"])
+                self.report.updated.append(f"{self._say(skill)} ({notice.day})")
+            elif state == "current":
+                self.report.current.append(f"{self._say(skill)} ({notice.day})")
+            else:
+                self._check(f"Skill {skill['slot']}", notice, row.after)
+            for _, row in chain:
+                self._cooldown(skill, row)
+        # Only the form before the awakening is in the notice, and ours still says the old.
+        if improved and base and not awakened and standing(skill["description"], base) == "old":
+            self._check(f"Skill {skill['slot']} (awakened)", base[-1][0], base[-1][1].after)
+
+    def _read_after(self, notice: Notice) -> bool:
+        return self.read is not None and self.read > notice.day
+
     def _cooldown(self, skill: dict, row: Row) -> None:
-        """The notices give cooldowns as fully enhanced; ours are before enhancements."""
+        """The notices give cooldowns as fully enhanced; ours are before enhancements, unless
+        the skill is from the hero's page."""
         for before, after in row.extras:
             was, now = _COOLDOWN.search(before), _COOLDOWN.search(after)
             if not (was and now) or skill.get("cooldown") is None:
                 continue
-            less = sum("-1 turn cooldown" in (step or "")
-                       for step in skill.get("enhancements") or ())
+            less = 0 if skill.get("form") else sum(
+                "-1 turn cooldown" in (step or "") for step in skill.get("enhancements") or ())
             if skill["cooldown"] - less == int(was[1]):
                 skill["cooldown"] = int(now[1]) + less
 
@@ -250,7 +296,7 @@ class _Hero:
             else:
                 skill.pop("soulburn", None)
             self.report.updated.append(f"{self._say(skill, ' soulburn')} ({notice.day})")
-        else:
+        elif not (skill.get("form") and self._read_after(notice)):
             self._check(f"Soulburn of skill {skill['slot']}", notice, row.after)
 
     def _enhancements(self, skill: dict, chain) -> None:
@@ -369,8 +415,10 @@ def _simple(entry: dict, field_name: str, chain, report: PatchReport, mark: bool
             entry[field_name] = f"{text}\n{said}" if text else said
 
 
-def apply(dataset: dict, notices: list[Notice]) -> PatchReport:
-    """Change the joined dataset in place. Notices must come one a day, oldest first."""
+def apply(dataset: dict, notices: list[Notice], read: Mapping[str, date] | None = None
+          ) -> PatchReport:
+    """Change the joined dataset in place. Notices must come one a day, oldest first. `read`:
+    by hero ID, when the page was read that the skills are from."""
     report = PatchReport()
     heroes = {key(hero["name"]): hero for hero in dataset["heroes"]}
     others = {name: {key(entry["name"]): entry for entry in dataset.get(name) or ()}
@@ -396,7 +444,8 @@ def apply(dataset: dict, notices: list[Notice]) -> PatchReport:
                 (notice, row) for row in section.rows)
     for name, rows in changed.items():
         hero = heroes[name]
-        one = _Hero(hero, equipment.get(hero["id"]), finder, effects, report)
+        one = _Hero(hero, equipment.get(hero["id"]), finder, effects, report,
+                    (read or {}).get(hero["id"]))
         one.apply(rows)
         one.finish(days[name])
     for (table, name), chain in plain.items():
