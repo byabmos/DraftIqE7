@@ -8,6 +8,9 @@ from draftiqe7.draft.choices import next_target
 from draftiqe7.draft.rules import current_rules
 from draftiqe7.draft.state import Action, Draft, Kind, Severity, Side
 from draftiqe7.roster import Readiness, RosterEntry
+from draftiqe7.stats.book import StatsBook
+from draftiqe7.stats.store import StatsStore
+from stats_samples import TODAY, counted, rates, sid
 
 HEROES = tuple(hero.id for hero in world.CATALOG.heroes)
 
@@ -98,3 +101,14 @@ def test_how_many_ready_heroes_are_missing_and_who_counts_as_owned():
     assert practice.missing_ready(roster, HEROES, 5) == 4
     assert practice.missing_ready(roster, HEROES, 5, include_built=True) == 3
     assert set(practice.all_owned(roster)) == {"sample:1", "sample:2", "sample:3"}
+
+
+def test_figures_come_from_the_league_and_what_it_lacks_from_the_top_players(tmp_path):
+    store = StatsStore(tmp_path)
+    store.save((counted(), rates("gold")))
+    figures = practice.figures_of(StatsBook(store, lambda: TODAY), "gold")
+    assert set(figures.pick) == {sid(1), sid(2), sid(9)}  # Gold's own
+    assert sid(3) in figures.preban  # no league publishes pre-bans
+    assert figures.whose == "Gold players and top players"
+    late = StatsBook(store, lambda: TODAY.replace(year=TODAY.year + 1))
+    assert "older figures" in practice.figures_of(late, None).words
