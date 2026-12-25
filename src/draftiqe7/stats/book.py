@@ -349,11 +349,13 @@ class StatsBook:
     def __init__(self, store: StatsStore, today: Callable[[], date] = date.today) -> None:
         self._store = store
         self._today = today
+        self.builds = BuildBook(BuildStore(store.folder), today)  # how heroes are built
         self.reload()
 
     def reload(self) -> None:
         """Use what an update has just stored. Files refused before are no longer news."""
         self._store.problems.clear()
+        self.builds.reload()
         self._days = self._store.days()
         self._pages: dict[tuple[str, str], _Page | None] = {}
         self._history: dict[tuple[str, str], list[_Page]] = {}
