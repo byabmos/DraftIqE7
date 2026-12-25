@@ -78,8 +78,9 @@ def download(url: str) -> str:
 
 def addresses(sitemap: str, heroes: Mapping[str, str]) -> dict[str, str]:
     """The page of each hero, by ID; `heroes`: their names. An address names a hero in its own
-    way at times, so what is left over is matched where one name begins with the other. Whose
+    way at times, so what is left over is matched where one has all the words of the other. Whose
     page it is, the page itself has to say when it is read."""
+    words = {key(match[2]): set(match[2].split("-")) for match in _PAGE.finditer(sitemap)}
     left = {key(match[2]): match[1] for match in _PAGE.finditer(sitemap)}
     found, without = {}, {}
     for hero, name in heroes.items():
@@ -87,11 +88,12 @@ def addresses(sitemap: str, heroes: Mapping[str, str]) -> dict[str, str]:
         if url := next((left.pop(one) for one in names if one in left), None):
             found[hero] = url
         else:
-            without[hero] = names[0]
+            without[hero] = set(filter(None, map(key, name.split())))
     for hero, name in without.items():
-        near = [one for one in left if one.startswith(name) or name.startswith(one)]
-        if len(near) == 1:
-            found[hero] = left.pop(near[0])
+        near = sorted((len(words[one] & name), one) for one in left
+                      if words[one] <= name or name <= words[one])
+        if near and (len(near) == 1 or near[-1][0] > near[-2][0]):
+            found[hero] = left.pop(near[-1][1])
     return found
 
 

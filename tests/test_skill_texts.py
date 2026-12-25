@@ -187,10 +187,12 @@ def sitemap(*names):
 
 def test_each_hero_finds_its_page():
     names = {"e7:c1": "Testa", "e7:c2": "Dark Testa", "e7:c3": "Up & Down", "e7:c4": "Longer",
-             "e7:c5": "Nobody"}
-    found = addresses(sitemap("testa", "dark-testa", "up", "longer-name", "someone"), names)
+             "e7:c5": "Nobody", "e7:c6": "Salt and Pepper", "e7:c7": "Way Up & Down"}
+    found = addresses(sitemap("testa", "dark-testa", "up", "longer-name", "someone",
+                              "salt-pepper", "way-up"), names)
     assert {hero: url.rsplit("/", 1)[1] for hero, url in found.items()} == {
-        "e7:c1": "testa", "e7:c2": "dark-testa", "e7:c3": "up", "e7:c4": "longer-name"}
+        "e7:c1": "testa", "e7:c2": "dark-testa", "e7:c3": "up", "e7:c4": "longer-name",
+        "e7:c6": "salt-pepper", "e7:c7": "way-up"}
     assert addresses("<loc>https://example.invalid/epic-seven/characters/testa</loc>", names) == {}
 
 
