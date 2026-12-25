@@ -256,13 +256,46 @@ by results. Your own team stays until you press **Use this team**; afterwards ea
 
 Arena results are kept apart from your drafts and never change the advice for World Arena.
 
+### Meta: what others play, and who beats a hero
+
+**Who beats this hero?** Open **Meta**, type a name, press Enter. The arrow keys choose if several fit. Below the picture stand
+three questions, each answered from up to three kinds of knowledge that are never added up:
+
+| It says | That is |
+|---|---|
+| **From counted matches** | Results of top players' matches that chance does not explain. **Exact figures** shows them with their range |
+| **Checked by us** | Counters and synergies the owner has approved. **Conditions** says when they hold |
+| **What the skills say** | What one hero's skill text does about the other. **Words of the skills** shows the sentence |
+
+Your own heroes come first, with a tick and **Ready**. Tap any hero to go on to it; Esc or Alt+Left goes back, Ctrl+F returns to
+the search, and typing anywhere asks the next question.
+
+**The first view** shows who is picked most, who is banned most, and who is on the rise once there are figures at least a week
+apart. The line below a hero is its true share: 25% fill a quarter. For a league, "banned" means after the pick: of heroes in
+at least 5% of the picks, how often that happened. Nobody publishes a league's pre-bans; those of top players are counted.
+
+The league at the top right is the one of Home. Counted matches between two heroes exist for top players only; the last line
+of the page says so, with dates and source. Often picked does not mean strong.
+
+### Statistics
+
+**More about this**, or the second button under **Meta**: every hero, by season, by first pick and in several orders, the league
+you aim for, how figures went over time, sets and artifacts worn, and **Beside another hero** for two heroes next to each other.
+
+Two sources, never mixed: e7meta (about 1,100 top players, with numbers of matches) and Smilegate's official page (each league,
+without numbers of matches). In a chart, the arrow keys show exact values.
+
+**How fresh.** For counted matches the page says until which day they run. For Smilegate's figures
+it shows the day and time Smilegate gives them; Smilegate names no time zone, so the time is shown
+as published. **Looked at** is when this PC last asked, by its own clock.
+
 ### Library
 
-Under **Meta**. Counters, synergies and compositions, each with its reason, its limits and its
-sources.
+**Our entries and their sources** on the page of a hero, or **What changed in our entries** on the first view. Counters, synergies
+and teams that work, each with its reason, its limits, its sources and its history. Filters by trust and by your own heroes.
 
 An entry counts only after you have approved it. **Settings, Advanced, Check entries** opens the
-review, one entry at a time. **Review now** at a hero begins with that hero.
+review, one entry at a time. **Check 3 entries** at a hero begins with that hero.
 
 | Key | Does |
 |---|---|
@@ -273,21 +306,7 @@ review, one entry at a time. **Review now** at a hero begins with that hero.
 | G | Seen working in the game |
 | Z | Take back the last decision |
 
-In the library: type to find a hero, Enter opens it, Esc or Alt+Left goes back, Ctrl+F returns
-to the search box.
-
 If a skill changes in the game, an entry that relies on it is marked **check again**.
-
-### Statistics
-
-Under **Meta**. What others play, with the date and whose matches it covers. Two sources, never mixed: e7meta
-(about 1,100 top players, with numbers of matches) and Smilegate's official page (each league,
-without numbers of matches). Set **Your league now** and, if you like, the league you want to
-reach. A pick rate is popularity. It is not a counter.
-
-**How fresh.** For counted matches the page says until which day they run. For Smilegate's figures
-it shows the day and time Smilegate gives them; Smilegate names no time zone, so the time is shown
-as published. **Looked at** is when this PC last asked, by its own clock.
 
 ### News
 
@@ -296,8 +315,6 @@ other changed heroes, new heroes, new seasons and the Warfare Rules. Anything el
 by its title. **Open notice** opens it in your browser. The page works without a connection and
 says when it was last looked at. The notices arrive with the hero data's daily update. A new
 version of the app is named at the top.
-
-In a chart, the arrow keys show exact values.
 
 ### Import
 

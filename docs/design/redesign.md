@@ -1,7 +1,7 @@
 # A calm face for the whole app: the concept
 
 Concept of 2026-12-24 for F9, F19, F49, F50 and F51 of the [owner's findings](../execution/owner_feedback_0.9.md).
-**Parts 1 and 2 are built in 0.12:** the frame, Home, Settings, larger type, and what section 7 says about the frame. Where
+**Parts 1, 2 and 6 are built in 0.12:** the frame, Home, Settings, larger type, and what section 7 says about the frame. Where
 each thing is now, and what the owner decided otherwise: section 10. The rest is not built. It builds on the [visual system](visual_system.md). The pictures are drawings with invented
 heroes, skills and numbers; they are kept outside the repository and shown to the owner by the coordinator.
 
@@ -253,9 +253,18 @@ always stand as the game writes them (`docs/game_terms.md`); the names of the pl
 | Roster table, roster filters, "Also recommend Built heroes" | Heroes, Roster, as before. *Pictures, groups, one search: part 5* |
 | Playstyle | A menu from Home and the draft; large choices in the startup guide |
 | Import, undo an import, show the gear | Heroes, Import; the gear in the hero's details |
-| Statistics, all of it | Meta, Statistics. Figures nobody publishes are left out. *Hero by hero: part 6* |
-| Library: counters, partners, what changed | Meta, Library. *Joined with the statistics: part 6* |
-| Library: review of proposals | Settings, Advanced, "Check entries"; from a hero "Review now" |
+| Statistics: league, most picked, most banned | Meta, first view; true shares. The league is the one of Home |
+| Statistics: one hero | Meta, page of the hero: picked, banned, won, with the average |
+| Statistics: counted matchups and partners | Page of the hero, "From counted matches": those chance does not explain, "Exact figures" with the range. All others: "More about this" |
+| Statistics: whose matches, season, first or second pick, order, long list, league aimed for, compare with a league | Meta, Statistics: the second button, or "More about this" |
+| Statistics: sets, artifacts, over time, partners Smilegate names | The same, at a hero |
+| Two heroes beside each other (new) | The same, at a hero: "Beside another hero" |
+| Statistics: changes in pick rate | Meta, "On the rise"; also those that fell in Statistics |
+| Library: counters, partners, strong against, teams | Page of the hero, "Checked by us", with "Conditions" |
+| Library: sources, reasons, confidence, history of a hero, filters | "Our entries and their sources" at the hero opens the Library |
+| Library: what changed | "What changed in our entries" on the first view |
+| Skill texts on two heroes (so far only in the draft) | Page of the hero, "What the skills say", with "Words of the skills" |
+| Library: review of proposals | Settings, Advanced, "Check entries"; at a hero "Check 3 entries" |
 | Nicknames | Settings, Advanced; in the draft where a name is not found. *In the hero's details: part 5* |
 | Profiles | Settings, first line. At the top right only while there are two or more |
 | Updates | Settings, one line with "Look now"; "More" opens the details |
@@ -280,6 +289,10 @@ always stand as the game writes them (`docs/game_terms.md`); the names of the pl
 | 7 Trial and update log | Under Advanced |
 | 8 "110 to review" | Gone from the library |
 | 9 "End draft" and Redo | Gone as buttons. Won or Lost ends a draft; "New draft" gives one up |
+
+**Part 6, otherwise than drawn:** faces are square, since a hexagon is a place in a team; no line of the first view stays
+beside the hero, because the search is always there; Statistics and Library keep their pages for what is seldom needed, and the
+Library has no button of its own until it is open. Words of section 3 are on Meta and mostly on the Library.
 
 **Not built although drawn:** the size of text as a choice in Settings (it follows Windows), Help on every page (part 8), the
 words of section 3 on the older pages, controls of 46 on the older pages where a table or a small window has no room for them.

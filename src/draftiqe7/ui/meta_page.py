@@ -58,7 +58,7 @@ from draftiqe7.ui.welcome import scrolled
 
 log = logging.getLogger("draftiqe7")
 
-WIDEST = 1680
+WIDEST, VERY_WIDE = 1680, 2400  # of the page, and in a window that has room for more
 NARROW = 700
 HITS = 9  # heroes a typed name may mean, on the screen at once
 SHORT = {Readiness.READY: "Ready", Readiness.BUILT: "Usable", Readiness.IN_PROGRESS: "Gearing",
@@ -202,7 +202,6 @@ class MetaPage(QWidget):
         self.search.textChanged.connect(self._type)
         self.search.installEventFilter(self)
         self._top = QWidget()
-        self._top.setMaximumWidth(WIDEST)
         whole = QVBoxLayout(self._top)
         whole.setContentsMargins(0, 0, 0, 0)
         whole.setSpacing(8)
@@ -222,7 +221,6 @@ class MetaPage(QWidget):
     def _scroll(self, *parts: QWidget) -> tuple[QWidget, QVBoxLayout]:
         """A view: its parts below each other, in the middle of a very wide window."""
         column = QWidget()
-        column.setMaximumWidth(WIDEST)
         lay = QVBoxLayout(column)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(18)
@@ -237,7 +235,7 @@ class MetaPage(QWidget):
         area = scrolled(body)
         area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         area.setMinimumHeight(120)
-        area.outer = outer
+        area.outer, area.column = outer, column
         return area, lay
 
     def _build_first(self) -> QWidget:
@@ -699,7 +697,11 @@ class MetaPage(QWidget):
 
     def _room(self) -> int:
         """The width a view has for its parts."""
-        return min(self.width() - 2 * page_margin(self.width()) - 12, WIDEST)
+        return min(self.width() - 2 * page_margin(self.width()) - 12, self._widest)
+
+    @property
+    def _widest(self) -> int:
+        return VERY_WIDE if self.width() >= VERY_WIDE + 100 else WIDEST
 
     @property
     def _beside(self) -> bool:
@@ -728,9 +730,10 @@ class MetaPage(QWidget):
         self._head.layout().setContentsMargins(margin, 6 if low else 14, margin, 8)
         for view in (self.first, self.found, self.page):
             view.outer.setContentsMargins(margin, 6, margin, 14)
+            view.column.setMaximumWidth(self._widest)
+        self._top.setMaximumWidth(self._widest)
         as_title(self.title, 22 if low or wide < NARROW else 36 if high >= 900 else 28)
         as_title(self.name, 24 if low or wide < NARROW else 36 if high >= 900 else 30)
-        self._ask_row.setDirection(QBoxLayout.Direction.LeftToRight)
         view = self.views.currentWidget()
         if view is self.first:
             self._arrange_first(room, high, upright, large)
@@ -740,7 +743,7 @@ class MetaPage(QWidget):
             self._arrange_hero(room, high, upright, low)
 
     def _arrange_first(self, room: int, high: int, upright: bool, large: bool) -> None:
-        least = max(176 if large else 138, self.fontMetrics().averageCharWidth() * 19)
+        least = max(176 if large else 138, self.fontMetrics().averageCharWidth() * 14)
         columns = max(2, min(10, (room + 12) // (least + 12)))
         rows = 2 if upright and columns < 8 else 1
         columns = min(columns, 5) if upright else columns
