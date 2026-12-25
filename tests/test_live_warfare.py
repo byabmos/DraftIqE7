@@ -105,3 +105,20 @@ def test_the_rules_are_explained_with_how_sure_they_are():
     assert "Sample One" in dialog.warfare.toPlainText() and "2026-12-01" in warfare_text(listed)
     unknown = RulesDialog(RuleList(unknown="Nobody knows."))
     assert "Nobody knows." in unknown.warfare.toPlainText()
+
+
+def test_a_mock_battle_says_its_battle_rules_in_live_and_bars_earlier_heroes(page):
+    from draftiqe7.coach.model import Basis  # noqa: F401
+    from draftiqe7.draft.mock_battle import BattleRules, Played, Room, Round
+    first = Played(True, (sid(20),), (sid(1), sid(2)))
+    room = Room().with_rules(BattleRules.LUNATIC_DRAFT) if hasattr(
+        BattleRules, "LUNATIC_DRAFT") else Room().with_rules(list(BattleRules)[2])
+    page.draft = replace(page.draft, mock=Round("m", replace(room, best_of=3), (first,)))
+    page.refresh()
+    page.advice_changed()
+    QApplication.processEvents()
+    said = page.live.room.accessibleName()
+    assert "Lunatic Draft" in said and "Round 2" in said and "1 : 0" in said
+    gone = {sid(1), sid(2), sid(20)}
+    assert gone <= set(page.draft.barred())
+    assert not gone & {suggestion.hero for suggestion in page.advice.suggestions}

@@ -20,6 +20,15 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.11.0", "to try, 2026-12-25", (
+        "Warfare Rules: from Champion on the match begins with its rule, and the advice follows it.",
+        "Mock Battle with all Battle Rules: Standard, Round Mode, Lunatic Draft, Draft Mode and No "
+        "Duplicate Classes.",
+        "Your playstyle leads pre-bans, picks and bans, and the opponent's is guessed.",
+        "After the bans: Team Formation and how to play it.",
+        "A reason under every hero, element and class beside the search, answers for a win.",
+        "Three steps to set up, speed in the roster, and what changed after an import.",
+    )),
     ("0.10.0", "to try, 2026-12-25", (
         "Live mode: one step at a time, one tap for each hero, and a clear \"Ban this\".",
         "Advice for the whole team from the first pick, and never an empty list on your turn.",
@@ -65,12 +74,15 @@ GAME = (
 )
 GAPS = (
     "Heroes banned for a season are not known, so they are not blocked.",
-    "The opponent's speeds are never known. Your own speed counts nothing in the advice.",
+    "The opponent's speeds are never known. Your own ones only say who of yours moves first.",
     "Counters and synergies count only after review. Many heroes have none.",
     "Statistics show what others play, not what beats what. Figures of a league have no number "
     "of matches.",
-    "Artifacts, sets, Warfare Rules and Support Heroes are not part of the advice.",
-    "Draft rules are confirmed for ranked World Arena only.",
+    "Artifacts, sets and Support Heroes are not part of the advice.",
+    "What a Warfare Rule changes is derived from its words and the skill texts, not from results.",
+    "When Battle Frenzy begins is known only from a table of January 2024.",
+    "Draft rules are confirmed for Rank Battles in World Arena. For a Mock Battle look for "
+    "\"Check in the room\".",
     "A hero and its Specialty Change version are treated as two heroes.",
     "Your gear is judged by the number of pieces and their enhancement only, not yet by how "
     "good it is for the hero.",

@@ -384,7 +384,7 @@ read it before you pass it on. After a crash, the next start tells you.
 - Counters and synergies count only after your review. Many heroes have none.
 - Statistics show what others play, not what beats what. League figures have no number of
   matches.
-- Artifacts, sets, Warfare Rules and Support Heroes are not part of the advice.
+- Artifacts, sets and Support Heroes are not part of the advice.
 - Draft rules are confirmed for ranked World Arena only.
 - The app treats a hero and its Specialty Change version as two heroes.
 - The Fribbels import has not been tried with a real, current file.

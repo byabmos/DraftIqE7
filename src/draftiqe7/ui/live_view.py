@@ -279,6 +279,8 @@ class LiveView(QWidget):
         bar.setSpacing(8)
         bar.addWidget(self.style_button)
         bar.addWidget(self.rule_button)
+        self.room = QLabel(objectName="muted")  # Battle Rules, round and score of a Mock Battle
+        bar.addWidget(self.room)
         bar.addStretch()
         bar.addWidget(self.rules_button)
         bar.addWidget(self.new_button)
@@ -792,7 +794,18 @@ class LiveView(QWidget):
                 break
         self.new_button.setText("New draft" if room > 0 else "")
         self.rules_button.setText("Rules" if room > 0 else "")
-        rule = self._page.draft.warfare_rule
+        rule, mock = self._page.draft.warfare_rule, self._page.draft.mock
+        self.room.setVisible(mock is not None)
+        if mock is not None:
+            words = [mock.room.name]
+            if mock.room.best_of > 1:
+                words += [f"Round {mock.number}", "{} : {}".format(*mock.score)]
+            left = room - metrics.horizontalAdvance(self.style_button.text())
+            for text in (" · ".join(words), " · ".join(words[1:]) or words[0], ""):
+                self.room.setText(text)
+                if QFontMetricsF(self.room.font()).horizontalAdvance(text) <= left:
+                    break
+            self.room.setAccessibleName("Mock Battle: " + ", ".join(words))
         self.rule_button.setVisible(rule is not None)
         if rule is not None:
             left = room - metrics.horizontalAdvance(self.style_button.text()) - 60

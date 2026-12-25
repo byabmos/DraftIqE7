@@ -56,7 +56,7 @@ def share(figure: Figure) -> str:
 class BanJudge:
     def __init__(self, table: Table, library: Library, seen: Observations, roles: Roles) -> None:
         self.table, self.library, self.seen, self.name = table, library, seen, seen.name
-        gone = table.draft.pre_banned()
+        gone = table.draft.pre_banned() | table.draft.barred().keys()  # also by earlier rounds
         self.pool = [hero for hero in sorted(table.pool) if hero not in gone]
         styles = table.situation.playstyles
         self._groups = [group for group in style_groups(styles, self.pool, roles)

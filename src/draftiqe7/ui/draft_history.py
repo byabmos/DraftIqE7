@@ -420,7 +420,9 @@ class DraftHistory(QDialog):
             teams = {column: [(self._hero(hero), hero not in draft.lineup(side))
                               for hero in draft.picks(side)]
                      for column, side in ((MY_TEAM, Side.MINE), (THEIR_TEAM, Side.THEIRS))}
-            texts = [entry.started, (draft.league or "Not set").capitalize(),
+            where = (f"Mock Battle: {draft.mock.room.name}" if draft.mock
+                     else (draft.league or "Not set").capitalize())
+            texts = [entry.started, where,
                      "Me" if draft.first is Side.MINE else "Opponent",
                      self._team(draft, Side.MINE), self._team(draft, Side.THEIRS)]
             facts = (f"{entry.started} · League: {texts[1]} · First pick: {texts[2]}")
