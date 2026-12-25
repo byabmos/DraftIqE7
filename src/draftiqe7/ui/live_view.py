@@ -281,9 +281,6 @@ class LiveView(QWidget):
         self.details_button = Button(icon("info"), "Details",
                                      toolTip="Everything about this draft on one screen")
         self.details_button.clicked.connect(lambda _=False: page.show_live(False))
-        self.practice_button = Button(
-            "Practice", toolTip="Practise a draft against the app. Nothing is saved.")
-        self.practice_button.clicked.connect(lambda _=False: page.practice.start())
         self.rules_button = Button(icon("question"), "Rules",
                                    toolTip="Warfare Rules, and how a battle goes on")
         self.rules_button.clicked.connect(self.show_rules)
@@ -298,7 +295,6 @@ class LiveView(QWidget):
         bar.addWidget(self.banner, 1)
         bar.addStretch()
         bar.addWidget(self.rules_button)
-        bar.addWidget(self.practice_button)
         bar.addWidget(self.new_button)
         bar.addWidget(self.details_button)
 
@@ -440,7 +436,7 @@ class LiveView(QWidget):
         layout.addStretch()  # takes what is left where nothing else wants it
 
         for button in (self.style_button, self.rule_button, self.rules_button, self.new_button,
-                       self.details_button, self.practice_button, self.again_button,
+                       self.details_button, self.again_button,
                        self.done_button,
                        self.undo_button, *self._also.values(), *self.first.values(), self.nothing_button,
                        self.enter_button, self.back_button, *self.results.values(),
@@ -453,7 +449,7 @@ class LiveView(QWidget):
         self.tappable = (*self.board.cards, *(card.why for card in self.board.cards),
                          *self.first.values(), *self.results.values(), self.enter_button,
                          self.next_button, self.new_button, *self.answers.values(),
-                         *self.start.buttons.values(), self.practice_button, self.again_button,
+                         *self.start.buttons.values(), self.again_button,
                          self.done_button, self.banner.stop_button)
 
     def _make_end(self) -> None:
@@ -846,9 +842,9 @@ class LiveView(QWidget):
         """Words on the buttons at the top, as far as there is room. "Details" keeps its own."""
         styles = self._styles()
         metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
-        room = self.width() - 40 - 4 * 54 - metrics.horizontalAdvance(
-            "RulesNew draftDetails") - metrics.horizontalAdvance("Practice") - 40
-        if self._page.practice.on:  # no New draft, Practice or Details, but the banner
+        room = self.width() - 40 - 4 * 58 - metrics.horizontalAdvance(
+            "RulesNew draftDetails")
+        if self._page.practice.on:  # no New draft or Details, but the banner
             room = self.width() - 40 - 2 * 54 - 4 * 54 - metrics.horizontalAdvance("Rules")
         said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
         for text in ((f"Playstyle: {said}",) if styles else ()) + (said, ""):
@@ -916,7 +912,6 @@ class LiveView(QWidget):
         self.next_button.setVisible(not planned and not practising)
         self.new_button.setVisible(bool(page.draft.actions) and (not ended or planned)
                                    and not practising)
-        self.practice_button.setVisible(not practising)
         self.details_button.setVisible(not practising)
         for part in (*self.results.values(), self.how_ended):
             part.setVisible(not practising)

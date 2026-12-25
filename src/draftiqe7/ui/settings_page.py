@@ -26,7 +26,7 @@ from draftiqe7.ui.cards import sized, write
 from draftiqe7.ui.controls import Button, colour, paint_focus
 from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.motion import Blend, mix
-from draftiqe7.ui.theme import TYPE, page_margin, title_font
+from draftiqe7.ui.theme import LARGE_TEXT, TYPE, as_title, is_large, page_margin
 
 WIDEST = 1180  # on wide windows the lines stay together in the middle
 ADVANCED = "Advanced"
@@ -306,9 +306,12 @@ class SettingsPage(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        large = is_large(self.width(), self.height())
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE_TEXT if large else "")
         margin = page_margin(self.width())
         self._middle.setContentsMargins(margin, 8, margin, 16)
         small = self.width() < 700 or self.height() < 760
-        self.title.setFont(title_font(26 if small else TYPE["page"] - 6))
+        as_title(self.title, 26 if small else TYPE["page"] - 6)
 
 

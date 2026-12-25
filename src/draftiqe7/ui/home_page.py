@@ -48,7 +48,7 @@ from draftiqe7.ui.match import LINES, NAMES, Mode
 from draftiqe7.ui.motion import Blend, mix
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save, save_quietly
-from draftiqe7.ui.theme import TYPE, page_margin, title_font
+from draftiqe7.ui.theme import LARGE_TEXT, TYPE, as_title, is_large, page_margin
 from draftiqe7.ui.welcome import DONE, LEFT, SETTING, STEP, scrolled
 
 log = logging.getLogger("draftiqe7")
@@ -59,6 +59,7 @@ LEFT_GUIDE = "home_left_guide"  # the unfinished guide is not mentioned any more
 WIDEST = 1560
 NARROW = 700  # the arrangement for half a window
 FIGURES, LEAST_FIGURES, ASKED = 5, 3, 8
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()  # whatever Windows speaks
 WEEKS_BACK = 8  # how far back an Arena result is looked for
 
 
@@ -72,7 +73,7 @@ def day_words(started: str, today: date) -> str:
         return "Today"
     if day == today - timedelta(days=1):
         return "Yesterday"
-    return f"{day.day} {day:%b}" + (f" {day.year}" if day.year != today.year else "")
+    return f"{day.day} {MONTHS[day.month - 1]}" + (f" {day.year}" if day.year != today.year else "")
 
 
 class StartButton(Button):
@@ -82,6 +83,7 @@ class StartButton(Button):
         super().__init__("", objectName="primary" if gold else "")
         self.below = ""
         self.points = 20.0
+        self._by_key = False  # the ring shows only for whoever came here by keyboard
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
     def say(self, words: str, below: str = "") -> None:
@@ -90,6 +92,14 @@ class StartButton(Button):
         self.setAccessibleName(f"{words}. {below}" if below else words)
         self.updateGeometry()
         self.update()
+
+    def focusInEvent(self, event) -> None:
+        self._by_key = event.reason() in (Qt.FocusReason.TabFocusReason,
+                                          Qt.FocusReason.BacktabFocusReason)
+        super().focusInEvent(event)
+
+    def hasFocus(self) -> bool:
+        return super().hasFocus() and self._by_key
 
     def _fonts(self) -> tuple[QFont, QFont]:
         more = self.points - self.font().pointSizeF()
@@ -137,7 +147,7 @@ class Figures(QWidget):
         self._draw = QTimer(self, singleShot=True, interval=120)
         self._draw.timeout.connect(self._make)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         art.ready.connect(self._came)
 
     def show_heroes(self, heroes: list[Hero]) -> None:
@@ -145,13 +155,16 @@ class Figures(QWidget):
             self._heroes = heroes
             self._draw.start()
 
+    def sizeHint(self) -> QSize:
+        return QSize(200, self.minimumHeight())  # a layout that wraps words asks for this
+
     @property
     def standing(self) -> bool:
         """Whether there is anything to see."""
         return self._picture is not None
 
     def _came(self, hero_id: str) -> None:
-        if any(hero.id == hero_id for hero in self._heroes) and self.isVisibleTo(self.window()):
+        if any(hero.id == hero_id for hero in self._heroes):
             self._draw.start()  # the others are on their way: drawn once, not five times
 
     changed = Signal()  # there are figures now, or none any more
@@ -320,17 +333,17 @@ class DraftRow(QAbstractButton):
     def _word_wide(self) -> float:
         """The same for every row, so that the teams stand below each other."""
         bold = QFontMetricsF(self._fonts()[0])
-        return max(bold.horizontalAdvance(word) for word, _, _ in RESULTS.values()) + 34
+        return max(bold.horizontalAdvance(word) for word, _, _ in RESULTS.values()) + 48
 
     def _when_wide(self) -> float:
         plain = QFontMetricsF(self._fonts()[1])
         return max(plain.horizontalAdvance(word) for word in ("Yesterday", self._when)) + 8
 
-    def fit(self, width: int, face: int) -> None:
+    def fit(self, width: int, least: int, most: int) -> None:
         """Two lines where the faces have no room between the result and the day."""
-        teams = 10 * (face + 4) + 44
-        self._two = self._word_wide() + teams + self._when_wide() + 12 > width
-        self._face = min(face, (width - 44) // 10 - 4) if self._two else face
+        beside = (width - self._word_wide() - self._when_wide() - 56) / 10 - 4
+        self._two = beside < least
+        self._face = round(min(most, (width - 44) / 10 - 4 if self._two else beside))
         line = QFontMetricsF(self._fonts()[0]).height()
         tall = self._face * 1.155 + 18 + (line + 4 if self._two else 0)
         self.setFixedHeight(round(tall))
@@ -717,7 +730,7 @@ class HomePage(QWidget):
                 or self._put_away(LEFT_DRAFT) == str(played.stored.id)):
             return False
         self._ask_result(
-            played.draft, day_words(played.stored.started, self.today()),
+            played.draft, day_words(played.stored.started, self.today()).lower(),
             lambda won: self._answer(played.stored, won),
             lambda: self._put(LEFT_DRAFT, str(played.stored.id)))
         return True
@@ -791,7 +804,7 @@ class HomePage(QWidget):
     def _most(self) -> int:
         """How many there is room for without scrolling far."""
         high = self.height()
-        return 3 if high < 900 else 4 if high < 1400 else 6
+        return 3 if high < 1100 else 4 if high < 1400 else 6
 
     def _show_last(self) -> None:
         most, found = self._most(), []
@@ -855,11 +868,14 @@ class HomePage(QWidget):
         if now == self._form:
             return
         self._form = now
-        self._outer.setContentsMargins(margin, 8, margin, 16)
+        large = is_large(wide, high)
+        if large != bool(self.styleSheet()):
+            self.setStyleSheet(LARGE_TEXT if large else "")
+        self._outer.setContentsMargins(margin, 32 if high >= 900 else 14, margin, 16)
         column = min(wide - 2 * margin - 8, WIDEST)
         tall = high >= 900
         points = TYPE["page"] if tall and not narrow else 34 if not narrow and high >= 760 else 28
-        self.title.setFont(title_font(points))
+        as_title(self.title, points)
         centred = upright or not seen
         self.title.setAlignment(Qt.AlignmentFlag.AlignHCenter if centred
                                 else Qt.AlignmentFlag.AlignLeft)
@@ -873,25 +889,30 @@ class HomePage(QWidget):
             button.updateGeometry()
         layout = self._words.layout()
         for part in (self.start_button, self._choices):
-            part.setMaximumWidth(min(620, column))
+            part.setMaximumWidth(min(620 if self.asking else 520, column))
             layout.setAlignment(part, Qt.AlignmentFlag.AlignHCenter if centred
                                 else Qt.AlignmentFlag(0))
             part.setMinimumWidth(min(480 if centred else 340, column))
         self.figures.setVisible(seen)
-        self._top.setDirection(QBoxLayout.Direction.BottomToTop if upright
+        self._top.setDirection(QBoxLayout.Direction.TopToBottom if upright
                                else QBoxLayout.Direction.LeftToRight)
+        first = self.figures if upright else self._words
+        if self._top.itemAt(0).widget() is not first:
+            self._top.removeWidget(first)
+            self._top.insertWidget(0, first)
         if upright:
-            self.figures.setFixedHeight(round(min(high * 0.34, column * 0.62)))
+            self.figures.setFixedHeight(round(min(high * 0.33, column * 0.62)))
             self._words.setMinimumHeight(0)
         else:
-            stage = round(max(270, min(high * 0.5, 620)))
+            stage = round(max(270, min(high * 0.44, 620)))
             self.figures.setFixedHeight(stage)
             self._words.setMinimumHeight(stage if seen else 0)
-        self._top.setStretch(0, 45 if seen and not upright else 1)
-        self._top.setStretch(1, 55 if seen and not upright else 0)
+        self._top.setStretchFactor(self._words, 0 if upright else 45 if seen else 1)
+        self._top.setStretchFactor(self.figures, 55 if seen and not upright else 0)
         self.reminder.fit(column < 640)
         for row in self.rows:
-            row.fit(column, 40 if column < 860 or high < 700 else 54 if high < 1000 else 62)
+            row.fit(column, 38, 42 if high < 700 else 54 if high < 1000 else 62 if high < 1300
+                    else 84)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

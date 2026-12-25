@@ -303,11 +303,6 @@ class DraftPage(QWidget):
         self.undo_button = Button(
             icon("undo"), "Undo", toolTip="Take back the last step (Ctrl+Z)")
         self.undo_button.clicked.connect(self.undo)
-        self.redo_button = Button(icon("redo"), "Redo", toolTip="Put it back (Ctrl+Y)")
-        self.redo_button.clicked.connect(self.redo)
-        self.end_button = Button(
-            icon("finish"), "End draft", toolTip="Keep this draft and start a new one")
-        self.end_button.clicked.connect(self.end_draft)
         self.history_button = Button(
             icon("history"), "My drafts", toolTip="Earlier drafts, their results and your notes")
         self.history_button.clicked.connect(lambda _=False: self.open_history())
@@ -329,8 +324,7 @@ class DraftPage(QWidget):
         turn.addWidget(self.stages)
         bar.addWidget(self._turn, 1)
         self._bar = bar
-        tools = (self.undo_button, self.redo_button, self.end_button, self.history_button,
-                 self.live_button)
+        tools = (self.undo_button, self.history_button, self.live_button)
         for button in tools:
             bar.addWidget(button)
         self._labelled = {}
@@ -498,8 +492,7 @@ class DraftPage(QWidget):
 
         # A click on these leaves the keys with the search field: a space typed in a name
         # would otherwise press the button again. They are still reached with Tab.
-        for button in (self.why_button, *self.first.values(), self.undo_button, self.redo_button,
-                       self.end_button, self.history_button, self.live_button,
+        for button in (self.why_button, *self.first.values(), self.undo_button, self.history_button, self.live_button,
                        self.remove_button,
                        self.cancel_button, self.skip_button, self.unlisted_button,
                        self.typed_button, self.leave_button, self.nickname_button,
@@ -1623,8 +1616,6 @@ class DraftPage(QWidget):
         self.league.blockSignals(False)
         self.undo_button.setEnabled(bool(draft.actions) or bool(
             self._corrections and self._same(self._corrections[-1][1], draft)))
-        self.redo_button.setEnabled(bool(draft.undone) or self._can_correct_again())
-        self.end_button.setEnabled(bool(draft.actions))
         self.step.setText(self._step_text())
         now = turn.side if turn else None
         for side, light in self._light.items():

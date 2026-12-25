@@ -32,7 +32,7 @@ def start(tmp_path):
     def _start(catalog=CATALOG):
         connection = open_database(tmp_path / "user.db")
         window = MainWindow(connection, catalog, tmp_path)
-        window.tabs.setCurrentWidget(window.draft_page)
+        window.show_page(window.draft_page)
         window.show()
         opened.append((window, connection))
         return window
@@ -128,9 +128,9 @@ def test_undo_and_redo_by_key_and_button(page):
     assert len(page.draft.actions) == 1
     page.undo_button.click()
     assert not page.draft.actions and not page.undo_button.isEnabled()
-    page.redo_button.click()
-    page.redo_button.click()
-    assert len(page.draft.actions) == 2 and not page.redo_button.isEnabled()
+    page.redo()
+    page.redo()
+    assert len(page.draft.actions) == 2 and not page.draft.undone
 
 
 def test_clicking_a_place_corrects_it(page):
@@ -378,10 +378,10 @@ def test_without_hero_data_the_screen_opens(start):
 def test_someone_without_heroes_starts_at_the_roster(tmp_path):
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
-    assert window.tabs.currentWidget() is window.roster_page
+    assert window.shown_page() is window.roster_page
     window._repo.set_readiness(window.current_profile_id(), name(1), Readiness.READY)
     again = MainWindow(connection, CATALOG, tmp_path)
-    assert again.tabs.currentWidget() is again.draft_page
+    assert again.shown_page() is again.draft_page
     for one in (window, again):
         one.deleteLater()
     connection.close()

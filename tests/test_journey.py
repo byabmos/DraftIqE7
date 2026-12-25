@@ -73,7 +73,7 @@ def mark_ready(window, *numbers):
 
 
 def approve_everything(window):
-    window.tabs.setCurrentWidget(window.library_page)
+    window.show_page(window.library_page)
     window.library_page.open_review()
     QApplication.processEvents()
     for _ in range(2):
@@ -83,7 +83,7 @@ def approve_everything(window):
 def test_roster_review_draft_advice_history_and_restart(start):
     window = start()
     draft = window.draft_page
-    window.tabs.setCurrentWidget(draft)
+    window.show_page(draft)
     assert not suggested(draft)  # no hero is marked, so nothing is suggested
     mark_ready(window, 1, 3, 5)
     type_heroes(draft, 37, 38, 39, 40)
@@ -92,7 +92,7 @@ def test_roster_review_draft_advice_history_and_restart(start):
     assert not suggested(draft)  # ready heroes, but nobody has reviewed the counter
 
     approve_everything(window)
-    window.tabs.setCurrentWidget(draft)
+    window.show_page(draft)
     assert suggested(draft)[0] == "sample:1"  # answers their hero 2, and is owned and ready
     type_heroes(draft, 1)
     assert "sample:1" not in suggested(draft)
@@ -115,7 +115,7 @@ def test_roster_review_draft_advice_history_and_restart(start):
     window = start()  # everything is as it was
     draft = window.draft_page
     assert draft._drafts.history(window.current_profile_id()) == kept
-    window.tabs.setCurrentWidget(draft)
+    window.show_page(draft)
     draft.set_first(Side.THEIRS)
     type_heroes(draft, 37, 38, 39, 40, 2)
     assert suggested(draft)[0] == "sample:1"
@@ -132,7 +132,7 @@ def test_playstyle_and_profile_keep_to_themselves(start):
     first = window.current_profile_id()
     window.create_profile("Second")
     draft = window.draft_page
-    window.tabs.setCurrentWidget(draft)
+    window.show_page(draft)
     type_heroes(draft, 37, 38, 39, 40)
     assert not suggested(draft)  # the second profile owns nobody
     window.profiles.setCurrentIndex(window.profiles.findData(first))
@@ -145,7 +145,7 @@ def test_remarks_lead_to_where_something_can_be_done(start):
                         (main_window.Go.STATISTICS, window.stats_page),
                         (main_window.Go.REVIEW, window.library_page)):
         window.draft_page.go.emit(where)
-        assert window.tabs.currentWidget() is page
+        assert window.shown_page() is page
     QApplication.processEvents()
     assert window.library_page.reviewing and window._busy()  # no update under a review
 
@@ -153,12 +153,12 @@ def test_remarks_lead_to_where_something_can_be_done(start):
 def test_new_hero_data_reaches_every_screen(start):
     window = start()
     mark_ready(window, 1)
-    old = [window.tabs.widget(n) for n in range(window.tabs.count())]
+    old = [page for _, page in window.every_page()]
     window.use_catalog(world.CATALOG)
     assert window.library_page not in old and window.draft_page not in old
     approve_everything(window)
     draft = window.draft_page
-    window.tabs.setCurrentWidget(draft)
+    window.show_page(draft)
     draft.set_first(Side.THEIRS)
     type_heroes(draft, 37, 38, 39, 40, 2)
     assert suggested(draft) == ["sample:1"]
@@ -166,7 +166,7 @@ def test_new_hero_data_reaches_every_screen(start):
 
 def test_a_picture_for_a_report_hides_the_owners_notes(start):
     window = start()
-    window.tabs.setCurrentWidget(window.library_page)
+    window.show_page(window.library_page)
     window.library_page.open_review()
     QApplication.processEvents()
     hidden = window.library_page.private()

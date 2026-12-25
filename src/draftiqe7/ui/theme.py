@@ -57,7 +57,8 @@ OWN_DENSITY = "ownDensity"
 LARGE_TEXT = """QWidget { font-size: 14pt; } QLabel#caption { font-size: 12pt; }
 QLabel#heroName { font-size: 21pt; } QLineEdit#search { font-size: 16pt; }
 QLabel#dialogTitle { font-size: 21pt; } QLabel#mineTitle, QLabel#theirsTitle { font-size: 18pt; }
-FadeLabel { font-size: 20pt; }"""
+QLabel#lineTitle, QLabel#reminderTitle { font-size: 17pt; }
+QLabel#sectionTitle { font-size: 22pt; } FadeLabel { font-size: 20pt; }"""
 
 
 class Density(StrEnum):
@@ -118,6 +119,12 @@ def title_font(points: float, bold: bool = True) -> QFont:
     font.setPointSizeF(points)
     font.setBold(bold)
     return font
+
+
+def as_title(label: QWidget, points: float) -> None:
+    """Make a label the title of its page. By stylesheet, since a page that has put
+    LARGE_TEXT on itself no longer listens to setFont."""
+    label.setStyleSheet(f"font-family: {_TITLE}; font-size: {points}pt; font-weight: 700;")
 
 
 STYLESHEET = Template("""

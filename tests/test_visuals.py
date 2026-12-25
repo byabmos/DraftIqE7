@@ -44,7 +44,7 @@ def open_window(tmp_path):
                          for n in range(1, heroes + 1)))
         connection = open_database(tmp_path / "user.db")
         window = MainWindow(connection, parse_catalog(data, approved=frozenset()), tmp_path)
-        window.tabs.setCurrentWidget(window.draft_page)
+        window.show_page(window.draft_page)
         window.show()
         opened.append((window, connection))
         return window
@@ -139,7 +139,7 @@ def test_every_control_without_words_has_a_name_and_a_tip(open_window):
     QApplication.processEvents()
     page = window.draft_page
     for button in (window.report_button, window.delete_button,
-                   page.undo_button, page.redo_button, page.end_button, page.history_button):
+                   page.undo_button, page.history_button):
         assert button.text() == ""
         assert button.accessibleName() and button.toolTip()
         assert not button.icon().isNull()
@@ -186,7 +186,7 @@ def test_large_text_does_not_keep_the_window_wide(large_text, open_window):
     window.resize(1000, 640)
     QApplication.processEvents()
     assert window.width() == 1000
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     QApplication.processEvents()
     page = window.roster_page
     controls = (page.search, page.element_filter, page.class_filter, page.owned_only,
@@ -214,7 +214,7 @@ def test_smallest_width_does_not_depend_on_how_wide_the_window_was(open_window):
 
 def test_roster_filters_wrap_only_when_they_must(open_window):
     window = open_window()
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     page = window.roster_page
     row = page.search.parentWidget()
     controls = (page.search, page.element_filter, page.class_filter, page.readiness_filter,

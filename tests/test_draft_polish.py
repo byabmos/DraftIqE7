@@ -38,7 +38,7 @@ def start(tmp_path):
         connection = open_database(tmp_path / f"user{len(opened)}.db")
         window = MainWindow(connection, catalog, tmp_path)
         window.resize(*size)
-        window.tabs.setCurrentWidget(window.draft_page)
+        window.show_page(window.draft_page)
         window.show()
         QApplication.processEvents()
         opened.append((window, connection))
@@ -472,7 +472,7 @@ def test_without_hero_data_the_draft_page_says_how_to_get_it(start):
     assert page.advice.nothing.go is Go.DATA and "Roster" not in page.advice.nothing.text
     assert "Get hero data" in page.panel.message.text()
     page.panel.message.linkActivated.emit("go:data")
-    assert window.tabs.currentWidget() is window.settings_page
+    assert window.shown_page() is window.settings_page
 
 
 def test_importing_a_data_pack_has_one_name(start):

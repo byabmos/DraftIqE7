@@ -71,7 +71,7 @@ def test_every_screen_and_state_is_drawn_without_an_error(open_window, capfd):  
         page.message.say("A long message", "error")
         window.toast.say("Kept")
         window.grab()
-        window.tabs.setCurrentWidget(window.roster_page)
+        window.show_page(window.roster_page)
         window.roster_page.show_hero("sample:1")
         window.roster_page.show_hero("sample:2")
         window.grab()
@@ -82,7 +82,7 @@ def test_every_screen_and_state_is_drawn_without_an_error(open_window, capfd):  
         window.care.start.styles.boxes[Playstyle.CONTROL].click()
         window.grab()
         window.care.leave_first_steps()
-        window.tabs.setCurrentWidget(page)
+        window.show_page(page)
     page.end_draft()
     for dialog in (page.history_dialog(), window.report_dialog()):
         dialog.show()
@@ -117,7 +117,7 @@ def test_nothing_moves_when_reduced_motion_is_set(open_window, still):  # noqa: 
     window = open_window()
     page = window.draft_page
     fill(page)
-    window.tabs.setCurrentWidget(window.roster_page)
+    window.show_page(window.roster_page)
     window.roster_page.show_hero("sample:3")
     assert not running(window) and not window.findChildren(_Curtain)
     card = page.slots[Kind.PICK, THEIRS, 0]

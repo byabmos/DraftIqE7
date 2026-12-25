@@ -79,7 +79,7 @@ def test_saving_from_the_settings_writes_what_is_on_the_screen(start, monkeypatc
     window = start()
     ready(window, 1, 2)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     QTest.keyClicks(page.search, "07")
     QTest.keyClick(page.search, Qt.Key.Key_Return)
     page.note.setText("typed, not yet left")
@@ -133,7 +133,7 @@ def test_replacing_shows_the_restored_profiles_everywhere(start, monkeypatch, tm
     window = start()
     ready(window, 1)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     QTest.keyClicks(page.search, "07")
     QTest.keyClick(page.search, Qt.Key.Key_Return)
     page.note.setText("a note of the old draft")
@@ -155,8 +155,8 @@ def test_replacing_shows_the_restored_profiles_everywhere(start, monkeypatch, tm
     assert not page.draft.actions and page.note.text() == ""
     assert Playstyle.CONTROL in window._repo.playstyles(window.current_profile_id())
     assert "safety_copies" in section.said.text() and section.preview.isHidden()
-    for tab in range(window.tabs.count()):  # visiting every screen writes nothing old back
-        window.tabs.setCurrentIndex(tab)
+    for _, page in window.every_page():  # visiting every screen writes nothing old back
+        window.show_page(page)
         QTest.qWait(WAIT)
     assert window._repo.roster(profile).keys() == {"sample:3", "sample:4", "sample:5"}
     assert window.draft_page._drafts.running(profile) is None
@@ -167,7 +167,7 @@ def test_adding_keeps_the_profile_on_the_screen_and_its_draft(start, tmp_path):
     window = start()
     ready(window, 1)
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     QTest.keyClicks(page.search, "07")
     QTest.keyClick(page.search, Qt.Key.Key_Return)
     before = window.current_profile_id()

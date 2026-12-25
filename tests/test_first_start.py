@@ -91,14 +91,14 @@ def test_heroes_then_check_then_style_and_league_then_practice_then_done(start):
     assert flow.step == welcome.PRACTICE and flow.next_button.text() == "Skip the practice"
     flow.practice_button.click()
     page = window.draft_page
-    assert not shown(window) and window.tabs.currentWidget() is page and page.practice.on
+    assert not shown(window) and window.shown_page() is page and page.practice.on
     page.live.banner.stop_button.click()
     assert shown(window) and flow.step == welcome.DONE and not page.practice.on
     assert flow.next_button.text() == "Done: start a draft"
     assert not any(card.isVisible() for card in flow.tester_parts)
     assert not flow.edition_mark.isVisible()
     flow.next_button.click()
-    assert not shown(window) and window.tabs.currentWidget() is window.draft_page
+    assert not shown(window) and window.shown_page() is window.draft_page
     assert window.draft_page.playstyles == {Playstyle.CONTROL, Playstyle.STANDARD}
     assert window.roster_page.readiness["sample:1"].currentData() == Readiness.READY.value
     assert window.settings.get(welcome.SETTING) == welcome.LEFT
@@ -144,7 +144,7 @@ def test_the_file_way_goes_to_the_import_page_and_back(start, monkeypatch):
     window.care.offer_first_steps()
     window.care.start.file_button.click()
     assert asked and not shown(window)
-    assert window.tabs.currentWidget() is window.import_page
+    assert window.shown_page() is window.import_page
     assert window.care.guide.isVisible()
     window.care.guide.next_button.click()
     assert shown(window) and window.care.start.step == welcome.CHECK

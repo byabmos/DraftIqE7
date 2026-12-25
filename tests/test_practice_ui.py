@@ -32,7 +32,7 @@ def window(tmp_path, still):
     made._show_selected()
     made.settings.set("first_steps", "left")
     made.resize(1366, 768)
-    made.tabs.setCurrentWidget(made.draft_page)
+    made.show_page(made.draft_page)
     made.show()
     QTest.qWait(30)
     yield made
@@ -70,7 +70,7 @@ def stored(window):
 
 def test_practice_asks_only_who_picks_first_and_saves_nothing(window):
     page = window.draft_page
-    page.live.practice_button.click()
+    page.practice.start()
     assert page.live.stage is Stage.PRACTICE and page.live.banner.isVisible()
     assert page.live.step.title == "WHO PICKS FIRST?"
     page.live.start.buttons[Side.THEIRS].click()
@@ -124,7 +124,7 @@ def test_a_running_draft_is_put_aside_and_comes_back(window):
     page = window.draft_page
     page.enter("sample:9")
     before, row = page.draft, stored(window)
-    page.live.practice_button.click()
+    page.practice.start()
     page.practice.begin(Side.MINE)
     through(page)
     assert stored(window) == row
@@ -185,6 +185,6 @@ def test_opening_mock_battle_ends_practice_so_that_it_finds_the_real_draft(windo
     page.enter("sample:9")
     page.practice.start()
     page.practice.begin(Side.MINE)
-    window.tabs.setCurrentWidget(window.mock_page)
+    window.show_page(window.mock_page)
     assert not page.practice.on and [a.hero for a in page.draft.actions] == ["sample:9"]
     assert "Another draft is open" in window.mock_page.why_not.text()

@@ -30,7 +30,7 @@ def window(tmp_path, monkeypatch):
     monkeypatch.setenv("DRAFTIQE7_REDUCED_MOTION", "1")
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
-    window.tabs.setCurrentWidget(window.draft_page)
+    window.show_page(window.draft_page)
     window.resize(1000, 640)
     window.show()
     yield window

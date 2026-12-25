@@ -36,7 +36,7 @@ def start(tmp_path):
     def _start(catalog=CATALOG, size=None):
         connection = open_database(tmp_path / "user.db")
         window = MainWindow(connection, catalog, tmp_path)
-        window.tabs.setCurrentWidget(window.draft_page)
+        window.show_page(window.draft_page)
         window.show()
         window.activateWindow()
         if size:
@@ -216,7 +216,7 @@ def test_undo_takes_back_a_wrong_correction_and_redo_repeats_it(page):
     assert heroes(page) == corrected
     QTest.keyClick(page.search, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert heroes(page) == [1, 2, 3, 4, 10, 11, 12]
-    click(page.redo_button)
+    page.redo()
     assert heroes(page) == corrected
     type_heroes(page, 13)
     page.undo()  # the newest step first, then the correction, then the steps before it
