@@ -71,12 +71,13 @@ class StatsChannel:
                      note=outcome.text if outcome.problems and not outcome.snapshots else "")
 
     def _probe(self) -> str | None:
-        """The league whose figures here are the latest: it shows best whether they moved."""
-        newest = [(snapshot.stamp, group) for group in LEAGUES
+        """The league whose figures here are the latest, the highest of equals: it shows best
+        whether they moved."""
+        newest = [(snapshot.stamp, place, group) for place, group in enumerate(LEAGUES)
                   if (origin := self._book.origin(Scope(group)))
                   and (snapshot := self._store.newest(group, origin.season_code))
                   and snapshot.stamp]
-        return max(newest)[1] if newest else None
+        return max(newest)[2] if newest else None
 
     def _note(self, outcome: rta.Outcome) -> None:
         """When each group was asked, and whether Smilegate's time has moved."""
