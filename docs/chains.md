@@ -43,7 +43,7 @@ Everything else is **open**, with the reason in words:
 - a skill starts on cooldown. Three sites say that the Warfare set takes that away, and nobody's gear is known;
 - a skill has no cooldown in our data. It costs a resource, or our data lacks its cooldown. It is ready only if at least two sites agree on the cost and the hero has that much at the start.
 
-**Soul:** nobody has any at the start as far as we know ([battle_rules.md](battle_rules.md)), unless the Warfare Rule of the match gives it. A Soulburn paid with Health is
+**Soul:** how much a side starts with is not known ([battle_rules.md](battle_rules.md)), so none is counted unless the Warfare Rule of the match gives it. A Soulburn paid with Health is
 always possible. In the Arena nobody uses one.
 
 ## The proof case
