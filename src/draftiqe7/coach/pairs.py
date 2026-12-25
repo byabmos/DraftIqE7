@@ -34,6 +34,7 @@ class Kind(StrEnum):
     SETS_OFF = "is set off"
     READY = "has its skills ready"
     CLOSER = "gets closer to its turn"
+    HELPS = "helps its team"
 
 
 _RANK = tuple(Kind)
@@ -122,8 +123,10 @@ class Chains:
         if _asks(hero) & _offers(giver):
             usual = self._usual.get(hero.id)
             if usual is None:
-                usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
-            for slot in (0, *usable(giver)):  # 0: only what it gives when the fight begins
+                plain = _plain_hero(1, hero)
+                usual = self._usual[hero.id] = _gets(plain, 1, hero) | _gets(plain, 2, hero)
+            # 0: only what it gives when the fight begins
+            for slot in (0, *usable(giver), *((1,) if 1 in read_of(giver).active else ())):
                 for key, step in _gets(giver, slot, hero).items():
                     if key not in usual and _good_enough(step) and (kind := _kind(step)):
                         found.append(Chain(kind, giver.id, slot, hero.id, step))
@@ -229,6 +232,10 @@ def _good_enough(step: Step) -> bool:
         not step.every or step.does is Does.FILLS)
 
 
+# Triggers only some heroes give. What helps the team without anybody acting counts only here.
+_OWN_TRIGGERS = frozenset({When.ALLY_ATTACKS_ALL, When.ALLY_NO_ATTACK, When.ALLY_EXTRA_TURN})
+
+
 def _kind(step: Step) -> Kind | None:
     if step.does in (Does.ACTS, Does.FILLS) or (
             step.does is Does.EXTRA_TURN and step.when is not When.USE):
@@ -237,6 +244,8 @@ def _kind(step: Step) -> Kind | None:
         return Kind.SETS_OFF
     if step.does is Does.READY:
         return Kind.READY
+    if step.does is Does.HELPS:
+        return Kind.HELPS if step.when in _OWN_TRIGGERS else None
     return Kind.CLOSER if step.does is Does.CLOSER and (step.amount or 0) >= WORTH else None
 
 

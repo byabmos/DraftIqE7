@@ -35,6 +35,7 @@ class Does(StrEnum):
     CLOSER = "gains Combat Readiness"
     ATTACKS = "is set off"
     READY = "has its skills ready sooner"
+    HELPS = "helps its team"
 
 
 @dataclass(frozen=True)
@@ -498,7 +499,11 @@ class Board:
         given = dict(chance=chance, needs=needs, lands=lands, follows=answers)
         certain = not needs and chance is None
         match fact.what:
+            case What.HEAL | What.CLEANSE if answers and fact.who.friendly:
+                self.steps.append(Step(read.id, Does.HELPS, **step))
             case What.BUFF | What.BARRIER:
+                if answers and fact.who is not Who.SELF:
+                    self.steps.append(Step(read.id, Does.HELPS, thing=fact.thing, **step))
                 for hero in self._reached(fact.who, read.id) if certain else ():
                     self.has.setdefault(hero, set()).add(buff_name(fact))
             case What.DEBUFF if fact.who.hostile:

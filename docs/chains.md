@@ -59,7 +59,7 @@ who attacks**, cannot give it to itself, and needs no luck but a Critical Hit.
 | Fills its resource, or gives it a turn: it acts right after | 2; 1 if several enemies have to be hit |
 | A skill that can let an ally of choice act at once, for heroes who deal damage | 1 |
 | It acts with the foremost ally, and this one is soon on its turn again | 1. The places then put that one in front |
-| Sets off one of its skills, or at least 20% Combat Readiness | 1 |
+| Sets off one of its skills, or at least 20% Combat Readiness; or its answer helps the team (no hero of today's data) | 1 |
 
 A third hero on either side that stops it takes the link away. As before, all skills together count at most 3, and nothing where counted matches of the two are clear.
 
@@ -68,19 +68,19 @@ Held against the counted partners of the top players, 2026-12-12 to 22: how much
 
 | Pairs | Linked | Not linked |
 |---|---|---|
-| 200 matches or more | 20 pairs: **+5.1 ± 2.1** | 1,298 pairs: −0.5 ± 0.2 |
-| 30 to 199 matches | 48 pairs: +0.6 ± 2.4 | 1,715 pairs: −0.9 ± 0.4 |
+| 200 matches or more | 21 pairs: **+5.0 ± 2.0** | 1,297 pairs: −0.5 ± 0.2 |
+| 30 to 199 matches | 50 pairs: +0.6 ± 2.4 | 1,713 pairs: −0.9 ± 0.4 |
 
 **Read this with care.** The rules were shaped while looking at the pairs with 200 matches, so the first row flatters them. In the second row, which nobody looked at for that, the difference
 is small and can be chance. Against other partners of the same hero (50 matches or more, chance worked out by mixing the partners 4,000 times):
 
 | Link | Pairs | Better by | By chance |
 |---|---|---|---|
-| Acts right after | 7, of 2 waiting heroes | +8.1 | 0.1% |
-| An ally of choice acts at once | 16, all with one giver | +1.9 | 9% |
+| Acts right after | 7, of 2 waiting heroes | +8.1 | 0.2% |
+| An ally of choice acts at once | 16, all with one giver | +1.9 | 8% |
 | With the foremost ally | 11, of 1 waiting hero | +2.5 | 7% |
 | Combat Readiness | 4, of 1 waiting hero | +6.2 | 2% |
-| Sets off a skill | 18, of 4 waiting heroes | −1.0 | 73% |
+| Sets off a skill | 20, of 4 waiting heroes | −1.1 | 77% |
 
 So only "acts right after" is shown to win matches, for two heroes. **That one skill sets off another is true by the texts, but does not show in the results.** It stays at one point, and only
 where no counted matches speak.

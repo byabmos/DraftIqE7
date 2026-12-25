@@ -22,7 +22,6 @@ import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from draftiqe7.knowledge.entries import _HERO, KnowledgeError
 from draftiqe7.knowledge.nicknames import Source, _fields, _source
@@ -38,11 +37,12 @@ LONGEST = 300  # letters of a reason or a case
 AGREE = 2  # so many sites have to say the same
 ALWAYS = "always"
 _STEP = re.compile(r"S([1-3])(B?)")
+_SITE = re.compile(r"https://(?:www\.)?([^/:?#]*)")
 
 
 def _agreed(sources: tuple[Source, ...]) -> bool:
-    return len({(urlsplit(source.url).hostname or "").removeprefix("www.")
-                for source in sources}) >= AGREE
+    """Two pages of one site are one voice."""
+    return len({_SITE.match(source.url.casefold())[1] for source in sources}) >= AGREE
 
 
 @dataclass(frozen=True)

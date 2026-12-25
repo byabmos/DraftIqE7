@@ -68,7 +68,7 @@ def _chained(chain: Chain) -> str:
     if chain.kind is Kind.READY:
         return f"Skill {slot} of {{ally}} helps {{hero}} to have its skills ready."
     return _BY_TRIGGER.get(step.when, f"Skill {slot} of {{ally}} sets off {{hero}}." if (
-        chain.kind is Kind.SETS_OFF) else f"Skill {slot} of {{ally}} brings {{hero}} closer to "
+        chain.kind is not Kind.CLOSER) else f"Skill {slot} of {{ally}} brings {{hero}} closer to "
         "its turn.")
 
 
