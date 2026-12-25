@@ -14,6 +14,8 @@ def describe(draft: Draft, name: Callable[[str], str]) -> str:
     lines = [
         f"Draft rules: {draft.rules.version}",
         f"First pick: {_SIDES[draft.first]}, league: {draft.league or 'not set'}",
+        *([f"Warfare Rule: {draft.warfare.name}. {draft.warfare.wording}".strip()]
+          if draft.warfare else []),
         "",
         *(f"{number}. {_SIDES[a.side]}, {_STEPS[a.kind]}: {name(a.hero)} ({a.hero})"
           for number, a in enumerate(draft.actions, 1)),
