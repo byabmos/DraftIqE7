@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-_SLOT = re.compile(r"Skill (\d+)")
+_SLOT = re.compile(r"Skill (\d+)|Passive")  # some passives have no number
 _COOLDOWN = re.compile(r"Cooldown (\d+) turns?(?: \((\d+) before enhancement\))?")
 _SOULS = re.compile(r"gains (\d+) Souls?")
 _COST = re.compile(r"(?:costs|consumes) (\d+) ([A-Z][A-Za-z ]+)")
@@ -41,6 +41,7 @@ class PageSkill:
     awakened: Form | None  # after the third awakening, where it improves this skill
     upgrades: tuple[str, ...]
     souls: int | None
+    passive: bool = False  # True: the page calls it so; most passives are not marked
 
     @property
     def final(self) -> Form:
@@ -153,8 +154,9 @@ def read_page(html: str) -> HeroPage:
     if len(reader.names) != 1 or not reader.names[0]:
         raise PageError(f"The page has {len(reader.names)} titles instead of one hero's name")
     skills = []
-    for raw in reader.skills:
-        slot = int(raw.label.split()[1]) if raw.label else 0
+    for place, raw in enumerate(reader.skills, 1):
+        passive = raw.label == "Passive"
+        slot = place if passive else int(raw.label.split()[1]) if raw.label else 0
         if slot not in (1, 2, 3):
             continue  # a fourth one repeats the skill of a second form
         head = " ".join(raw.lines["head"])
@@ -168,7 +170,7 @@ def read_page(html: str) -> HeroPage:
         skills.append(PageSkill(
             slot, raw.name, maxed, _form(raw.lines["basic"], before),
             _form(raw.lines["awakened"], now), tuple(raw.steps),
-            int(souls[1]) if souls else None))
+            int(souls[1]) if souls else None, passive))
     if [skill.slot for skill in skills] != [1, 2, 3]:
         raise PageError(f"The page has the skills {[skill.slot for skill in skills]}")
     return HeroPage(reader.names[0], tuple(skills))
