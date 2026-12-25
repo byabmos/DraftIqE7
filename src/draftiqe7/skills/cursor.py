@@ -61,7 +61,7 @@ class NotRead(Exception):
 Person = tuple[Who | str, str]
 
 
-@dataclass
+@dataclass(eq=False)
 class Draft:
     """A fact in the making."""
 
@@ -77,6 +77,9 @@ class Draft:
     times: int | None = None
     grows: str = ""
     helps: bool | None = None  # meant for one's own side, for the other, or for nobody
+    people: tuple[Person, ...] = ()  # everybody named with it
+    foe: Person | None = None  # the enemy this sentence named last before it
+    own: bool = False  # has a condition of its own
     group: int = 0  # what a mere "and" joins shares its turns and whom it reaches
     whens: tuple[When, ...] = ()
     if_: str = ""
@@ -101,6 +104,7 @@ class Cursor:
         self.raw, self.words = _TOKENS.findall(text), tokens(text)
         self.i, self.end = 0, len(self.words)
         self.foe = about.foe
+        self.here: Person | None = None  # the enemy named in this sentence
         self.friend: Person | None = None  # the last one named in this sentence
         self.first: Person | None = None  # the one named before any action
         self.named: Who | None = None  # whom the condition is about
@@ -207,11 +211,20 @@ class Cursor:
         self.i = start
         return None
 
+    def meant(self, person: Person, helps: bool) -> Person:
+        """Who "the target" is: whoever was named last on the side the action is for."""
+        if person[0] != MEANT:
+            return person
+        if not helps:
+            return self.foe or (Who.ENEMY, "")
+        named = self.named if self.named and self.named.friendly else Who.ALLY
+        return self.friend or (named, "")
+
     def meet(self, person: Person) -> None:
         """Remember who was named, for "the target" and "them"."""
         if isinstance(person[0], Who):
             if person[0].hostile:
-                self.foe = person
+                self.foe = self.here = person
             elif person[0].friendly:
                 self.friend = person
                 if not self.drafts:
@@ -322,9 +335,13 @@ class Cursor:
                 one.if_ = "at the end of the turn"
             return True
         if (word in STARTS or word in ("with", "as")) and (found := self.condition()):
-            for one in made:
+            group = made[0].group  # "A and B when attacked" is about both
+            for one in [*made, *(d for d in self.drafts if d not in made and d.group == group
+                                 and not d.own and not d.people
+                                 and not found.state.startswith("regardless"))]:
                 one.whens = found.whens or one.whens
                 one.if_ = ", ".join(filter(None, (one.if_, found.state)))
+                one.own = True
             self.named = found.about or self.named
             return True
         if word in ("with", "by", "using", "through") and not self._share_ahead():
@@ -394,22 +411,25 @@ class Cursor:
         return False
 
     def reach(self, made: list[Draft], people: list[Person]) -> None:
+        helps = made[0].helps is not False
+        people = [self.meant(person, helps) for person in people]
         for person in people:
             self.meet(person)
         for one in list(made):
             one.who, one.whom = people[0]
+            one.people = tuple(people)
             for who, words in people[1:]:
                 other = replace(one, who=who, whom=words)
                 made.append(other)
                 self.drafts.append(other)
 
     _SCALES = re.compile(
+        r"(?:the )?amount of combat readiness (?:reduced|increased)|"
         r"(?:the )?(?:amount of )?(?:the )?(?:caster's |target's |enemy's |ally's |targets' )?"
         r"(?:current |lost |consumed |remaining )?"
         rf"(?:{'|'.join(sorted(STATS, key=len, reverse=True))}|combat readiness|level|"
         r"fighting spirit|soul|focus|injuries)(?: ratio| inflicted| consumed)?|"
         r"(?:the )?damage (?:dealt|suffered)|(?:the )?caster and the target's speed|"
-        r"(?:the )?amount of combat readiness (?:reduced|increased)|"
         r"(?:the )?number of (?:buffs|debuffs|bleeding effects|critical hits made|attacks|"
         r"[a-z ]+? stacks|attacked allies)(?: (?:inflicted on|granted to) (?:the |an |all )?"
         r"(?:caster|target|enemy|enemies|allies))?|the difference|"

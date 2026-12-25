@@ -1,6 +1,7 @@
 """What the verbs of a skill text mean. One method for each verb; see `Cursor` for the rest."""
 
 import re
+from dataclasses import replace
 
 from draftiqe7.skills.conditions import STARTS
 from draftiqe7.skills.cursor import MEANT, Context, Cursor, Draft, NotRead, Person
@@ -35,6 +36,7 @@ _NO_NAME = frozenset({
     "damage", "lethal", "same", "their", "effects", "effect", "health", "chance", "instead",
     "buffs", "debuffs", "cooldown", "readiness", "turn", "attack", "maximum", "number",
     "immunity", "resistance", "defense", "speed", "one", "which", "all", "each", "any"})
+_ONLY_FIRST = frozenset({*VERBS, "buffs", "gets", "becomes"})  # no colour later in a sentence
 _NOT_MOVING = "not those which prevent movement"
 _SHOWING = frozenset({
     "exploding", "leaping", "delivering", "descending", "calling", "performing"})
@@ -63,7 +65,8 @@ class Sentence(Cursor):
             self.action()
         while self.i < self.end:
             self.join()
-            self.action()
+            if not self.colour():
+                self.action()
         self.settle()
         return self.drafts
 
@@ -73,14 +76,14 @@ class Sentence(Cursor):
         word = self.take("and", "before", "after", "but", "while", "then", "to")
         if not comma and not word and self.word() not in ("with", "a", "an"):
             raise NotRead(self.word())
-        if comma or word != "and":
+        if (comma or word != "and") and self.form() != "":  # "to heal, cleanse and push all"
             self.group += 1
         while self.lead():
             pass
 
     def add(self, what: What, **more) -> Draft:
         one = Draft(what, group=self.group, chance=self.chance, whens=self.whens, if_=self.state,
-                    **more)
+                    foe=self.here, **more)
         self.drafts.append(one)
         return one
 
@@ -104,7 +107,7 @@ class Sentence(Cursor):
             return False
         if word not in VERBS and word not in HITS and not self._subject_ahead():
             for n in range(1, 6):  # "Something of the deep rises, ..."
-                if self.word(n) in FLOURISHES and self.word(n) not in VERBS:
+                if self.word(n) in FLOURISHES and self.word(n) not in _ONLY_FIRST:
                     word = self.word(n)
                     break
                 if self.word(n) in VERBS or self.word(n) in ("", ",") or (
@@ -128,7 +131,7 @@ class Sentence(Cursor):
         if word in HITS and foe and not (to and self.word() in ("attack", "attacks")):
             one = self.add(What.ATTACK, helps=False)
             one.who, one.whom = person if person[0] != MEANT else self.foe or (Who.ENEMY, "")
-            self.foe = one.who, one.whom
+            self.foe = self.here = one.who, one.whom
             self.last = [one]
             if self.i < self.end and not to:
                 self.modifiers([one], ())
@@ -171,14 +174,14 @@ class Sentence(Cursor):
             self.i += 1
             self.i = self.colour_end()
             return
-        if self.take("granted"):
+        if self.take("granted", "be granted"):
             return self._grant([(Who.SELF, "")])
         if self.at("up to") and self.word(3) == "injuries":
             return self._do_inflict()
         if self.word().startswith("§") and self.form(1) == "s":  # one of two forms of a hero
             self.state = ", ".join(filter(None, (self.state, f"as {self.word()}")))
             self.i += 1
-            found = VERBS[self.word()]
+            return self.action()
         if found and found[1] in ("", "ing") and not self.fresh and self._subject_ahead():
             found = None
         if found is None:
@@ -263,11 +266,13 @@ class Sentence(Cursor):
         self._attack_whom(one)
 
     def _attack_whom(self, one: Draft) -> None:
-        self.take("again", "repeatedly", "continuously")
+        self.take("again", "repeatedly", "continuously", "consecutively")
         self.take("against")
         if person := self.whom():
             one.who, one.whom = person
             self.meet(person)
+        if self.take("with the same skill as an extra attack"):
+            one.thing = "extra attack"
         end = self.colour_end()
         if end > self.i and (person := self.mentioned(end)) and one.who is None:
             one.who, one.whom = person
@@ -275,7 +280,7 @@ class Sentence(Cursor):
             one.who, one.whom = self.foe or (Who.ENEMY, "")
         if one.who.friendly:
             raise NotRead("attacks an ally")
-        self.foe = one.who, one.whom
+        self.foe = self.here = one.who, one.whom
         self.modifiers([one], ())
 
     def _do_deal(self) -> None:
@@ -320,7 +325,7 @@ class Sentence(Cursor):
         elif not (self.at("by") and any(d.what is What.PENETRATES for d in self.drafts[:-1])):
             raise NotRead("defense")
         self.modifiers([one], ())
-        self.last = [one]
+        self.last, one.own = [one], True
         if self.take(", with an additional", ", and by an additional"):
             more = self.add(What.PENETRATES, helps=False, thing="Defense", who=one.who,
                             amount=self.percent(), percent=True)
@@ -539,6 +544,10 @@ class Sentence(Cursor):
             self.take(", and", "and", ",")
         self.last = things
         self.modifiers(things, ("on", "to"))
+        start = self.i  # "two bleeding effects for 2 turns and decreased Attack for 1 turn"
+        if self.take("and") and self.form() == "ed":
+            return self._do_inflict()
+        self.i = start
 
     def _bane(self) -> Draft:
         """One thing that is inflicted."""
@@ -1010,6 +1019,7 @@ class Sentence(Cursor):
             self.reach(made, before)
         self.modifiers(made)
         if self.take(", with additional damage increase"):
+            made[-1].own = True
             self.modifiers([self.add(What.STAT_UP, thing="damage dealt", who=Who.SELF)], ())
         for one in made:
             if one.grows and one.what is What.STAT_UP and one.thing == "damage dealt":
@@ -1047,27 +1057,34 @@ class Sentence(Cursor):
             if one.turns is None and after.turns and self._can_last(one) and (
                     self._can_last(after)):
                 one.turns = after.turns
-            if one.who is None and one.helps and after.helps and after.who not in (None, MEANT):
-                one.who, one.whom = after.who, after.whom
-        friend: Person | None = None
-        foe = self.foe
+            if one.who is None and one.helps is not None and one.helps is after.helps and (
+                    after.who not in (None, MEANT)) and not (one.foe and not one.helps):
+                one.who, one.whom, one.people = after.who, after.whom, after.people
+        friends: tuple[Person, ...] = (self.first,) if self.first else ()
         named = self.named if self.named and self.named.friendly else None
-        for one in self.drafts:
-            if one.who == MEANT:
-                if one.helps or one.helps is None:
-                    one.who, one.whom = friend or self.friend or (named or Who.ALLY, "")
-                else:
-                    one.who, one.whom = foe or (Who.ENEMY, "")
-            elif one.who is None:
-                if one.what is What.LESS_DAMAGE and named:
+        for one in list(self.drafts):
+            if one.who is None or one.who == MEANT:
+                if one.helps is False:
+                    one.who, one.whom = one.foe or self.foe or (Who.ENEMY, "")
+                elif one.who == MEANT:
+                    one.who, one.whom = friends[0] if friends else (named or Who.ALLY, "")
+                elif one.what is What.LESS_DAMAGE and named:
                     one.who = named
-                elif one.helps is False:
-                    one.who, one.whom = foe or (Who.ENEMY, "")
                 else:
-                    one.who, one.whom = friend or self.first or (Who.SELF, "")
+                    self._for_each(one, friends or ((Who.SELF, ""),))
             if one.helps and one.who.friendly:
-                friend = one.who, one.whom
+                friends = one.people or ((one.who, one.whom),)
             self._name_change(one)
+
+    def _for_each(self, one: Draft, people: tuple[Person, ...]) -> None:
+        """The same for everybody named last, as in "heals an ally and the caster, granting"."""
+        one.who, one.whom = people[0]
+        one.people = people
+        at = self.drafts.index(one) + 1
+        for who, whom in people[1:]:
+            other = replace(one, who=who, whom=whom)
+            self._name_change(other)
+            self.drafts.insert(at, other)
 
     @staticmethod
     def _can_last(one: Draft) -> bool:

@@ -1,8 +1,8 @@
 """Reads the skills of a hero into facts. Never a guess: see docs/skills.md."""
 
 import re
-from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
 
 from draftiqe7.models.hero import Hero, Skill
 from draftiqe7.skills.actions import Sentence
@@ -165,17 +165,41 @@ def _last(parts: list[_Part]) -> list[Draft]:
     return []
 
 
+_SAYS_MORE = (Who.ALLY_BY_STAT, Who.ENEMY_BY_STAT, Who.SOME_ALLIES, Who.SOME_ENEMIES)
+
+
 def _facts(skill: Skill, parts: list[_Part], names: _Names) -> Iterator[Fact]:
+    starters: dict[str, list[Draft]] = {}  # by the follow-up skill they set off
+    for part in parts:
+        for draft, _ in part.drafts:
+            if draft.what in (What.ACTIVATE, What.REPLACE, What.COUNTERATTACK) and draft.thing:
+                starters.setdefault(names.back(draft.thing), []).append(draft)
     for part in parts:
         for draft, quote in part.drafts:
-            for when in draft.whens or (When.USE,):
+            for when, more, often in _set_off(draft, starters.get(part.name, ())):
                 yield Fact(
                     skill.slot, draft.what, draft.who or Who.SELF, quote, when,
                     names.back(draft.thing), draft.amount, draft.most, draft.percent, draft.turns,
                     draft.chance, draft.times, draft.grows,
-                    ", ".join(filter(None, (part.form and f"as {part.form}",
-                                            names.back(draft.if_)))), draft.limit,
-                    draft.whom, part.name)
+                    names.back(", ".join(filter(None, (
+                        part.form and f"as {part.form}", more, draft.if_)))),
+                    draft.limit or often,
+                    draft.whom if draft.who in _SAYS_MORE else "", part.name)
 
 
-_ = replace
+def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str]]:
+    """When something happens: a follow-up skill comes when it is set off, and so does all that
+    it does."""
+    if not by:
+        for when in draft.whens or (When.USE,):
+            yield when, "", ""
+        return
+    for start in by:
+        chance = f"with a {start.chance}% chance" if (start.chance or 100) < 100 else ""
+        for when in start.whens or (When.USE,):
+            said = ", ".join(filter(None, (start.if_, chance)))
+            if draft.whens:  # it waits for something of its own as well
+                for own in draft.whens:
+                    yield own, ", ".join(filter(None, (when.value, said))), start.limit
+            else:
+                yield when, said, start.limit
