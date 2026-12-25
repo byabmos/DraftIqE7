@@ -240,11 +240,14 @@ _LOUD = frozenset({What.PUSH, What.ACTIVATE, What.COUNTERATTACK, What.COOLDOWN_R
                    What.EXTRA_TURN})
 
 
-def set_off(enemy: Hero) -> tuple[Reaction, ...]:
+Happens = Callable[[Fact], bool]  # whether something can happen in this fight: coach/field.py
+
+
+def set_off(enemy: Hero, happens: Happens | None = None) -> tuple[Reaction, ...]:
     """What my heroes could set off in this enemy, or cannot do while it is there, the most
-    important first."""
+    important first. `happens`: what the state of the fight allows; without it everything."""
     found = []
-    all_facts = facts(enemy)
+    all_facts = [fact for fact in facts(enemy) if happens is None or happens(fact)]
     for fits, needs, said, weight in _SET_OFF:
         matching = [fact for fact in all_facts if fits(fact)]
         if "{does}" in said:
@@ -303,10 +306,12 @@ def _when_hit(hero: Hero) -> Iterator[tuple[Fact, str, int]]:
                 yield fact, "Hits can set off {enemy}.", 7
 
 
-def when_attacked(hero: Hero) -> tuple[Reaction, ...]:
+def when_attacked(hero: Hero, happens: Happens | None = None) -> tuple[Reaction, ...]:
     """Why it may be better to leave this hero alone at first, the strongest reason first."""
     found: dict[str, Reaction] = {}
     for fact, said, weight in _when_hit(hero):
+        if happens is not None and not happens(fact):
+            continue
         found.setdefault(said, Reaction(fact.slot, fact.quote, said, weight))
     sure = "Hits give {enemy} Combat Readiness."
     if sure in found:

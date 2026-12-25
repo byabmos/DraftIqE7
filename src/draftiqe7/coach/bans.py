@@ -67,7 +67,7 @@ class BanJudge:
         self._groups = [group for group in style_groups(styles, self.pool, roles)
                         if len(group[2]) >= STYLE_ENOUGH]
         self._carriers = style_groups(styles, table.draft.lineup(MINE), roles)
-        self._interplay = roles.interplay
+        self._interplay, self._roles = roles.interplay, roles
 
     # Before the picks
 
@@ -361,10 +361,16 @@ class BanJudge:
         """Why its skills and passives make it worth a ban, or no ban: what it does to those it
         faces and for its own team."""
         seen, both, found = self.seen, self._interplay, []
+        field = self._roles.field(facing, team)
         for enemy in facing:
             went = seen.went(seen.matchup(hero, enemy))
-            found += [(both.reacts(hero, enemy), 1, went, enemy),
-                      (both.reacts(enemy, hero), -1, went, enemy)]
+            found += [(both.reacts(hero, enemy, field), 1, went, enemy),
+                      (both.reacts(enemy, hero, field), -1, went, enemy)]
+        for link, loser, by in both.lost(field, hero):
+            other = by if loser == hero else loser
+            if other in facing:  # what it does to its own team is no reason to keep it
+                found.append((link, -1 if loser == hero else 1,
+                              seen.went(seen.matchup(hero, other)), other))
         for ally in team:
             if ally != hero and (links := both.beside(hero, ally, team, facing)):
                 went = seen.went(seen.pair(hero, ally))

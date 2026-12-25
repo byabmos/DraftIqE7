@@ -503,10 +503,18 @@ class PickJudge:
     def _skills(self, hero: str) -> tuple[list[Reason], list[Reason]]:
         """What its skills and passives do with those of both teams, for it and against it."""
         seen, both, found = self.seen, self.roles.interplay, []
+        field = self.roles.field((*self.mine, hero), self.theirs)
         for enemy in self.theirs:
             went = seen.went(seen.matchup(hero, enemy))
-            found += [(both.reacts(hero, enemy), 1, went, enemy),
-                      (both.reacts(enemy, hero), -1, went, enemy)]
+            found += [(both.reacts(hero, enemy, field), 1, went, enemy),
+                      (both.reacts(enemy, hero, field), -1, went, enemy)]
+        for link, loser, by in both.lost(field, hero):
+            other = by if loser == hero else loser
+            if field.own[other]:
+                found.append((link, -1, seen.went(seen.pair(hero, other)), other))
+            else:
+                found.append((link, -1 if loser == hero else 1,
+                              seen.went(seen.matchup(hero, other)), other))
         for ally in self.mine:
             if links := both.beside(hero, ally, self.mine, self.theirs):
                 went = seen.went(seen.pair(hero, ally))
