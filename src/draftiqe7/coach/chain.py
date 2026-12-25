@@ -815,10 +815,23 @@ class Chain:
     step: Step
 
 
+_PLAIN: dict[int, Hero] = {}
+
+
 def _plain_hero(number: int, like: Hero) -> Hero:
     """Somebody who only attacks one enemy. What that sets off, anybody sets off."""
-    return replace(like, id=f"plain:{number}", name="", version_of=None, skills=(
-        Skill(1, None, "Attacks the enemy."), Skill(2, None, "Attacks the enemy.", cooldown=3)))
+    if number not in _PLAIN:
+        _PLAIN[number] = replace(like, id=f"plain:{number}", name="", version_of=None, skills=(
+            Skill(1, None, "Attacks the enemy."),
+            Skill(2, None, "Attacks the enemy.", cooldown=3)))
+    return _PLAIN[number]
+
+
+def _holds_back(hero: Hero) -> bool:
+    """Whether a rule of this hero can take Combat Readiness or a resource from others."""
+    return any(fact.what is What.STAT_DOWN and fact.who in (Who.ENEMIES, Who.EVERYBODY) and (
+        fact.thing == "Combat Readiness increases" or fact.thing.endswith(" gained"))
+        for fact in facts(hero))
 
 
 class Chains:
@@ -854,6 +867,8 @@ class Chains:
         return ""
 
     def _is_stopped(self, chain: Chain, other: Hero, own: bool) -> bool:
+        if not _holds_back(other):
+            return False
         giver, hero = self._heroes[chain.giver], self._heroes[chain.hero]
         beside, against = ((other,), ()) if own else ((), (other,))
         if chain.kind in (Kind.CHOSEN, Kind.TURNS):
@@ -869,8 +884,7 @@ class Chains:
 
     def _find(self, giver: Hero, hero: Hero) -> Chain | None:
         found = [*self._chosen(giver, hero), *self._every_turn(giver, hero)]
-        if _read(hero).waits or any(fact.if_ for facts in _read(hero).active.values()
-                                    for fact in facts):
+        if _asks(hero) & _offers(giver):
             usual = self._usual.get(hero.id)
             if usual is None:
                 usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
@@ -903,6 +917,70 @@ class Chains:
                     yield Chain(Kind.TURNS, giver.id, 0, hero.id, Step(
                         hero.id, Does.ACTS, fact.slot, fact.quote, fact.when, hero.id,
                         needs=(fact.if_,)))
+
+
+# What one hero does that another one can wait for. Only a quick look, so that nobody has to be
+# played through with somebody who offers nothing: thousands of pairs are asked about.
+_HEARS = {When.ALLY_NO_ATTACK: "no attack", When.ALLY_ATTACKS_ALL: "attack on all",
+          When.ALLY_EXTRA_TURN: "extra turn", When.ENEMY_PUSHED_BACK: "pushed back",
+          When.ALLY_CRITS: "critical", When.ALLY_USES_BASIC: "basic"}
+_ASKS: dict[int, tuple[Hero, frozenset[str]]] = {}
+_OFFERS: dict[int, tuple[Hero, frozenset[str]]] = {}
+
+
+def _once(kept: dict, hero: Hero, work: Callable[[Hero], Iterable[str]]) -> frozenset[str]:
+    if (found := kept.get(id(hero))) is None:
+        if len(kept) > 2000:
+            kept.clear()
+        found = kept[id(hero)] = hero, frozenset(work(hero))
+    return found[1]
+
+
+def _asks(hero: Hero) -> frozenset[str]:
+    return _once(_ASKS, hero, _asked)
+
+
+def _asked(hero: Hero) -> Iterator[str]:
+    for fact in facts(hero):
+        if fact.when in _HEARS:
+            yield _HEARS[fact.when]
+        for part in filter(None, fact.if_.split(", ")):
+            if part in ("when the target does not have a buff", "when the target had no prior "
+                        "buffs"):
+                yield "bare"
+            elif _FOR_EACH_DEBUFF.fullmatch(part):
+                yield "a debuff"
+            elif them := _asked_of_them(part):
+                yield from them
+            elif wanted := _wanted(part):
+                yield wanted
+
+
+def _offers(hero: Hero) -> frozenset[str]:
+    return _once(_OFFERS, hero, _offered)
+
+
+def _offered(hero: Hero) -> Iterator[str]:
+    read = _read(hero)
+    if any(_attacks(read, slot) is False for slot in usable(hero)):
+        yield "no attack"
+    for fact in facts(hero):
+        if fact.what is What.EXTRA_TURN:
+            yield "extra turn"
+        elif fact.what is What.PUSH_BACK:
+            yield "pushed back"
+        elif fact.what is What.ATTACK and fact.who is Who.ENEMIES:
+            yield "attack on all"
+        elif fact.what is What.STRIP and not fact.thing:
+            yield "bare"
+        elif fact.what is What.EXTRA_ATTACK and fact.who is not Who.SELF:
+            yield "basic"
+        elif fact.what is What.NOTE and fact.thing == "always makes a critical hit":
+            yield "critical"
+        elif fact.what is What.DEBUFF:
+            yield from (fact.thing.casefold(), "a debuff")
+        elif _is_buff(fact) and fact.who in (Who.ALLIES, Who.OTHER_ALLIES, Who.EVERYBODY):
+            yield from (_name(fact), "a buff")
 
 
 def _soon_again(hero: Hero) -> bool:
