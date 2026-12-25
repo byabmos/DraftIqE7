@@ -39,7 +39,7 @@ from draftiqe7.models.rta_stats import LEAGUES
 from draftiqe7.roster import eligible_hero_ids
 from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui import icons
-from draftiqe7.ui.art import ArtLoader, cutout, fade
+from draftiqe7.ui.art import ArtLoader, cutout, fade, soft_edges
 from draftiqe7.ui.cards import sized, write
 from draftiqe7.ui.controls import Button, colour, hexagon, kept, paint_focus
 from draftiqe7.ui.icons import icon
@@ -214,6 +214,7 @@ class Figures(QWidget):
             figure = cutout(artwork, box, 0.56, ratio)
             if artwork.figure.width() >= artwork.image.width() - 2:  # a picture with a ground
                 figure = fade(fade(figure, True), False)
+            figure = soft_edges(figure)
             x = wide / 2 + side * away * step - box.width() / 2
             painter.setOpacity(1 - 0.12 * away)
             painter.drawPixmap(round(x), round(high - tall), figure)

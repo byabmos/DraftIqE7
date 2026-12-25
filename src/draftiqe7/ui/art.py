@@ -204,3 +204,23 @@ def fade(picture: QPixmap, towards_right: bool) -> QPixmap:
 def element_colour(element: str | None) -> QColor:
     """A small hint beside the element's name, which is always written out too."""
     return QColor(COLOURS.get(f"element_{(element or '').lower()}", COLOURS["muted"]))
+
+
+def soft_edges(picture: QPixmap, side: float = 0.16, top: float = 0.1) -> QPixmap:
+    """Let a figure dissolve where the picture ends, so that a wing or a sword is not cut off
+    in a straight line. `side` and `top` are shares of the width and the height."""
+    soft = QPixmap(picture)
+    width = soft.width() / soft.devicePixelRatio()
+    height = soft.height() / soft.devicePixelRatio()
+    solid, clear = QColor(0, 0, 0, 255), QColor(0, 0, 0, 0)
+    across, down = QLinearGradient(0, 0, width, 0), QLinearGradient(0, 0, 0, height)
+    for place, colour in ((0, clear), (side, solid), (1 - side, solid), (1, clear)):
+        across.setColorAt(place, colour)
+    down.setColorAt(0, clear)
+    down.setColorAt(top, solid)
+    painter = QPainter(soft)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+    for gradient in (across, down):
+        painter.fillRect(QRectF(0, 0, width, height), gradient)
+    painter.end()
+    return soft

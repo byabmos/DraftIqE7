@@ -499,3 +499,15 @@ def test_home_has_one_line_of_news_that_opens_the_page(tmp_path):
         window.close()
         window.deleteLater()
         connection.close()
+
+
+def test_a_figure_ends_softly_where_its_picture_ends(start):
+    """Seen with real artwork: wings and swords were cut off in straight lines."""
+    from draftiqe7.ui.art import soft_edges
+    start()
+    whole = QPixmap(200, 300)
+    whole.fill(Qt.GlobalColor.red)
+    image = soft_edges(whole).toImage()
+    assert image.pixelColor(0, 150).alpha() < 12 and image.pixelColor(199, 150).alpha() < 12
+    assert image.pixelColor(100, 0).alpha() < 12
+    assert image.pixelColor(100, 150).alpha() == 255 and image.pixelColor(100, 299).alpha() == 255
