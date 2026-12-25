@@ -110,6 +110,23 @@ class Interplay:
                             else f"Its skills punish {name}", owner)
         return None
 
+    def punished(self, owner: str, pool: Iterable[str]) -> tuple[Reaction, tuple[str, ...]] | None:
+        """Before the picks: which passive of `owner` most of these heroes would set off or be
+        held back by, and who they are. Of equally many the one that matters more."""
+        if owner not in self._heroes:
+            return None
+        if owner not in self._reactions:
+            self._reactions[owner] = set_off(self._heroes[owner])
+        best = None
+        for reaction in self._reactions[owner]:
+            if reaction.needs is None:
+                continue
+            hit = tuple(hero for hero in pool if hero in self._heroes
+                        and self._doing(reaction.needs, hero))
+            if hit and (best is None or len(hit) > len(best[1])):
+                best = reaction, hit
+        return best
+
     def beside(self, one: str, other: str) -> tuple[Link, ...]:
         """What two heroes of one team do for or to each other, seen from `one`."""
         if one not in self._heroes or other not in self._heroes:

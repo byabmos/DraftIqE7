@@ -40,6 +40,9 @@ STYLE_ALSO = 1  # for each further chosen style that it breaks as well
 STYLE_CARRIERS = ((2, 3), (1, 1))
 # Share of matches in which a hero is picked or pre-banned, and what that adds.
 MET = ((0.3, 4), (0.1, 2), (0.05, 0), (0.02, -2), (0.0, -4))
+# Part of my ready heroes whom its passive would punish or hold back, where no counted matches say
+# how they do against it, and what that adds. Less than any clear result.
+SKILL_PARTS = ((0.5, 2), (0.25, 1))
 MINE, THEIRS = Side.MINE, Side.THEIRS
 NO_WEAKNESS = Reason(Basis.FACT, "Nothing on record speaks against this ban. That does not mean "
                                  "that nothing does.", brief="Nothing is on record against it")
@@ -114,6 +117,8 @@ class BanJudge:
                 plain="None of your heroes stands well against it",
                 sample=min(pair.win.sample for pair in met), day=met[0].win.date,
                 source=seen.players))
+        if by_skill := self._punishes(hero, met):
+            reasons.append(by_skill)
         if hero in pool:
             first = self.table.draft.first is MINE
             risks.append(Reason(
@@ -127,6 +132,26 @@ class BanJudge:
             unknown.append("Whether you have an answer: nothing on record names one.")
         return Suggestion(hero, _sorted(reasons), tuple(risks) or (NO_WEAKNESS,), tuple(unknown),
                           not_reviewed=self._waiting(hero, pool), headline=_headline(reasons))
+
+    def _punishes(self, hero: str, met: list[PairStats]) -> Reason | None:
+        """Whose passive many of my ready heroes would set off. Counted matches hold that
+        already, so whoever clearly wins or loses against it is left out."""
+        told = {pair.other for pair in met if self.seen.went(pair) is not None}
+        rest = [one for one in self.pool if one not in told and one != hero]
+        if len(rest) < ENOUGH or not (found := self._interplay.punished(hero, rest)):
+            return None
+        reaction, hit = found
+        points = next((points for least, points in SKILL_PARTS
+                       if len(hit) / len(rest) >= least), 0)
+        if not points:
+            return None
+        example = reaction.text.format(enemy=self.name(hero), mine=f"your {self.name(hit[0])}")
+        many = "no counted matches" if not told else "no clear matches"
+        return Reason(
+            Basis.SKILLS, f"Its skills punish or hold back {len(hit)} of your {len(rest)} ready "
+            f"heroes with {many} against it. {example[:1].upper()}{example[1:]}",
+            points, hit, why=reaction.why, brief="Its skills punish many of your heroes",
+            plain="Its skills punish many of your heroes")
 
     def _strong_against(self, hit: list[str], whose: str = "your") -> str:
         names = [self.name(hero) for hero in hit]
