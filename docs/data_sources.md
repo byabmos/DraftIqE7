@@ -63,6 +63,18 @@ Limits: notices before 2025-11-20 are not read; new exclusive equipment and impr
 not applied; skill tree bonuses are only marked; the texts are those for a fully enhanced skill.
 The mirror was compared with no second copy of the older notices.
 
+## Usual builds and Speed
+
+- The same source and host as the statistics of the leagues, and the same judgement (see the first row of
+  the table): the public page of one hero loads this answer, without a login, and robots.txt of the host allows it.
+  No player is in it.
+- 30 heroes and one list of seasons a day at most on each PC, 3 seconds apart, only for the player's league.
+  The day's number is kept in the files, so asking by hand does not raise it. What the figures mean:
+  [statistics.md](statistics.md).
+- While it was built, fewer than 60 requests were made, and the answers stayed outside the repository.
+- One sign in `coach/builds.py` ("fast behind an opener") is our own short wording of a public guide, with its address and
+  the day it was read. It is shown as "maybe" and counts nothing.
+
 ## Time of the figures, and the News page (0.12)
 
 - Smilegate's `regDate` is kept with its time of day and shown as written. It names no time zone,
