@@ -12,7 +12,8 @@ from draftiqe7.coach.battle import (
     turn_order,
     weak_element,
 )
-from draftiqe7.coach.chain import FULL, ahead, begun, opening, sequence, told
+from draftiqe7.coach.board import FULL
+from draftiqe7.coach.chain import ahead, begun, opening, sequence, told
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.interplay import Interplay

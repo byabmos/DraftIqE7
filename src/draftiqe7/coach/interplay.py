@@ -10,8 +10,9 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
-from draftiqe7.coach.chain import Chain, Chains, Does, Kind
+from draftiqe7.coach.board import Does
 from draftiqe7.coach.model import Basis, Reason
+from draftiqe7.coach.pairs import Chain, Chains, Kind
 from draftiqe7.coach.passives import (
     Reaction,
     comes_back,

@@ -6,10 +6,8 @@ from dataclasses import replace
 import pytest
 
 from coach_world import EVERYBODY, MINE, THEIRS, ask, drafted, matches
+from draftiqe7.coach.board import Does
 from draftiqe7.coach.chain import (
-    Chains,
-    Does,
-    Kind,
     Known,
     after,
     begins_first,
@@ -20,6 +18,7 @@ from draftiqe7.coach.chain import (
 )
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.model import Basis, Situation, Spot
+from draftiqe7.coach.pairs import Chains, Kind
 from draftiqe7.knowledge.entries import KnowledgeError
 from draftiqe7.knowledge.openings import Openings, load_openings, parse_openings, shipped
 from draftiqe7.models.hero import Skill
@@ -30,8 +29,8 @@ from test_coach_fight import fight, world
 PUSHES_BACK = "Attacks the enemy, before decreasing Combat Readiness by 40%."
 PUSHES_ALL_BACK = "Attacks all enemies, decreasing Combat Readiness by 15%."
 FILLED = ("Starts the first battle with 60 Fighting Spirit. When Combat Readiness of an enemy is "
-          "decreased, gains Fighting Spirit equal to the amount of Combat Readiness reduced, and at "
-          "the end of a turn, when Fighting Spirit is full, consumes all Fighting Spirit, "
+          "decreased, gains Fighting Spirit equal to the amount of Combat Readiness reduced, and "
+          "at the end of a turn, when Fighting Spirit is full, consumes all Fighting Spirit, "
           "increasing Combat Readiness of the caster by 100% and granting possession for 2 turns.")
 AGAIN = ("Attacks all enemies. When the caster is granted possession, grants an extra turn.")
 NO_PUSH = "Decreases Combat Readiness increase effects of all Heroes by 100%."
@@ -124,7 +123,8 @@ def slots(found):
 
 
 def test_a_skill_with_an_extra_turn_comes_before_the_other_one():
-    found = opening(hero(1, ("Grants an extra turn to the caster.", 3), ("Attacks all enemies.", 5)))
+    found = opening(hero(1, ("Grants an extra turn to the caster.", 3),
+                         ("Attacks all enemies.", 5)))
     assert slots(found) == [(2, Known.TEXT), (3, Known.ONLY)] and found.steps[0].extra
     assert begun(found) == "It begins with skill 2 and an Extra Turn, then skill 3."
 
@@ -255,7 +255,8 @@ def test_what_a_hero_gets_beside_anybody_is_no_link():
                           "all enemies.", None))
     own_barrier = ("After an enemy uses a skill, when granted a barrier, activates Sample Storm. "
                    "Sample Storm: Attacks all enemies.")
-    first = hero(1, ("Attacks all enemies, before granting a barrier to all allies for 2 turns.", 5))
+    first = hero(1, ("Attacks all enemies, before granting a barrier to all allies for 2 "
+                     "turns.", 5))
     assert chains(first, any_attack).between(first.id, any_attack.id) is None
     waits = hero(3, (own_barrier, None))
     assert chains(first, waits).between(first.id, waits.id).kind is Kind.SETS_OFF
