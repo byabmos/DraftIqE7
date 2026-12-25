@@ -268,7 +268,8 @@ def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
 
 # Feedback
 
-def test_feedback_of_an_earlier_version_stays_with_its_draft_and_goes_with_it(screen):
+def test_feedback_of_an_earlier_version_stays_with_its_draft_and_goes_with_it(
+        screen, monkeypatch):
     """It is not asked any more (0.12), but what was answered is never thrown away."""
     one = screen()
     page = one.show()
@@ -281,6 +282,8 @@ def test_feedback_of_an_earlier_version_stays_with_its_draft_and_goes_with_it(sc
     page = one.show()
     page.enter(sid(1))
     assert one.drafts.running(one.me).feedback == given
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: QMessageBox.StandardButton.Yes)
     page.end_draft()
     (stored,) = one.drafts.history(one.me)
     assert stored.feedback == given and page._feedback == ()

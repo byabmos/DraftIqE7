@@ -431,7 +431,8 @@ class LibraryPage(QWidget):
 
     def _show_book(self) -> None:
         waiting = len(self.book.to_review())
-        self.view_buttons["review"].setText(f"Check entries ({waiting})")
+        self.view_buttons["review"].setText(
+            f"Check entries ({waiting})" if waiting else "Check entries")
         used = sum(item.usable for item in self.book.items)
         flagged = sum(item.usable and item.check_again for item in self.book.items)
         self.credit.setText(

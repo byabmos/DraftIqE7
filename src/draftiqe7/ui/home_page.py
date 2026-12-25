@@ -631,6 +631,14 @@ class HomePage(QWidget):
 
     # Showing it
 
+    def state(self) -> object:
+        """For the page that takes this one's place with new hero data."""
+        return self._news
+
+    def restore(self, state: object) -> None:
+        if state is not None:
+            self.set_news(*state)
+
     def load(self, profile_id: int) -> Seen:
         repo = self._window._repo
         roster, profile = repo.roster(profile_id), repo.get(profile_id)

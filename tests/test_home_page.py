@@ -367,6 +367,8 @@ def test_one_line_of_news_has_its_place_and_opens_something(start):
     assert window.home.news.isVisible()
     window.home.news.click()
     assert opened == [True]
+    window.use_catalog(world.CATALOG)  # new hero data makes the page anew
+    assert window.home.news.text() == "A new hero is coming"
     window.home.set_news("", lambda: None)
     assert not window.home.news.isVisible()
 

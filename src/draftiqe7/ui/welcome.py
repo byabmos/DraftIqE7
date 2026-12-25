@@ -669,6 +669,7 @@ class FirstStart(QWidget):
         self.have.setText(f"This profile has {owned} {'hero' if owned == 1 else 'heroes'} "
                           "already. Press Next to keep them.")
         self.have.setVisible(bool(owned))
+        self._make_gold(self.file_button, not owned)  # one gold button: then it is Next
         if owned and self.step == HEROES:
             self._make_gold(self.next_button, True)
 

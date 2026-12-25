@@ -348,7 +348,7 @@ def test_the_owner_reviews_by_keyboard(library, tmp_path):
     QTest.keyClick(review.evidence, Qt.Key.Key_A)
     assert page.book.get("counter-p").trust is Trust.VERIFIED
     assert review.item is None and review.empty.title == "Nothing waits for your review"
-    assert told[-1] is page.book and page.view_buttons["review"].text() == "Review"
+    assert told[-1] is page.book and page.view_buttons["review"].text() == "Check entries"
     kept = json.loads((tmp_path / REVIEWS_FILE).read_text(encoding="utf-8"))
     assert [d["verdict"] for d in kept["decisions"]] == [
         "approved", "later", "rejected", "approved"]

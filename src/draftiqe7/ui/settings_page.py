@@ -310,7 +310,7 @@ class SettingsPage(QWidget):
         if large != bool(self.styleSheet()):
             self.setStyleSheet(LARGE_TEXT if large else "")
         margin = page_margin(self.width())
-        self._middle.setContentsMargins(margin, 8, margin, 16)
+        self._middle.setContentsMargins(margin, 24 if self.height() >= 900 else 8, margin, 16)
         small = self.width() < 700 or self.height() < 760
         as_title(self.title, 26 if small else TYPE["page"] - 6)
 
