@@ -47,7 +47,7 @@ nothing to compare with. Undoing an import brings the summary of the one before 
 "Fill in my gaps" also updates a speed that is still exactly what the last file said, so that a
 new file is followed. A speed you typed stays.
 
-A hero set aside ("I can't use this hero right now", in its details on the Roster page) stays
+A hero set aside ("I can't use this hero right now", in its details under Heroes) stays
 set aside. Every import belongs to the profile it was made in. If you edited an imported hero
 afterwards, undoing asks whether those edits stay.
 
@@ -64,7 +64,7 @@ copy that is furthest.
 
 - The reason is shown with it, for example "6 pieces, all +15" or "No gear".
 - The optimizer's importer leaves out gear below +6 by default, so "No gear" can mean that.
-- **What you set by hand is never changed by gear.** On the Roster page the hero's details say
+- **What you set by hand is never changed by gear.** Under Heroes the hero's details say
   what the gear suggests and offer to take it. The app notes per profile who set what; where it
   cannot tell, it counts as yours.
 - Without gear and without a speed of your own, the Roster shows the base speed of the hero

@@ -583,7 +583,7 @@ class FirstStart(QWidget):
             entry = roster.get(hero.id)
             if entry is None or entry.readiness is not readiness:
                 continue
-            name = f"{hero.name} (set aside)" if entry.unavailable else hero.name
+            name = f"{hero.name} (unavailable)" if entry.unavailable else hero.name
             item = QListWidgetItem(window.pictures.icon(hero), name)
             item.setData(Qt.ItemDataRole.UserRole, hero.id)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -733,7 +733,7 @@ class FirstStart(QWidget):
         mine = item.text().startswith("✓")
         if mine and hero_id not in self._added:
             self.count.setText(f"{item.data(Qt.ItemDataRole.UserRole + 1)} was yours already. "
-                               "Change that under Heroes, Roster.")
+                               "Change that under Heroes.")
             return
         if mine:
             if not save(self, lambda: repo.remove_hero(profile, hero_id)):

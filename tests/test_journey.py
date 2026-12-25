@@ -158,7 +158,7 @@ def test_playstyle_and_profile_keep_to_themselves(start):
 
 def test_remarks_lead_to_where_something_can_be_done(start):
     window = start()
-    for where, page in ((main_window.Go.ROSTER, window.roster_page),
+    for where, page in ((main_window.Go.ROSTER, window.heroes_page),
                         (main_window.Go.STATISTICS, window.stats_page),
                         (main_window.Go.REVIEW, window.library_page)):
         window.draft_page.go.emit(where)

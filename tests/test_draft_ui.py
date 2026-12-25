@@ -384,7 +384,7 @@ def test_the_app_opens_on_home_and_leads_on_without_heroes(tmp_path):
     window.home.refresh()
     assert window.shown_page() is window.home and window.home.reminder.what == "heroes"
     window.home.reminder.buttons.itemAt(1).widget().click()
-    assert window.shown_page() is window.roster_page
+    assert window.shown_page() is window.heroes_page
     window._repo.set_readiness(window.current_profile_id(), name(1), Readiness.READY)
     again = MainWindow(connection, CATALOG, tmp_path)
     again.show()

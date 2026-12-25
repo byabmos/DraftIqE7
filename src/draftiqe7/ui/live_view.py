@@ -52,7 +52,7 @@ from draftiqe7.ui.theme import COLOURS, PAGE, pick, title_font
 CLOSE = "Close call"
 GENERAL = "General choice"
 MINE, THEIRS = Side.MINE, Side.THEIRS
-DO = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster", Go.STATISTICS: "Open Statistics",
+DO = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Heroes", Go.STATISTICS: "Open Statistics",
       Go.TOP_PLAYERS: "Use the top players' matches", Go.DATA: "Get hero data"}
 LEAST_BOARD = 330  # below this height the suggestions have no room for a list under them
 WORKED = "What worked? For example: “My first hit took out their healer.”"

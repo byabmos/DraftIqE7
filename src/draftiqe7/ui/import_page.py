@@ -53,6 +53,7 @@ from draftiqe7.stats.book import StatsBook
 from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui.controls import Button, FadeLabel, Notice, WrapRow
 from draftiqe7.ui.gear_view import GearView
+from draftiqe7.ui.heroes_state import remember_file
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.import_changes import ChangesView
 from draftiqe7.ui.motion import reveal
@@ -96,6 +97,7 @@ class _Found:
     reader: Reader
     account: Account
     saved: datetime | None
+    path: Path
 
 
 def _names(names: Iterable[str], most: int = NAMES_SHOWN) -> str:
@@ -115,7 +117,7 @@ def _entry_words(entry: RosterEntry | None) -> str:
     if entry.speed is not None:
         parts.append(f"speed {entry.speed}")
     if entry.unavailable:
-        parts.append("set aside")
+        parts.append("unavailable")
     return ", ".join(parts)
 
 
@@ -170,6 +172,7 @@ class _Ticks(QTableWidget):
 class ImportPage(QWidget):
     changed = Signal()  # an import or its undoing changed the roster
     kept = Signal(str)  # a short confirmation
+    left = Signal()  # done here: back to the heroes
     _read = Signal(int, object)  # which request, and a _Found or an ImportRefused
 
     def __init__(self, profiles: ProfileRepository, imports: ImportRepository,
@@ -204,8 +207,11 @@ class ImportPage(QWidget):
     # Building the three views
 
     def _start_view(self) -> QWidget:
-        title = FadeLabel(15)
-        title.setText("Import heroes and gear")
+        title = FadeLabel(22)
+        title.setText("Update from Fribbels")
+        self.back_button = Button(icon("back"), "Your heroes")
+        self.back_button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.back_button.clicked.connect(self.left)
         reader = READERS[0]
         about = _text(f"Choose the save file of your optimizer ({reader.name}). Nothing is "
                       "stored before you say yes.")
@@ -258,11 +264,11 @@ class ImportPage(QWidget):
         self.repair_undo_button.clicked.connect(self.undo_repair)
         inside.addWidget(WrapRow([self.gear_button, self.undo_button],
                                  [self.repair_undo_button]))
-        return self._centred([title, about, self.problem, row, place, self.last_panel, more,
-                              self.about_file])
+        return self._centred([self.back_button, title, about, self.problem, row, place,
+                              self.last_panel, more, self.about_file])
 
     def _result_view(self) -> QWidget:
-        title = FadeLabel(15)
+        title = FadeLabel(22)
         title.setText("The import is stored")
         panel, inside = _panel("What happened")
         self.outcome = _text()
@@ -271,7 +277,7 @@ class ImportPage(QWidget):
         self.outcome_changes = ChangesView()
         within.addWidget(self.outcome_changes)
         self.done_button = Button("Done", objectName="primary")
-        self.done_button.clicked.connect(lambda: self._show(self._start, self.choose_button))
+        self.done_button.clicked.connect(self._done)
         self.undo_result_button = Button(icon("undo"), "Undo this import…")
         self.undo_result_button.clicked.connect(self.ask_undo)
         row = QHBoxLayout()
@@ -298,7 +304,7 @@ class ImportPage(QWidget):
         return _scrolled(body)
 
     def _check_view(self) -> QWidget:
-        title = FadeLabel(15)
+        title = FadeLabel(22)
         title.setText("Take these heroes?")
         self.summary = _text()
         self.warning = Notice(kind="warning")
@@ -528,6 +534,10 @@ class ImportPage(QWidget):
                 f"From the {reader}: {summary.recognised} heroes recognised, {summary.worn} "
                 f"pieces worn, {_some(summary.saved_builds, 'saved build', 'saved builds')}.")
 
+    def _done(self) -> None:
+        self._show(self._start, self.choose_button)
+        self.left.emit()
+
     def _show(self, view: QWidget, focus: QWidget) -> None:
         self.views.setCurrentWidget(view)
         focus.setFocus()
@@ -572,7 +582,7 @@ class ImportPage(QWidget):
                 saved = datetime.fromtimestamp(path.stat().st_mtime)
             except (OSError, ValueError, OverflowError):
                 saved = None
-            result: object = _Found(reader, account, saved)
+            result: object = _Found(reader, account, saved, path)
         except ImportRefused as refusal:
             result = refusal
         try:
@@ -968,6 +978,9 @@ class ImportPage(QWidget):
                 self._imports.apply(self._profile_id, preview, choices))):
             return
         result, account = results[0], preview.account
+        saved = self._found.saved
+        remember_file(self._settings, self._profile_id, self._found.path,
+                      saved and saved.timestamp())
         log.info("Imported an account: %d heroes, %d pieces of gear",
                  len(account.heroes), len(account.gear))
         roster = self._results(choices)
@@ -981,7 +994,7 @@ class ImportPage(QWidget):
         if unknown:
             lines.append(f"Not recognised: {_some(unknown, 'hero', 'heroes')}.")
         if Readiness.PLANNED in added:
-            lines.append("Planned heroes are never suggested. Change that under Roster "
+            lines.append("Planned heroes are never suggested. Change that under Heroes "
                          "whenever you like.")
         self.outcome.setText("\n".join(lines))
         self._forget()

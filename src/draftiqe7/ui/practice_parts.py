@@ -234,7 +234,7 @@ class PracticeStart(QWidget):
         super().__init__()
         self.short = wrapped()
         self.short.setStyleSheet(f"color: {COLOURS['accent_hover']}; font-weight: 600;")
-        self.roster_button = Button("Open Roster")
+        self.roster_button = Button("Open Heroes")
         self.roster_button.clicked.connect(self.roster_wanted)
         self.buttons = {side: Button(words, toolTip=tip) for side, words, tip in (
             (Side.MINE, "I pick first", "Or press M"),

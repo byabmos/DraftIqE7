@@ -235,7 +235,7 @@ class Coach:
             return Note("No hero data is installed yet, so nobody can be suggested.", Go.DATA)
         if not table.pool and target.kind is not Kind.FINAL_BAN:
             return Note("None of your heroes is marked Ready, so nobody can be suggested. Set your "
-                        "heroes in Roster.", Go.ROSTER)
+                        "heroes under Heroes.", Go.ROSTER)
         if target.kind is not Kind.PICK and (closed := self._closed(table, target)):
             return Note(closed)
         if target.kind is Kind.PICK and not any(table.free(MINE, hero) for hero in table.pool):

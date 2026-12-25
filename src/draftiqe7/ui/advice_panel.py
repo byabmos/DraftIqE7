@@ -826,7 +826,7 @@ class AdvicePanel(QFrame):
                 f"{content}</p>")
 
     def _note(self, note: Note) -> str:
-        words = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Roster",
+        words = {Go.REVIEW: "Open the review", Go.ROSTER: "Open Heroes",
                  Go.STATISTICS: "Open Statistics", Go.TOP_PLAYERS: "Use them now",
                  Go.DATA: "Get hero data"}
         link = (f" <a style='color: {COLOURS['accent']}' href='go:{note.go.value}'>"

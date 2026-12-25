@@ -19,7 +19,7 @@ from draftiqe7.draft.state import Draft, Kind
 from draftiqe7.knowledge.entries import Confidence
 from draftiqe7.roster import Playstyle
 from draftiqe7.stats.rank import RankChoice, save_rank
-from draftiqe7.ui import motion
+from draftiqe7.ui import motion, theme
 from draftiqe7.ui.advice_panel import View, headings
 from draftiqe7.ui.live_parts import STEP_MS, THIRD
 from draftiqe7.ui.live_view import CLOSE, GENERAL, Stage, in_order, step_of
@@ -42,6 +42,20 @@ def screen(tmp_path):
     yield make
     for one in made:
         one.close()
+
+
+@pytest.fixture(autouse=True)
+def plain_style(qt_app):  # before `text_size`, which makes it larger
+    """These pages stand alone. A window of an earlier test leaves the app's style behind, which
+    made the result depend on the order; with that style test_home_page.py looks at the page."""
+    before, font = qt_app.styleSheet(), qt_app.font()
+    plain = qt_app.font()
+    plain.setPointSizeF(theme._WINDOWS)
+    qt_app.setStyleSheet("")
+    qt_app.setFont(plain)
+    yield
+    qt_app.setFont(font)
+    qt_app.setStyleSheet(before)
 
 
 @pytest.fixture(autouse=True)
@@ -188,7 +202,7 @@ def text_size(request):
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_every_step_fits_the_window(text_size, screen, size):
+def test_every_step_fits_the_window(plain_style, text_size, screen, size):
     """Nothing is wider than the window, nothing lies on another part, and the step, Undo,
     both teams (or the plan with them) and the search field are always there."""
     page = screen().show(*size)
@@ -361,7 +375,7 @@ def test_without_ready_heroes_it_says_what_helps(screen):
     page, went = one.show(1080, 1880), []
     page.go.connect(went.append)
     begin(page, drafted(MINE))
-    assert page.live.nothing.isVisible() and page.live.nothing_button.text() == "Open Roster"
+    assert page.live.nothing.isVisible() and page.live.nothing_button.text() == "Open Heroes"
     tap(page, page.live.nothing_button)
     assert [where.value for where in went] == ["roster"]
     assert page.grid.isVisible()  # and any hero can still be entered

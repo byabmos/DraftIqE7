@@ -176,7 +176,7 @@ class ArenaPage(QWidget):
         self._words.setContentsMargins(0, 0, 0, 0)
         self._words.setSpacing(10)
         self.lines = Lines(self._pictures)
-        self.roster_button = Button("Go to Roster")
+        self.roster_button = Button("Go to Heroes")
         self.roster_button.clicked.connect(self.roster_wanted)
         self._words.addWidget(self.lines)
         self._words.addWidget(self.roster_button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -687,7 +687,7 @@ class ArenaPage(QWidget):
             have = len(self._pool)
             yield line("No team yet", "report", "accent_hover", f"{advice.nothing} You have "
                        f"{have or 'none'}. Tap a place to say whom you use.",
-                       "Only heroes marked Ready under Heroes, Roster are suggested, and Built "
+                       "Only heroes marked Ready under Heroes are suggested, and Built "
                        "ones if you allow it there.")
         if team is not None and team.own is not None:
             last = next(one.last for one in self._records if set(one.team) == set(members))
