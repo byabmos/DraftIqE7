@@ -31,7 +31,7 @@ _NO_NAME = frozenset({
 _NOT_MOVING = "not those which prevent movement"
 _NOUNS = frozenset({"bleeding", "burning", "poisoning", "silence", "provoke", "restrict", "seal",
                     "bind", "burn", "poison", "curse", "bleed", "bomb", "stun", "target",
-                    "revive", "counterattack"})  # verbs in form, but names of effects as well
+                    "revive", "counterattack", "reflect"})  # verbs in form, but names of effects as well
 
 
 class Verbs(Cursor):
@@ -290,7 +290,7 @@ class Verbs(Cursor):
         try:
             self._boon()
             found = self.i >= self.end or self.word() in (
-                "to", "for", "and", ",", "(", "once", "when", "before", "of")
+                "to", "for", "and", ",", "(", "once", "when", "before", "of", "proportional")
             person_first = self.words[start] in ("the", "all") and self.words[
                 start + 1:start + 2] and self.words[start + 1] in (
                 "caster", "caster's", "allies", "enemies", "target")
@@ -396,7 +396,8 @@ class Verbs(Cursor):
         self.last = things
         self.modifiers(things, ("on", "to"))
         start = self.i  # "two bleeding effects for 2 turns and decreased Attack for 1 turn"
-        if self.take("and") and self.form() == "ed":
+        if self.take("and") and (self.form() == "ed" or self.form() in (None, "") and (
+                self.word() in DEBUFF_NAMES)):
             return self._do_inflict()
         self.i = start
 
@@ -633,6 +634,9 @@ class Verbs(Cursor):
             one.if_ = _NOT_MOVING
 
     def _do_reset(self) -> None:
+        if self.take("this skill's cooldown"):
+            return self.modifiers([self.add(What.COOLDOWN_RESET, helps=True, who=Who.SELF,
+                                            thing="this skill")])
         whose = self.whose()
         self.take("the", "all")
         self.need("skill cooldowns", "skill cooldown", "cooldowns", "cooldown")
@@ -665,6 +669,7 @@ class Verbs(Cursor):
             one.amount, one.percent = value, True
             if self.take("of the caster's max health"):  # its own, as what follows shows
                 one.who = Who.SELF
+                self.meet((Who.SELF, ""))
                 return self.modifiers([one])
         if self.take("focus"):
             one.what, one.thing, one.who = What.GAIN, "Focus", Who.SELF

@@ -145,6 +145,9 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
      _notes("after everything the attack does")),
     (r"this effect will not be applied to the combat readiness increase effect triggered by the "
      r"same skill", _notes("not for Combat Readiness from the same skill")),
+    (r"consumes (\d+)% of the current health of (the ally granted [a-z]+)",
+     lambda match: [Draft(What.HEALTH_COST, Who.ALLY, whom=match[2], amount=int(match[1]),
+                          percent=True)]),
     (r"changes to (§\d+)", _turns_into),
     (r"the lower stat between attack and defense becomes equal to the higher stat", _change),
     (r"inflicts damage according to the attack of the ally with the highest attack",
@@ -265,7 +268,7 @@ STARTS = frozenset({
     "illusion", "volatility", "one", "double", "poison", "amplifies", "combat", "as", "some",
     "spreading", "redistributes", "health", "increases", "swaps", "speed", "nullifying",
     "elite", "injuries", "effects", "inflicts", "triggers", "caster's", "attack", "defense",
-    "additional"})
+    "additional", "consumes"})
 
 
 def phrase(rest: str) -> tuple[list[Draft], int] | None:

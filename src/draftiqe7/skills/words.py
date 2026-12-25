@@ -85,6 +85,7 @@ BUFFS = {
     "continuous healing": "Continuous Healing", "swift attack": "Swift Attack",
     "vampirism": "Vampirism", "counterattack": "Counterattack", "revive": "Revive",
     "damage limit": "Damage Limit", "reflect": "Reflect", "random buff": "Random Buff",
+    "random buffs": "Random Buff",
     "skill effect nullifier": "Skill Effect Nullifier", "mind's eye": "Mind's Eye",
     "weakness shared": "Weakness Shared", "cascade": "Cascade", "torrent": "Torrent",
     "multilayer barrier": "Multilayer Barrier", "mana field": "Mana Field",

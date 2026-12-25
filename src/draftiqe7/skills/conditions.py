@@ -102,7 +102,7 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the start of every turn", When.TURN_START),
     (r"when an enemy dies", When.ENEMY_DIES),
     # Rare ones, which keep their words
-    (r"when focus is at \d+ after attacking or being attacked|"
+    (r"after attacking or being attacked|when focus is at \d+ after attacking or being attacked|"
      r"after attacking (?:[a-z]+|\d+) times|when a mission is complete|"
      r"at the end of every \d+ ally turns|at the moment of every [a-z]+ attack suffered|"
      r"when an ally's health decreases|when a dual attack is triggered|"
@@ -186,7 +186,7 @@ _STATES = tuple(map(re.compile, (
     r"for allies that are not dead",
     r"with fewer enemies|as enemies become fewer|with a critical hit|with (?:the )?caster's lost "
     r"health",
-    r"per (?:critical hit|target|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
+    r"per (?:critical hit|target|surviving ally|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
     r"[a-z]+ effect inflicted(?: on the enemy)?",
     r"when a buff is dispelled",
     r"if the target was [a-z]+",

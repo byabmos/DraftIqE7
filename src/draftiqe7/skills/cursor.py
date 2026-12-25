@@ -25,6 +25,8 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:one|a|two) (?:random )?dead (?:ally|allies)", Who.DEAD_ALLY),
     (r"(?:all )?allies except(?: for)? the caster|all other allies", Who.OTHER_ALLIES),
     (r"all allies granted [a-z]+", Who.SOME_ALLIES),
+    (r"debuffed allies|allies inflicted with debuffs", Who.SOME_ALLIES),
+    (r"an ally inflicted with a debuff", Who.ALLY),
     (r"all (?:the )?allies|allies", Who.ALLIES),
     (rf"(?:a|one) random ally{_NOT_IT}", Who.RANDOM_ALLY),
     (rf"the foremost ally{_NOT_IT}", Who.FRONT_ALLY),
@@ -34,8 +36,6 @@ _WHO = tuple((pattern, who) for pattern, who in (
     (r"(?:the )?two (?:random )?allies(?: with the lowest health)?|(?:all )?(?:fire|ice|earth|"
      r"light|dark) elemental allies", Who.SOME_ALLIES),
     (r"all enemies except for the target", Who.SOME_ENEMIES),
-    (r"debuffed allies|allies inflicted with debuffs", Who.SOME_ALLIES),
-    (r"an ally inflicted with a debuff", Who.ALLY),
     (r"the enemy target|the enemy caster", Who.ENEMY),
     (r"all remaining enemies", Who.ENEMIES), (r"the targeted ally|the ally target", Who.ALLY),
     (r"(?:an|one|each|the) ally except for the caster", Who.OTHER_ALLY),
@@ -199,7 +199,8 @@ class Cursor:
             return []
         start = self.i
         if self.take("and") and (other := self.whom()) and (
-                Who.SELF in (one[0], other[0]) or other[0] is Who.OTHER_ALLIES):
+                Who.SELF in (one[0], other[0]) or other[0] is Who.OTHER_ALLIES
+                or one[0] == MEANT and other[0] is Who.ALLY_BY_STAT):
             return [one, other]
         self.i = start
         return [one]
@@ -544,6 +545,8 @@ class Cursor:
                 self.state = found.state
             self.whens = found.whens or self.whens
         else:
+            if self.whens == (When.EVADES,) and found.whens == (When.ATTACKED,):
+                found = found._replace(whens=())  # "when evading, at the moment of being attacked"
             if found.whens == (When.EVADES,):
                 self.whens = ()  # "when attacked, if the caster successfully evades"
             if self.whens and found.whens and self.words[start - 1] != "and":
@@ -556,4 +559,10 @@ class Cursor:
         self.take(",")
         if self.word() == "and" and self.word(1) in STARTS:
             self.i += 1
+        elif self.at("and the caster") and "," in self.words[self.i:]:  # "if A, and B, ..."
+            stop = self.words.index(",", self.i)
+            also = condition(" ".join(("when", *self.words[self.i + 1:stop])))
+            if also and not also.whens:
+                self.state = ", ".join(filter(None, (self.state, also.state)))
+                self.i = stop + 1
         return True
