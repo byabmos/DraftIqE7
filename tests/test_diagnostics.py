@@ -69,7 +69,7 @@ def test_report_holds_versions_and_steps_and_matches_the_preview(tmp_path):
     files = {name: data.decode("utf-8") for name, data in unzip(tmp_path / "r.zip").items()}
     assert files == report.files("clicked Ready")
     for wanted in ("App version: 0.12.0", "Edition: Normal", "System: ", "Database format: 5",
-                   "Hero data: sample sample-3, format 4", "clicked Ready"):
+                   "Hero data: sample sample-3, format 5", "clicked Ready"):
         assert wanted in files["report.txt"]
 
 

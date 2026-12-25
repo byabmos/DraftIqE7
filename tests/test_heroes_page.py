@@ -572,7 +572,9 @@ def test_only_pictures_in_view_are_read(start, monkeypatch):
     page.wall.grab()
     for _ in range(100):  # until they are read, and the others would have been too
         QTest.qWait(20)
-        if read and not page.wall.figures._working:
+        # What was read reaches the wall a moment after the reading is over.
+        if (read and not page.wall.figures._working
+                and page.wall.figures.get(CATALOG.heroes[0]) is not None):
             break
     assert 0 < len(set(read)) < 30 and sid(60) not in read
     assert page.wall.figures.get(CATALOG.heroes[0]) is not None
