@@ -1,4 +1,1951 @@
 {
  "format": 1,
- "nicknames": []
+ "nicknames": [
+  {
+   "nickname": "acidd",
+   "heroes": [
+    "e7:c2014"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "acoli",
+   "heroes": [
+    "e7:c2033"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ads",
+   "heroes": [
+    "e7:c5004"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aeningning",
+   "heroes": [
+    "e7:c1140"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aewinter",
+   "heroes": [
+    "e7:c1139"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aflan",
+   "heroes": [
+    "e7:c5110"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ahwa",
+   "heroes": [
+    "e7:c5128"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "alena",
+   "heroes": [
+    "e7:c2091"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "alots",
+   "heroes": [
+    "e7:c2031"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aludwig",
+   "heroes": [
+    "e7:c5069"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ameru",
+   "heroes": [
+    "e7:c5004"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "amomo",
+   "heroes": [
+    "e7:c4042"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aporavi",
+   "heroes": [
+    "e7:c2019"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "apravi",
+   "heroes": [
+    "e7:c2019"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aras",
+   "heroes": [
+    "e7:c5001"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aravi",
+   "heroes": [
+    "e7:c2019"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "arby",
+   "heroes": [
+    "e7:c2007"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "arwanda",
+   "heroes": [
+    "e7:c4065"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "asflan",
+   "heroes": [
+    "e7:c5110"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "atywin",
+   "heroes": [
+    "e7:c2042"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "awhwa",
+   "heroes": [
+    "e7:c5128"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "aywin",
+   "heroes": [
+    "e7:c2042"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "barunka",
+   "heroes": [
+    "e7:c2124"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "bcecilia",
+   "heroes": [
+    "e7:c5002"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "bdom",
+   "heroes": [
+    "e7:c6037"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "bhwa",
+   "heroes": [
+    "e7:c2128"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "bingo",
+   "heroes": [
+    "e7:c2021"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "biseria",
+   "heroes": [
+    "e7:c2024"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "blidica",
+   "heroes": [
+    "e7:c5046"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "blingo",
+   "heroes": [
+    "e7:c2021"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "bmoro",
+   "heroes": [
+    "e7:c2187"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "briseria",
+   "heroes": [
+    "e7:c2024"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "broman",
+   "heroes": [
+    "e7:c2043"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "byufine",
+   "heroes": [
+    "e7:c7016"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "candy",
+   "heroes": [
+    "e7:c2109"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "carmin",
+   "heroes": [
+    "e7:c2008"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cavel",
+   "heroes": [
+    "e7:c2080"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cdom",
+   "heroes": [
+    "e7:c2037"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cilias",
+   "heroes": [
+    "e7:c2089"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "clilias",
+   "heroes": [
+    "e7:c2089"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "clorina",
+   "heroes": [
+    "e7:c4035"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cm rin",
+   "heroes": [
+    "e7:c2054"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cmerc",
+   "heroes": [
+    "e7:c2005"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cmrin",
+   "heroes": [
+    "e7:c2054"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "cpavel",
+   "heroes": [
+    "e7:c2080"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "czerato",
+   "heroes": [
+    "e7:c2010"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "dbsenya",
+   "heroes": [
+    "e7:c2106"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "delibet",
+   "heroes": [
+    "e7:c2095"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "dilibet",
+   "heroes": [
+    "e7:c2095"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "dlilibet",
+   "heroes": [
+    "e7:c2095"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "dorvus",
+   "heroes": [
+    "e7:c2012"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "eyemr",
+   "heroes": [
+    "e7:c5147"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "fatcat",
+   "heroes": [
+    "e7:c2013"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "YouTube video title (search result only)",
+     "url": "https://www.youtube.com/watch?v=8UyskHswrOo",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "fcc",
+   "heroes": [
+    "e7:c2002"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "feda",
+   "heroes": [
+    "e7:c5111"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "fkluri",
+   "heroes": [
+    "e7:c4003"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "flidica",
+   "heroes": [
+    "e7:c2046"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "fluri",
+   "heroes": [
+    "e7:c4003"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "fmaya",
+   "heroes": [
+    "e7:c2032"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ftene",
+   "heroes": [
+    "e7:c5050"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ftenebria",
+   "heroes": [
+    "e7:c5050"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "gaither",
+   "heroes": [
+    "e7:c2018"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "gpurg",
+   "heroes": [
+    "e7:c2035"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "gpurrgis",
+   "heroes": [
+    "e7:c2035"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "gras",
+   "heroes": [
+    "e7:c2001"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "hand guy",
+   "heroes": [
+    "e7:c2073"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "LDPlayer blog, moonlight heroes",
+     "url": "https://www.ldplayer.net/blog/top-5-moonlight-heroes-to-mystic-summon-epic-seven.html",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "YouTube video title (search result only)",
+     "url": "https://www.youtube.com/watch?v=fNX-Wf4EQQ8",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "holidayyufine",
+   "heroes": [
+    "e7:c5016"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "hufine",
+   "heroes": [
+    "e7:c5016"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "hyufine",
+   "heroes": [
+    "e7:c5016"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "jacko",
+   "heroes": [
+    "e7:c1130"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "jise",
+   "heroes": [
+    "e7:c2006"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "jkise",
+   "heroes": [
+    "e7:c2006"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "larin",
+   "heroes": [
+    "e7:c6011"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "lcbellona",
+   "heroes": [
+    "e7:c2071"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "lermia",
+   "heroes": [
+    "e7:c2079"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "lhc",
+   "heroes": [
+    "e7:c2079"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "lpkarin",
+   "heroes": [
+    "e7:c6011"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "lrkrau",
+   "heroes": [
+    "e7:c2070"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "meru",
+   "heroes": [
+    "e7:c1005"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "miseria",
+   "heroes": [
+    "e7:c2024",
+    "e7:c6024"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "mlken",
+   "heroes": [
+    "e7:c2047"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "mltenebria",
+   "heroes": [
+    "e7:c2050",
+    "e7:c6050"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "momo",
+   "heroes": [
+    "e7:c4042",
+    "e7:c3042"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "monarchiseria",
+   "heroes": [
+    "e7:c6024"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "monseria",
+   "heroes": [
+    "e7:c6024"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "mortelix",
+   "heroes": [
+    "e7:c1104"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "opsig",
+   "heroes": [
+    "e7:c2072"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "opsigret",
+   "heroes": [
+    "e7:c2072"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "pflan",
+   "heroes": [
+    "e7:c2110"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "plan",
+   "heroes": [
+    "e7:c2110"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "riolet",
+   "heroes": [
+    "e7:c2074"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "rnl",
+   "heroes": [
+    "e7:c2185"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "rviolet",
+   "heroes": [
+    "e7:c2074"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "sangelica",
+   "heroes": [
+    "e7:c2062"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "sbara",
+   "heroes": [
+    "e7:c2048"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "seallona",
+   "heroes": [
+    "e7:c5071"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "seaseria",
+   "heroes": [
+    "e7:c5024"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "seline",
+   "heroes": [
+    "e7:c2103"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "sharklotte",
+   "heroes": [
+    "e7:c5009"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "singelica",
+   "heroes": [
+    "e7:c2062"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "siseria",
+   "heroes": [
+    "e7:c5024",
+    "e7:c6024"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "slime",
+   "heroes": [
+    "e7:c1121"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "spez",
+   "heroes": [
+    "e7:c2038"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "spoli",
+   "heroes": [
+    "e7:c2112"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "ssb",
+   "heroes": [
+    "e7:c5071"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "stene",
+   "heroes": [
+    "e7:c2050"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "TV Tropes, Epic Seven fan nicknames (search result)",
+     "url": "https://tvtropes.org/pmwiki/pmwiki.php/FanNickname/EpicSeven",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "sylvian",
+   "heroes": [
+    "e7:c2088"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "tcoli",
+   "heroes": [
+    "e7:c5033"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "tomoca",
+   "heroes": [
+    "e7:c2082"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "trelvira",
+   "heroes": [
+    "e7:c2148"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "tsurin",
+   "heroes": [
+    "e7:c2065"
+   ],
+   "sources": [
+    {
+     "name": "e7 damage calculator (e7calc-beta), hero nickname list",
+     "url": "https://raw.githubusercontent.com/tyopoyt/e7calc-beta/master/damage-calc/src/assets/i18n/us.json",
+     "seen": "2026-12-25"
+    },
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "wschuri",
+   "heroes": [
+    "e7:c2020"
+   ],
+   "sources": [
+    {
+     "name": "EpicSevenBuilds bot (Brazilian), aliases.json",
+     "url": "https://raw.githubusercontent.com/Takasss/EpicSevenBuilds/main/data/aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "wtene",
+   "heroes": [
+    "e7:c6050"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  },
+  {
+   "nickname": "yenya",
+   "heroes": [
+    "e7:c1162"
+   ],
+   "sources": [
+    {
+     "name": "Briar Bot, character-aliases.json",
+     "url": "https://raw.githubusercontent.com/ahdmuh/briar-bot/main/data/character-aliases.json",
+     "seen": "2026-12-25"
+    }
+   ]
+  }
+ ]
 }

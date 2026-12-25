@@ -293,3 +293,15 @@ replaceable, so it could be added later. No permission request is needed now.
 > 4. May the app's name end in "E⁷"?
 >
 > Thank you.
+
+## Common nicknames of heroes (F56, read 2026-12-25)
+`knowledge/nicknames.json`, 114 nicknames for 84 heroes. Our own selection of single words, not a copy of a list: a nickname is in it if two sources agree, or if its
+letters stand in the hero's own name in the same order. Joke names with one source stay out, and so do insults. Names of one word
+are no artwork and no text of others; each entry names where it was read.
+
+| Source | Used for | Licence |
+|---|---|---|
+| [e7calc-beta](https://github.com/tyopoyt/e7calc-beta), [Briar Bot](https://github.com/ahdmuh/briar-bot), [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Opened and read: which short names these tools accept for a hero | Not looked up |
+| TV Tropes, fan nicknames | Second source only, as a search result shows it; the page refuses automated reading and was left alone | – |
+
+A tool accepting a name does not prove how many players say it. What the player types in as an own nickname always comes first.
