@@ -108,8 +108,9 @@ read in one place, [skills.md](skills.md); nothing in the coach reads a text for
   Combat Readiness given or taken, a skill that attacks nobody, a counterattack, a revival, Immortality), and what a passive
   takes away there ("All Heroes cannot revive", no Fighting Spirit or Focus, half the healing, Immortality or Stealth
   dispelled). Good or bad depending on whose passive it is.
-- *Beside:* what an ally's passive waits for and this hero does (an attack on all enemies, a skill that attacks
-  nobody, an Extra Turn, debuffs, an element, a named partner), and what a rule for all heroes takes from the own side.
+- *Beside:* whether one brings the other its turn or fills what it lives on ([chains.md](chains.md)), an element or a
+  partner named in the text, and what a rule for all heroes takes from the own side. A third hero on either side can end it.
+  Before a final ban it is said the other way round: "Without A, B starts slowly".
 
 Counted matches of two heroes hold all of this already. Where they are clear, the finding is only
 told; where they clearly say the opposite, it is left out. What any team would set off is left
@@ -242,8 +243,8 @@ of every fight, and `Point.why` quotes them. A part without proof is empty.
 | Danger | Who does clearly better against my four, reviewed or counted | No |
 | Go for first | Little base Health and Defense, somebody of mine who does well against it, healing or revival, the better element. At least two of these. Nobody whose skill punishes attacks or who survives the first deadly hit | No: a guess |
 | Leave alone at first | Counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
-| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. Never whether the opponent is slower | Yes, among mine |
-| Careful | What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
+| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. Never whether the opponent is slower. How that one begins, if more than habit decides it. And who acts right after whom: "If skill 3 of A lands, B acts right after" ([chains.md](chains.md)) | Yes, among mine |
+| Careful | Who of theirs acts right after whom. What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
 
 **The habit of the places**, looked up in 192 real teams: the hero this puts in front stood there in
 33% and the one at the back in 33%, where chance gives 25%. Where a hero's own skill asks for a
