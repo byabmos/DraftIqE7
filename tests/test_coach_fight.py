@@ -256,7 +256,8 @@ def test_no_hero_is_spared_as_the_opener_when_the_opponent_slows_everybody():
     free = fight(world({**texts, 1: REVIVES, 3: REVIVES}), speeds=speeds)
     assert dict(free.places)[Spot.FRONT].hero != sid(2)
     slowed = fight(world({**texts, 1: REVIVES, 3: REVIVES,
-                          9: "All Heroes cannot be faster than the caster."}), speeds=speeds)
+                          9: "Speed of all Heroes except for the caster is limited to a maximum "
+                             "of 90% of the caster's Speed."}), speeds=speeds)
     assert "keeps everybody else slower" in slowed.start and "moves first:" not in slowed.start
 
 
