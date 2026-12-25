@@ -28,6 +28,8 @@ DEEP = 4  # how many answers in a row are followed
 ACTIONS = 5  # how many turns of the start are told
 FOES = 4  # who fights on the other side, as long as nobody knows them
 
+CRITICAL = "if it is a Critical Hit"
+
 OWN, OTHER = 0, 1  # the side of whoever acts, and the other one
 
 
@@ -605,7 +607,7 @@ class _Board:
             yield _Event(When.ALLY_ATTACKS_ALL, read.id, slot)
         notes = {fact.thing for fact in does if fact.what is What.NOTE}
         if "cannot make a critical hit" not in notes:
-            needs = () if "always makes a critical hit" in notes else ("if it is a Critical Hit",)
+            needs = () if "always makes a critical hit" in notes else (CRITICAL,)
             yield _Event(When.CRITS, read.id, slot, needs=needs)
             yield _Event(When.ALLY_CRITS, read.id, slot, needs=needs)
         if any("extra attack" in fact.quote and fact.skill and self.holds(
@@ -927,8 +929,7 @@ class Chains:
                 usual = self._usual[hero.id] = _gets(_plain_hero(1, hero), 2, hero)
             for slot in usable(giver):
                 for key, step in _gets(giver, slot, hero).items():
-                    if key not in usual and (step.sure or step.does is Does.FILLS and replace(
-                            step, every=False).sure) and (kind := _kind(step)):
+                    if key not in usual and _good_enough(step) and (kind := _kind(step)):
                         found.append(Chain(kind, giver.id, slot, hero.id, step))
         return min(found, key=lambda chain: _RANK.index(chain.kind), default=None)
 
@@ -1023,6 +1024,13 @@ def _soon_again(hero: Hero) -> bool:
     return any(fact.who is Who.SELF and (fact.what is What.EXTRA_TURN or (
         fact.what is What.PUSH and (fact.amount or 0) >= QUICK))
         for slot in usable(hero) for fact in _read(hero).active[slot])
+
+
+def _good_enough(step: Step) -> bool:
+    """For a link nothing may be left to luck but a Critical Hit, for which attackers are built.
+    That a resource may need several of those hit is said in its words."""
+    return step.chance is None and not {*step.needs} - {CRITICAL} and (
+        not step.every or step.does is Does.FILLS)
 
 
 def _kind(step: Step) -> Kind | None:
