@@ -129,7 +129,7 @@ class ArenaAdvice:
 
 class Arena:
     def __init__(self, reader: RoleReader, roles: Roles) -> None:
-        self._reader, self._roles, self._both = reader, roles, roles.interplay
+        self._reader, self.roles, self._both = reader, roles, roles.interplay
         self._can: dict[tuple[int, str], bool] = {}
 
     @classmethod
@@ -149,9 +149,7 @@ class Arena:
         theirs = tuple(heroes[one] for one in defence if one in heroes)
         mine = [one for one in sorted(set(pool)) if one in heroes]
         dangers = self._dangers(theirs)
-        told = tuple(((danger.several if who[1:] else danger.text).format(
-            who=listed(h.name for h in who)), tuple(
-            one for one in mine if self._answers(danger, one))) for danger, who in dangers)
+        told = self.answered(defence, mine)
         leave = tuple(Point(hero.id, reactions[0].text.format(enemy=hero.name), True,
                             reactions[0].why)
                       for hero in theirs if (reactions := when_attacked(hero)))
@@ -174,6 +172,17 @@ class Arena:
         return ArenaAdvice(tuple(self._team(team, theirs, judged, own) for team in chosen),
                            told, leave)
 
+    def answered(self, defence: Iterable[str], by: Iterable[str]
+                 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """What is dangerous in this defence, and who of these heroes answers it."""
+        heroes = self._reader.heroes
+        theirs = tuple(heroes[one] for one in dict.fromkeys(defence) if one in heroes)
+        by = [one for one in by if one in heroes]
+        return tuple(((danger.several if who[1:] else danger.text).format(
+            who=listed(h.name for h in who)), tuple(
+            one for one in by if self._answers(danger, one)))
+            for danger, who in self._dangers(theirs))
+
     def judge(self, team: Iterable[str], defence: Iterable[str], own: Iterable[Own] = ()
               ) -> ArenaTeam:
         """The same about four heroes the player has chosen, geared or not."""
@@ -187,7 +196,7 @@ class Arena:
 
     def _dangers(self, theirs: tuple[Hero, ...]) -> list[tuple[Danger, tuple[Hero, ...]]]:
         found = [(danger, tuple(hero for hero in theirs if (
-            any(f.heals for f in self._roles.of(hero.id)) if danger is HEALING
+            any(f.heals for f in self.roles.of(hero.id)) if danger is HEALING
             else danger.does(hero)) and not any(
                 other is not hero and danger.spoils(other) for other in theirs)))
             for danger in DANGERS]
@@ -205,7 +214,7 @@ class Arena:
                 dangers: list[tuple[Danger, tuple[Hero, ...]]], wanted: set[Role]
                 ) -> tuple[float, tuple[str, ...], frozenset[int]]:
         """What it adds by itself, why, and which dangers it answers."""
-        hero, roles = self._reader.heroes[one], self._roles.set(one)
+        hero, roles = self._reader.heroes[one], self.roles.set(one)
         said: list[tuple[float, str]] = []
         answers = frozenset(n for n, (danger, _) in enumerate(dangers)
                             if self._answers(danger, one))
@@ -235,7 +244,7 @@ class Arena:
     def _with_every_need(self, best: list[str], mine: list[str], judged: Mapping) -> list[str]:
         """The best few might all deal damage, so the two best for each need are tried too."""
         for need in NEEDS:
-            able = [one for one in mine if self._roles.set(one) & set(need.roles)]
+            able = [one for one in mine if self.roles.set(one) & set(need.roles)]
             able.sort(key=lambda one: -judged[one][0])
             best += [one for one in able[:2] if one not in best]
         return best
@@ -244,7 +253,7 @@ class Arena:
 
     def _lacks(self, team: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(need.name for need in NEEDS
-                     if not any(self._roles.set(one) & set(need.roles) for one in team))
+                     if not any(self.roles.set(one) & set(need.roles) for one in team))
 
     def _ranked(self, heroes: list[str], judged: Mapping) -> list[tuple[str, ...]]:
         """All fours of these heroes, the best first. There are thousands, so what two heroes do
@@ -252,7 +261,7 @@ class Arena:
         beside = {(a, b): LINK * max(-2, min(2, sum(
             link.points for link in self._beside(a, b)))) for a, b in combinations(heroes, 2)}
         meets = {one: frozenset(need.name for need in NEEDS
-                                if self._roles.set(one) & set(need.roles)) for one in heroes}
+                                if self.roles.set(one) & set(need.roles)) for one in heroes}
 
         def worth(team: tuple[str, ...]) -> float:
             answered = frozenset().union(*(judged[one][2] for one in team))
@@ -276,8 +285,8 @@ class Arena:
             why += [link.text.rstrip(".") for other in team if other != one
                     for link in self._beside(one, other) if link.points > 0]
             why += [f"Brings {need.name}" for need in NEEDS
-                    if self._roles.set(one) & set(need.roles) and not any(
-                        self._roles.set(other) & set(need.roles) for other in team
+                    if self.roles.set(one) & set(need.roles) and not any(
+                        self.roles.set(other) & set(need.roles) for other in team
                         if other != one)]
             members.append(Member(one, tuple(dict.fromkeys(why))))
         return ArenaTeam(tuple(members), self._lacks(team), place(
