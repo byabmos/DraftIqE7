@@ -118,10 +118,10 @@ def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | No
                       if does(hero) and not any(map(does, others)))
         # Who deals the damage is missed even beside a second one.
         points += Role.DAMAGE in roles[hero.id] or Role.BRUISER in roles[hero.id]
-        if interplay:
-            points += sum(any(link.points > 0 and link.owner == other.id
-                              for link in interplay.beside(hero.id, other.id))
-                          for other in others)
+        if interplay:  # whose turn it brings; more where the start of the team rests on that
+            points += sum(max((link.points for link in interplay.beside(
+                hero.id, other.id, [one.id for one in mine])
+                if link.points > 0 and link.owner == other.id), default=0) for other in others)
         found[hero.id] = float(points)
     most = max(found.values(), default=0.0)
     return {hero: points / most if most else 0.0 for hero, points in found.items()}

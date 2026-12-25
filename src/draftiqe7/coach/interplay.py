@@ -10,18 +10,16 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
+from draftiqe7.coach.chain import Chain, Chains, Does, Kind
 from draftiqe7.coach.model import Basis, Reason
 from draftiqe7.coach.passives import (
     Reaction,
-    attacks_all,
     comes_back,
     makes_immortal,
     pushes,
     revives,
     set_off,
-    skill_without_attack,
     strikes_back,
-    takes_extra_turns,
 )
 from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.models.hero import Hero
@@ -39,16 +37,38 @@ class Link:
     points: int
     plain: str = ""  # as it is said on a card
     owner: str = ""  # whose skill it is
+    broken: str = ""  # what is lost if `one` is banned, seen from the other side
 
 
-# On one's own side: what a passive waits for, who does it, and how it is said.
-_FED: tuple[tuple[When, Callable[[Hero], object], str], ...] = (
-    (When.ALLY_ATTACKS_ALL, attacks_all,
-     "An attack on all enemies by {ally} sets off {hero}."),
-    (When.ALLY_NO_ATTACK, skill_without_attack,
-     "A skill of {ally} that attacks nobody sets off {hero}."),
-    (When.ALLY_EXTRA_TURN, takes_extra_turns, "An Extra Turn of {ally} helps {hero}."),
-)
+# On one's own side: how it is said that one hero brings another one its turn. Which heroes do is
+# worked out from their facts in chain.py.
+_BY_TRIGGER = {
+    When.ALLY_ATTACKS_ALL: "An attack on all enemies by {ally} sets off {hero}.",
+    When.ALLY_NO_ATTACK: "A skill of {ally} that attacks nobody sets off {hero}.",
+    When.ALLY_EXTRA_TURN: "An Extra Turn of {ally} helps {hero}.",
+}
+AT_ONCE = 2  # what it counts that somebody acts right after
+
+
+def _chained(chain: Chain) -> str:
+    slot, step = chain.slot, chain.step
+    if chain.kind is Kind.ACTS:
+        if step.does is Does.FILLS:
+            can = "can fill" if step.every else "fills"
+            return (f"Skill {slot} of {{ally}} {can} the {step.thing} of {{hero}}, who acts "
+                    "right after.")
+        return f"After skill {slot} of {{ally}}, {{hero}} acts right away."
+    if chain.kind is Kind.CHOSEN:
+        return f"Skill {slot} of {{ally}} can let {{hero}} act at once."
+    if chain.kind is Kind.TURNS:
+        return "With {ally} in front, {hero} acts right after each of its turns."
+    if chain.kind is Kind.READY:
+        return f"Skill {slot} of {{ally}} helps {{hero}} to have its skills ready."
+    return _BY_TRIGGER.get(step.when, f"Skill {slot} of {{ally}} sets off {{hero}}." if (
+        chain.kind is Kind.SETS_OFF) else f"Skill {slot} of {{ally}} brings {{hero}} closer to "
+        "its turn.")
+
+
 _ELEMENT = "(fire|ice|earth|light|dark|aether)"
 _WANTS_ELEMENT = re.compile(
     rf"\b{_ELEMENT}(?: and {_ELEMENT})? elemental (?:ally uses|allies)|"
@@ -83,9 +103,10 @@ class Interplay:
 
     def __init__(self, heroes: Mapping[str, Hero],
                  roles: Callable[[str], frozenset[Role]]) -> None:
-        self._heroes, self._roles = heroes, roles
+        self._heroes = heroes
         self._reactions: dict[str, tuple[Reaction, ...]] = {}
         self._does: dict[tuple[Callable, str], bool] = {}
+        self._chains = Chains(heroes, lambda hero: Role.DAMAGE in roles(hero))
         self._waits: dict[str, tuple[tuple[str, Callable[[str], bool], str, int], ...]] = {}
 
     def _doing(self, what: Callable[[Hero], object], hero: str) -> bool:
@@ -127,21 +148,45 @@ class Interplay:
                 best = reaction, hit
         return best
 
-    def beside(self, one: str, other: str) -> tuple[Link, ...]:
-        """What two heroes of one team do for or to each other, seen from `one`."""
+    def beside(self, one: str, other: str, team: Iterable[str] = (),
+               enemies: Iterable[str] = ()) -> tuple[Link, ...]:
+        """What two heroes of one team do for or to each other, seen from `one`. Somebody else
+        on either side can keep them from it."""
         if one not in self._heroes or other not in self._heroes:
             return ()
-        found = []
-        for hero, ally in ((one, other), (other, one)):
-            for said, does, why, points in self._waiting(hero):
-                if does(ally):
-                    names = {"hero": self._heroes[hero].name, "ally": self._heroes[ally].name}
-                    mate = self._heroes[other].name
-                    found.append(Link(
-                        said.format(**names), why, points,
-                        "" if points < 0 else f"Its skills work with your {mate}", hero))
-                    break  # one of each is enough
-        return tuple(found)
+        found = (self._does_for(hero, ally, one, team, enemies)
+                 for hero, ally in ((one, other), (other, one)))
+        return tuple(filter(None, found))
+
+    def _does_for(self, hero: str, ally: str, one: str, team: Iterable[str],
+                  enemies: Iterable[str]) -> Link | None:
+        """What `ally` does to `hero`: what it takes from it first, then for its turn."""
+        names = {"hero": self._heroes[hero].name, "ally": self._heroes[ally].name}
+        waits = [(said, why, points) for said, does, why, points in self._waiting(hero)
+                 if does(ally)]
+        taken = next((entry for entry in waits if entry[2] < 0), None)
+        chain = None if taken else self._chains.between(ally, hero)
+        if chain and self._chains.stopped(chain, team, enemies):
+            chain = None
+        if chain:
+            return self._linked(chain, one, names)
+        if not waits:
+            return None
+        said, why, points = taken or waits[0]
+        mate = names["ally" if hero == one else "hero"]
+        return Link(said.format(**names), why, points,
+                    "" if points < 0 else f"Its skills work with your {mate}", hero)
+
+    def _linked(self, chain: Chain, one: str, names: dict[str, str]) -> Link:
+        soon, mine = chain.kind is Kind.ACTS, chain.hero == one
+        mate = names["ally" if mine else "hero"]
+        plain = f"Its skills work with your {mate}"
+        if soon or chain.kind is Kind.TURNS:
+            plain = f"Moves right after your {mate}" if mine else (
+                f"Your {mate} moves right after it")
+        broken = f"Without {names['ally']}, {names['hero']} starts slowly" if soon else ""
+        return Link(_chained(chain).format(**names), chain.step.why, AT_ONCE if soon else 1,
+                    plain, chain.hero, broken)
 
     def _waiting(self, hero: str) -> tuple[tuple[str, Callable[[str], bool], str, int], ...]:
         """What an ally has to do so that something happens at this hero."""
@@ -160,17 +205,11 @@ class Interplay:
             why = f"Skill {fact.slot}: {fact.quote}"
             spoils += [(said, doing(who), why, -cost)
                        for fits, who, said, cost in _SPOILT if fits(fact)]
-            feeds += [(said, doing(who), why, 1)
-                      for when, who, said in _FED if fact.when is when]
             if match := _WANTS_ELEMENT.search(f"{fact.if_} {fact.whom}"):
                 wanted = {element.capitalize() for element in match.groups() if element}
                 feeds.append(("{hero} gets stronger with {ally}, by the element.",
                               lambda ally, wanted=wanted: self._heroes[ally].element in wanted,
                               why, 1))
-            if fact.when is When.ALLY_ATTACKS and "when the target has a debuff" in fact.if_ or (
-                    fact.when is When.ALLY_USES_SKILL and "for each debuff" in fact.if_):
-                feeds.append(("Debuffs from {ally} set off {hero}.",
-                              lambda ally: Role.DEBUFFER in self._roles(ally), why, 1))
             if fact.who is Who.ALLY and fact.whom[:1].isupper():  # an ally by its name
                 name = fact.whom.casefold()
             elif match := _WANTS_HERO.search(fact.if_):

@@ -500,7 +500,7 @@ class PickJudge:
             found += [(both.reacts(hero, enemy), 1, went, enemy),
                       (both.reacts(enemy, hero), -1, went, enemy)]
         for ally in self.mine:
-            if links := both.beside(hero, ally):
+            if links := both.beside(hero, ally, self.mine, self.theirs):
                 went = seen.went(seen.pair(hero, ally))
                 found += [(link, 1, went, ally) for link in links]
         return weighed(found)

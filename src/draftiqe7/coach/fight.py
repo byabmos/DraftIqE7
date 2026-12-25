@@ -12,6 +12,7 @@ from draftiqe7.coach.battle import (
     turn_order,
     weak_element,
 )
+from draftiqe7.coach.chain import FULL, ahead, sequence, told
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.interplay import Interplay
@@ -27,6 +28,7 @@ from draftiqe7.coach.passives import (
 )
 from draftiqe7.coach.places import aims_in_front, place, sturdiness
 from draftiqe7.coach.roles import Role, RoleReader, opening_move, shields_allies
+from draftiqe7.coach.warfare import Kind
 from draftiqe7.models.hero import Hero
 from draftiqe7.skills.model import What, When
 from draftiqe7.skills.reader import facts
@@ -35,6 +37,7 @@ WIDEST = 80  # letters of a line
 MOST = 3  # lines about whom to leave alone and what to be careful with, together
 WORTH_LEAVING = 7  # what a reaction has to matter, so that it is no first target
 FADES = 6  # what the warning about a long fight matters
+CHAIN = 9  # the same for somebody who acts right after another one
 FRAIL, SOFT = 1 / 3, 1 / 2  # places of Health and Defense among all heroes
 
 _MAY = {  # these two can be resisted, so nobody promises them
@@ -171,6 +174,7 @@ class Fight:
 
     def _careful(self, in_front: str) -> tuple[Point, ...]:
         found = [(FADES, fades)] if (fades := self._healing_fades()) else []
+        found += [(CHAIN, chain)] if (chain := self._their_chain()) else []
         for hero in self._theirs:
             if in_front and (aimed := aims_in_front(hero)):
                 found.append((10, Point(
@@ -211,8 +215,11 @@ class Fight:
                              + " probably moves first.")
         speeds = {hero: roster[hero.id].speed for hero in self._mine
                   if hero.id in roster and roster[hero.id].speed}
-        if not found and len(speeds) == len(self._mine) and speeds:
-            first = turn_order({hero.id: speed for hero, speed in speeds.items()})[0]
+        limited = bool(found)
+        if not limited and len(speeds) == len(self._mine) and speeds:
+            start = ahead(self._mine)  # as if it were Speed: less way to go
+            first = turn_order({hero.id: speed * FULL / max(1, FULL - start.get(hero.id, 0))
+                                for hero, speed in speeds.items()})[0]
             if len(first) == 1:
                 fastest = next(hero for hero in speeds if hero.id == first[0])
                 move = opening_move(fastest)
@@ -221,10 +228,31 @@ class Fight:
             elif len(first) == 2:
                 found.append(f"Of your four, {either(map(self._name, first))} moves first: too "
                              "close to tell.")
-        ahead = [hero for hero in self._theirs if any(
+        sooner = [hero for hero in self._theirs if any(
             fact.what is What.PUSH and fact.when is When.BATTLE_START for fact in facts(hero))]
-        found += [f"{hero.name} starts ahead of its Speed." for hero in ahead[:1]]
-        return " ".join(found)
+        found += [f"{hero.name} starts ahead of its Speed." for hero in sooner[:1]]
+        if chain := sequence(self._mine, self._theirs, {} if limited else {
+                hero.id: speed for hero, speed in speeds.items()}, self._soul()):
+            found.append(told(chain, self._name))
+        return " ".join(filter(None, found))
+
+    def _soul(self) -> int:
+        """What everybody starts with. Only a Warfare Rule is known to give any."""
+        meaning = self._enemies.table.warfare and self._enemies.table.warfare.meaning
+        return meaning.amount if meaning and meaning.kind is Kind.SOUL else 0
+
+    def _their_chain(self) -> Point | None:
+        """Who of the other team acts right after whom, if nothing here stops it."""
+        chain = sequence(self._theirs, self._mine, soul=self._soul())
+        if not chain or not chain.helped:
+            return None
+        turn = chain.helped[0]
+        first = chain.turns[chain.turns.index(turn) - 1]
+        name = self._name(turn.hero)
+        return Point(first.hero, _fitted(
+            f"Skill {first.slot} of {self._name(first.hero)} brings {name} its turn at once.",
+            f"{name} acts right after skill {first.slot} of {self._name(first.hero)}.",
+            f"{name} can act right after its team."), True, turn.by.why)
 
     def _healing_fades(self) -> Point | None:
         """Battle Frenzy matters to a team that wants to outlast: healing and more help of that

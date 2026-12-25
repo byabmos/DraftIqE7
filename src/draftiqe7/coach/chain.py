@@ -754,15 +754,19 @@ def after(actor: str, slot: int, team: tuple[Hero, ...], enemies: tuple[Hero, ..
     return tuple(board.steps)
 
 
+def ahead(team: Iterable[Hero]) -> dict[str, float]:
+    """The Combat Readiness each of a team starts with by a skill, beyond chance."""
+    return {hero: min(FULL, amount) for hero, amount in _Board(tuple(team), ()).ahead.items()}
+
+
 def begins_first(team: Iterable[Hero], speeds: Mapping[str, float]) -> str:
     """Who of one team is certain to act first, by the Speeds and what they start ahead with.
     Empty if a Speed is missing or two are too close."""
     team = tuple(team)
     if not team or any(not speeds.get(hero.id) for hero in team):
         return ""
-    ahead = _Board(team, ()).ahead
-    ways = {hero.id: (FULL - min(FULL, ahead.get(hero.id, 0))) / speeds[hero.id]
-            for hero in team}
+    start = ahead(team)
+    ways = {hero.id: (FULL - start.get(hero.id, 0)) / speeds[hero.id] for hero in team}
     first = min(ways, key=ways.get)
     # Everybody may start up to 5% further by chance.
     luck = {hero: START * FULL / speeds[hero] for hero in ways}
@@ -775,14 +779,13 @@ def sequence(team: tuple[Hero, ...], enemies: tuple[Hero, ...] = (),
              known: Openings | None = None) -> Sequence | None:
     """The likely start of one team: who begins, and who gets a turn from that.
 
-    Without the Speeds of all nobody can say who begins. Then it is told from the hero whose
-    first skill brings another one its turn; None if there is no such hero."""
+    It is told from a hero whose first skill brings another one its turn: from whoever is
+    certain to begin, if that is such a hero. None if there is none."""
     first = begins_first(team, speeds or {})
-    told = [Sequence(_play(hero.id, team, enemies, soul, known), bool(first)) for hero in team
-            if not first or hero.id == first]
-    if not first:
-        told = [one for one in told if one.helped]
-    return max(told, key=lambda one: (len(one.helped), -len(one.turns)), default=None)
+    ways = [Sequence(_play(hero.id, team, enemies, soul, known), hero.id == first)
+            for hero in team]
+    return max((one for one in ways if one.helped),
+               key=lambda one: (one.known, len(one.helped), -len(one.turns)), default=None)
 
 
 # ------------------------------------------------------------------------------- two of one team
@@ -827,6 +830,7 @@ class Chains:
     def __init__(self, heroes: Mapping[str, Hero], deals_damage: Callable[[str], bool]) -> None:
         self._heroes, self._deals_damage = heroes, deals_damage
         self._kept: dict[tuple[str, str], Chain | None] = {}
+        self._stops: dict[tuple[str, str, str, bool], bool] = {}
         self._usual: dict[str, dict[tuple, Step]] = {}
 
     def between(self, giver: str, hero: str) -> Chain | None:
@@ -835,6 +839,33 @@ class Chains:
         if key not in self._kept:
             self._kept[key] = self._find(self._heroes[giver], self._heroes[hero])
         return self._kept[key]
+
+    def stopped(self, chain: Chain, team: Iterable[str], enemies: Iterable[str]) -> str:
+        """Who else there keeps it from happening, or nobody."""
+        there = (*((one, True) for one in team), *((one, False) for one in enemies))
+        for other, own in there:
+            if other in (chain.giver, chain.hero) or other not in self._heroes:
+                continue
+            key = chain.giver, chain.hero, other, own
+            if key not in self._stops:
+                self._stops[key] = self._is_stopped(chain, self._heroes[other], own)
+            if self._stops[key]:
+                return other
+        return ""
+
+    def _is_stopped(self, chain: Chain, other: Hero, own: bool) -> bool:
+        giver, hero = self._heroes[chain.giver], self._heroes[chain.hero]
+        beside, against = ((other,), ()) if own else ((), (other,))
+        if chain.kind in (Kind.CHOSEN, Kind.TURNS):
+            return not _Board((giver, hero, *beside), against)._rule(
+                hero.id, "Combat Readiness increases", giver.id)
+        found = _gets(giver, chain.slot, hero, beside, against).get(_key(chain.step))
+        if found is None:
+            return True
+        # A full resource helps nobody whose Combat Readiness cannot rise.
+        return chain.kind is Kind.ACTS and chain.step.does is Does.FILLS and not _Board(
+            (giver, hero, *beside), against)._rule(
+                hero.id, "Combat Readiness increases", giver.id)
 
     def _find(self, giver: Hero, hero: Hero) -> Chain | None:
         found = [*self._chosen(giver, hero), *self._every_turn(giver, hero)]
@@ -891,11 +922,12 @@ def _kind(step: Step) -> Kind | None:
     return Kind.CLOSER if step.does is Does.CLOSER and (step.amount or 0) >= WORTH else None
 
 
-def _gets(giver: Hero, slot: int, hero: Hero) -> dict[tuple, Step]:
+def _gets(giver: Hero, slot: int, hero: Hero, beside: tuple[Hero, ...] = (),
+          against: tuple[Hero, ...] = ()) -> dict[tuple, Step]:
     """What the own skills of `hero` do because of this skill: at once, when an enemy uses a
     skill next, and when the hero takes its turn."""
     foe = _plain_hero(2, hero)
-    board = _Board((giver, hero), (foe,), later=True)
+    board = _Board((giver, hero, *beside), (foe, *against), later=True)
     board.use(giver.id, slot)
     steps = list(board.steps)
     theirs = board.copy()
@@ -911,8 +943,12 @@ def _gets(giver: Hero, slot: int, hero: Hero) -> dict[tuple, Step]:
     found: dict[tuple, Step] = {}
     for step in steps:
         if step.hero == step.source == hero.id:
-            found.setdefault((step.does, step.slot, step.when, step.quote), step)
+            found.setdefault(_key(step), step)
     return found
+
+
+def _key(step: Step) -> tuple:
+    return step.does, step.slot, step.when, step.quote
 
 
 def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: int | None,
@@ -939,3 +975,23 @@ def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: i
                     one.hero != waits for waits, _ in waiting):
                 waiting.append((one.hero, one))
     return tuple(turns)
+
+
+# ------------------------------------------------------------------------------------- in words
+
+def told(found: Sequence, name: Callable[[str], str]) -> str:
+    """The start of a team in one or two short sentences, or nothing if nobody helps another."""
+    said, before = [], None
+    for n, turn in enumerate(found.turns):
+        then = f"skill {turn.slot}" if turn.slot else ""
+        if turn.extra:
+            then += " and an Extra Turn"
+        if turn.by:
+            how = ("can act right after" if turn.by.every else "acts right after"
+                   ) if turn.by.does is Does.ACTS else "gets an Extra Turn"
+            lead = f"If skill {before.slot} of {name(before.hero)} lands, " if turn.by.lands else (
+                f"After skill {before.slot} of {name(before.hero)}, ")
+            said.append(f"{lead}{name(turn.hero)} {how}{': ' + then if then else ''}.")
+        if turn.slot:
+            before = turn
+    return " ".join(said)
