@@ -25,18 +25,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from draftiqe7.ingest import news
-from draftiqe7.ingest.adapters import key
-from draftiqe7.ingest.fetch import Fetcher, FetchError
-from draftiqe7.ingest.notices import NoticeError
-from draftiqe7.ingest.sources import STEAMNEWS
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.ui.controls import Button, Empty, Notice
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import COLOURS, PAGE
 from draftiqe7.ui.updates_section import Flow
+from draftiqe7.updates import news
 
-CACHE = "import_cache"  # where the hero data's update keeps what it fetched
 NEWEST, SEEN = "news_newest", "news_seen"  # settings: what there is, and what was looked at
 APP, APP_SEEN = "news_app", "news_app_seen"  # the same for a new version of the app
 STALE = timedelta(days=2)  # Steam is asked daily while the app runs
@@ -130,10 +125,10 @@ class NewsPage(QWidget):
         open_address: Callable[[str], object] | None = None,
     ) -> None:
         super().__init__()
-        self._fetch = Fetcher(directory / CACHE, offline=True, now=now)
+        self._kept = news.KeptNotices(directory, now)
         self._profiles, self._settings, self._app_update = profiles, settings, app_update
         self._heroes = {hero.id: hero for hero in catalog.heroes}
-        self._names = {key(hero.name): hero.id for hero in catalog.heroes}
+        self._names = {news.key(hero.name): hero.id for hero in catalog.heroes}
         self._pictures, self._now = pictures, now
         self._open = open_address or (
             lambda address: QDesktopServices.openUrl(
@@ -204,17 +199,14 @@ class NewsPage(QWidget):
 
     def refresh(self) -> None:
         """Read what is kept on this PC again. Also to be called after an update."""
-        try:
-            content = self._fetch.get(STEAMNEWS["url"])
-        except (FetchError, OSError):
-            content = None
+        content = self._kept.content()
         if content != self._content:
             self._content, self._posts, self._matters = content, [], {}
             self._unreadable = False
             if content is not None:
                 try:
                     self._posts = news.read_posts(content)
-                except NoticeError:
+                except news.NoticeError:
                     self._unreadable = True
         self._note_newest()
         self._note_app()
@@ -314,7 +306,7 @@ class NewsPage(QWidget):
         return None
 
     def _say_looked(self) -> None:
-        age = self._fetch.age(STEAMNEWS["url"])
+        age = self._kept.age()
         if age is None:
             self.looked.hide()
             self.stale.hide()
@@ -340,7 +332,7 @@ class NewsPage(QWidget):
         narrow = self.width() < NARROW
         self._column.setMaximumWidth(COLUMN * columns)
         face = 56 if narrow else 80 if columns == 2 else 72
-        age = self._fetch.age(STEAMNEWS["url"])
+        age = self._kept.age()
         read = self._now() - age if age is not None else None
         made = (self._content, self._shown, columns, narrow, face, self._since, self._owned,
                 read and read.date())
@@ -417,7 +409,7 @@ class NewsPage(QWidget):
             label = "New hero" if len(said.new_heroes) == 1 else "New heroes"
             column.addWidget(_text(f"{label}: {', '.join(said.new_heroes)}"))
             known = [self._heroes[found] for name in said.new_heroes
-                     if (found := self._names.get(key(name)))]
+                     if (found := self._names.get(news.key(name)))]
             if known:
                 column.addWidget(self._faces(known, face))
         for season in said.seasons:

@@ -29,7 +29,7 @@ def paragraph(text):
 
 
 def table(before="Sample Skill"):
-    cells = lambda a, b: f"[tr][td]{a}[/td][td]{b}[/td][/tr]"  # noqa: E731
+    cells = lambda a, b: f"[tr][td]{a}[/td][td]{b}[/td][/tr]"
     return ("[table]" + cells(f"{before} (Before)", f"{before} (After)")
             + cells("Old words.", "New words.") + "[/table]")
 
@@ -122,7 +122,8 @@ def test_text_from_outside_is_limited():
 @pytest.mark.parametrize("address", [
     "http://store.steampowered.com/news/", "https://evil.example/news",
     "https://store.steampowered.com.evil.example/", "https://user@store.steampowered.com/",
-    "https://store.steampowered.com:8443/", "file:///c:/windows", "https://store.steampowered.com/ x",
+    "https://store.steampowered.com:8443/", "file:///c:/windows",
+    "https://store.steampowered.com/ x",
     "https://evil.example\\@store.steampowered.com/", "https://[", None, 3,
 ])
 def test_only_https_addresses_of_known_pages_are_opened(address):
