@@ -1,8 +1,11 @@
 """A team of four against a fixed defence, by skill texts and elements. All heroes invented."""
 
+from pathlib import Path
+
 import pytest
 
-from draftiqe7.coach.arena import DIFFERENT, TEAM, Arena
+from draftiqe7.coach import arena as arena_module
+from draftiqe7.coach.arena import DIFFERENT, TEAM, Arena, Own
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.model import Spot
 from draftiqe7.roster import Playstyle
@@ -22,7 +25,7 @@ MINE = [sid(n) for n in range(11, 21)]
 
 def arena(texts=None, elements=None, stats=None):
     coach = Coach(world(texts, elements, stats))
-    return Arena(coach._reader, coach.roles)
+    return Arena.of(coach)
 
 
 def heroes(team):
@@ -90,3 +93,64 @@ def test_it_never_speaks_of_a_chance_to_win():
         DEFENCE, MINE, [Playstyle.AGGRESSIVE_TEMPO])
     said = " ".join(why for team in advice.teams for m in team.members for why in m.why).casefold()
     assert "%" not in said and "win" not in said and "beats" not in said
+
+
+# The player's own battles against the very same defence
+
+
+def test_a_team_that_won_before_comes_first_with_its_number():
+    asked = arena()
+    usual = asked.advise(DEFENCE, MINE)
+    team = tuple(sorted(set(MINE) - heroes(usual.teams[0])))[:TEAM]
+    better, worse = Own(team, 3, 1), Own((*team[:3], MINE[0]), 1, 2)
+    first, *others = asked.advise(DEFENCE, MINE, own=[worse, better]).teams
+    assert heroes(first) == set(team) and first.own == better and len(first.places) == TEAM
+    assert first.own.said == "Against this defense you won 3 of 4 with this team."
+    assert all(other.own is None for other in others) and len(others) == 2
+
+
+def test_a_team_that_only_lost_keeps_its_place_and_says_so():
+    asked = arena()
+    team = tuple(sorted(heroes(asked.advise(DEFENCE, MINE).teams[0])))
+    first = asked.advise(DEFENCE, MINE, own=[Own(team, 0, 3)]).teams[0]
+    assert heroes(first) == set(team)
+    assert first.own.said == "Against this defense you lost all 3 battles with this team."
+
+
+@pytest.mark.parametrize(("won", "lost"), [(1, 0), (0, 1), (1, 1), (2, 0)])
+def test_fewer_than_three_battles_are_counted_but_no_share(won, lost):
+    said = Own((), won, lost).said
+    assert f"{won} won, {lost} lost" in said and " of " not in said and "%" not in said
+
+
+def test_a_winning_team_with_a_hero_who_is_not_ready_is_not_suggested():
+    asked = arena()
+    team = (MINE[0], MINE[1], MINE[2], sid(30))
+    advice = asked.advise(DEFENCE, MINE, own=[Own(team, 5, 0)])
+    assert all(sid(30) not in heroes(team) for team in advice.teams)
+
+
+def test_four_heroes_of_the_players_own_choice_are_judged_alike():
+    asked = arena({1: REVIVES, 15: NO_REVIVAL})
+    four = (sid(30), sid(15), sid(31), sid(32))  # not one of the pool
+    team = asked.judge(four, DEFENCE, [Own(tuple(sorted(four)), 1, 0)])
+    assert heroes(team) == set(four) and len(team.places) == TEAM and team.own.won == 1
+    assert next(m for m in team.members if m.hero == sid(15)).why[0].startswith("Stops")
+
+
+def test_a_defence_nobody_knows_still_gets_a_team_and_no_claims():
+    advice = arena().advise(["unlisted:Brand New"], MINE)
+    assert advice.teams and not advice.nothing and not advice.dangers and not advice.leave
+    said = " ".join(why for team in advice.teams for m in team.members for why in m.why)
+    assert "Brand New" not in said
+
+
+def test_no_other_part_of_the_coach_knows_the_arena():
+    """No Arena result may reach the advice for World Arena, nor its figures the Arena."""
+    folder = Path(arena_module.__file__).parent
+    for path in folder.glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if path.name != "arena.py":
+            assert "coach.arena" not in text and "db.arena" not in text, path.name
+        else:
+            assert "stats" not in text.replace("base stats", "") and "learning" not in text

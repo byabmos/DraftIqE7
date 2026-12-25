@@ -2,7 +2,8 @@
 the base stats say, and nothing else.
 
 There are no public results of attacking teams, and World Arena is another game with other
-teams, so its figures are not used here. Nothing in this module may be called a chance to win.
+teams, so its figures are not used here. The player's own battles against the very same defence
+are counted and said with their number. Nothing in this module may be called a chance to win.
 docs/arena.md says what is known about the mode.
 """
 
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from draftiqe7.coach.battle import strong_element, weak_element
+from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.model import Point, Spot
 from draftiqe7.coach.passives import (
@@ -34,6 +36,7 @@ TEAMS = 3  # the best one, and others with at least DIFFERENT heroes changed
 DIFFERENT = 2
 ANSWER, LACK, LINK, STYLE = 3, 4, 1, 1  # what each counts; a team without damage is no team
 HITS = {Role.DAMAGE, Role.BRUISER}
+TELLING = 3  # own battles from which on "3 of 4" is said; fewer are only counted
 
 
 def _says(hero: Hero, pattern: str, without: str = "") -> bool:
@@ -83,6 +86,26 @@ HEALING = DANGERS[-1]  # who heals is known from the roles, not from one pattern
 
 
 @dataclass(frozen=True)
+class Own:
+    """The player's own battles with one team against exactly this defence."""
+
+    team: tuple[str, ...]
+    won: int
+    lost: int
+
+    @property
+    def said(self) -> str:
+        """What happened, always with the numbers. It says nothing about the next battle."""
+        battles = self.won + self.lost
+        if battles < TELLING:
+            return (f"Against this defense with this team: {self.won} won, {self.lost} lost. "
+                    "So few battles say little.")
+        if not self.won:
+            return f"Against this defense you lost all {battles} battles with this team."
+        return f"Against this defense you won {self.won} of {battles} with this team."
+
+
+@dataclass(frozen=True)
 class Member:
     hero: str
     why: tuple[str, ...]  # the strongest first; empty: it only completes the team
@@ -93,6 +116,7 @@ class ArenaTeam:
     members: tuple[Member, ...]
     lacks: tuple[str, ...]  # what no one in it brings
     places: tuple[tuple[Spot, Point], ...]
+    own: Own | None = None  # if the player has fought this defence with it
 
 
 @dataclass(frozen=True)
@@ -108,11 +132,21 @@ class Arena:
         self._reader, self._roles, self._both = reader, roles, roles.interplay
         self._can: dict[tuple[int, str], bool] = {}
 
+    @classmethod
+    def of(cls, coach: Coach) -> "Arena":
+        """With what the coach of the drafts has read from the skill texts, and nothing of
+        its statistics."""
+        return cls(coach._reader, coach.roles)
+
     def advise(self, defence: Iterable[str], pool: Iterable[str],
-               styles: Iterable[Playstyle] = ()) -> ArenaAdvice:
-        """`pool`: the player's geared heroes. The same hero may stand on both sides."""
+               styles: Iterable[Playstyle] = (), own: Iterable[Own] = ()) -> ArenaAdvice:
+        """`pool`: the player's geared heroes. The same hero may stand on both sides.
+        `own`: the player's battles against exactly this defence. A team of the pool that won
+        one comes first, the best record before the others; one that only lost keeps its place
+        and carries its record. Heroes the data does not have are passed over."""
         heroes: Mapping[str, Hero] = self._reader.heroes
-        theirs = tuple(heroes[one] for one in dict.fromkeys(defence) if one in heroes)
+        defence, own = tuple(dict.fromkeys(defence)), tuple(own)
+        theirs = tuple(heroes[one] for one in defence if one in heroes)
         mine = [one for one in sorted(set(pool)) if one in heroes]
         dangers = self._dangers(theirs)
         told = tuple(((danger.several if who[1:] else danger.text).format(
@@ -121,24 +155,33 @@ class Arena:
         leave = tuple(Point(hero.id, reactions[0].text.format(enemy=hero.name), True,
                             reactions[0].why)
                       for hero in theirs if (reactions := when_attacked(hero)))
-        if not theirs:
-            return ArenaAdvice((), (), (), "Enter the heroes of the defence.")
+        if not defence:
+            return ArenaAdvice((), (), (), "Enter the heroes of the defense.")
         if len(mine) < TEAM:
             return ArenaAdvice((), told, leave, "You need four heroes marked Ready.")
         wanted = {role for style in styles for role in WANTED.get(style, ())}
         judged = {one: self._judged(one, theirs, dangers, wanted) for one in mine}
         best = sorted(mine, key=lambda one: (-judged[one][0], heroes[one].name))[:TRIED]
         best = self._with_every_need(best, mine, judged)
-        ranked = sorted(((self._worth(team, judged), team) for team in combinations(best, TEAM)),
-                        key=lambda entry: (-entry[0], entry[1]))
+        before = sorted((one for one in own if one.won and set(one.team) <= set(mine)),
+                        key=lambda one: (one.lost - one.won, -one.won, one.team))
         chosen: list[tuple[str, ...]] = []
-        for _, team in ranked:
+        for team in (*(one.team for one in before), *self._ranked(best, judged)):
             if all(len(set(team) - set(other)) >= DIFFERENT for other in chosen):
                 chosen.append(team)
                 if len(chosen) == TEAMS:
                     break
-        return ArenaAdvice(tuple(self._team(team, theirs, judged) for team in chosen),
+        return ArenaAdvice(tuple(self._team(team, theirs, judged, own) for team in chosen),
                            told, leave)
+
+    def judge(self, team: Iterable[str], defence: Iterable[str], own: Iterable[Own] = ()
+              ) -> ArenaTeam:
+        """The same about four heroes the player has chosen, geared or not."""
+        heroes = self._reader.heroes
+        theirs = tuple(heroes[one] for one in dict.fromkeys(defence) if one in heroes)
+        dangers, team = self._dangers(theirs), tuple(one for one in team if one in heroes)
+        judged = {one: self._judged(one, theirs, dangers, set()) for one in team}
+        return self._team(team, theirs, judged, own)
 
     # The defence
 
@@ -203,18 +246,29 @@ class Arena:
         return tuple(need.name for need in NEEDS
                      if not any(self._roles.set(one) & set(need.roles) for one in team))
 
-    def _worth(self, team: tuple[str, ...], judged: Mapping) -> float:
-        answered = frozenset().union(*(judged[one][2] for one in team))
-        links = sum(max(-2, min(2, sum(link.points for link in self._beside(a, b))))
-                    for a, b in combinations(team, 2))
-        return (sum(judged[one][0] for one in team) + ANSWER * len(answered)
-                - LACK * len(self._lacks(team)) + LINK * links)
+    def _ranked(self, heroes: list[str], judged: Mapping) -> list[tuple[str, ...]]:
+        """All fours of these heroes, the best first. There are thousands, so what two heroes do
+        for each other and who meets which need is looked up once."""
+        beside = {(a, b): LINK * max(-2, min(2, sum(
+            link.points for link in self._beside(a, b)))) for a, b in combinations(heroes, 2)}
+        meets = {one: frozenset(need.name for need in NEEDS
+                                if self._roles.set(one) & set(need.roles)) for one in heroes}
+
+        def worth(team: tuple[str, ...]) -> float:
+            answered = frozenset().union(*(judged[one][2] for one in team))
+            met = frozenset().union(*(meets[one] for one in team))
+            return (sum(judged[one][0] for one in team) + ANSWER * len(answered)
+                    - LACK * (len(NEEDS) - len(met))
+                    + sum(beside[pair] for pair in combinations(team, 2)))
+
+        ranked = sorted((-worth(team), team) for team in combinations(heroes, TEAM))
+        return [team for _, team in ranked]
 
     def _beside(self, one: str, other: str):
         return self._both.beside(one, other)
 
-    def _team(self, team: tuple[str, ...], theirs: tuple[Hero, ...], judged: Mapping
-              ) -> ArenaTeam:
+    def _team(self, team: tuple[str, ...], theirs: tuple[Hero, ...], judged: Mapping,
+              own: Iterable[Own]) -> ArenaTeam:
         heroes = self._reader.heroes
         members = []
         for one in sorted(team, key=lambda one: -judged[one][0]):
@@ -227,4 +281,5 @@ class Arena:
                         if other != one)]
             members.append(Member(one, tuple(dict.fromkeys(why))))
         return ArenaTeam(tuple(members), self._lacks(team), place(
-            tuple(heroes[one] for one in team), theirs, self._reader))
+            tuple(heroes[one] for one in team), theirs, self._reader),
+            next((one for one in own if set(one.team) == set(team)), None))

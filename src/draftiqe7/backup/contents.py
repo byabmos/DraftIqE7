@@ -19,6 +19,7 @@ class ProfileSummary:
     results: int
     notes: int
     gear: int  # imported pieces
+    arena: int = 0  # own battles in the Arena
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class Contents:
             f"{many(p.playstyles, 'playstyle')}, {many(p.drafts, 'draft')} "
             f"({many(p.results, 'result')}, {many(p.notes, 'note')})"
             + (f", {many(p.gear, 'imported gear piece')}" if p.gear else "")
+            + (f", {many(p.arena, 'Arena result')}" if p.arena else "")
             for p in self.profiles]
         found.append(f"Reviews of counters and synergies: {many(self.decisions, 'decision')}, "
                      f"{many(self.review_notes, 'note')}")
@@ -61,7 +63,8 @@ def summarise(rows: Rows, decisions: int, review_notes: int) -> Contents:
             len(of("profile_playstyles", number)), len(drafts),
             sum(row["result"] is not None for row in drafts),
             sum(bool(row["note"]) for row in drafts),
-            sum(row["import_id"] == latest for row in rows["imported_gear"])))
+            sum(row["import_id"] == latest for row in rows["imported_gear"]),
+            len(of("arena_battles", number))))
     return Contents(tuple(profiles), decisions, review_notes)
 
 
@@ -85,7 +88,8 @@ SELECT p.name,
   (SELECT COUNT(d.result) FROM drafts d WHERE d.profile_id = p.id),
   (SELECT COUNT(*) FROM drafts d WHERE d.profile_id = p.id AND d.note <> ''),
   (SELECT COUNT(*) FROM imported_gear g
-     WHERE g.import_id = (SELECT MAX(i.id) FROM imports i WHERE i.profile_id = p.id))
+     WHERE g.import_id = (SELECT MAX(i.id) FROM imports i WHERE i.profile_id = p.id)),
+  (SELECT COUNT(*) FROM arena_battles a WHERE a.profile_id = p.id)
 FROM profiles p ORDER BY p.name_key
 """
 
