@@ -118,8 +118,10 @@ def skill_without_attack(hero: Hero) -> int:
         if skill.slot < 2 or skill.passive or not skill.cooldown:
             continue
         does = [fact for fact in found.facts if fact.slot == skill.slot]
-        # What is not understood could be the attack.
-        if not does or any(unread.slot == skill.slot for unread in found.unread) or any(
+        # What is not understood could be the attack, unless the enhancements are known: an
+        # attack can be enhanced by "+5% damage dealt".
+        if not does or not skill.enhancements and any(
+                unread.slot == skill.slot for unread in found.unread) or any(
                 "damage dealt" in line.casefold() for line in skill.enhancements or () if line):
             continue
         if any(fact.when is When.USE and fact.what is not What.NOTE for fact in does) and not any(

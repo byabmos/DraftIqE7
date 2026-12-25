@@ -1,5 +1,7 @@
 """New kinds of passives, asked of the facts of the skills. All heroes are invented."""
 
+from dataclasses import replace
+
 import pytest
 
 from coach_world import MINE, ask, drafted, matches, roster
@@ -64,6 +66,15 @@ def test_what_my_heroes_set_off_or_lose(text, line):
 ])
 def test_what_nearly_looks_like_it(text):
     assert said(passives.set_off, text) == []
+
+
+def test_a_skill_with_an_unread_part_attacks_nobody_only_if_the_enhancements_say_so():
+    hero = one("Grants all allies a barrier. Teaches a cat to juggle.")
+    assert passives.skill_without_attack(hero) == 0
+    for line, slot in (("+5% barrier strength", 2), ("+5% damage dealt", 0)):
+        known = replace(hero, skills=(hero.skills[0], replace(
+            hero.skills[1], enhancements=(line,))))
+        assert passives.skill_without_attack(known) == slot
 
 
 def test_who_only_comes_back_itself_revives_nobody():
