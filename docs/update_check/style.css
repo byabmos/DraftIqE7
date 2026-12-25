@@ -1,0 +1,28 @@
+@page { margin: 0 }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font: 14px/1.4 Inter, "Segoe UI", sans-serif; color: #1b1a17; background: #fff }
+.page { width: 794px; height: 1123px; padding: 40px 52px 0; position: relative; overflow: hidden;
+        break-after: page }
+.page:last-child { break-after: auto }
+header { display: flex; gap: 16px; align-items: center; padding-bottom: 14px;
+         border-bottom: 3px solid #c9982f }
+.logo svg { width: 50px; height: 50px; display: block }
+h1 { font: 700 27px/1.15 Georgia, "DejaVu Serif", serif }
+header p { color: #55524a; margin-top: 3px }
+.head { display: flex; gap: 26px; margin: 13px 0 0 }
+.head:empty { display: none }
+section { margin-top: 15px; break-inside: avoid }
+h2 { font-size: 16.5px; line-height: 1.25; color: #7d5a12 }
+.note { color: #55524a; margin-top: 2px }
+ul { list-style: none; margin-top: 5px }
+li { display: flex; gap: 11px; padding: 4.5px 0; border-bottom: 1px solid #ebe7dc }
+li:last-child { border-bottom: 0 }
+.box { width: 17px; height: 17px; flex: none; margin-top: 1px }
+small { display: block; font-size: 12.5px; color: #66625a }
+.fill { display: inline-flex; align-items: center; gap: 7px; margin: 5px 22px 2px 0 }
+.fill i { font-style: normal; color: #55524a; font-size: 12px }
+.fill u { display: inline-block; width: 120px; height: 21px }
+.head .fill u { width: 150px }
+.area { margin-top: 7px; width: 100% }
+footer { position: absolute; left: 52px; right: 52px; bottom: 22px; display: flex;
+         justify-content: space-between; font-size: 11px; color: #77736a }

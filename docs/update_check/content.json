@@ -1,0 +1,80 @@
+{
+ "foot": "DRAFTIQ update check, from version 0.12 on. For the household only.",
+ "pages": [
+  {"title": "Update check", "intro": "For every new version of DRAFTIQ. Tick what is right, and leave open what is not.",
+   "head": ["Version", "Date"],
+   "parts": [
+    {"title": "1. Before you install", "items": [
+      {"check": "Write down what you have now.", "fill": ["Saved drafts", "Ready heroes"]},
+      {"check": "Save a backup.", "more": "Settings, Backup and restore, **Save a backup…**"},
+      "Close DRAFTIQ."]},
+    {"title": "2. Install", "items": [
+      {"check": "The installer offers **Update**, not a new installation."},
+      {"check": "DRAFTIQ opens.", "more": "About 3 seconds is normal. If it takes longer than 10, write down the time of day.", "fill": ["Seconds", "Time of day"]},
+      {"check": "Settings, About shows the new version number."}]},
+    {"title": "3. Is everything still there?", "items": [
+      "The number of saved drafts is the same as before.",
+      "One old draft opens, and its picks, bans, result and note are right.",
+      "The number of Ready heroes is the same.",
+      "Three heroes you know well have the right Speed.",
+      "Your profile, playstyle and league are unchanged."]},
+    {"title": "4. Is the data up to date?", "items": [
+      {"check": "Settings, Updates, **Check for updates** finishes without an error."},
+      "The newest hero in the game is also in DRAFTIQ.",
+      "The Warfare Rules in the app are the ones of this season in the game.",
+      {"check": "The statistics show until when they count, and that is only a few days ago."}]},
+    {"title": "5. How it looks", "items": [
+      "In a small window, nothing is cut off or covered.",
+      "In full screen, and on your other monitors, it looks right too.",
+      "All names are written as in the game."]}
+   ]},
+  {"title": "Play with it", "intro": "One real RTA draft tells more than anything else. Then try each other mode once.",
+   "parts": [
+    {"title": "6. During the draft", "items": [
+      {"check": "From Champion on, it asks for the Warfare Rule first."},
+      "The pre-bans fit your playstyle.",
+      "It only suggests heroes you have geared.",
+      "It never suggests a hero who is already banned or picked.",
+      "Every hero has a reason, and the reasons are true.",
+      "The picks work together, and against the opponent.",
+      {"check": "**Ban Protection:** the third pick is the hero your team needs most."},
+      "The final ban is the one you would make, or the reason convinces you.",
+      "After a wrong tap, Undo takes it back.",
+      "You never have to wait for the app while the game's timer runs."]},
+    {"title": "7. After the bans", "items": [
+      "The positions in Team Formation make sense.",
+      {"check": "The game plan is right: who is dangerous, who to go for first, who to leave alone."},
+      "After Won or Lost, the draft is saved with its result and your note."]},
+    {"title": "8. The other modes", "items": [
+      {"check": "**Arena:** you enter a defence and get a team of your own geared heroes."},
+      {"check": "**Arena:** the result is saved, and is not mixed with your RTA drafts."},
+      {"check": "**Mock Battle:** the Battle Rules and options are the same as in your room."},
+      {"check": "**Mock Battle:** heroes banned by an earlier round cannot be picked."}]},
+    {"title": "9. If something goes wrong", "items": [
+      {"check": "**Report a Bug** lets you save a report."},
+      "Without internet, DRAFTIQ opens and you can do a whole draft."]}
+   ]},
+  {"title": "Only for this version", "intro": "What is new in 0.12, and what has to be right before friends get the tester version. Later versions get their own page here.",
+   "parts": [
+    {"title": "10. New in 0.12", "note": "Planned. What moves to a later version is crossed out when you get 0.12.", "items": [
+      "New look: you find everything you used before.",
+      "Startup guide: you understand each step without asking. It can be skipped and opened again.",
+      "Practice draft: the opponent moves by itself, and the draft is not saved.",
+      "News: the newest patch notes are there.",
+      "Nicknames: a short name like BBK finds the right hero.",
+      "Usual builds: the sets shown for three heroes you know are really used."]},
+    {"title": "11. Before friends get the tester version", "items": [
+      "It was installed on a PC that never had DRAFTIQ, only with the instructions in the zip.",
+      "The startup guide opens by itself there.",
+      "A test report, a question and a wish arrive in your Discord channel.",
+      "The report shows everything before it is sent, and nothing private is in it.",
+      "The call guide shows the same screens and words as the app.",
+      "One friend tried it first."]},
+    {"title": "12. Your verdict", "items": [
+      "Good. Keep it.",
+      "Good, but some things have to be put right.",
+      {"check": "Stop. Something important is broken or missing.", "more": "Do not delete anything. The backup from step 1 brings your data back."}]},
+    {"title": "What made no sense, or was wrong?", "note": "For each: the hero, which draft, and what you would have done. Put screenshots into **build\\bug reports**.", "area": 175}
+   ]}
+ ]
+}
