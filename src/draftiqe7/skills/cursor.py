@@ -411,18 +411,14 @@ class Cursor:
         return True
 
     def _bracket(self, made: list[Draft]) -> bool:
-        self.need("(")
-        if self.take("greater )"):
-            for one in made:
-                one.thing += " (Greater)"
+        """What stands in brackets is about the thing right before them."""
+        if self.take("( greater )"):
+            made[-1].thing += " (Greater)"
             return True
-        if self.take("proportional to"):
-            grows = self.scale()
+        if self.take("( proportional to"):
+            made[-1].grows = self.scale()
             self.need(")")
-            for one in made:
-                one.grows = grows
             return True
-        self.i -= 1
         return False
 
     def reach(self, made: list[Draft], people: list[Person]) -> None:
