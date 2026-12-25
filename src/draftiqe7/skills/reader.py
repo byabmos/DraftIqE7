@@ -198,34 +198,36 @@ def _standing(parts: list[_Part]) -> None:
 
 # "The Barrier effect can only be activated once per turn": which facts are meant.
 _MEANT = (
-    (r"barrier", lambda one: one.what is What.BARRIER),
-    (r"immortality", lambda one: "Immortality" in one.thing),
-    (r"a random buff", lambda one: one.thing == "Random Buff"),
-    (r"combat readiness increase", lambda one: one.what is What.PUSH),
-    (r"dispelling debuffs?|(?:the )?debuff dispelling", lambda one: one.what is What.CLEANSE),
-    (r"(?:the )?(?:after attacking)", lambda one: When.ATTACKS in one.whens),
-    (r"(?:the )?(?:after being attacked)", lambda one: When.ATTACKED in one.whens),
-    (r"(?:the )?(?:upon an enemy's revival)", lambda one: When.ENEMY_REVIVES in one.whens),
-    (r"(?:the )?(?:following an enemy's extra turn)",
-     lambda one: When.ENEMY_EXTRA_TURN in one.whens),
-    (r"(?:the )?(?:at the start of the turn)", lambda one: When.TURN_START in one.whens),
-    (r"(?:the )?(?:upon enemy death)", lambda one: When.ENEMY_DIES in one.whens),
-    (r"each", lambda one: bool(one.whens)))
+    (r"barrier", lambda one, quote: one.what is What.BARRIER),
+    (r"immortality", lambda one, quote: "Immortality" in one.thing),
+    (r"a random buff", lambda one, quote: one.thing == "Random Buff"),
+    (r"combat readiness increase", lambda one, quote: one.what is What.PUSH),
+    (r"dispelling debuffs?|debuff dispelling", lambda one, quote: one.what is What.CLEANSE),
+    (r"after attacking", lambda one, quote: When.ATTACKS in one.whens),
+    # "When attacked" may be another effect of the same skill.
+    (r"after being attacked", lambda one, quote: When.ATTACKED in one.whens
+     and "after being attacked" in quote.casefold()),
+    (r"upon an enemy's revival", lambda one, quote: When.ENEMY_REVIVES in one.whens),
+    (r"following an enemy's extra turn", lambda one, quote: When.ENEMY_EXTRA_TURN in one.whens),
+    (r"at the start of the turn", lambda one, quote: When.TURN_START in one.whens),
+    (r"upon enemy death", lambda one, quote: When.ENEMY_DIES in one.whens),
+    (r"each", lambda one, quote: bool(one.whens)))
 
 
 def _limited(parts: list[_Part], what: str, often: str) -> bool:
     """Notes how often something can happen at the facts it is about. False: nothing fits."""
     what = re.sub(r"\b(?:effects?|this|these)\b", "", what).strip()
-    everything = [draft for part in parts for draft, _ in part.drafts]
+    what = re.sub(r"\s+", " ", what.removeprefix("the ")).strip()
+    everything = [entry for part in parts for entry in part.drafts]
     if what in ("", "the"):
         found = _last(parts)
     else:
         found = []
         for one in what.split(" and "):
             if one.startswith("§"):
-                here = [draft for draft in everything if draft.thing == one]
+                here = [draft for draft, _ in everything if draft.thing == one]
             else:
-                here = next(([draft for draft in everything if fits(draft)]
+                here = next(([draft for draft, quote in everything if fits(draft, quote)]
                              for pattern, fits in _MEANT if re.fullmatch(pattern, one.strip())),
                             [])
             if not here:

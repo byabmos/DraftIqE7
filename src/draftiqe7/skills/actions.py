@@ -1133,8 +1133,7 @@ class Sentence(Cursor):
         for one in list(self.drafts):
             if one.who is None or one.who == MEANT:
                 if one.helps is False:
-                    one.who, one.whom = one.foe or one.before or self.foe or (
-                        Who.ENEMY, "")
+                    one.who, one.whom = one.foe or one.before or (Who.ENEMY, "")
                 elif one.who == MEANT:
                     one.who, one.whom = friends[0] if friends else (named or Who.ALLY, "")
                 elif one.what is What.LESS_DAMAGE and named:

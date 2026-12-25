@@ -206,7 +206,7 @@ def unknown(text: str) -> Condition | None:
     verb inside shows that no condition ends there."""
     if text.split()[0] not in ("when", "whenever", "if", "after", "upon", "while", "during") or any(
             VERBS.get(word, ("", ""))[0] in _DOES and VERBS[word][1] in ("s", "ing")
-            for word in text.split()) or re.match(r"after \w+ing\b", text):
+            for word in text.split()) or re.search(r"^after \w+ing\b| and \w+ing\b", text):
         return None
     return Condition((When.OTHER,), text, _about(text))
 
