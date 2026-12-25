@@ -366,9 +366,10 @@ class Coach:
             left_out += "Warfare Rules, "
         if rule:
             notes.append(Note(f"Warfare Rule {rule.rule.name}: {rule.about}"))
-            notes += [Note(f"It {'helps' if change.helps else 'works against'} "
-                           f"{STYLE_NAMES[style]}: {change.text}.") for style, change in rule.styles().items()
-                      if style in table.situation.playstyles]
+            notes += [
+                Note(f"It {'helps' if change.helps else 'works against'} {STYLE_NAMES[style]}: "
+                     f"{change.text}.")
+                for style, change in rule.styles().items() if style in table.situation.playstyles]
         return (*notes, Note(left_out + NOT_CONSIDERED))
 
     @staticmethod

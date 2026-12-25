@@ -69,6 +69,12 @@ def revives(hero: Hero) -> bool:
                 r"\bto revive (?:them|all dead allies)\b", without=r"\bcannot\b|\benemy reviv")
 
 
+def forbids_revival(hero: Hero, to_its_own: bool) -> bool:
+    """Whether nobody can revive while it is there, on its own side or on the other one."""
+    return _any(hero, r"\b(?:allies and enemies|all heroes) cannot revive\b" if to_its_own else
+                r"\b(?:enemies|all heroes) cannot revive\b")
+
+
 def makes_immortal(hero: Hero) -> bool:
     return _any(hero, r"\bgrant\w* [^.]*\bimmortality\b", without=r"\bcannot\b|\benemy is granted")
 
@@ -119,7 +125,7 @@ def _reacts(text: str) -> str:
 _SET_OFF: tuple[tuple[str, Callable[[Hero], object] | None, str, int], ...] = (
     (r"\ball heroes except for the caster cannot counterattack", strikes_back,
      "{mine} cannot counterattack while {enemy} is there.", 9),
-    (r"\b(?:allies and enemies|all heroes) cannot revive", revives,
+    (r"\b(?:enemies|all heroes) cannot revive", revives,
      "{mine} cannot revive anybody while {enemy} is there.", 9),
     (r"\ball heroes [^.]*\bcannot be granted immortality", makes_immortal,
      "{mine} cannot grant Immortality while {enemy} is there.", 9),

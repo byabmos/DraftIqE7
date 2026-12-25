@@ -18,6 +18,7 @@ from draftiqe7.coach.model import FightPlan, Point, Reason, Spot, Threat
 from draftiqe7.coach.passives import (
     Reaction,
     attacks_all,
+    forbids_revival,
     pushes,
     revives,
     sentences,
@@ -102,23 +103,27 @@ class Fight:
     def _first(self, danger: str) -> Point | None:
         """Who falls quickly or has somebody of mine against it. A guess, and called so."""
         found = []
+        no_revival = any(forbids_revival(hero, hero in self._theirs)
+                         for hero in (*self._mine, *self._theirs))
         for hero in self._theirs:
             if any(reaction.weight >= WORTH_LEAVING for reaction in self._hit[hero.id]):
                 continue
-            weak, stats = self._frail(hero)
+            # Who survives the first deadly hit does not fall quickly, whatever its Health.
+            weak, stats = self._frail(hero) if not self._hit[hero.id] else (0, "")
             pairs = [(mine.id, pair) for mine in self._mine
                      if (pair := self._enemies.seen.matchup(mine.id, hero.id))
                      and self._enemies.seen.effect(pair) > 0]
             pairs.sort(key=lambda entry: -self._enemies.seen.effect(entry[1]))
             helper = next((f for f in self._reader.of(hero.id) if f.role is Role.SUPPORT), None)
             heals = helper is not None and helper.heals
+            back = revives(hero) and not no_revival
             better = next((mine for mine in self._attackers() if strong_element(mine, hero)), None)
-            points = (weak + min(2, len(pairs)) + heals + revives(hero) + (hero.id == danger)
+            points = (weak + min(2, len(pairs)) + heals + back + (hero.id == danger)
                       + (better is not None))
             if points < 2 or not (weak or pairs):
                 continue
             quickly, who = weak == 2, listed(self._name(one) for one, _ in pairs[:1])
-            does = "brings its team back" if revives(hero) else "heals its team" if heals else ""
+            does = "can revive its team" if back else "heals its team" if heals else ""
             text = _fitted(*filter(None, (
                 quickly and does and f"{hero.name} {does} and falls quickly.",
                 quickly and who and f"{hero.name} falls quickly, and your {who} does well "

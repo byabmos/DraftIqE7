@@ -262,6 +262,23 @@ def test_who_punishes_attacks_is_left_alone_and_no_first_target():
     assert plan.leave[0].sure and plan.leave[0].why.endswith(texts[8])
 
 
+def test_who_survives_a_deadly_hit_does_not_fall_quickly():
+    frail = {8: {"Health": 4000, "Defense": 400}}
+    assert "falls quickly" in fight(world(stats=frail)).first.text
+    texts = {8: "Upon receiving lethal damage, grants immortality for 1 turn."}
+    assert fight(world(texts, stats=frail)).first is None
+
+
+def test_reviving_is_no_reason_where_nobody_can_revive():
+    texts, frail = {8: "Revives all dead allies."}, {8: {"Health": 4000, "Defense": 400}}
+    assert "can revive its team" in fight(world(texts, stats=frail)).first.text
+    for hero, text in ((1, "Allies and enemies cannot revive."), (1, "Enemies cannot revive."),
+                       (6, "All Heroes cannot revive.")):
+        assert "revive" not in fight(world(texts | {hero: text}, stats=frail)).first.text
+    own = fight(world(texts | {6: "Enemies cannot revive."}, stats=frail))  # that hits only mine
+    assert "can revive its team" in own.first.text
+
+
 def test_the_plan_stays_short_and_its_lines_too():
     strikes = "When attacked, has a 30% chance to counterattack."
     texts = {n: f"{strikes} When an enemy revives, gains 40 Fighting Spirit." for n in (6, 7, 8, 9)}
