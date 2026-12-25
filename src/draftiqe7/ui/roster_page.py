@@ -248,7 +248,9 @@ class RosterPage(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
-        self.table.setAlternatingRowColors(True)
+        # No alternating colours: with rows both moved and hidden, Qt then takes a row's place
+        # for its number and leaves the first ones in view undrawn. A line parts the rows instead.
+        self.table.setAlternatingRowColors(False)
         self.table.horizontalHeader().setDefaultAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )

@@ -122,3 +122,47 @@ def test_heroes_without_gear_are_kept_apart(start, tmp_path):
     assert order[:len(with_speed)] == with_speed
     assert order[len(with_speed)] == bare[0]
     QTest.qWait(1)
+
+
+def test_no_hero_in_view_is_left_undrawn_when_sorted_and_filtered(tmp_path):
+    """From the owner's report on 0.12.0: sorted by speed and with only their own heroes, the
+    first rows had readiness and speed but no name, until the mouse went over them."""
+    from PySide6.QtWidgets import QStyledItemDelegate
+
+    class Spy(QStyledItemDelegate):
+        drawn = set()
+
+        def paint(self, painter, option, index):
+            self.drawn.add(index.row())
+            super().paint(painter, option, index)
+
+    connection = open_database(tmp_path / "user.db")
+    window = MainWindow(connection, parse_catalog(
+        dataset(*(hero(n) for n in range(1, 121))), approved=frozenset()))
+    try:
+        mine, page = window.current_profile_id(), window.roster_page
+        for place, number in enumerate(range(120, 30, -2)):  # most of the first rows are hidden
+            window._repo.set_readiness(mine, f"sample:{number}", Readiness.READY)
+            window._repo.set_speed(mine, f"sample:{number}", 300 - place)
+        window._show_selected()
+        window.resize(1020, 900)
+        window.show()
+        window.show_page(page)
+        page.owned_only.setChecked(True)
+        page.order_box.setCurrentIndex(page.order_box.findText("Fastest first"))
+        QTest.qWait(50)
+        table, spy = page.table, Spy()
+        table.setItemDelegateForColumn(0, spy)
+        for part in (0, 0.4, 1):
+            bar = table.verticalScrollBar()
+            bar.setValue(round(bar.maximum() * part))
+            QTest.qWait(20)
+            spy.drawn.clear()
+            table.viewport().grab()
+            in_view = {row for row in range(table.rowCount()) if not table.isRowHidden(row)
+                       and 0 <= table.rowViewportPosition(row) < table.viewport().height()}
+            assert len(in_view) > 4 and in_view <= spy.drawn, (part, in_view - spy.drawn)
+    finally:
+        window.close()
+        window.deleteLater()
+        connection.close()
