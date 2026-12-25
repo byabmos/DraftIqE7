@@ -3,12 +3,13 @@
 Built in M6. Settings in the app: **Settings, Updates**. The importer that you can still run by
 hand is described in [hero_import.md](hero_import.md).
 
-## The four kinds of data
+## The kinds of data
 
 | Kind | Now | How it changes |
 |---|---|---|
 | Heroes and pictures | Updated by the app itself, straight from the [approved sources](data_sources.md) to each PC | Automatic |
 | RTA statistics | Updated by the app itself, at most once a day unless you ask: [statistics](statistics.md) | Automatic |
+| [Warfare Rules](warfare_rules.md) | Read from the notices that the hero data brings; no request of their own | Automatic, after each check of the heroes |
 | Draft rules | Come with the app | Only after the owner's review |
 | Counters and synergies | Join with M9 | Only after the owner's review |
 
@@ -103,6 +104,7 @@ the app, and has nothing to do with the format of the database:
 | `updates\state.json` | Last checks, what waits, what was given up |
 | `updates\log.json` | The last 300 entries |
 | `updates\trial.json` | The trial |
+| `updates\warfare.json` | What the publisher's notices said about the Warfare Rules |
 | `hero_data\heroes.json`, `heroes.previous.json` | The version in use and the one before |
 | `hero_data\heroes.next.json` | A checked version that waits |
 | `import_cache\` | Last usable files of the sources |
@@ -114,6 +116,8 @@ switch for automatic updates is a setting in the database.
 - **A new kind of data** is a class with the methods of `updates.channel.Channel`. Put it in the
   place of its `Included` in `MainWindow._channels`. Slow work belongs in `find`, which runs in the
   background; `activate` must be instant. Say in `MainWindow._use` which screen shows it.
+- **A channel that reads another one's files** names it in `follows`. It is then checked after every check of that one
+  as well, whatever came of it.
 - **A new screen** is one line in `MainWindow._add_pages`:
   `self.add_page("Library", lambda: LibraryPage(self._repo, self.catalog, self.pictures, ...))`.
   After an update it is made again. Methods it may have: `load`, `show_profile`, `state`,
