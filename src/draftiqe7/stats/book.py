@@ -11,6 +11,7 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from draftiqe7.models.rta_stats import GROUPS, TOP, HeroRates, HeroRecord, Meeting, StatsSnapshot
+from draftiqe7.stats.builds import BuildBook, BuildStore
 from draftiqe7.stats.store import StatsStore
 
 MIN_GAMES = 100  # below this a hero's win or ban rate is not worth showing
@@ -349,11 +350,13 @@ class StatsBook:
     def __init__(self, store: StatsStore, today: Callable[[], date] = date.today) -> None:
         self._store = store
         self._today = today
+        self.builds = BuildBook(BuildStore(store.folder), today)  # how heroes are built
         self.reload()
 
     def reload(self) -> None:
         """Use what an update has just stored. Files refused before are no longer news."""
         self._store.problems.clear()
+        self.builds.reload()
         self._days = self._store.days()
         self._pages: dict[tuple[str, str], _Page | None] = {}
         self._history: dict[tuple[str, str], list[_Page]] = {}

@@ -21,6 +21,9 @@ In place:
   Fribbels Optimizer's save file, with one question and undo
 - [every skill read as facts](docs/skills.md) (`tools/skill_coverage.py` counts what is understood)
   and used by the advice; what is not understood is said;
+- [usual builds and speeds](docs/statistics.md) of heroes in your league, from the publisher's Hero
+  Analysis, a few heroes each day;
+- the Arena with the defenders at their places and advice for Auto ([how](docs/arena.md));
 - a validated [hero data format](docs/hero_data_format.md) with skills,
   awakenings, sources and portraits, and the data's version, date and credit
   shown on the roster screen

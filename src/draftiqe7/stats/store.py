@@ -102,7 +102,7 @@ def _slim(snapshot: StatsSnapshot) -> StatsSnapshot:
 class StatsStore:
     def __init__(self, directory: Path) -> None:
         """directory is the user data folder."""
-        self._folder = directory / FOLDER
+        self.folder = self._folder = directory / FOLDER
         self.problems: dict[str, str] = {}  # by file name: files that had to be refused
 
     def days(self) -> dict[tuple[str, str], list[date]]:

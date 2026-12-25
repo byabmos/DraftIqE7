@@ -80,6 +80,7 @@ from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.settings_page import ProfileLine, SettingsPage, StatusLine
 from draftiqe7.ui.theme import apply_theme, retidy
 from draftiqe7.ui.updates_section import UpdatesSection
+from draftiqe7.updates.builds import BuildsChannel, base_speeds
 from draftiqe7.updates.channel import Channel, Included, Release
 from draftiqe7.updates.fingerprint import fingerprint
 from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
@@ -650,17 +651,21 @@ class MainWindow(QMainWindow):
     # Updates
 
     def _channels(self, directory: Path) -> list[Channel]:
-        """The five kinds of game data. Signed files take the place of their `Included` once
+        """The six kinds of game data. Signed files take the place of their `Included` once
         they can be updated."""
         rules = current_rules()
         self.hero_channel = HeroChannel(directory, self.catalog)
         self.stats_channel = StatsChannel(
             directory, lambda: frozenset(hero.id for hero in self.catalog.heroes),
             self.stats_book)
+        self.builds_channel = BuildsChannel(
+            directory, lambda: base_speeds(self.catalog), self.stats_book,
+            lambda: self.draft_page.own_league)
         self.warfare_channel = WarfareChannel(directory)  # follows the hero data's notices
         return [
             self.hero_channel,
             self.stats_channel,
+            self.builds_channel,
             self.warfare_channel,
             Included("rules", "Draft rules", Release(
                 rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
@@ -705,6 +710,8 @@ class MainWindow(QMainWindow):
         elif channel is self.stats_channel:
             self.stats_page.refresh()
             self.meta_page.refresh()
+            self.draft_page.use_statistics(self.stats_book)
+        elif channel is self.builds_channel:
             self.draft_page.use_statistics(self.stats_book)
         elif channel is self.warfare_channel:
             self.draft_page.refresh()

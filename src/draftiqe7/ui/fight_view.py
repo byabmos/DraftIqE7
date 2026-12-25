@@ -54,7 +54,8 @@ def lines_of_plan(plan: FightPlan) -> tuple[Advised, ...]:
         found.append(line("Go for first", "target", "accent_hover", plan.first))
     found += [line("Leave alone at first", "history", "opponent", point) for point in plan.leave]
     if plan.start:
-        found.append(Advised("Your start", "bolt", "accent_hover", plan.start))
+        found.append(Advised("Your start", "bolt", "accent_hover", plan.start,
+                             why=plan.start_why))
     found += [line("Careful", "ban", "danger", point) for point in plan.careful]
     return tuple(found)
 

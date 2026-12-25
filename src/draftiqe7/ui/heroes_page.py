@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from draftiqe7 import nicknames
 from draftiqe7.account.readiness import Proposal
 from draftiqe7.catalog import ANY, HeroIndex, fold, without_gear_words
+from draftiqe7.coach.builds import Builds
 from draftiqe7.db.builds import ImportRepository
 from draftiqe7.db.repositories import AppSettings, Profile, ProfileRepository
 from draftiqe7.knowledge.nicknames import common
@@ -93,12 +94,14 @@ class Seen:
         return (self.profile, self.roster, self.proposals)[place]
 
 
-def played_words(book: StatsBook | None, league: str | None, hero_id: str
-                 ) -> tuple[tuple[str, ...], str]:
+def played_words(book: StatsBook | None, league: str | None, hero_id: str,
+                 speed: int | None = None) -> tuple[tuple[str, ...], str]:
     """How others play a hero: only what the statistics on this PC have, and until when."""
     if book is None:
         return (), ""
     said, dates = [], []
+    builds = Builds(book, league, str)
+    usual = builds.usual(hero_id)
     for group in dict.fromkeys((league or TOP, TOP)):
         scope = Scope(group)
         found = book.hero(hero_id, scope)
@@ -110,7 +113,8 @@ def played_words(book: StatsBook | None, league: str | None, hero_id: str
             if found.ban is not None:
                 words += f", then banned in {percent(found.ban.value)} of those"
             lines.append(f"{words}.")
-        for title, worn in (("Usual sets", found.sets), ("Usual Artifact", found.artifacts)):
+        for title, worn in (("Usual sets", () if usual.builds else found.sets),
+                            ("Usual Artifact", found.artifacts)):
             if worn:
                 lines.append(f"{title}{'' if group != TOP else ' of top players'}: "
                              f"{', '.join(worn[0].names)} ({percent(worn[0].figure.value)}).")
@@ -119,6 +123,10 @@ def played_words(book: StatsBook | None, league: str | None, hero_id: str
             fresh = book.freshness(scope)
             dates.append(f"{group_name(group)}: until {found.origin.until:%d %b %Y}"
                          + ("" if fresh.usable else f". {fresh.text}"))
+    if usual.text:
+        said.append(f"Usually built: {usual.text} "
+                    f"{builds.beside_others(hero_id, speed)}".rstrip())
+        dates.append(usual.origin)
     return tuple(said), "\n".join(dates)
 
 
@@ -559,7 +567,9 @@ class HeroesPage(QWidget):
                 league = load_rank(self._settings, self._profile_id).bracket
             except sqlite3.Error:
                 pass  # the top players' figures then, and the line says whose
-        played, origin = played_words(self._stats, league, hero_id)
+        entry = seen.roster.get(hero_id)
+        played, origin = played_words(self._stats, league, hero_id,
+                                      entry.speed if entry else None)
         self.details.show_hero(Known(
             self._heroes[hero_id], seen.roster.get(hero_id), seen.proposals.get(hero_id),
             seen.speeds.get(hero_id), copies, nicknames_of(self._names, hero_id),

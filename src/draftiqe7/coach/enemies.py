@@ -48,6 +48,12 @@ class Enemies:
         watch = tuple(f"{finding.role.value.capitalize()}: {finding.why}"
                       for finding in self.roles.of(hero)) or (
             "Its role is unknown. Look at its skills.",)
+        if self.table.builds and (usual := self.table.builds.usual(hero)).text:
+            likely = self.table.builds.likely(
+                hero, [other for other in self.theirs if other != hero],
+                self.table.picks[THEIRS].index(hero) + 1).text
+            speed = f" Speed {usual.speeds.text}." if usual.speeds else ""
+            watch += (f"Usual builds: {likely}{speed} {usual.origin}".replace(":  ", ": "),)
         return Threat(hero, True, tuple(against), answers, away, watch,
                       sum(reason.points for reason in against))
 

@@ -28,7 +28,7 @@ still free, are labelled "Ahead", and cannot be entered.
 | Playstyle | 3 for a chosen style the hero fits, 1 for a second one | No |
 | Skills and passives | What two heroes' skill texts do to each other, see below: 2 if one takes something away from the other altogether, else 1; together at most 3 each way. 0 where the matches of the two say something clear | No |
 | Warfare Rule | At most 3 for or against, [derived](warfare_rules.md) from the rule's words and the skill texts. A chosen style that the rule helps or hinders counts 1 more or less | No |
-| Habits of other players | For picks: seldom opened, often banned at the end, how the opponent seems to play. For pre-bans: how often met | No |
+| Habits of other players | For picks: seldom opened, often banned at the end, how the opponent seems to play, whose opener is usually faster. For pre-bans: how often met | No |
 
 - The places follow the sum. The screen shows what each kind added **and** took away, also when
   both cancel out.
@@ -123,6 +123,19 @@ and at least ten of them. It never supports a pre-ban alone.
 nothing to a hero whose results in this draft and overall speak against it, and a clear answer (6)
 beats it. Who fits it but is clearly beaten by an enemy hero, or loses too often, says so in the
 headline.
+
+**Who is usually faster** (`coach/builds.py`, [usual builds](statistics.md#usual-builds-and-speed)). In World
+Arena everybody brings heroes fully awakened with all skills enhanced, so the gear makes the difference, also
+between two of the same hero. The Speed I entered is held against how the players of my league build
+the opponent's hero. It is always "usually" or "can be", with so many of ten, and never a value for this opponent.
+- From five of ten on a hero is usually faster, from two of ten on it can be. Above 254 the source counts no finer,
+  so for my very fast heroes only "can be" is possible.
+- If one of their openers is usually faster than an opener of mine, that costs this hero 2 points. If it is
+  usually faster than the fastest opener I have picked, or could pick, a hero for the front or a bruiser gets 1: it need
+  not go first. Both are habits of others, so they never support a hero alone and stay below a clear counted match.
+- Without a Speed of my own, without a league or before its figures are here, nothing is said and nothing counts.
+- The one sign for telling two builds apart by the teammates comes from a guide and says "maybe". Nobody
+  publishes builds by teammates, by pick or for one opponent.
 
 **A weak element** (`coach/battle.py`, [battle rules](battle_rules.md)) is named as a risk for heroes who
 have to hit. It costs 1 only if there are no counted matches against that enemy, since those
@@ -232,7 +245,7 @@ medium on. Whether that wins matches is not shown.
 ## The plan for the fight
 
 `Advice.fight` is there with the second ban, in the same answer as the review, since the time for
-Team Formation is short. At most six lines. Each needs one of three proofs: the words of a skill,
+Team Formation is short. At most six lines. Each needs one of four proofs: how others build a hero, the words of a skill,
 counted or reviewed matchups, base stats. `Point.sure` is true only for a skill's own words or a rule
 of every fight, and `Point.why` quotes them. A part without proof is empty.
 
@@ -242,7 +255,7 @@ of every fight, and `Point.why` quotes them. A part without proof is empty.
 | Danger | Who does clearly better against my four, reviewed or counted | No |
 | Go for first | Little base Health and Defense, somebody of mine who does well against it, healing or revival, the better element. At least two of these. Nobody whose skill punishes attacks or who survives the first deadly hit | No: a guess |
 | Leave alone at first | Counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
-| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. Never whether the opponent is slower | Yes, among mine |
+| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. Then who of theirs is usually faster than that one, or can be, with how many of ten, or that all of theirs are usually slower; see below | Yes, among mine. Theirs is what others do |
 | Careful | What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
 
 **The habit of the places**, looked up in 192 real teams: the hero this puts in front stood there in
@@ -362,7 +375,7 @@ of win rate by the same figures.
 
 ## What it does not know
 
-- Real speeds of the opponent. The player's own Speed is shown if entered, and counts nothing. An order
+- Real speeds of the opponent. The player's own Speed counts only against what is usual for an enemy opener, see "Who is usually faster". An order
   is given only where 5.3% or more lie between, since everybody starts with 0 to 5% Combat Readiness.
 - A Warfare Rule whose words the app does not know: it then counts nothing, and that is said.
 - Support Heroes, heroes banned for the season ([rules](draft_rules.md#unknown-or-not-built-in)).
