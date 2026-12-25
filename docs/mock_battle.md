@@ -18,7 +18,7 @@ on 2026-12-25) and the [notice of 2025-09-11](https://epic7db.com/news/911-thu-u
   final bans. Perhaps the ten who were picked. **The owner can see it in a room.**
 - The exact number of pre-bans in each round, and whether both sides add one.
 - Whether the protected third pick holds in every mode, who picks first in later rounds, and whether modes can be combined.
-- Whether friends' notices of 2026 have changed any of it.
+- Whether a notice of 2026 has changed any of it.
 
 Until such a point is known it is asked or can be switched in the app, and never guessed.
 
