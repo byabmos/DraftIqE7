@@ -48,7 +48,8 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"(?:upon receiving|when the caster receives) lethal damage", When.LETHAL),
     (r"upon dying|when the caster dies", When.DIES),
     (r"when (?:successfully )?evading|if the caster successfully evades", When.EVADES),
-    (r"(?:when|after|after the caster is) attacking(?: the enemy)?|(?:each|every) time the caster attacks"
+    (r"(?:when|after|after the caster is) attacking(?: the enemy)?|"
+     r"(?:each|every) time the caster attacks"
      r"(?: an enemy)?", When.ATTACKS),
     (r"when (?:the|an|a) (?:enemy|target) is defeated", When.KILLS),
     (r"when counterattacking|when triggered as a counterattack", When.COUNTERS),
@@ -113,14 +114,16 @@ _KEEPS_WORDS = re.compile(
     r"\bexcept for the caster\b|\bever(?:y|ything)\b|\beach time\b|\ban ally uses a soulburn\b|"
     r"\bwith an extra attack\b|\btriggered as\b|\bbasic skill\b|\bgranted\b|§|"
     r"\bsuffering a counterattack\b|\btimes\b|\bmission\b|\bevery \d|\bfourth\b|"
-    r"\bdecreases\b|\bhas a buff\b|\bwhen using soulburn\b|\bor being attacked\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
+    r"\bdecreases\b|\bhas a buff\b|\bwhen using soulburn\b|"
+    r"\bor being attacked\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
 
 _SOMEBODY = (r"(?:the caster(?: and the target)?|the target|the enemy|an enemy|an ally|all allies|"
              r"the ally(?: in the back row)?|the foremost ally|the penetration target|"
              r"the attacker)(?: except for the caster)?")
 _NUMBER = (r"(?:(?:at |greater than |less than |higher than )?\d+%?"
            r"(?: (?:or|of) (?:more|less|higher))?|full)")
-_VALUE = (r"(?:current health|max health|health|attack|defense|speed|combat readiness|focus|stacked focus|"
+_VALUE = (r"(?:current health|max health|health|attack|defense|speed|combat readiness|focus|"
+          r"stacked focus|"
           r"fighting spirit|soul|mana|omen)")
 _STATES = tuple(map(re.compile, (
     # who has what

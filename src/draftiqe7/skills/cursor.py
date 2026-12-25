@@ -1,7 +1,7 @@
 """Reading one sentence word by word: the parts that stand in every kind of sentence.
 
-`actions` adds what the verbs mean. Whatever does not fit raises `NotRead`, and then the whole
-sentence is unread.
+`verbs` adds what the verbs mean, and `sentence` puts it together. Whatever does not fit raises
+`NotRead`, and then the whole sentence is unread.
 """
 
 import re
@@ -489,7 +489,8 @@ class Cursor:
                 n += 1
                 continue
             if word in (",", "before", "when", "if", "after") or word == "to" and (
-                    after in VERBS or after in ADVERBS or after == "fully") or word == "by" and after in EFFECTIVE:
+                    after in VERBS or after in ADVERBS or after == "fully") or (
+                    word == "by" and after in EFFECTIVE):
                 break
             if word == "and" and (after in VERBS and after not in _WEAPONS or after in ADVERBS
                                   or after in STARTS):

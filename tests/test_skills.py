@@ -143,7 +143,7 @@ def test_what_sets_it_off(words, when, state):
 
 
 def test_two_triggers_are_two_facts_and_one_at_the_end_counts_for_what_an_and_joins():
-    result = found("At the start of battle and at the end of the turn, grants stealth for 1 turn.")
+    result = found("At the start of battle and at the end of the turn, grants rage for 2 turns.")
     assert [fact.when for fact in result] == [When.BATTLE_START, When.TURN_END]
     result = found("Has a 100% chance to dispel one debuff and be granted increased Speed for 2 "
                    "turns when attacked.")
@@ -221,6 +221,12 @@ def test_the_rest_of_a_text_is_read_all_the_same():
     assert [fact.what for fact in result.facts] == [What.ATTACK, What.EXTRA_TURN]
     assert [unread.quote for unread in result.unread] == ["Teaches a cat to juggle."]
     assert result.sentences == 3
+
+
+@pytest.mark.parametrize("text", ["", " ", ".", "§3", "§7: §8.", "(", "[Acquire 5", "When , and .",
+                                  "Sample: ", "Increases by", "100% chance to", "a a a a a a a"])
+def test_a_broken_text_is_at_most_not_understood(text):
+    assert read(one(text)).facts == ()
 
 
 def test_a_skill_without_a_text_is_unknown():

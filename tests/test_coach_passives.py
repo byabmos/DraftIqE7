@@ -39,9 +39,9 @@ def test_why_a_hero_is_better_left_alone(text, line):
 
 
 @pytest.mark.parametrize(("text", "line"), [
-    ("Decreases the amount of Focus gained by the enemy by 100%.",
+    ("Decreases the amount of Focus gained by the enemy by 110%.",
      "{mine} gains no Focus while {enemy} is there."),
-    ("At the start of the turn, dispels immortality from all enemies.",
+    ("At the end of the turn, dispels immortality from all enemies.",
      "{enemy} dispels Immortality from {mine}."),
     ("When Combat Readiness of an enemy is decreased, gains 5 Focus.",
      "Taking Combat Readiness away with {mine} helps {enemy}."),
@@ -60,7 +60,7 @@ def test_what_my_heroes_set_off_or_lose(text, line):
     "When an ally uses a Soulburn, increases Combat Readiness of the caster by 15%.",  # not mine
     "When an ally is attacked, decreases damage suffered by 15%.",  # that sets nothing off
     "When using Soulburn, grants an extra turn.",  # its own
-    "On the caster's turn, Combat Readiness increase effects of all Heroes is not applied.",
+    "On the caster's turn, decreases Combat Readiness increase effects of all Heroes by 100%.",
 ])
 def test_what_nearly_looks_like_it(text):
     assert said(passives.set_off, text) == []

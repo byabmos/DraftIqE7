@@ -5,10 +5,10 @@ These are the game's own terms, not sentences of its texts.
 
 # Misspelt in the texts themselves. Only what can mean nothing else.
 SPELLING = {
-    "deait": "dealt", "proprotional": "proportional", "beofre": "before", "befoer": "before",
-    "swiit": "swift", "attacksthe": "attacks the", "portional": "proportional",
+    "deait": "dealt", "proprotional": "proportional", "beofre": "before",
+    "swiit": "swift", "portional": "proportional",
     "resistenace": "resistance", "reistance": "resistance", "lncinerate": "incinerate",
-    "op": "up", "recover's": "recovers", "debait": "debuff", "agianst": "against", "allies.": "allies", "inlicts": "inflicts", "inflcts": "inflicts",
+    "op": "up", "recover's": "recovers",
 }
 
 VERBS = {}  # every form -> the plain verb and its form: "s", "ing", "ed" or "" for the plain one
@@ -89,7 +89,8 @@ BUFFS = {
     "weakness shared": "Weakness Shared", "cascade": "Cascade", "torrent": "Torrent",
     "multilayer barrier": "Multilayer Barrier", "mana field": "Mana Field",
     "offense mission": "Offense Mission", "defense mission": "Defense Mission",
-    "daydream": "Daydream", "enhanced dual attack": "Enhanced Dual Attack", "loveliness": "Loveliness", "possession": "Possession",
+    "daydream": "Daydream", "enhanced dual attack": "Enhanced Dual Attack",
+    "loveliness": "Loveliness", "possession": "Possession",
 }
 
 NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "all": -1,
@@ -137,7 +138,8 @@ EFFECTIVE = (frozenset(
     word for word, (plain, _) in VERBS.items() if plain not in {
         "attack", "use", "make", "put", "take", "place", "return", "change", "become", "enter",
         "share", "have", "summon", "burn", "target", "bomb", "add", "seal", "bind", "freeze",
-        "poison", "silence", "trap", "plant", "cause", "raise", "lower", "curse", "enhance", "defeat",
+        "poison", "silence", "trap", "plant", "cause", "raise", "lower", "curse",
+        "enhance", "defeat",
         "transform"}
 ) - {"healing"}) | frozenset({
     "buff", "buffs", "debuff", "debuffs", "chance", "cooldown", "cooldowns", "turn", "turns",
@@ -154,17 +156,19 @@ ADVERBS = frozenset({
 HITS = frozenset({
     "punches", "strikes", "shoots", "slashes", "slash", "stabs", "hammers", "claws", "cuts",
     "ambushes", "knocks", "pierces", "throws", "fires", "hits", "smashes", "swings", "kicks",
-    "delivers", "knees", "leaping", "dashes", "runs", "sweeps", "slams", "brutally", "batters", "mows", "shoves", "jumps", "leaps", "soars",
-    "approaches", "overpowers", "launches", "dives", "casts", "drops", "dazzles", "exhales",
-    "accidentally", "nimbly", "descends"})
+    "delivers", "knees", "leaping", "dashes", "runs", "sweeps", "slams", "brutally", "batters",
+    "mows", "shoves", "jumps", "leaps", "soars", "approaches", "overpowers", "launches",
+    "dives", "casts", "drops", "dazzles", "exhales", "accidentally", "nimbly", "descends"})
 # How the texts dress up a skill without naming an effect. What follows still has to be read.
 FLOURISHES = frozenset({
-    "releases", "encourages", "covers", "corrects", "calls", "summons", "buffs", "summon", "unleashes",
-    "hacks", "confirms", "supports", "utilizes", "reaffirms", "provides", "boosts", "blesses",
-    "gives", "cheers", "emits", "fixes", "envelops", "distracts", "selects", "creates",
-    "concentrates", "commands", "collects", "crosses", "draws", "explodes", "invigorates",
-    "injects", "opens", "radiates", "raises", "recites", "shouts", "whips", "wiggles", "swears",
-    "traps", "lures", "stops", "hosts", "entertains", "strengthens", "takes", "fabricates",
-    "analyzes", "drives", "amplifies", "reconstructs", "manifests", "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch", "spills"})
+    "releases", "encourages", "covers", "corrects", "calls", "summons", "buffs", "summon",
+    "unleashes", "hacks", "confirms", "supports", "utilizes", "reaffirms", "provides", "boosts",
+    "blesses", "gives", "cheers", "emits", "fixes", "envelops", "distracts", "selects",
+    "creates", "concentrates", "commands", "collects", "crosses", "draws", "explodes",
+    "invigorates", "injects", "opens", "radiates", "raises", "recites", "shouts", "whips",
+    "wiggles", "swears", "traps", "lures", "stops", "hosts", "entertains", "strengthens",
+    "takes", "fabricates", "analyzes", "drives", "amplifies", "reconstructs", "manifests",
+    "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch",
+    "spills"})
 # Colour at the start of a sentence, which does nothing by itself.
 COLOUR = frozenset({"with", "as", "through", "by", "in", "without"})

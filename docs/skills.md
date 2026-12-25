@@ -19,7 +19,7 @@ A `Fact` is one thing a skill does, always with the sentence it comes from.
 ## How it reads
 1. Names of skills become one word each, so that nothing in a name is taken for an effect.
 2. The text is cut into sentences. "Name: ..." begins a follow-up skill. "X can only be activated once ..." is noted at the facts it is about; if none fits, it is unread.
-3. A sentence (`cursor.py`, `actions.py`) is conditions, then actions. Every word has to be a verb the reader knows, whom, how much, how long, a known condition, or
+3. A sentence (`cursor.py`, `verbs.py`, `sentence.py`) is conditions, then actions. Every word has to be a verb the reader knows, whom, how much, how long, a known condition, or
    mere colour ("with a swordstorm"). In colour no word may stand that could belong to an effect. One word too many and the whole sentence is unread.
 4. Set phrases of the game stand in `phrases.py`, conditions in `conditions.py`, the game's words in `words.py`.
 5. "The target" is whoever was named last on the side the action is for. What names nobody goes to whoever its sentence named, else to the caster or the enemy attacked before.
@@ -33,7 +33,7 @@ Each hero is read when first asked for and kept (`reader.facts`). All 394 take a
 
 | | Number |
 |---|---|
-| Skill texts | 1,182: 1,143 read whole, 34 in part, 5 not at all |
+| Skill texts | 1,182: 1,144 read whole, 37 in part, 1 not at all |
 | Sentences | 2,651, of them 2,602 read (98.2%) |
 | Heroes read whole | 360 of 394 |
 | Heroes with a marked passive | 209; the passive is read whole at 201 |

@@ -5,18 +5,19 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from draftiqe7.models.hero import Hero, Skill
-from draftiqe7.skills.actions import Sentence
 from draftiqe7.skills.conditions import condition
 from draftiqe7.skills.cursor import Context, Draft, NotRead, tokens
 from draftiqe7.skills.model import Fact, Reading, Unread, What, When, Who
 from draftiqe7.skills.phrases import limit
+from draftiqe7.skills.sentence import Sentence
 from draftiqe7.skills.words import BUFFS, DEBUFFS, RESOURCES, STATS
 
 _HEAD = re.compile(  # "Shuffle: ...", "Blink (gains 10 Soul): ..."
     r"(?:^|(?<=[.!)\n])\s*|(?<=\n))([A-Z][^.:\n()]{1,48}?)\s*(\([^()]{3,40}\))?\s*:(?=\s)")
 _CALLED = re.compile(
     r"\b(?:[Aa]ctivat(?:es?|ing)|uses?|instead of|with) "
-    r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*(?!Attacks|Grants|Increases)[A-Z][\w'\-]*[!?]?)*)")
+    r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*(?!Attacks|Grants|Increases)"
+    r"[A-Z][\w'\-]*[!?]?)*)")
 _MISSPELT = (("lncinerate", "Incinerate"),
              ("extra attack, counterattack, or", "extra attack or counterattack or"))
 _NO_SKILLS = {*STATS, *RESOURCES, *BUFFS, *DEBUFFS, "soulburn", "dual attack"}
@@ -70,7 +71,7 @@ class _Names:
     """Names of skills become one word each, so that nothing in them is taken for an effect."""
 
     def __init__(self, text: str, known: set[str]) -> None:
-        text = re.sub(r"(\d),(\d{3})", r"\1\2", text.replace("’", "'"))
+        text = re.sub(r"(\d),(\d{3})", r"\1\2", text.replace("’", "'").replace("§", ""))
         for wrong, right in _MISSPELT:
             text = text.replace(wrong, right)
         found = {match[1].strip() for match in _HEAD.finditer(text)}
@@ -169,7 +170,8 @@ def _is_passive(skill: Skill) -> bool:
     its text begins with what it waits for or with what it raises."""
     if (marked := getattr(skill, "passive", None)) is not None:
         return marked
-    return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|at the (?:start|end|moment)|upon|every time|increases "
+    return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|"
+                         r"at the (?:start|end|moment)|upon|every time|increases "
                          r"(?:[\w ]+?) by \d+%|immune)\b", (skill.description or "").casefold()))
 
 
@@ -289,7 +291,8 @@ def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str
         chance = f"with a {start.chance}% chance" if (start.chance or 100) < 100 else ""
         for when in start.whens or (When.USE,):
             said = ", ".join(filter(None, (start.if_, chance)))
-            if draft.whens and draft.whens != (When.USE,):  # it waits for something of its own as well
+            # It may wait for something of its own as well.
+            if draft.whens and draft.whens != (When.USE,):
                 for own in draft.whens:
                     yield own, ", ".join(filter(None, (
                         "" if when is When.USE else when.value, said))), start.limit

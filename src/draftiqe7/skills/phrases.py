@@ -191,7 +191,7 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
                           amount=int(match[1]), percent=True)]),
     (r"damage sharing effects are ignored",
      lambda match: [Draft(What.IGNORES, Who.SELF, thing="damage sharing")]),
-    (r"speed of the caster is fixed going forward , and speed of all heroes except for the "
+    (r"speed of the caster is fixed [a-z ]+, and speed of all heroes except for the "
      r"caster is limited to a maximum of (\d+)% of the caster's speed", lambda match: [
          Draft(What.NOTE, Who.SELF, thing="its Speed stays as it is at the start of battle"),
          Draft(What.FORBIDS, Who.OTHERS, amount=int(match[1]), percent=True,
@@ -204,14 +204,14 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
     (r"the same effect is applied", _notes("the same happens as for a living ally")),
     (r"spreading the selected target's debuffs",
      lambda match: [Draft(What.CHANGE, Who.ENEMIES, thing="spreads the target's debuffs")]),
-    (r"increases health ratios of an ally and the caster to the higher of the two",
+    (r"increases health ratios of an ally and the caster to the higher [a-z ]+? two",
      lambda match: [Draft(What.CHANGE, who, thing="lifts Health to the higher share of the two",
                           helps=True, people=((Who.ALLY, ""), (Who.SELF, "")))
                     for who in (Who.ALLY, Who.SELF)]),
-    (r"redistributes health so that each ally has an equal health ratio",
+    (r"redistributes health so that [a-z ]+? equal health ratio",
      lambda match: [Draft(What.CHANGE, Who.ALLIES, thing="shares Health out evenly",
                           helps=True)]),
-    (r"health ratio increase effect is unaffected by increased or decreased healing effects",
+    (r"health ratio increase effect is unaffected by [a-z ]+? healing effects",
      _notes("not changed by what raises or lowers healing")),
     (r"some of the damage dealt is absorbed to heal all allies",
      lambda match: [Draft(What.HEAL, Who.ALLIES, grows="damage dealt")]),
@@ -223,7 +223,7 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
                           amount=int(match[1]))]),
     (r"elite or boss monsters cannot be cursed", _notes("not against monsters")),
     (r"(?:poison )?effects can be stacked up to (\d+) times", _stacks),
-    (r"effects upon death are only activated upon a hero's death",
+    (r"effects upon death are only [a-z ]+? a hero's death",
      _notes("only when a hero dies")),
     (r"\[ ((?:acquire|gain|consume)s?) (\d+) (soul|focus|fighting spirit) \]", _bracketed),
 )
@@ -238,11 +238,13 @@ _PHRASES = tuple(_Phrase(re.compile(pattern + r"(?= ,| and\b| before\b| but\b| w
                  for pattern, make in _TABLE)
 STARTS = frozenset({
     "this", "the", "changed", "cannot", "does", "always", "a", "unaffected", "is", "begins",
-    "starts", "only", "it", "reflected", "can", "cooldown", "attacks", "are", "applied", "buffs",
-    "all", "enemies", "enemy", "allies", "reduces", "decreases", "receives", "reflects",
-    "changes", "becomes", "increased", "penetration", "promotion", "effect", "stacking",
-    "doubles", "chance", "acquired", "amount", "damage", "[", "will", "concealment", "illusion",
-    "volatility", "one", "double", "unaffected", "poison", "amplifies", "combat", "as", "some", "spreading", "redistributes", "health", "increases", "swaps", "speed", "nullifying", "elite", "injuries", "effects"})
+    "starts", "only", "it", "reflected", "can", "cooldown", "attacks", "are", "applied",
+    "buffs", "all", "enemies", "enemy", "allies", "reduces", "decreases", "receives",
+    "reflects", "changes", "becomes", "increased", "penetration", "promotion", "effect",
+    "stacking", "doubles", "chance", "acquired", "amount", "damage", "[", "will", "concealment",
+    "illusion", "volatility", "one", "double", "poison", "amplifies", "combat", "as", "some",
+    "spreading", "redistributes", "health", "increases", "swaps", "speed", "nullifying",
+    "elite", "injuries", "effects"})
 
 
 def phrase(rest: str) -> tuple[list[Draft], int] | None:
