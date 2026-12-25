@@ -454,9 +454,9 @@ class StatsPage(QWidget):
 
     def _build_charts(self, art: ArtLoader | None) -> None:
         self.figures = KeyFigures("Overview")
-        self.list = ChartPanel(Ranking("Heroes", numbered=True), scrolls=True)
+        self.list = ChartPanel(Ranking("Heroes", numbered=True, whole=True), scrolls=True)
         self.list.chart.chosen.connect(self.show_hero)
-        self.lists = {m: ChartPanel(Ranking(NAMES[m], 0.5 if m is Measure.WIN else None))
+        self.lists = {m: ChartPanel(Ranking(NAMES[m], 0.5 if m is Measure.WIN else None, whole=True))
                       for m in (Measure.PICK, Measure.PREBAN, Measure.FIRST, Measure.WIN,
                                 Measure.BAN)}
         self.changed = ChartPanel(Ranking("Biggest changes in pick rate"), lines=3)
@@ -479,14 +479,15 @@ class StatsPage(QWidget):
         self.weak_against = ChartPanel(Ranking("Named as weak against"))
         for panel in (self.partners, self.enemies, self.good_with, self.weak_against):
             panel.chart.chosen.connect(self.show_hero)
-        self.sets = ChartPanel(Ranking("Sets worn", clickable=False))
-        self.artifacts = ChartPanel(Ranking("Artifacts worn", clickable=False))
+        self.sets = ChartPanel(Ranking("Sets worn", clickable=False, whole=True))
+        self.artifacts = ChartPanel(Ranking("Artifacts worn", clickable=False, whole=True))
         self._details = [self.enemies, self.partners, self.weak_against, self.good_with,
                          self.sets, self.artifacts, self.win_trend, self.pick_trend,
                          self.preban_trend, self.ban_trend]
         other = _Combo("The hero to compare with")
         other.setMaxVisibleItems(16)
         self.compare_heroes = Compare(other, self._name)
+        self.compare_heroes.changed.connect(lambda: self.detail.arrange(again=True))
         self.detail = _Columns([*self._details[:2], self.compare_heroes, *self._details[2:]])
 
     def _build_layout(self) -> None:
@@ -605,6 +606,7 @@ class StatsPage(QWidget):
         self._hero_id = hero_id
         self._fill_hero()
         self._place()
+        self._show_fold()
         for panel in (self.list, *self.lists.values(), self.changed):
             panel.chart.mark(hero_id)
         self.hero_area.verticalScrollBar().setValue(0)
@@ -1039,7 +1041,9 @@ class StatsPage(QWidget):
         tight = (self.height() < LOW and self.fold.isChecked()
                  or self.height() < 28 * self.fontMetrics().lineSpacing())
         self.figures.keep_to_one_row(self.height() < LOW)
-        self.figures.setVisible(self.empty_box.isHidden() and not tight)
+        # The figures of all give way to a hero where there is room for one of the two only.
+        asked = self._hero_id is not None and self._shape in (Shape.SMALL, Shape.PORTRAIT)
+        self.figures.setVisible(self.empty_box.isHidden() and not tight and not asked)
 
     def _place(self) -> None:
         """Put list, overview and hero where this shape wants them."""

@@ -2,12 +2,13 @@
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QComboBox, QFrame, QGridLayout, QVBoxLayout
 
 from draftiqe7.stats import HeroStats, Measure, PairStats, Scope, StatsBook
 from draftiqe7.ui.charts import percent
 from draftiqe7.ui.library_parts import wrapped
+from draftiqe7.ui.theme import title_font
 
 LINES = ((Measure.PICK, "Picked"), (Measure.WIN, "Won"), (Measure.BAN, "Banned after a pick"),
          (Measure.PREBAN, "Pre-banned"), (Measure.FIRST, "First pick"))
@@ -16,11 +17,14 @@ LINES = ((Measure.PICK, "Picked"), (Measure.WIN, "Won"), (Measure.BAN, "Banned a
 class Compare(QFrame):
     """The hero of the page and one the player chooses. The choice stays from hero to hero."""
 
+    changed = Signal()  # it needs more room now, or less
+
     def __init__(self, box: QComboBox, name: Callable[[str], str]) -> None:
         super().__init__(objectName="panel")
         self.box, self._name = box, name
         self._asked: tuple[StatsBook, str, Scope] | None = None
-        self.title = wrapped("Beside another hero", "dialogTitle")
+        self.title = wrapped("Beside another hero")
+        self.title.setFont(title_font(12))
         self._grid = QGridLayout()
         self._grid.setHorizontalSpacing(14)
         self._grid.setVerticalSpacing(4)
@@ -35,7 +39,7 @@ class Compare(QFrame):
             column.addWidget(part)
         column.addLayout(self._grid)
         column.addWidget(self.together)
-        box.currentIndexChanged.connect(self._fill)
+        box.currentIndexChanged.connect(lambda _: (self._fill(), self.changed.emit()))
 
     def minimumSizeHint(self) -> QSize:
         return QSize(200, super().minimumSizeHint().height())
@@ -86,6 +90,7 @@ class Compare(QFrame):
             if column:
                 label.setAccessibleName(f"{words[0]}, {self.lines[0][column]}: {text}")
             self._grid.addWidget(label, row, column)
+            label.show()  # at once, so that the panel knows its new height
 
     def _say_pair(self, against: PairStats | None, together: PairStats | None) -> None:
         said = []

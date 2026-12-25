@@ -1,6 +1,6 @@
 """What the page "Meta" is made of: hero cards with a true share, rows of answers, a stage."""
 
-from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -106,19 +106,22 @@ class PickCard(_Choice):
         painter = self._painter()
         box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         shape = rounded(box, CORNER)
-        painter.save()
-        painter.setClipPath(shape)
-        painter.fillRect(box, colour("raised"))
-        if self._hero is not None:
-            # What was cut out stays with the card: at most 16 figures are kept in memory.
-            paint_figure(painter, box, self._hero, self._art, self._pictures, 0.5,
-                         self.devicePixelRatioF(), self._cut)
         name, small = sized(self.font(), 0.5, True), sized(self.font(), 0)
         room = box.width() - 20
         lines = lines_of(self._name, QFontMetricsF(name), room, 2)
         high = QFontMetricsF(name).height() * len(lines) + QFontMetricsF(small).height() + 16
         top = box.bottom() - high - 6
-        shade(painter, box, top - 46)
+        painter.save()
+        painter.setClipPath(shape)
+        painter.fillRect(box, colour("window"))
+        if self._hero is not None:
+            # What was cut out stays with the card: at most 16 figures are kept in memory.
+            there = self._cut or self._art.get(self._hero) is not None
+            stage = box if there else QRectF(box.topLeft(), QPointF(box.right(), top))
+            paint_figure(painter, stage, self._hero, self._art, self._pictures, 0.5,
+                         self.devicePixelRatioF(), self._cut)
+            if there:
+                shade(painter, box, top - 46)
         painter.restore()
         at = QRectF(box.left() + 10, top, room, high)
         at.setTop(write(painter, at, self._name, name, colour("text"), 2))
@@ -190,6 +193,7 @@ class HeroLine(_Choice):
         self.name, self.state, self.usable, self.says = name, state, usable, says
         self._hero, self._pictures = hero, pictures
         self.marked = False  # the one that Enter opens, while a name is typed
+        self._highs: dict[int, int] = {}  # by width: a layout asks for each many times
         self.setAccessibleName(". ".join(filter(None, (name, state, says))))
         self.setAccessibleDescription("Opens this hero")
         self.setToolTip(self.accessibleName())
@@ -200,6 +204,7 @@ class HeroLine(_Choice):
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange:
+            self._highs.clear()
             self.updateGeometry()  # larger letters need more room
 
     def mark(self, on: bool) -> None:
@@ -220,8 +225,11 @@ class HeroLine(_Choice):
         return True
 
     def heightForWidth(self, width: int) -> int:
-        bold, plain = map(QFontMetricsF, self._fonts())
-        return round(max(FACE, bold.height() + len(self._said(width)) * plain.height()) + 14)
+        if width not in self._highs:
+            bold, plain = map(QFontMetricsF, self._fonts())
+            self._highs[width] = round(max(
+                FACE, bold.height() + len(self._said(width)) * plain.height()) + 14)
+        return self._highs[width]
 
     def sizeHint(self) -> QSize:
         return QSize(280, self.heightForWidth(self.width() or 280))

@@ -173,6 +173,9 @@ class MetaPage(QWidget):
         layout.addWidget(self._head)
         layout.addWidget(self.views, 1)
         self.setFocusProxy(self.search)
+        # Qt gives the keys to something of its own choice after a page is shown.
+        self._take_keys = QTimer(self, singleShot=True, interval=0)
+        self._take_keys.timeout.connect(lambda: self.isVisible() and self.search.setFocus())
         for key in (Qt.Key.Key_Escape, "Alt+Left"):
             self._shortcut(key, self.go_back)
         self._shortcut("Ctrl+F", self._to_search)
@@ -427,9 +430,12 @@ class MetaPage(QWidget):
     def _choose_league(self) -> None:
         menu = self._league_menu()
         if menu is not None:
-            menu.exec(self.league_button.mapToGlobal(self.league_button.rect().bottomLeft()))
+            self._open_menu(menu)
             menu.deleteLater()
             self.reread()
+
+    def _open_menu(self, menu: QMenu) -> None:
+        menu.exec(self.league_button.mapToGlobal(self.league_button.rect().bottomLeft()))
 
     # The first view
 
@@ -734,7 +740,7 @@ class MetaPage(QWidget):
             self._arrange_hero(room, high, upright, low)
 
     def _arrange_first(self, room: int, high: int, upright: bool, large: bool) -> None:
-        least = 176 if large else 138
+        least = max(176 if large else 138, self.fontMetrics().averageCharWidth() * 19)
         columns = max(2, min(10, (room + 12) // (least + 12)))
         rows = 2 if upright and columns < 8 else 1
         columns = min(columns, 5) if upright else columns
@@ -796,7 +802,7 @@ class MetaPage(QWidget):
         self._arrange()
         # Whoever goes through the pages with the arrow keys goes on there.
         if not isinstance(QApplication.focusWidget(), QTabBar):
-            QTimer.singleShot(0, lambda: self.isVisible() and self.search.setFocus())
+            self._take_keys.start()
 
 
 class _List(QFrame):
