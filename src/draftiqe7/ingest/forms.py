@@ -90,8 +90,11 @@ def _skill(page: PageSkill, old: dict | None, finder: EffectFinder, effects: dic
     # Turns between two uses. The pages name none for skills that have none.
     if final.cooldown is not None:
         entry["cooldown"] = final.cooldown
-    elif entry.get("cooldown"):
-        entry["cooldown"] = 0
+    else:
+        if entry.get("cooldown"):  # of a passive: how often it works, which its text says
+            entry["cooldown"] = 0
+        if page.slot > 1 and entry.get("passive") is False:  # active skills have turns, but for
+            del entry["passive"]  # those that cost something else: the text has to tell
     entry.pop("soulburn", None)
     if burnt := final if final.soulburn else page.maxed if page.maxed.soulburn else None:
         entry["soulburn"] = _soulburn(burnt)

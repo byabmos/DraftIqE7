@@ -130,6 +130,7 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
      r"not activate when) (?:an |a )?(?:extra attacks?|counterattacks?|counterattacking)"
      r"(?:(?: ,)? (?:or )?(?:a |an )?(?:extra attacks?|counterattacks?|dual attacks?))*",
      _notes("not set off by extra attacks, counterattacks or Dual Attacks")),
+    (r"does not cost any soul", _notes("costs no Soul")),
     (r"does not cost any souls? to activate the caster's first soulburn",
      _notes("its first Soulburn costs no Soul")),
     (r"(?:§\d+ )?only applies to pvp", _notes("only against other players")),

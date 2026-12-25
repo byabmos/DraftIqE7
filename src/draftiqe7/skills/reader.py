@@ -21,10 +21,13 @@ _CALLED = re.compile(
 _MISSPELT = (("lncinerate", "Incinerate"),
              ("extra attack, counterattack, or", "extra attack or counterattack or"),
              ("arandom", "a random"), ("casterfor", "caster for"),
+             ("anddecreased", "and decreased"),
              ("Readiness the caster", "Readiness of the caster"))
 # Other ways to write the same: "30.0%", "(Greater)to", and a target with its condition behind it.
 _REWRITTEN = ((re.compile(r"(\d)\.0(?=%)"), r"\1"), (re.compile(r"\)(?=[a-z])"), ") "),
               (re.compile(r"\bagainst a target (?=inflicted with )"), "when the target is "),
+              # What the two do then follows in sentences of its own.
+              (re.compile(r"\b[A-Z][a-z]+ and [A-Z][a-z]+ launch a coordinated attack\."), ""),
               (re.compile(r"\bBy restoring balance[^,.]*, "), ""),
               (re.compile(r", which enhances (?=[A-Z])[\w' ]+(?=\.)"), ""))
 _NO_SKILLS = {*STATS, *RESOURCES, *BUFFS, *DEBUFFS, "soulburn", "dual attack"}
@@ -195,9 +198,12 @@ def _is_passive(skill: Skill) -> bool:
     its text begins with what it waits for or with what it raises."""
     if (marked := getattr(skill, "passive", None)) is not None:
         return marked
+    if skill.form and skill.cooldown:
+        return False  # whoever has a page there names the turns of active skills only
     return bool(re.match(r"(?:when|after(?: (?:being|attacking|using|suffering)\b| (?!\w+ing\b))|"
-                         r"at the (?:start|end|moment)|upon|every time|increases "
-                         r"(?:[\w ]+?) by \d+%|immune)\b", (skill.description or "").casefold()))
+                         r"at the (?:start|end|moment)|upon|every time|immune)\b|"
+                         r"increases (?!combat readiness)[\w ]+? by \d+%|"
+                         r"grants \d+% (?:additional )?damage (?:share|reduction)", (skill.description or "").casefold()))
 
 
 def _standing(parts: list[_Part]) -> None:

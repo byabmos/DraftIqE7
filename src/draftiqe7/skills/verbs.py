@@ -263,6 +263,8 @@ class Verbs(Cursor):
         things = []
         while True:
             things += self._boon()
+            if self.at("( greater )"):
+                self._bracket(things)
             if self.at("and") and self.form(1) in ("s", "ing") and self.word(1) not in _NOUNS:
                 break
             start = self.i
@@ -397,7 +399,7 @@ class Verbs(Cursor):
         self.modifiers(things, ("on", "to"))
         start = self.i  # "two bleeding effects for 2 turns and decreased Attack for 1 turn"
         if self.take("and") and (self.form() == "ed" or self.form() in (None, "") and (
-                self.word() in DEBUFF_NAMES)):
+                self.word() in DEBUFF_NAMES or self.at("a random debuff"))):
             return self._do_inflict()
         self.i = start
 
@@ -416,7 +418,8 @@ class Verbs(Cursor):
         if self.at("damage on the attacker"):
             self.i += 1
             return self.add(What.EXTRA_DAMAGE, helps=False)
-        if self.word().isdigit() or self.at("additional damage"):
+        if self.word().isdigit() and self.word(1) not in DEBUFF_NAMES or (
+                self.at("additional damage")):
             value = self.number()
             if self.take("soul removal"):
                 return self.add(What.TAKE, thing="Soul", amount=value, helps=False)

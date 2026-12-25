@@ -92,6 +92,15 @@ def test_how_often_stays_known_where_the_page_leaves_it_out():
         assert data["heroes"][0]["skills"][0]["description"] == text
 
 
+def test_a_skill_without_turns_is_not_surely_active():
+    data = dataset(hero(("Poke", "Attacks the enemy."), ("Wait", "When attacked, grants immunity.")))
+    for one in data["heroes"][0]["skills"]:
+        one |= {"passive": False, "cooldown": 2}
+    forms.join(data, {"sample:1": page(two=skill("When attacked, grants immunity.", slot=2))})
+    one, two = data["heroes"][0]["skills"][:2]
+    assert one["passive"] is False and "passive" not in two and two["cooldown"] == 0
+
+
 def test_after_a_rework_nothing_older_is_kept():
     data = dataset(hero(("Poke", "Pokes the enemy twice.")))
     data["heroes"][0]["skills"][0] |= {"passive": False, "cooldown": 4}

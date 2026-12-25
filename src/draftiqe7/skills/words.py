@@ -170,6 +170,6 @@ FLOURISHES = frozenset({
     "wiggles", "swears", "traps", "lures", "stops", "hosts", "entertains", "strengthens",
     "takes", "fabricates", "analyzes", "drives", "amplifies", "reconstructs", "manifests",
     "flies", "gets", "spreads", "roars", "uses", "using", "trapping", "becomes", "launch",
-    "spills"})
+    "spills", "enhances"})
 # Colour at the start of a sentence, which does nothing by itself.
 COLOUR = frozenset({"with", "as", "through", "by", "in", "without"})

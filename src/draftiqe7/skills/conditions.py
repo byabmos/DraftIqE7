@@ -158,7 +158,7 @@ _STATES = tuple(map(re.compile, (
     r"when it is (?:not )?the caster's turn",
     r"when used on the caster's turn",
     r"when (?:used|activated|triggered) (?:against|as|by) [a-z§0-9' ]+",
-    r"when (?:§\d+|this skill|the skill) is (?:not )?(?:on cooldown|available according to "
+    r"(?:when|if) (?:§\d+|this skill|the skill) is (?:not )?(?:on cooldown|available according to "
     r"cooldown count|unavailable due to cooldown count)",
     r"when (?:the )?§\d+ is triggered by §\d+",
     r"if it was not triggered by a dual attack(?: and the caster (?:has a buff|is granted "
@@ -186,7 +186,8 @@ _STATES = tuple(map(re.compile, (
     r"for allies that are not dead",
     r"with fewer enemies|as enemies become fewer|with a critical hit|with (?:the )?caster's lost "
     r"health",
-    r"per (?:critical hit|target|surviving ally|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
+    r"per (?:critical hit|target|surviving ally|[a-z]+ (?:debuff|effect) inflicted(?: on the target)?|"
+    r"attacked ally|ally attacked)|per every "
     r"[a-z]+ effect inflicted(?: on the enemy)?",
     r"when a buff is dispelled",
     r"if the target was [a-z]+",
