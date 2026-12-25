@@ -1,8 +1,8 @@
 """The opponent's team: what it threatens, and what may come next."""
 
 from draftiqe7.coach.evidence import STEPS, Library, Observations, capped, listed, reviewed, weight
-from draftiqe7.coach.model import Answer, Likely, Reason, Threat
-from draftiqe7.coach.shape import Roles
+from draftiqe7.coach.model import Answer, Basis, Likely, Reason, Threat
+from draftiqe7.coach.shape import WANTED, Roles
 from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Kind as DraftKind
 from draftiqe7.draft.state import Side
@@ -111,6 +111,11 @@ class Enemies:
         for hero, found in self._clear().items():
             if self.table.free(THEIRS, hero):
                 reasons.setdefault(hero, []).extend(capped(found))
+        if looks := self.table.their_style:  # decides a little between those with a reason
+            for hero, found in reasons.items():
+                if any(self.roles.set(hero) & set(WANTED.get(s, ())) for s in looks.styles):
+                    found.append(Reason(Basis.MET, f"It would fit: their team {looks.said}. That "
+                                        "is a guess.", 1))
         ranked = sorted(reasons, key=lambda hero: (
             -sum(r.points for r in reasons[hero]), -self.seen.popularity(hero), hero))
         return tuple(Likely(hero, tuple(sorted(reasons[hero], key=lambda r: -r.points)),

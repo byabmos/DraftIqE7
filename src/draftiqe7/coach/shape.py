@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from draftiqe7.coach.evidence import Library, Observations, listed
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
+from draftiqe7.models.hero import Hero
 from draftiqe7.roster import Playstyle
 
 
@@ -59,6 +60,10 @@ class Roles:
             self._known[hero] = tuple(found[role] for role in Role if role in found)
         return self._known[hero]
 
+    def hero(self, hero: str) -> Hero | None:
+        """Its facts, or None if the hero data does not have it."""
+        return self._reader.heroes.get(hero)
+
     def set(self, hero: str) -> frozenset[Role]:
         return frozenset(finding.role for finding in self.of(hero))
 
@@ -83,6 +88,13 @@ def fitting_plainly(style: Playstyle, has: frozenset[Role], gaps: tuple[Need, ..
     if style is Playstyle.STANDARD:
         return f"Brings {listed([need.name for need in gaps if has & set(need.roles)])}"
     return "Fits your playstyle"
+
+
+def broken_plainly(style: Playstyle, who: str) -> str:
+    """What a hero does who beats those a style rests on. `who`: as `style_groups` calls them."""
+    if style in WANTED:
+        return f"Breaks your {STYLE_NAMES[style]} style"
+    return f"Strong against your heroes {who}"
 
 
 def style_groups(styles: Iterable[Playstyle], pool: Iterable[str], roles: Roles

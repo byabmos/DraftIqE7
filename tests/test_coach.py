@@ -422,7 +422,7 @@ def test_a_finished_draft_is_reviewed(coach):
     assert lines["Sample Hero 02 is answered"].good
     assert "broke it apart" in lines["Your combination: Sample Hero 01 and Sample Hero 05"].text
     assert not {"Turn order", "Your turn order"} & set(lines)  # one Speed makes no order
-    assert lines["Your final ban: Sample Hero 08"].good
+    assert lines["Your ban: Sample Hero 08"].good
 
 
 def test_about_says_why_a_hero_does_not_suit(coach):

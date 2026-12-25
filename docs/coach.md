@@ -23,10 +23,11 @@ still free, are labelled "Ahead", and cannot be entered.
 | Reviewed knowledge | 6, 4 or 1 by the confidence of the entry. 1 if its ground is uncertain, it is to be checked again, or a partner is still missing. The same against a hero | Yes |
 | Observed statistics | 2, 4 or 6 by the size of a clear result, for or against. At most 8 each way | Yes, labelled as observed |
 | A hero's own results in all matches | 2 for or against, if they are clearly above or below the average | No |
-| Draft rule | 1 for a hero of a reviewed combination in the protected place | No |
-| Hero data | 1 for something the team lacks, and what the pick costs the whole team, see below | No |
+| Draft rule | 1 for a hero of a reviewed combination in the place with Ban Protection | No |
+| Hero data | 1 for something the team lacks; what the pick costs the whole team, see below; −1 for a weak element | No |
 | Playstyle | 3 for a chosen style the hero fits, 1 for a second one | No |
-| Habits of other players | For picks: seldom opened, often banned at the end. For pre-bans: how often met | No |
+| Warfare Rule | At most 3 for or against, [derived](warfare_rules.md) from the rule's words and the skill texts. A chosen style that the rule helps or hinders counts 1 more or less | No |
+| Habits of other players | For picks: seldom opened, often banned at the end, how the opponent seems to play. For pre-bans: how often met | No |
 
 - The places follow the sum. The screen shows what each kind added **and** took away, also when
   both cancel out.
@@ -61,7 +62,7 @@ better of the reviewed and the observed answer, half of it if another enemy clea
 | Nobody answers yet | All of it, and 2 more if that enemy clearly beats at least two of mine |
 | One hero does | What is better about the new answer, and half of the rest, since one of my five will be banned |
 | That one is my only answer to several enemies | The same with three quarters |
-| That one is my protected third pick, or two answer already | The same with a quarter |
+| That one has Ban Protection, or two answer already | The same with a quarter |
 
 A hero who answers one enemy and is clearly beaten by two others gets nothing for that answer. The
 first line of a suggestion says what the hero does for the team; the single matchups follow.
@@ -81,7 +82,7 @@ still lacks counts against the hero, as far as another pick would leave it lacki
 | Only one free hero still could, and may be gone by the next turn | −2 |
 
 The search itself weighs these against the worth of the heroes. So a need stays open only if
-filling it would cost more than that, or if nobody ready can. The protected third pick counts as
+filling it would cost more than that, or if nobody ready can. The pick with Ban Protection counts as
 safe. A hero who meets a need that others would leave open stands among those with evidence.
 A bond with a hero who is still to come is not foreseen, but for the second of two picks.
 
@@ -94,7 +95,12 @@ turn with the third place, against it in any other.
 
 **The playstyle** (`fitting` in `coach/shape.py`) decides between heroes who are near each other. It adds
 nothing to a hero whose results in this draft and overall speak against it, and a clear answer (6)
-beats it. Who fits it but is clearly beaten by an enemy hero says so in the headline.
+beats it. Who fits it but is clearly beaten by an enemy hero, or loses too often, says so in the
+headline.
+
+**A weak element** (`coach/battle.py`, [battle rules](battle_rules.md)) is named as a risk for heroes who
+have to hit. It costs 1 only if there are no counted matches against that enemy, since those
+hold it already.
 
 **My own team.** Pairs with my picks count in both directions. A reviewed counter between the hero
 and one of my picks is a warning ("may also hit"). It counts against the hero if the entry's own
@@ -126,16 +132,19 @@ A **pre-ban** joins how often a hero is met with how badly my ready heroes stand
 | How often is it picked or pre-banned? (only counted figures) | 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
 | Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1. An approved counter who clearly loses to it is no answer |
 | Could I use it myself? | −4; −2 if the opponent picks first and may take it |
-| Does it break my playstyle? Of my ready heroes for it, how many does it beat clearly? | 2 from a quarter, 3 from half |
+| Does it break my playstyle? Of my ready heroes for it, how many does it beat clearly? | 2 from a tenth, 5 from a quarter, 8 from half; 1 more for each further chosen style it breaks |
 
-The heroes a style rests on are those with its roles; at least three are needed. For Standard it is
+So the playstyle leads: what breaks it counts more than anything else about a pre-ban. The heroes
+a style rests on are those with its roles; at least three are needed. For Standard it is
 each part of a balanced team by itself (damage, front line, help), and the worst counts.
 
 How often it is met never supports a pre-ban by itself. A hero the opponent has pre-banned too is
 judged like any other.
 
 For the **final ban** every hero who may be banned is compared, because a ban has to be made:
-what it does to my team, its combinations, and who of mine answers it. A hero's overall result
+what it does to my team, its combinations, and who of mine answers it. Whom the chosen style can
+least live with gets more: 3 if it clearly beats two or more of my heroes who carry the style, 1
+for one of them. A hero's overall result
 counts up to 2, since the whole team has to face it. One is always named, as long as there is
 anything to know them by. `Advice.close` says that the first leads by less than 2 points.
 
@@ -158,9 +167,69 @@ counts most. "Strong against …" needs a reviewed or clearly observed answer, "
 healer" a hero whose texts name healing or revival; for a barrier it says help. The points and
 everything else stay in the details.
 
-`Plan` holds what the team still lacks, the hero for the third place with the reason, their protected
-pick as long as nobody answers it, and the chosen styles. `Advice.close` also holds for picks, but
+`Plan` holds what the team still lacks, the hero for the third place with the reason, their pick with
+Ban Protection as long as nobody answers it, and the chosen styles. `Advice.close` also holds for picks, but
 not where the first two are meant for one turn.
+
+## Why each hero was taken or banned
+
+`Advice.entered` has one short reason for each hero in the draft (`coach/entered.py`). For the player's
+own steps it is the headline the hero had at that moment. For the opponent's it is what speaks
+for the step, always with "Probably": a clear answer to my picks, a partner of theirs, what their
+team lacked, a hero who breaks the style they seem to play, or a habit such as "often pre-banned by
+top players". Whoever is banned at the end gets the reason for the ban. Where nothing says
+anything, the hero is missing: in 96 real matches that was so for about a quarter of the heroes.
+
+## How the opponent seems to play
+
+`Advice.their_style` (`coach/style.py`) uses the roles of the player's own styles. **It is a guess.**
+
+- From the second pick on, each pick speaks for the styles whose roles it has, the more the rarer
+  they are among the heroes usually picked, and against the others. The pick with Ban Protection
+  counts half as much again.
+- Each pre-ban and ban speaks a little for a style if the banned hero clearly beats more of its
+  usual heroes than of all.
+- A style is named from 35% on, called medium from 50% and high from 65% with at least four
+  picks. A second one is named if it is nearly as likely. If none stands out in a balanced team of
+  four or more, it "looks like Standard", never more than low. Flexible is never guessed.
+
+| Tried on | Result |
+|---|---|
+| 450 simulated teams, four of five put together by this coach for a known style | After five picks the named style was right in 62% (high), 47% (medium) and 44% (low). Blind guessing gives 20 to 25% |
+| 192 real teams, a guess after three picks, held against the last two picks | 61% of these fitted the guessed style, against 48% that usually do (208 picks) |
+| The same teams: do their pre-bans tell anything? | A little, for Tank / turn two and Aggressive (correlation 0.3 ± 0.1), nothing for Control |
+
+It decides only between near ones: 1 point for a likely reply that would fit, and 1 for or against
+a hero of mine who does clearly better or worse against the most met heroes of that style, from
+medium on. Whether that wins matches is not shown.
+
+## The plan for the fight
+
+`Advice.fight` is there with the second ban, in the same answer as the review, since the time for
+Team Formation is short. At most six lines. Each needs one of three proofs: the words of a skill,
+counted or reviewed matchups, base stats. `Point.sure` is true only for a skill's own words or a rule
+of every fight, and `Point.why` quotes them. A part without proof is empty.
+
+| Part | How | Certain? |
+|---|---|---|
+| Places | The skills of 21 heroes name a place: works only in front, fails at the back, helps the foremost ally or the one in the back row, hits the foremost enemy. Else the sturdiest in front and the most fragile at the back. Nothing tells top from bottom, so nothing is said | Skill: yes. Else a weak habit, and it says so |
+| Danger | Who does clearly better against my four, reviewed or counted | No |
+| Go for first | Little base Health and Defense, somebody of mine who does well against it, healing or revival, the better element. At least two of these. Nobody whose skill punishes attacks or who survives the first deadly hit | No: a guess |
+| Leave alone at first | Counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
+| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. Never whether the opponent is slower | Yes, among mine |
+| Careful | What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
+
+**The habit of the places**, looked up in 192 real teams: the hero this puts in front stood there in
+33% and the one at the back in 33%, where chance gives 25%. Where a hero's own skill asks for a
+place, players followed it in 31 of 33.
+
+**Checked by reading** (2026-12-25, all 394 heroes, every sentence found and every one nearly found): 38
+heroes who react to being attacked, 39 whom my heroes can set off, 21 with a place, 188 who
+attack all, 43 with an Extra Turn, 27 who counterattack, 12 who revive. Found and repaired on the
+way, much like "Health" and healing before: "Attack" is a stat as well ("inflicts decreased Attack on all
+enemies" attacks nobody), some skills make *another* hero counterattack, and "cannot buff" is the
+name of a debuff. That last one hid three roles, of Angel of Light Angelica (debuffer, crowd control)
+and Beehoo (debuffer).
 
 ## The review
 
@@ -201,6 +270,16 @@ allies (support). Tank / turn two wants tanks and supports, Aggressive openers a
 Control crowd control and debuffers, Counterattack bruisers. Standard means balanced: it likes who
 brings what is missing, and at the start who brings two of the three at once. Flexible likes three
 roles or more. These are general drafting ideas, not verified knowledge.
+
+## Version 0.11 beside 0.10
+
+The same check as below with the same drafts (400 for each version, top players' figures until
+2026-12-22): win rate apart from the most picked hero +3.3 and +3.2 points when chosen by matchups,
++1.7 and +1.7 when chosen by teammates (± 0.6 or 0.7 in each half). Whole teams won 57.1% and 57.1%
+of their pairs, and 52.6% and 52.5%. On the 96 real matches below the value is 0.60 ± 0.06 for both. **So picks
+are no worse and no better.** With a style chosen the pre-bans hit it harder (in 40 drafts for each
+style on average 1.13 against 1.00 points beyond chance) and all ready heroes no less; without one they are the same.
+The final ban changed in 6 to 16 of 192 cases.
 
 ## Does it help to win?
 
@@ -245,8 +324,10 @@ of win rate by the same figures.
 
 ## What it does not know
 
-- Real speeds of the opponent. The player's own Speed is shown if entered, and counts nothing.
-- Warfare Rules, Support Heroes, heroes banned for the season ([rules](draft_rules.md#unknown-or-not-built-in)).
+- Real speeds of the opponent. The player's own Speed is shown if entered, and counts nothing. An order
+  is given only where 5.3% or more lie between, since everybody starts with 0 to 5% Combat Readiness.
+- A Warfare Rule whose words the app does not know: it then counts nothing, and that is said.
+- Support Heroes, heroes banned for the season ([rules](draft_rules.md#unknown-or-not-built-in)).
 - Anything about a hero entered by name only.
 - Artifacts and sets. Unreviewed proposals are shown apart, labelled, and count nothing.
 - What was learned from own drafts: nothing learns yet, so nothing learned can override a choice.
@@ -287,11 +368,12 @@ coach.use_book(book); coach.use_statistics(stats)    # after a review or an upda
 ```
 
 `Advice` holds `suggestions`, or `nothing` with the reason, `plan` and `close`, and `likely`, `threats`,
-`gaps`, `roster`, `review` and `notes`. The same situation always gives the same advice.
+`gaps`, `roster`, `review` and `notes`; `entered`, `their_style` and `fight` as told above. The Warfare Rule is
+that of the draft (`Draft.warfare_rule`). The same situation always gives the same advice.
 
-**Speed**, measured on two cores of the development machine with the counted season, every step of
-eight drafts: with 77 ready heroes 23 ms in the middle and 59 ms at most, with all 394 ready 71 and
-123 ms. Advice is worked out after the entered hero is on the screen.
+**Speed**, measured on the development machine with the counted season, every step of eight drafts:
+with 77 ready heroes 11 ms in the middle and 30 ms at most (0.10 on the same machine: 8 and 31), with
+all 394 ready 40 and 110 ms (33 and 48). A finished draft opened anew takes about 40 ms. Advice is worked out after the entered hero is on the screen.
 
 ## Does it tell winners from losers? (2026-12-24)
 Tried on 96 real Master, Gold, Silver and Challenger matches of the owner, which none of the statistics hold.

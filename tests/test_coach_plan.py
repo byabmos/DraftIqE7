@@ -180,7 +180,7 @@ def test_their_third_pick_has_to_be_answered_and_is_named_until_it_is():
     draft = drafted(MINE, picks=(5, 2, 6, 9, 10, 8))  # 8 is their third
     advice = ask(coach, draft)
     assert advice.plan.fixed == (sid(8),) and advice.ahead
-    assert best(advice).hero == sid(7) and "cannot be banned" in best(advice).reasons[0].text
+    assert best(advice).hero == sid(7) and "Ban Protection" in best(advice).reasons[0].text
     assert best(advice).headline == "Strong against Sample Hero 08"
     answered = draft.add(Action(Kind.PICK, THEIRS, sid(21))).add(Action(Kind.PICK, MINE, sid(7)))
     assert ask(coach, answered).plan.fixed == ()

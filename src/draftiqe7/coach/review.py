@@ -5,6 +5,7 @@ nothing of what nobody can know, such as the opponent's gear.
 """
 
 from draftiqe7.coach.bans import BanJudge
+from draftiqe7.coach.battle import either, turn_order
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import STEPS, listed
 from draftiqe7.coach.model import EVIDENCE, Line
@@ -81,7 +82,7 @@ def _combinations(enemies: Enemies, side: Side, title: str) -> list[Line]:
     for item in items.values():
         whole = team.issuperset(item.entry.heroes)
         lines.append(Line(f"{title}: {listed(map(name, item.entry.heroes))}",
-                          item.entry.claim if whole else "The final ban broke it apart.",
+                          item.entry.claim if whole else "The ban broke it apart.",
                           whole is good))
     return lines
 
@@ -92,16 +93,18 @@ def _final_ban(enemies: Enemies, bans: BanJudge) -> list[Line]:
         return []
     for_it = [reason.text for reason in bans.final_ban(chosen[0], MINE).reasons
               if reason.points > 0 and reason.basis in EVIDENCE]
-    return [Line(f"Your final ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
+    return [Line(f"Your ban: {enemies.name(chosen[0])}", text, True) for text in for_it[:1]]
 
 
 def _speeds(enemies: Enemies) -> list[Line]:
-    """The order of the player's own heroes, as far as their Speed is known."""
+    """The order of the player's own heroes, as far as their Speed is known and tells."""
     roster = enemies.table.situation.roster
     known = {hero: roster[hero].speed for hero in enemies.mine
              if hero in roster and roster[hero].speed}
     if len(known) < 2:
         return []
+    order = turn_order(known)
+    close = " Where it says or, chance at the start decides." if len(order) < len(known) else ""
     return [Line("Your turn order", "By your Speed: " + ", then ".join(
-        f"{enemies.name(hero)} ({known[hero]})" for hero in sorted(known, key=lambda h: -known[h]))
-        + ".")]
+        either(f"{enemies.name(hero)} ({known[hero]})" for hero in group) for group in order)
+        + f".{close}")]
