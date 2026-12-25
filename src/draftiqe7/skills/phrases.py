@@ -191,6 +191,12 @@ _TABLE: tuple[tuple[str, Callable[[re.Match], list[Draft]]], ...] = (
                           amount=int(match[1]), percent=True)]),
     (r"damage sharing effects are ignored",
      lambda match: [Draft(What.IGNORES, Who.SELF, thing="damage sharing")]),
+    (r"speed of the caster is fixed going forward , and speed of all heroes except for the "
+     r"caster is limited to a maximum of (\d+)% of the caster's speed", lambda match: [
+         Draft(What.NOTE, Who.SELF, thing="its Speed stays as it is at the start of battle"),
+         Draft(What.FORBIDS, Who.OTHERS, amount=int(match[1]), percent=True,
+               thing=f"be faster than {match[1]}% of its Speed")]),
+    (r"swaps with §\d+", _change),
     (r"some of the damage dealt is absorbed to heal all allies",
      lambda match: [Draft(What.HEAL, Who.ALLIES, grows="damage dealt")]),
     (r"one bleeding effect ignores effect resistance",
@@ -220,7 +226,7 @@ STARTS = frozenset({
     "all", "enemies", "enemy", "allies", "reduces", "decreases", "receives", "reflects",
     "changes", "becomes", "increased", "penetration", "promotion", "effect", "stacking",
     "doubles", "chance", "acquired", "amount", "damage", "[", "will", "concealment", "illusion",
-    "volatility", "one", "double", "unaffected", "poison", "amplifies", "combat", "as", "some", "increases", "nullifying", "elite", "injuries", "effects"})
+    "volatility", "one", "double", "unaffected", "poison", "amplifies", "combat", "as", "some", "increases", "swaps", "speed", "nullifying", "elite", "injuries", "effects"})
 
 
 def phrase(rest: str) -> tuple[list[Draft], int] | None:

@@ -29,7 +29,7 @@ _ENEMY = r"(?:an|the|any) enem(?:y|ies)"
 _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the start of (?:the )?(?:first )?battle", When.BATTLE_START),
     (r"at the (?:start|beginning) of (?:the |each |every |the caster's )?turn", When.TURN_START),
-    (r"(?:at the end of|after) (?:the |the caster's |a )turn", When.TURN_END),
+    (r"(?:at the end of|after) (?:the |the caster's )turn", When.TURN_END),
     (r"at the (?:start|beginning) of an ally's extra turn", When.ALLY_EXTRA_TURN),
     (r"at the (?:start|beginning) of an enemy's extra turn", When.ENEMY_EXTRA_TURN),
     (r"at the start of (?:an ally's|the foremost ally's) turn(?: except for the caster)?",
@@ -39,7 +39,7 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the start of (?:an|the) enemy's turn", When.ENEMY_TURN_START),
     (r"at the end of (?:an|the) enemy's turn|when an enemy's turn ends", When.ENEMY_TURN_END),
     (r"at the start of someone's turn", When.ANY_TURN_START),
-    (r"at the end of someone's turn", When.ANY_TURN_END),
+    (r"at the end of (?:someone's|a) turn", When.ANY_TURN_END),
     (r"(?:when|after|after being|when being) attacked(?: by (?:a hero|an enemy(?: inflicted with"
      r" [a-z ]+)?))?|at the moment (?:of being|the caster is) attacked", When.ATTACKED),
     (r"(?:when|after) suffering an attack that targets all allies", When.ATTACKED_WITH_ALL),
@@ -113,7 +113,7 @@ _KEEPS_WORDS = re.compile(
     r"\bexcept for the caster\b|\bever(?:y|ything)\b|\beach time\b|\ban ally uses a soulburn\b|"
     r"\bwith an extra attack\b|\btriggered as\b|\bbasic skill\b|\bgranted\b|§|"
     r"\bsuffering a counterattack\b|\btimes\b|\bmission\b|\bevery \d|\bfourth\b|"
-    r"\bdecreases\b|\bwhen using soulburn\b|\bor being attacked\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
+    r"\bdecreases\b|\bhas a buff\b|\bwhen using soulburn\b|\bor being attacked\b|\btriggered\b|\bdispelled\b|\bsuccessful attack\b")
 
 _SOMEBODY = (r"(?:the caster(?: and the target)?|the target|the enemy|an enemy|an ally|all allies|"
              r"the ally(?: in the back row)?|the foremost ally|the penetration target|"
@@ -157,7 +157,7 @@ _STATES = tuple(map(re.compile, (
     r"when (?:the )?§\d+ is triggered by §\d+",
     r"if it was not triggered by a dual attack(?: and the caster (?:has a buff|is granted "
     r"[a-z ]+))?",
-    r"when (?:the )?(?:detain is inflicted|caster has a buff and attacking)",
+    r"when (?:the )?(?:detain is inflicted)",
     r"when there are three or fewer enemies",
     r"when more than one damage (?:reduction|sharing) effect(?: of the same kind)? is granted",
     # the team
@@ -202,6 +202,8 @@ _IN_STATES = frozenset({"has", "takes", "suffers", "decreases", "burns"})
 
 
 def _about(text: str) -> Who | None:
+    if text.startswith(("for ", "per ")):
+        return None  # that is how often, not whom
     return next((who for pattern, who in _ABOUT if pattern.search(text)), None)
 
 
@@ -226,6 +228,10 @@ def condition(text: str) -> Condition | None:
         if whens and states:
             return None  # which belongs to which is not said
         return Condition(whens, " and ".join(states), found[0].about)
+    at = text.find(" when ")  # "upon receiving lethal damage when the skill is available ..."
+    if at > 0 and (first := condition(text[:at])) and (state := condition(text[at + 1:])) and (
+            first.whens and not state.whens):
+        return Condition(first.whens, state.state, first.about)
     if match := _AFTER.fullmatch(text):
         first, tail = condition(match[1]), match[2]
         if first is None:

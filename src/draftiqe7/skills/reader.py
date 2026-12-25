@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from draftiqe7.models.hero import Hero, Skill
 from draftiqe7.skills.actions import Sentence
+from draftiqe7.skills.conditions import condition
 from draftiqe7.skills.cursor import Context, Draft, NotRead, tokens
 from draftiqe7.skills.model import Fact, Reading, Unread, What, When, Who
 from draftiqe7.skills.phrases import limit
@@ -15,7 +16,7 @@ _HEAD = re.compile(  # "Shuffle: ...", "Blink (gains 10 Soul): ..."
     r"(?:^|(?<=[.!)\n])\s*|(?<=\n))([A-Z][^.:\n()]{1,48}?)\s*(\([^()]{3,40}\))?\s*:(?=\s)")
 _CALLED = re.compile(
     r"\b(?:[Aa]ctivat(?:es?|ing)|uses?|instead of|with) "
-    r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*[A-Z][\w'\-]*[!?]?)*)")
+    r"((?:[A-Z][\w'\-]*[!?]?)(?::? (?:of |the |and |to )*(?!Attacks|Grants|Increases)[A-Z][\w'\-]*[!?]?)*)")
 _MISSPELT = (("lncinerate", "Incinerate"),
              ("extra attack, counterattack, or", "extra attack or counterattack or"))
 _NO_SKILLS = {*STATS, *RESOURCES, *BUFFS, *DEBUFFS, "soulburn", "dual attack"}
@@ -64,7 +65,8 @@ class _Names:
                             key=lambda name: (-len(name), name))
         for n, name in enumerate(self.names):
             text = re.sub(rf"(?<![\w§]){re.escape(name)}(?![\w'])", f"§{n}", text)
-        self.text = text
+        # A follow-up skill described right where it is named gets a sentence of its own.
+        self.text = re.sub(r"(activating )(§\d+)\s*:", r"\1\2. \2:", text)
 
     def back(self, text: str) -> str:
         return re.sub(r"§(\d+)", lambda match: self.names[int(match[1])], text)
@@ -74,7 +76,7 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
     names = _Names(skill.description or "", known)
     parts, unread, count = [_Part("")], [], 0
     about = Context()
-    for sentence in filter(None, map(str.strip, _ENDS.split(names.text))):
+    for sentence in _sentences(names.text):
         count += 1
         if head := re.match(r"(§\d+)\s*(?:\(([^()]*)\))?\s*:\s*", sentence):
             parts.append(_Part(names.back(head[1])))
@@ -120,6 +122,19 @@ def _skill(skill: Skill, known: set[str]) -> tuple[list[Fact], list[Unread], int
     return list(_facts(skill, parts, names)), unread, count
 
 
+def _sentences(text: str) -> list[str]:
+    """The sentences of a text. A condition with a full stop of its own belongs to the one
+    before it: "Increases ... by 20%. When the enemy uses a non-attack skill."."""
+    found: list[str] = []
+    for sentence in filter(None, map(str.strip, _ENDS.split(text))):
+        if found and sentence.startswith(("When", "After")) and "," not in sentence and condition(
+                " ".join(tokens(sentence.rstrip(".")))):
+            found[-1] = f"{found[-1].rstrip('.')} {sentence[0].lower()}{sentence[1:]}"
+        else:
+            found.append(sentence)
+    return found
+
+
 def _is_passive(skill: Skill) -> bool:
     """The data does not mark all of them. A skill nobody can use has no cooldown to name, and
     its text begins with what it waits for or with what it raises."""
@@ -133,9 +148,10 @@ def _standing(parts: list[_Part]) -> None:
     """In a passive skill nothing is "used": what names no trigger holds all the time, and "an
     additional 10%" comes with whatever the sentence before it waits for."""
     before: tuple[When, ...] = ()
+    same: dict[tuple[What, str], tuple[When, ...]] = {}  # what has been set off how
     for draft, quote in ((d, q) for part in parts if not part.name for d, q in part.drafts):
         if draft.whens:
-            before = draft.whens
+            before = same[draft.what, draft.thing] = draft.whens
         elif draft.what is What.REPLACE:
             draft.whens = (When.USE,)
         elif draft.if_.startswith("if the attack hits"):
@@ -143,8 +159,10 @@ def _standing(parts: list[_Part]) -> None:
         elif draft.if_.endswith("at the end of the turn"):
             draft.whens, draft.if_ = (When.TURN_END,), draft.if_.removesuffix(
                 "at the end of the turn").rstrip(", ")
-        elif before and ("additional" in quote or draft.what in (What.GROWS, What.CHANGE)):
+        elif before and draft.what in (What.GROWS, What.CHANGE):
             draft.whens = before
+        elif draft.if_ and "additional" in quote and (draft.what, draft.thing) in same:
+            draft.whens = same[draft.what, draft.thing]
         else:
             draft.whens = (When.ALWAYS,)
 
@@ -239,7 +257,7 @@ def _set_off(draft: Draft, by: Iterable[Draft]) -> Iterator[tuple[When, str, str
         chance = f"with a {start.chance}% chance" if (start.chance or 100) < 100 else ""
         for when in start.whens or (When.USE,):
             said = ", ".join(filter(None, (start.if_, chance)))
-            if draft.whens:  # it waits for something of its own as well
+            if draft.whens and draft.whens != (When.USE,):  # it waits for something of its own as well
                 for own in draft.whens:
                     yield own, ", ".join(filter(None, (
                         "" if when is When.USE else when.value, said))), start.limit

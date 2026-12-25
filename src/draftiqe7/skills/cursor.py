@@ -80,6 +80,8 @@ class Draft:
     helps: bool | None = None  # meant for one's own side, for the other, or for nobody
     people: tuple[Person, ...] = ()  # everybody named with it
     foe: Person | None = None  # the enemy this sentence named last before it
+    before: Person | None = None  # or a sentence before did
+    bare: bool = False  # said with the plain verb, as in "to heal, push and shield all allies"
     hit: bool = False  # an attack said in other words
     own: bool = False  # has a condition of its own
     group: int = 0  # what a mere "and" joins shares its turns and whom it reaches
@@ -342,6 +344,7 @@ class Cursor:
             group = made[0].group  # "A and B when attacked" is about both
             for one in [*made, *(d for d in self.drafts if d not in made and d.group == group
                                  and not d.own and not d.people
+                                 and (d.what, d.thing) != (made[0].what, made[0].thing)
                                  and not found.state.startswith("regardless"))]:
                 one.whens = found.whens or one.whens
                 one.if_ = ", ".join(filter(None, (one.if_, found.state)))
@@ -481,6 +484,9 @@ class Cursor:
             if word in ("with", "has", "a", "an") and (after.endswith("%") or after in (
                     "a", "an") and n + 2 < self.end and self.words[n + 2].endswith("%")):
                 break
+            if self.words[n:n + 4] == ["and", "takes", "a", "break"]:
+                n += 4
+                continue
             if word == "dual" and after != "attack":
                 n += 1
                 continue
@@ -516,7 +522,11 @@ class Cursor:
         if self.about.friend and not self.about.foe and "target" in self.words[start:self.i]:
             self.first = self.first or self.about.friend  # used on an ally: that is the target
         if self.drafts:  # a new condition for what follows; what set it all off stays
-            self.whens, self.state = found.whens or self.whens, found.state
+            if found.whens and not self.whens and self.state:
+                self.state = ", ".join(filter(None, (self.state, found.state)))
+            else:
+                self.state = found.state
+            self.whens = found.whens or self.whens
         else:
             if found.whens == (When.EVADES,):
                 self.whens = ()  # "when attacked, if the caster successfully evades"

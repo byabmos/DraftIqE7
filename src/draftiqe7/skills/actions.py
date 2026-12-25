@@ -52,6 +52,7 @@ class Sentence(Cursor):
         super().__init__(text, about)
         self.chance: int | None = None
         self.fresh = False  # the chance was named right before this verb
+        self.bare = False
         self.last: list[Draft] = []
         self.up: bool | None = None  # whether the last change went up
 
@@ -79,12 +80,14 @@ class Sentence(Cursor):
             raise NotRead(self.word())
         if (comma or word != "and") and self.form() != "":  # "to heal, cleanse and push all"
             self.group += 1
+        # "Has a 50% chance to grant X before making them counterattack": both come or neither.
+        self.fresh = not comma and word == "before" and self.chance is not None
         while self.lead():
             pass
 
     def add(self, what: What, **more) -> Draft:
         one = Draft(what, group=self.group, chance=self.chance, whens=self.whens, if_=self.state,
-                    foe=self.here, **more)
+                    foe=self.here, before=self.foe, bare=self.bare, **more)
         self.drafts.append(one)
         return one
 
@@ -194,7 +197,7 @@ class Sentence(Cursor):
             raise NotRead(self.word())
         if form != "" and not self.fresh:
             self.chance = None
-        self.fresh = False
+        self.fresh, self.bare = False, form == ""
         self.i += 1
         if verb in _AS_DEBUFF:
             return self._debuff_verb(_AS_DEBUFF[verb])
@@ -270,6 +273,7 @@ class Sentence(Cursor):
         self._attack_whom(one)
 
     def _attack_whom(self, one: Draft) -> None:
+        one.chance = None  # the attack itself always comes
         self.take("again", "repeatedly", "continuously", "consecutively")
         self.take("against")
         if person := self.whom():
@@ -417,6 +421,13 @@ class Sentence(Cursor):
         self.modifiers([one], ("to",))
 
     def _do_grant(self) -> None:
+        if self.take("the same effects to the caster"):
+            made = [replace(one, whens=self.whens, if_=self.state, group=self.group)
+                    for one in self.about.drafts if one.what is What.BUFF]
+            if not made:
+                raise NotRead("the same effects")
+            self.drafts += made
+            return
         self._grant(self.people())
 
     def _grant(self, people: list[Person]) -> None:
@@ -434,6 +445,9 @@ class Sentence(Cursor):
         if people:
             self.reach(things, people)
         self.modifiers(things, ("to", "of") if not people else ())
+        if self.at("and combat readiness by"):  # "grants vigor and Combat Readiness by 20%"
+            self.i += 3
+            return self.modifiers([self.add(What.PUSH, helps=True)])
         start = self.i  # "... to all allies and a barrier to ..."
         if self.take(", and", "and") and (
                 self.form() in (None, "ed") or self.word() in _NOUNS):
@@ -749,7 +763,7 @@ class Sentence(Cursor):
         if kind == "chance" and up:
             return self.add(What.CHANCE_UP, who=Who.SELF)
         if kind == "cost" and up:
-            return self.add(What.STAT_UP, thing=about, helps=False)
+            return self.add(What.STAT_UP, thing=about, helps=False, who=Who.ENEMIES)
         if measure == "grows:healing" and not up:
             return self.add(What.STAT_DOWN, thing="Health recovered", helps=False)
         if kind == "grows" and up:
@@ -1062,14 +1076,17 @@ class Sentence(Cursor):
                     self._can_last(after)):
                 one.turns = after.turns
             if one.who is None and one.helps is not None and one.helps is after.helps and (
-                    after.who not in (None, MEANT)) and not (one.foe and not one.helps):
+                    after.who not in (None, MEANT)) and not (one.foe and not one.helps) and (
+                    one.what, one.thing) != (after.what, after.thing) and (
+                    one.bare or one.amount is None):
                 one.who, one.whom, one.people = after.who, after.whom, after.people
         friends: tuple[Person, ...] = (self.first,) if self.first else ()
         named = self.named if self.named and self.named.friendly else None
         for one in list(self.drafts):
             if one.who is None or one.who == MEANT:
                 if one.helps is False:
-                    one.who, one.whom = one.foe or self.foe or (Who.ENEMY, "")
+                    one.who, one.whom = one.foe or one.before or self.foe or (
+                        Who.ENEMY, "")
                 elif one.who == MEANT:
                     one.who, one.whom = friends[0] if friends else (named or Who.ALLY, "")
                 elif one.what is What.LESS_DAMAGE and named:
