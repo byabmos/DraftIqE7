@@ -305,9 +305,9 @@ def test_a_pick_that_acts_right_after_an_ally_says_so():
 
 
 def test_a_third_hero_on_either_side_can_end_it():
-    passive = "Increases Defense by 10%. "  # nobody uses such a skill, so it holds all the time
-    coach = Coach(world({1: PUSHES_BACK, 2: FILLED, 5: passive + NO_PUSH,
-                         6: passive + NO_SPIRIT}))
+    found = world({1: PUSHES_BACK, 2: FILLED})
+    coach = Coach(replace(found, heroes=(*found.heroes[:4], hero(5, (NO_PUSH, None)),
+                                         hero(6, (NO_SPIRIT, None)), *found.heroes[6:])))
     for other in (5, 6):
         judged = coach.about(Situation(drafted(MINE, picks=(1, other)), EVERYBODY), sid(2))[0]
         assert not link(judged)
