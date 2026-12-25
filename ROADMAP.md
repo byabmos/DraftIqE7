@@ -6,14 +6,15 @@ to which release is in the [release plan](docs/release_plan.md).
 Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 `PROJECT_BRIEF.md`, which still apply.
 
-## Now (2026-12-24)
+## Now (2026-12-25)
 
 | Version | What | State |
 |---|---|---|
 | 0.9.0 | Everything built so far, to try | **Used by the owner in 12 whole RTA drafts**: 4 won, 6 lost, 2 without a result. [51 findings](docs/execution/owner_feedback_0.9.md) |
 | 0.9.2 | Smoother, narrow windows, updates over the old version | **Installed by the owner over 0.9.0**, runs smoothly on a 4K monitor and in small windows |
 | 0.10 | Live mode, advice for the whole team, readiness and speeds from the gear ([plan](docs/execution/assignments/v010.md)) | **Used by the owner in 15 drafts** (2026-12-25): 10 won, 4 lost, 1 open. [17 findings](docs/execution/owner_feedback_0.10.md) |
-| 0.11 | Warfare Rules, Battle Rules of a Mock Battle, the playstyle as the base of everything, the opponent's playstyle, reasons everywhere, Team Formation and how to play it ([plan](docs/execution/assignments/v011.md)) | **Built** (2026-12-25), being checked on Windows |
+| 0.11 | Warfare Rules, Battle Rules of a Mock Battle, the playstyle as the base of everything, the opponent's playstyle, reasons everywhere, Team Formation and how to play it ([plan](docs/execution/assignments/v011.md)) | **Built and checked on Windows** (2026-12-25) with a copy of the owner's data. Installer and the test over 0.10.0 still open, so not handed over yet |
+| Next | Skills and passives count before every pick and ban, and decide who gets Ban Protection ([G18, G19](docs/execution/owner_feedback_0.10.md)) | Asked for by the owner (2026-12-25), not begun |
 | 0.12 | [New, simpler look](docs/design/redesign.md) with the guide inside, Arena mode, news, fresher figures, usual builds, RTA terms and nicknames | **Design approved by the owner** (2026-12-24); Arena being researched |
 | Tester version | Zip with installer and readme, for people of the household; reports, questions and wishes from inside the app | After 0.12 |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
@@ -23,7 +24,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-24)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 2,296 automated tests at 0.10.0. On Linux 2,294 passed and 2 were skipped. On the owner's
+- **Tests**: 2,587 automated tests at 0.11.0. On Linux 2,585 passed and 2 were skipped. On the owner's
   Windows 11 PC 1,308 passed at 0.9.1; the display tests did not finish there and 0.9.2 was not repeated.
 - **Package**: built with an installer on the owner's Windows 11 PC, checked there and started
   with a copy of their data.

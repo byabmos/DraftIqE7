@@ -208,5 +208,14 @@ session the `work/…` branches are gone: build what is not merged from the assi
   not heal. Repaired, all 49 healers compared with their skill texts.
 - **2026-12-25** To do: with the full statistics the packaged app needs 6 to 9 seconds to open on the owner's PC, 0.9.2 as
   long as 0.10.0; from source 2 seconds with the same data. Find out whether it is the virus scanner or the reading.
+- **2026-12-25** 0.11.0 (`3548bd1`) built on the owner's Windows 11, not handed over yet. Linux: 2,585 passed, 2 skipped.
+  On Windows: self-check and package check passed. The build before it (`69fbc2f`) ran as a packaged app with a copy of the
+  data (window after 7.3 s, closed cleanly), but its draft page never got the season's Warfare Rules; repaired in
+  `3548bd1`, and with the same copy, from its source, all four rules of the season then stood in Live. **The installer in
+  `build\claude\69fbc2f` has the fault and must not be given to anybody.** To do: installer from `3548bd1`, safety copy, test
+  installer over 0.10.0 with the app closed. Not run there: the test suite, `test_display`. The app still says 2026-12-24 as
+  its date.
+- **2026-12-25** The owner asks for skills and passives to count before the pick, and for Ban Protection to go to the hero the
+  team depends on most (G18, G19). First after 0.11.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
