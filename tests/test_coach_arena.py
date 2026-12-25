@@ -163,3 +163,36 @@ def test_a_team_that_lost_more_than_it_won_does_not_come_first():
     assert heroes(asked.advise(DEFENCE, MINE, own=[Own(poor, 1, 4)]).teams[0]) == heroes(
         plain.teams[0])
     assert heroes(asked.advise(DEFENCE, MINE, own=[Own(poor, 2, 2)]).teams[0]) == set(poor)
+
+
+# A Defense Team of one's own
+
+HIT = "After being attacked, increases Combat Readiness by 20%."
+
+
+def test_a_defence_is_made_of_heroes_who_act_by_themselves():
+    asked = arena({12: REVIVES, 14: HIT})
+    first, *others = asked.defend(MINE)
+    assert {sid(12), sid(14)} <= heroes(first) and len(heroes(first)) == TEAM
+    why = {member.hero: " ".join(member.why) for member in first.members}
+    assert "Can revive others" in why[sid(12)] and "Combat Readiness" in why[sid(14)]
+    assert all(len(heroes(first) - heroes(other)) >= DIFFERENT for other in others)
+    assert [spot for spot, _ in first.places] == [Spot.FRONT, Spot.TOP, Spot.BOTTOM, Spot.BACK]
+
+
+def test_a_passive_counts_only_if_attackers_often_set_it_off():
+    """Hardly anybody revives, so forbidding it is worth nothing in a defence."""
+    asked = arena({12: NO_REVIVAL, 30: REVIVES})
+    assert not next(iter(asked.guard([sid(12)]).members)).why
+
+
+def test_a_defence_does_not_rest_on_one_element():
+    elements = {**dict.fromkeys((11, 12, 13, 14), "Fire"),
+                **dict(zip((15, 16, 17, 18, 19, 20), ("Ice", "Earth", "Light") * 2, strict=True))}
+    teams = arena({n: HIT for n in range(11, 21)}, elements).defend(MINE)
+    fire = {sid(n) for n in (11, 12, 13, 14)}
+    assert teams and all(len(heroes(team) & fire) <= 2 for team in teams)
+
+
+def test_no_defence_from_fewer_than_four():
+    assert arena().defend(MINE[:3]) == ()

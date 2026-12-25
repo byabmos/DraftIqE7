@@ -16,6 +16,7 @@ _BEATS = {
     "Fire": {"Earth", "Aether"}, "Earth": {"Ice", "Aether"}, "Ice": {"Fire", "Aether"},
     "Light": {"Dark"}, "Dark": {"Light"}, "Aether": {"Light", "Dark"},
 }
+ELEMENTS = tuple(_BEATS)
 WEAK_ELEMENT = "A hero with the weaker element often misses, and a miss places no debuff."
 FRENZY = ("Battle Frenzy, World Arena: when a fight drags on, everybody deals more damage, while "
           "maximum Health, healing and barriers go down. In the last published table, of January "
@@ -26,8 +27,12 @@ def certainly_faster(speed: float, other: float) -> bool:
     return speed > other * CERTAINLY_FASTER
 
 
+def beats(element: str, other: str) -> bool:
+    return other in _BEATS.get(element, ())
+
+
 def strong_element(hero: Hero, target: Hero) -> bool:
-    return target.element in _BEATS.get(hero.element, ())
+    return beats(hero.element, target.element)
 
 
 def weak_element(hero: Hero, target: Hero) -> bool:

@@ -121,6 +121,8 @@ class ArenaPage(QWidget):
         self._back: list[Fight] = []
         self.asking: tuple[What, int] | None = (What.DEFENDER, 0)
         self.at_home = False  # the own Defense Team is on the page instead of a battle
+        self._drafts: tuple[ArenaTeam, ...] = ()  # suggested Defense Teams, while one is shown
+        self._draft = 0
         self._records: tuple[TeamRecord, ...] = ()
         self._guide: tuple[GuideEntry, ...] = ()
         self._typed: tuple[str | None, ...] = (None,) * TEAM  # for the Attack Guide
@@ -204,7 +206,13 @@ class ArenaPage(QWidget):
         self.next_button.clicked.connect(self.next_defence)
         self.home_back = Button(icon("undo"), "Back")
         self.home_back.setMinimumHeight(46)
-        self.home_back.clicked.connect(lambda: self._show_home(False))
+        self.home_back.clicked.connect(self._leave_home)
+        self.suggest_button = Button(icon("shield"), "Suggest a defense", objectName="primary")
+        self.suggest_button.clicked.connect(self._suggest_defence)
+        self.take_button = Button(icon("done"), "Use this team", objectName="primary")
+        self.take_button.clicked.connect(self._take_defence)
+        for button in (self.suggest_button, self.take_button):
+            button.setMinimumHeight(46)
         self.foot = QWidget()
         foot = QHBoxLayout(self.foot)
         foot.setContentsMargins(0, 0, 0, 0)
@@ -212,7 +220,8 @@ class ArenaPage(QWidget):
         foot.addWidget(self.home_back)
         foot.addWidget(self.more_button)
         foot.addStretch(1)
-        for button in (self.won_button, self.lost_button, self.next_button):
+        for button in (self.won_button, self.lost_button, self.next_button,
+                       self.suggest_button, self.take_button):
             foot.addWidget(button)
 
         self.empty = Empty("swords")
@@ -405,6 +414,8 @@ class ArenaPage(QWidget):
         self._ask_picker()
 
     def _tapped(self, place: int) -> None:
+        if self._drafts:
+            return  # a suggestion is taken first, then changed
         self._ask_for(What.OWN_DEFENCE if self.at_home else What.ATTACKER, place)
 
     def _leave_question(self) -> None:
@@ -480,6 +491,10 @@ class ArenaPage(QWidget):
 
     def _another_team(self) -> None:
         """The next suggestion, or back from the player's own choice to the first one."""
+        if self.at_home:
+            self._draft = (self._draft + 1) % max(1, len(self._drafts))
+            self._render()
+            return
         teams = len(self.advice.teams)
         self.fight = (replace(self.fight, team=(), shown=0) if self.fight.team else
                       replace(self.fight, shown=(self.fight.shown + 1) % max(1, teams)))
@@ -529,10 +544,26 @@ class ArenaPage(QWidget):
     # The own defence
 
     def _show_home(self, on: bool) -> None:
-        self.at_home = on
+        self.at_home, self._drafts = on, ()
         self.asking = None if on else self._next_defender()
         self._render()
         self._ask_picker()
+
+    def _leave_home(self) -> None:
+        """From a suggestion back to the own team, from there back to the battles."""
+        self._show_home(bool(self._drafts))
+
+    def _suggest_defence(self) -> None:
+        self._drafts, self._draft = self._arena.defend(self._pool, self._styles), 0
+        self._render()
+
+    def _take_defence(self) -> None:
+        """Only now it takes the place of the one that was kept."""
+        at = {spot: point.hero for spot, point in self._drafts[self._draft].places}
+        team = tuple(at[spot] for spot in SPOTS)
+        if save(self, lambda: self._store.set_defence(self._profile_id, team)):
+            self._own_defence, self._drafts = team, ()
+        self._render()
 
     def _say_week(self, won: int | None, lost: int | None) -> None:
         if save(self, lambda: self._store.set_week(self._profile_id, self.today(), won, lost)):
@@ -585,7 +616,7 @@ class ArenaPage(QWidget):
     def _title(self) -> str:
         fight = self.fight
         if self.at_home:
-            return MY_DEFENCE
+            return "Defend with these four" if self._drafts else MY_DEFENCE
         if fight.kept is not None:
             return "Won" if fight.won else "Lost"
         entered = len(fight.defence)
@@ -596,6 +627,10 @@ class ArenaPage(QWidget):
     def _sentence(self) -> str:
         fight = self.fight
         if self.at_home:
+            if self._drafts:
+                return "By skills and elements, not by results. Your own team stays until you take it."
+            if len(self._pool) < TEAM:
+                return "Tap a place to choose who stands there. A suggestion needs four Ready heroes."
             return "Tap a place to choose who stands there. It is kept at once."
         if fight.kept is not None:
             return "The result is kept."
@@ -609,7 +644,7 @@ class ArenaPage(QWidget):
 
     def _show_team(self) -> None:
         fight, advice = self.fight, self._advice
-        for part in (self.home_words, self.home_back):
+        for part in (self.home_words, self.home_back, self.suggest_button, self.take_button):
             part.hide()
         self.before.setVisible(False)
         whole = len(fight.defence) == TEAM
@@ -680,16 +715,21 @@ class ArenaPage(QWidget):
             yield line("Careful", "ban", "danger", f"Nobody in this team brings "
                        f"{' or '.join(team.lacks)}.", "By the roles read from the skill texts "
                        "and base stats.")
-        for spot, point in team.places if team else ():
-            if point.sure:
-                yield line("Place", "target", "accent_hover", f"{SPOT_WORDS[spot]}, "
-                           f"{self._name(point.hero)}: {point.text}.", point.why, point.hero,
-                           Side.MINE)
+        if team is not None:
+            yield from self._place_lines(team)
         for hero in fight.defence:
             if hero not in self._heroes:
                 yield line("Not in your hero data", "question", "muted", "Nothing is known about "
                            f"{self._name(hero)}, so nothing is said about this hero.",
                            "New heroes come with the next update of the hero data.")
+
+    def _place_lines(self, team: ArenaTeam):
+        """Only what a skill says about a place, no habits."""
+        for spot, point in team.places:
+            if point.sure:
+                yield (Advised("Place", "target", "accent_hover", f"{SPOT_WORDS[spot]}, "
+                               f"{self._name(point.hero)}: {point.text}.", point.hero, point.why),
+                       self._heroes.get(point.hero), self._name(point.hero), Side.MINE)
 
     def _show_before(self, team: ArenaTeam | None) -> None:
         """The other teams the player has used here. Those that only lost stand here too."""
@@ -786,8 +826,20 @@ class ArenaPage(QWidget):
             part.hide()
         self.lines.show_lines(())
         self.home_back.show()
-        self.team_view.show_team(((self._heroes.get(hero), self._name(hero), "")
-                                  for hero in self._own_defence), "Tap to choose another hero")
+        drafts, own = self._drafts, self._own_defence
+        self.suggest_button.setVisible(not drafts and len(self._pool) >= TEAM)
+        self.take_button.setVisible(bool(drafts))
+        self.more_button.setVisible(len(drafts) > 1)
+        self.more_button.setText(f"Another team ({self._draft + 1} of {len(drafts)})")
+        team = drafts[self._draft] if drafts else (
+            self._arena.guard(own) if all(hero in self._heroes for hero in own) else None)
+        if drafts:
+            at = {spot: point.hero for spot, point in team.places}
+            own = tuple(at[spot] for spot in SPOTS)
+        why = {member.hero: member.why for member in team.members} if team else {}
+        self.team_view.show_team(
+            ((self._heroes.get(hero), self._name(hero), (why.get(hero) or ("",))[0])
+             for hero in own), "" if drafts else "Tap to choose another hero")
         try:
             weeks = self._store.weeks(self._profile_id)
         except sqlite3.Error:
@@ -798,7 +850,9 @@ class ArenaPage(QWidget):
             lines.insert(0, f"All {len(weeks)} weeks you entered: {won} won, {lost} lost\n")
         self.home_words.setText("\n".join(lines) or "Once a week this page asks how many battles "
                                 "it won and lost. Your answers stand here.")
-        self.home_words.show()
+        self.home_words.setVisible(not drafts)
+        if drafts:
+            self.lines.show_lines(self._place_lines(team))
 
     # For a profile
 
@@ -818,7 +872,7 @@ class ArenaPage(QWidget):
         self._profile_id, self._roster = profile_id, roster
         self._pool, self._styles = pool, styles
         if other:
-            self.at_home = self._changing_week = False
+            self.at_home, self._drafts, self._changing_week = False, (), False
             self.next_defence()
         elif not same or self._advisor is None or self._advisor.roles is not self._coach().roles:
             self._think()

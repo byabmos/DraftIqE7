@@ -218,6 +218,8 @@ entry, with its date.
 
 Once a week the page asks how many battles your own Defense Team won and lost. Press **Not this week** to leave it. Under
 **My Defense Team** you can keep your four heroes at their places and see the weeks before.
+**Suggest a defense** there shows up to three teams of your Ready heroes with their places. It goes by skills and elements, not
+by results. Your own team stays until you press **Use this team**; afterwards each hero can still be changed.
 
 Arena results are kept apart from your drafts and never change the advice for World Arena.
 

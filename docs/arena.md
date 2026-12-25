@@ -51,6 +51,12 @@ entered by name: a team is still suggested, and nothing is claimed about that he
 - The week is the one of the calendar, from Monday. When the Arena's own week turns is not known for sure.
 - A battle against a hero entered by name is not found again once the hero data has that hero, because the ID is then another one.
 
+**A Defense Team of one's own** (asked for by the owner on 2026-12-25, `Arena.defend`): up to three fours of the Ready heroes, on "My Defense Team",
+kept only when taken. Nobody plays a defence, so what counts is what happens by itself: the strongest reaction to being hit (2 or 1), passives that attackers set
+off (2 if at least a third of all heroes do that, 1 from a tenth, else nothing), revival (2), Immortality and healing (1 each), at most 5 for one
+hero; needs, links and playstyle as above; −2 for each hero beyond two whom attackers of the same element have the better of. Our own judgement, never held against
+results. What the computer does with a hero's skills is not known and not said.
+
 **To see in the game (owner):** the league and server, and a picture of the Strategy Guide; what the attack screen shows of the defence;
 the help text (turn limit, bonuses, flags, reset).
 

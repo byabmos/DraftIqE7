@@ -12,15 +12,17 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from itertools import combinations
 
-from draftiqe7.coach.battle import strong_element, weak_element
+from draftiqe7.coach.battle import ELEMENTS, beats, strong_element, weak_element
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.model import Point, Spot
 from draftiqe7.coach.passives import (
+    Reaction,
     forbids_revival,
     makes_immortal,
     revives,
     sentences,
+    set_off,
     strikes_back,
     when_attacked,
 )
@@ -35,6 +37,7 @@ TRIED = 22  # how many of the best single heroes are combined, to stay quick
 TEAMS = 3  # the best one, and others with at least DIFFERENT heroes changed
 DIFFERENT = 2
 ANSWER, LACK, LINK, STYLE = 3, 4, 1, 1  # what each counts; a team without damage is no team
+STRONG, MOST_BY_ITSELF, ONE_SIDED = 7, 5, 2  # for a defence; see Arena.defend
 HITS = {Role.DAMAGE, Role.BRUISER}
 TELLING = 3  # own battles from which on "3 of 4" is said; fewer are only counted
 
@@ -127,10 +130,22 @@ class ArenaAdvice:
     nothing: str = ""  # why there is no team
 
 
+def _different(teams: Iterable[tuple[str, ...]]) -> list[tuple[str, ...]]:
+    """The first few that are real alternatives to each other."""
+    chosen: list[tuple[str, ...]] = []
+    for team in teams:
+        if all(len(set(team) - set(other)) >= DIFFERENT for other in chosen):
+            chosen.append(team)
+            if len(chosen) == TEAMS:
+                break
+    return chosen
+
+
 class Arena:
     def __init__(self, reader: RoleReader, roles: Roles) -> None:
         self._reader, self.roles, self._both = reader, roles, roles.interplay
         self._can: dict[tuple[int, str], bool] = {}
+        self._shares: dict[Callable, float] = {}
 
     @classmethod
     def of(cls, coach: Coach) -> "Arena":
@@ -164,12 +179,7 @@ class Arena:
         before = sorted((one for one in own if one.won and one.won >= one.lost
                          and set(one.team) <= set(mine)),
                         key=lambda one: (one.lost - one.won, -one.won, one.team))
-        chosen: list[tuple[str, ...]] = []
-        for team in (*(one.team for one in before), *self._ranked(best, judged)):
-            if all(len(set(team) - set(other)) >= DIFFERENT for other in chosen):
-                chosen.append(team)
-                if len(chosen) == TEAMS:
-                    break
+        chosen = _different((*(one.team for one in before), *self._ranked(best, judged)))
         return ArenaAdvice(tuple(self._team(team, theirs, judged, own) for team in chosen),
                            told, leave)
 
@@ -193,7 +203,73 @@ class Arena:
         judged = {one: self._judged(one, theirs, dangers, set()) for one in team}
         return self._team(team, theirs, judged, own)
 
-    # The defence
+    # A Defense Team of one's own
+
+    def defend(self, pool: Iterable[str], styles: Iterable[Playstyle] = ()
+               ) -> tuple[ArenaTeam, ...]:
+        """Up to three teams to leave behind as a defence, the best first; none with fewer than
+        four heroes. Nobody plays it, so what counts is what happens by itself: passives that
+        answer an attack, revival, Immortality, healing. And no attacker of one element should
+        have the better of three. A judgement from skill texts, never held against results."""
+        mine = [one for one in sorted(set(pool)) if one in self._reader.heroes]
+        if len(mine) < TEAM:
+            return ()
+        wanted = {role for style in styles for role in WANTED.get(style, ())}
+        judged = {one: self._guards(one, wanted) for one in mine}
+        best = sorted(mine, key=lambda one: (-judged[one][0], self._reader.heroes[one].name))
+        best = self._with_every_need(best[:TRIED], mine, judged)
+        return tuple(self._team(team, (), judged, ())
+                     for team in _different(self._ranked(best, judged, self._one_sided)))
+
+    def guard(self, team: Iterable[str]) -> ArenaTeam:
+        """The same about four heroes the player has chosen for the defence."""
+        team = tuple(one for one in team if one in self._reader.heroes)
+        return self._team(team, (), {one: self._guards(one, set()) for one in team}, ())
+
+    def _guards(self, one: str, wanted: set[Role]
+                ) -> tuple[float, tuple[str, ...], frozenset[int]]:
+        """What a hero does in a defence without anybody playing it, and why."""
+        hero, said = self._reader.heroes[one], []
+        for reaction in when_attacked(hero)[:1]:
+            said.append((2 if reaction.weight >= STRONG else 1, self._told(reaction, hero)))
+        for reaction in set_off(hero):
+            if points := self._common(reaction):
+                said.append((points, self._told(reaction, hero)))
+        if revives(hero):
+            said.append((2, "can revive others"))
+        if makes_immortal(hero):
+            said.append((1, "grants Immortality"))
+        if any(finding.heals for finding in self.roles.of(one)):
+            said.append((1, "heals the team"))
+        said.sort(key=lambda entry: -entry[0])
+        points = min(MOST_BY_ITSELF, sum(points for points, _ in said))
+        return (points + STYLE * bool(self.roles.set(one) & wanted),
+                tuple(text for _, text in said), frozenset())
+
+    @staticmethod
+    def _told(reaction: Reaction, hero: Hero) -> str:
+        return reaction.text.format(enemy=hero.name, mine="an attacker").rstrip(".")
+
+    def _common(self, reaction: Reaction) -> int:
+        """Nobody knows who attacks. So a passive counts by how many of all heroes set it off:
+        2 for a third of them, 1 for a tenth, else nothing."""
+        if reaction.needs is None:
+            return 1
+        if reaction.needs not in self._shares:
+            heroes = self._reader.heroes.values()
+            self._shares[reaction.needs] = sum(
+                bool(reaction.needs(hero)) for hero in heroes) / max(1, len(heroes))
+        share = self._shares[reaction.needs]
+        return 2 if share >= 1 / 3 else 1 if share >= 0.1 else 0
+
+    def _one_sided(self, team: tuple[str, ...]) -> float:
+        """What it costs that attackers of one element would have the better of three or four."""
+        heroes = [self._reader.heroes[one] for one in team]
+        weakest = max((sum(beats(element, hero.element) for hero in heroes)
+                       for element in ELEMENTS), default=0)
+        return ONE_SIDED * max(0, weakest - 2)
+
+    # The defence of the opponent
 
     def _dangers(self, theirs: tuple[Hero, ...]) -> list[tuple[Danger, tuple[Hero, ...]]]:
         found = [(danger, tuple(hero for hero in theirs if (
@@ -256,7 +332,9 @@ class Arena:
         return tuple(need.name for need in NEEDS
                      if not any(self.roles.set(one) & set(need.roles) for one in team))
 
-    def _ranked(self, heroes: list[str], judged: Mapping) -> list[tuple[str, ...]]:
+    def _ranked(self, heroes: list[str], judged: Mapping,
+                cost: Callable[[tuple[str, ...]], float] = lambda team: 0.0
+                ) -> list[tuple[str, ...]]:
         """All fours of these heroes, the best first. There are thousands, so what two heroes do
         for each other and who meets which need is looked up once."""
         beside = {(a, b): LINK * max(-2, min(2, sum(
@@ -269,7 +347,7 @@ class Arena:
             met = frozenset().union(*(meets[one] for one in team))
             return (sum(judged[one][0] for one in team) + ANSWER * len(answered)
                     - LACK * (len(NEEDS) - len(met))
-                    + sum(beside[pair] for pair in combinations(team, 2)))
+                    + sum(beside[pair] for pair in combinations(team, 2)) - cost(team))
 
         ranked = sorted((-worth(team), team) for team in combinations(heroes, TEAM))
         return [team for _, team in ranked]

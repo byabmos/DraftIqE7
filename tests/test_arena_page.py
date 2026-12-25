@@ -439,3 +439,34 @@ def test_the_page_takes_no_faces_and_no_keys_before_it_is_seen(start):
     QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Right)
     QTest.keyClick(window.tabs.tabBar(), Qt.Key.Key_Left)
     assert window.tabs.currentWidget() is page and window.tabs.tabBar().hasFocus()
+
+
+def test_a_defence_is_suggested_and_kept_only_when_it_is_taken(start):
+    window = start()
+    page = window.arena_page
+    page._show_home(True)
+    assert page._own_defence == (None,) * 4 and not page.suggest_button.isHidden()
+    page.suggest_button.click()
+    assert page.title.text() == "Defend with these four" and page.suggest_button.isHidden()
+    assert "not by results" in page.sentence.text()
+    first = [point.hero for _, point in page._drafts[0].places]
+    page.more_button.click()
+    second = [point.hero for _, point in page._drafts[page._draft].places]
+    assert first != second
+    page._tapped(0)  # nothing to change before it is taken
+    assert page.asking is None
+    page.home_back.click()  # back to the own team, which is still the empty one
+    assert page.at_home and page.title.text() == "My Defense Team"
+    assert page._store.defence(window.current_profile_id()) == (None,) * 4
+    page.suggest_button.click()
+    page.take_button.click()
+    assert list(page._store.defence(window.current_profile_id())) == first
+    assert page.title.text() == "My Defense Team" and page.take_button.isHidden()
+    page.home_back.click()
+    assert not page.at_home
+
+
+def test_no_defence_is_suggested_with_fewer_than_four_ready(start):
+    page = start(ready=range(11, 14)).arena_page
+    page._show_home(True)
+    assert page.suggest_button.isHidden() and "four Ready heroes" in page.sentence.text()
