@@ -1,8 +1,12 @@
 """Ownership, readiness, temporary unavailability and speed for one profile.
 
-The list can be narrowed by name, element, class, readiness, rarity and ownership. All but
-the typed name is remembered for each profile. The list and the hero details are laid out
-for the shape of the window.
+The list can be narrowed by name, element, class, readiness, rarity, ownership and speed,
+and put in order of speed (by its box, or by a tap on the heading). All but the typed name is
+remembered for each profile. The list and the hero details are laid out for the shape of the
+window.
+
+A hero's speed here is the one stored for this profile. A hero who wears no gear has none of
+their own: they are kept apart, after all others, and outside any range of speeds.
 
 Where an import knows a hero's gear, the details say what it suggests. A hero without gear
 shows the base speed of the hero data, marked as such; nothing of that is stored.
@@ -76,6 +80,9 @@ READINESS_FILTERS = {
     NOT_OWNED_ONLY: NOT_OWNED,
 }
 UNKNOWN_RARITY = "unknown"
+FASTEST, SLOWEST = "fastest", "slowest"
+ORDERS = {FASTEST: "Fastest first", SLOWEST: "Slowest first"}
+TOP_SPEED = 999
 # The widest the list gets before the page is centred, and the details beside it.
 LIST_WIDEST = {Form.WIDE: 1400, Form.VERY_WIDE: 1500}
 PANEL_WIDTHS = {Form.STANDARD: PANEL_WIDTH, Form.WIDE: 480, Form.VERY_WIDE: 900}
@@ -219,6 +226,23 @@ class RosterPage(QWidget):
         for box in (self.element_filter, self.class_filter, self.readiness_filter,
                     self.rarity_filter, self.use_filter):
             box.currentIndexChanged.connect(self._filters_changed)
+        self.order_box = _SteadyComboBox()
+        self.order_box.setAccessibleName("Order of the list")
+        self.order_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.order_box.addItem("Usual order", ANY)
+        for value, text in ORDERS.items():
+            self.order_box.addItem(text, value)
+        self.order_box.currentIndexChanged.connect(self._filters_changed)
+        self.speed_from, self.speed_to = (self._speed_box(name) for name in ("from", "to"))
+        self.no_gear = QCheckBox("No gear")
+        self.no_gear.setToolTip("Only the heroes who wear no gear, by the last import")
+        self.no_gear.toggled.connect(self._filters_changed)
+        speed_range = QWidget()
+        inside = QHBoxLayout(speed_range)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.setSpacing(6)
+        for part in (QLabel("Speed"), self.speed_from, QLabel("to"), self.speed_to):
+            inside.addWidget(part)
         self.clear_button = Button(icon("close"), "Clear filters")
         self.clear_button.clicked.connect(self.clear_filters)
         self.clear_button.hide()
@@ -247,6 +271,7 @@ class RosterPage(QWidget):
         # and it would measure all rows again at every step of resizing the window.
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setStretchLastSection(True)  # names are never squeezed
+        self.table.horizontalHeader().sectionClicked.connect(self._heading_tapped)
         self._asked: dict[int, int] = {}  # the width each column of words asks for
         self._measured_in_view = False
 
@@ -277,8 +302,8 @@ class RosterPage(QWidget):
         self.search.setMinimumWidth(220)
         filters = row_of(self.search, self.element_filter, self.class_filter,
                          self.readiness_filter, self.rarity_filter,
-                         *([self.use_filter] if stats else []), self.owned_only,
-                         self.clear_button, self.include_built)
+                         *([self.use_filter] if stats else []), self.order_box, speed_range,
+                         self.no_gear, self.owned_only, self.clear_button, self.include_built)
         self.content = QWidget()
         layout = QVBoxLayout(self.content)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -410,12 +435,14 @@ class RosterPage(QWidget):
 
     def _rows_near(self, above: int, below: int):
         """The rows in view and within so many screenfuls above and below it, in order."""
-        table = self.table
+        table, places = self.table, self.table.verticalHeader()
         height = table.viewport().height()
-        start = max(0, table.rowAt(0))
-        while start and table.rowViewportPosition(start - 1) >= -above * height:
+        top = table.rowAt(0)
+        start = places.visualIndex(top) if top >= 0 else 0  # where it stands in the list
+        while start and table.rowViewportPosition(
+                places.logicalIndex(start - 1)) >= -above * height:
             start -= 1
-        for row in range(start, table.rowCount()):
+        for row in self._in_order(start):
             if not table.isRowHidden(row):
                 if table.rowViewportPosition(row) > (1 + below) * height:
                     return
@@ -598,7 +625,7 @@ class RosterPage(QWidget):
 
     def _to_readiness(self) -> None:
         """Enter in the search box: on to the readiness of the first hero in view."""
-        hero = next((hero for row, hero in enumerate(self._catalog.heroes)
+        hero = next((self._catalog.heroes[row] for row in self._in_order()
                      if not self.table.isRowHidden(row)), None)
         if hero is None:
             return
@@ -699,6 +726,7 @@ class RosterPage(QWidget):
             self.use_filter.setToolTip(f"{self._in_use.source} Popular does not mean good.")
         self._edited.clear()
         self._load_filters()
+        self._apply_order()
         self.refresh()
 
     # Filters
@@ -716,11 +744,16 @@ class RosterPage(QWidget):
         for box, key in self._filter_boxes():
             _choose(box, stored.get(key, ANY))
         self._set_silently(self.owned_only, lambda w: w.setChecked(stored.get("owned") is True))
+        self._set_silently(self.no_gear, lambda w: w.setChecked(stored.get("no_gear") is True))
+        for box, key in ((self.speed_from, "from"), (self.speed_to, "to")):
+            value = stored.get(key)
+            value = value if type(value) is int and 0 < value <= TOP_SPEED else 0
+            self._set_silently(box, lambda w: w.setValue(value))
 
     def _filter_boxes(self) -> tuple[tuple[QComboBox, str], ...]:
         return ((self.element_filter, "element"), (self.class_filter, "class"),
                 (self.readiness_filter, "readiness"), (self.rarity_filter, "rarity"),
-                (self.use_filter, "use"))
+                (self.use_filter, "use"), (self.order_box, "order"))
 
     def _filters_changed(self) -> None:
         if self._settings is not None and self._profile_id is not None:
@@ -728,9 +761,14 @@ class RosterPage(QWidget):
                       if box.currentIndex() > 0}
             if self.owned_only.isChecked():
                 chosen["owned"] = True
+            if self.no_gear.isChecked():
+                chosen["no_gear"] = True
+            chosen |= {key: box.value() for box, key in
+                       ((self.speed_from, "from"), (self.speed_to, "to")) if box.value()}
             save_quietly(lambda: self._settings.set(
                 FILTERS.format(self._profile_id), json.dumps(chosen)))
         self._edited.clear()
+        self._apply_order()
         self._apply_filter()
 
     def _searched(self) -> None:
@@ -739,13 +777,20 @@ class RosterPage(QWidget):
 
     def _filtered(self) -> bool:
         return (self.owned_only.isChecked() or bool(self.search.text().strip())
-                or any(box.currentIndex() > 0 for box, _ in self._filter_boxes()))
+                or self.no_gear.isChecked() or bool(self.speed_from.value())
+                or bool(self.speed_to.value())
+                or any(box.currentIndex() > 0 for box, key in self._filter_boxes()
+                       if key != "order"))
 
     def clear_filters(self) -> None:
         """One step back to the whole list, the typed name included."""
-        for box, _ in self._filter_boxes():
-            _choose(box, ANY)
+        for box, key in self._filter_boxes():
+            if key != "order":  # the order hides nothing, so it stays
+                _choose(box, ANY)
         self._set_silently(self.owned_only, lambda w: w.setChecked(False))
+        self._set_silently(self.no_gear, lambda w: w.setChecked(False))
+        for box in (self.speed_from, self.speed_to):
+            self._set_silently(box, lambda w: w.setValue(0))
         self.search.blockSignals(True)
         self.search.clear()
         self.search.blockSignals(False)
@@ -824,7 +869,8 @@ class RosterPage(QWidget):
             matches = {hero_id for hero_id in matches
                        if (hero_id in self._in_use.heroes) is bool(wanted_use)}
         if self._shown is not None:
-            mine = {hero_id for hero_id in matches if self._roster_fits(hero_id)}
+            mine = {hero_id for hero_id in matches
+                    if self._roster_fits(hero_id) and self._speed_fits(hero_id)}
             matches = mine | (matches & self._edited)  # a row never vanishes under the hand
         for row, hero in enumerate(self._catalog.heroes):
             self.table.setRowHidden(row, hero.id not in matches)
@@ -837,6 +883,75 @@ class RosterPage(QWidget):
         self.summary.setText((shown if filtered else "") + self._counts)
         self._lay_columns()
         self._build_visible()
+
+    # Speed
+
+    def _speed_box(self, name: str) -> QSpinBox:
+        box = _SteadySpinBox()
+        box.setRange(0, TOP_SPEED)
+        box.setSpecialValueText("any")
+        box.setKeyboardTracking(False)
+        box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        box.setAccessibleName(f"Speed {name}")
+        box.valueChanged.connect(self._filters_changed)
+        return box
+
+    def _wears_nothing(self, hero_id: str) -> bool:
+        """An import saw this hero without any gear."""
+        proposal = self._shown[2].get(hero_id)
+        return proposal is not None and not proposal.geared
+
+    def _speed_fits(self, hero_id: str) -> bool:
+        if self.no_gear.isChecked() and not self._wears_nothing(hero_id):
+            return False
+        least, most = self.speed_from.value(), self.speed_to.value()
+        if not least and not most:
+            return True
+        entry = self._shown[1].get(hero_id)
+        speed = entry.speed if entry else None
+        return speed is not None and least <= speed <= (most or TOP_SPEED)
+
+    def _heading_tapped(self, column: int) -> None:
+        """Fastest first, then slowest first, then as before."""
+        if column != SPEED:
+            return
+        order = self.order_box.currentData()
+        following = {ANY: FASTEST, FASTEST: SLOWEST}.get(order, ANY)
+        self.order_box.setCurrentIndex(max(self.order_box.findData(following), 0))
+
+    def _speed_rank(self, row: int, order: str) -> tuple[int, int, int]:
+        """With a speed first, then those without gear, then those of whom nothing is known."""
+        hero_id = self._catalog.heroes[row].id
+        entry = self._shown[1].get(hero_id)
+        if entry and entry.speed is not None:
+            return (0, -entry.speed if order == FASTEST else entry.speed, row)
+        return (1 if self._wears_nothing(hero_id) else 2, 0, row)
+
+    def _apply_order(self) -> None:
+        """Only when the order is chosen or the profile is shown: a row never jumps away
+        while its speed is being typed. The rows move in view; their numbers stay."""
+        order = self.order_box.currentData()
+        header = self.table.horizontalHeader()
+        header.setSortIndicatorShown(order in ORDERS)
+        if order in ORDERS:
+            header.setSortIndicator(SPEED, Qt.SortOrder.DescendingOrder if order == FASTEST
+                                    else Qt.SortOrder.AscendingOrder)
+        if self._shown is None:
+            return
+        rows = range(self.table.rowCount())
+        wanted = (sorted(rows, key=lambda row: self._speed_rank(row, order))
+                  if order in ORDERS else list(rows))
+        places = self.table.verticalHeader()
+        if list(self._in_order()) == wanted:
+            return
+        for place, row in enumerate(wanted):
+            places.moveSection(places.visualIndex(row), place)
+        self.table.scrollToTop()
+
+    def _in_order(self, start: int = 0):
+        """The rows from a place on, as they stand in the list."""
+        places = self.table.verticalHeader()
+        return (places.logicalIndex(place) for place in range(start, self.table.rowCount()))
 
     def _roster_fits(self, hero_id: str) -> bool:
         """The filters that ask what the player has said about a hero."""
