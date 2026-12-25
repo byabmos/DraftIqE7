@@ -6,7 +6,7 @@ one has come, the small face stands there. All groups together go by one set of 
 """
 
 from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from math import ceil
 from threading import Lock
@@ -25,7 +25,16 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -44,8 +53,7 @@ from draftiqe7.ui.art import Artwork, element_colour
 from draftiqe7.ui.cards import lines_of, shade, sized, write
 from draftiqe7.ui.controls import Button, colour, paint_focus, rounded
 from draftiqe7.ui.icons import draw as draw_icon
-from draftiqe7.ui.icons import icon
-from draftiqe7.ui.motion import Blend, mix
+from draftiqe7.ui.motion import mix
 from draftiqe7.ui.pictures import SIZE as FACE_SIZE
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.theme import pick, title_font
@@ -141,10 +149,14 @@ class FigureStore(QObject):
         if picture is not None:
             self.ready.emit(key[0])
 
-    def finish(self) -> None:
-        """Before the window closes."""
+    def pause(self) -> None:
+        """Nothing is in view any more: what is not begun is not made."""
         with self._lock:
             self._waiting.clear()
+
+    def finish(self) -> None:
+        """Before the window closes."""
+        self.pause()
         self._pool.waitForDone()
 
 
@@ -750,6 +762,10 @@ class HeroWall(QScrollArea):
         super().showEvent(event)
         self._fit()
         self._new_size()
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self.figures.pause()
 
     def minimumSizeHint(self) -> QSize:
         return QSize(280, 160)

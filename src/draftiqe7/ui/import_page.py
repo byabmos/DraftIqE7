@@ -264,8 +264,8 @@ class ImportPage(QWidget):
         self.repair_undo_button.clicked.connect(self.undo_repair)
         inside.addWidget(WrapRow([self.gear_button, self.undo_button],
                                  [self.repair_undo_button]))
-        return self._centred([self.back_button, title, about, self.problem, row, place, self.last_panel, more,
-                              self.about_file])
+        return self._centred([self.back_button, title, about, self.problem, row, place,
+                              self.last_panel, more, self.about_file])
 
     def _result_view(self) -> QWidget:
         title = FadeLabel(22)

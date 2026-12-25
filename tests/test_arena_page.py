@@ -270,7 +270,7 @@ def test_fewer_than_four_ready_heroes(start):
     page.next_defence()
     enter(page, *DEFENCE)
     page.roster_button.click()
-    assert window.shown_page() is window.roster_page
+    assert window.shown_page() is window.heroes_page
     for number in (13, 14, 15):
         window._repo.set_readiness(window.current_profile_id(), sid(number), Readiness.READY)
     window.show_page(page)  # what was changed there counts at once

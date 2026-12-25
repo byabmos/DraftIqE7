@@ -144,7 +144,7 @@ def test_what_the_player_was_doing_is_still_there(window, server, clock):  # noq
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
         "Home", "Heroes", "Meta", "Settings"]
     assert [name for name, _ in window.every_page()] == [
-        "Roster", "Import", "Draft", "Mock Battle", "Arena", "Statistics", "Library", "Home",
+        "Roster", "Heroes", "Import", "Draft", "Mock Battle", "Arena", "Statistics", "Library", "Home",
         "Settings", "News"]
 
 

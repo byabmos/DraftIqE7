@@ -41,7 +41,7 @@ from draftiqe7.db.repositories import AppSettings, Profile, ProfileRepository
 from draftiqe7.knowledge.nicknames import common
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.portraits import PortraitStore
-from draftiqe7.roster import Readiness, RosterEntry, eligible_hero_ids
+from draftiqe7.roster import Readiness, RosterEntry
 from draftiqe7.stats.book import TOP, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import load_rank
 from draftiqe7.ui import heroes_state
@@ -752,6 +752,8 @@ class HeroesPage(QWidget):
         self.refresh()
         self._say_chosen()
         self.changed.emit()
+        if self.bar.isVisible() and QApplication.focusWidget() is None:
+            self.bar.done.setFocus()  # the button that was pressed cannot be used now
         if self._job_words:
             self.kept.emit(self._job_words)
 
@@ -891,8 +893,9 @@ class HeroesPage(QWidget):
         if state["typing"]:
             self.search.setFocus()
 
-    def counts(self) -> tuple[int, int]:
-        """How many are owned, and how many can be suggested."""
-        roster = self._seen.roster
-        return (len(roster.keys() & self._heroes.keys()), len(eligible_hero_ids(
-            roster, self._heroes, include_built=self._seen.profile.include_built)))
+    def private(self) -> list[QWidget]:
+        """The player's own words, which the picture of a bug report leaves out."""
+        names, view = self.details.names, self.details.area.viewport()
+        top = names.mapTo(self.details, names.rect().topLeft()).y()
+        scrolled_in = top < view.height() and top + names.height() > 0
+        return [names] if names.isVisible() and scrolled_in else []

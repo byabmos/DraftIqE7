@@ -344,6 +344,20 @@ def test_nicknames_are_edited_in_the_details_and_found_everywhere(start):
     assert nicknames.load(window.settings, me) == {} and not details.name_chips
 
 
+def test_the_picture_of_a_bug_report_leaves_nicknames_out(start):
+    window = start((1080, 1880), before=lambda one: nicknames.save(
+        one.settings, one.current_profile_id(), {"secret": sid(2)}))
+    page = window.heroes_page
+    page.open_hero(sid(2))
+    QApplication.processEvents()
+    names = page.details.names
+    assert page.private() == [names]
+    middle = names.mapTo(window, names.rect().center())
+    assert window.screenshot().toImage().pixelColor(middle).name() == "#808080"
+    page.close_details()
+    assert page.private() == []
+
+
 def test_how_it_is_played_says_only_what_the_statistics_have(tmp_path):
     from coach_world import matches
 

@@ -457,7 +457,8 @@ class MainWindow(QMainWindow):
 
     def _filters_cleared(self) -> None:
         """The screens that remember filters read them anew."""
-        for page in (self.roster_page, self.heroes_page, self.library_page, getattr(self, "stats_page", None)):
+        for page in (self.roster_page, self.heroes_page, self.library_page,
+                     getattr(self, "stats_page", None)):
             if page is not None and self._shown_profile is not None:
                 page.show_profile(self._shown_profile, page.load(self._shown_profile))
 
@@ -765,8 +766,8 @@ class MainWindow(QMainWindow):
         picture = self.grab()
         painter = QPainter(picture)
         folder = [self.app_panel.named] if self.app_update is not None else []
-        for private in (self.profiles, self.profile_line.name, self.draft_page.note, *self.library_page.private(),
-                        *folder):
+        for private in (self.profiles, self.profile_line.name, self.draft_page.note,
+                        *self.library_page.private(), *self.heroes_page.private(), *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
                 painter.fillRect(QRect(corner, private.size()), QColor("#808080"))

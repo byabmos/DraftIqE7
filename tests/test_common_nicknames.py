@@ -17,7 +17,8 @@ CATALOG = parse_catalog(dataset(
     hero(3, name="Sample Dusk", element="Sample Dark", hero_class="Sample Knight"),
     hero(4, name="Sample Zappy", element="Sample Fire", hero_class="Sample Knight"),
     hero(5, name="Sample Nobody"),
-    elements=["Sample Fire", "Sample Ice", "Sample Dark"], classes=["Sample Knight", "Sample Thief", "Sample Soul Weaver"]))
+    elements=["Sample Fire", "Sample Ice", "Sample Dark"],
+    classes=["Sample Knight", "Sample Thief", "Sample Soul Weaver"]))
 GOOD = {"format": 1, "nicknames": [
     {"nickname": "zappy", "heroes": ["sample:3", "sample:1"],
      "sources": [{"name": "Invented page", "url": "https://example.org/names",
