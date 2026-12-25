@@ -71,6 +71,7 @@ from draftiqe7.updates.fingerprint import fingerprint
 from draftiqe7.updates.heroes import FIRST_SIZE, HeroChannel
 from draftiqe7.updates.service import Updates
 from draftiqe7.updates.statistics import StatsChannel
+from draftiqe7.updates.warfare import WarfareChannel
 
 NARROWEST = 640  # half of a 1920 screen at 150% scaling
 LAST_PROFILE = "last_profile_id"
@@ -393,16 +394,18 @@ class MainWindow(QMainWindow):
     # Updates
 
     def _channels(self, directory: Path) -> list[Channel]:
-        """The four kinds of game data. Signed files take the place of their `Included` once
+        """The five kinds of game data. Signed files take the place of their `Included` once
         they can be updated."""
         rules = current_rules()
         self.hero_channel = HeroChannel(directory, self.catalog)
         self.stats_channel = StatsChannel(
             directory, lambda: frozenset(hero.id for hero in self.catalog.heroes),
             self.stats_book)
+        self.warfare_channel = WarfareChannel(directory)  # follows the hero data's notices
         return [
             self.hero_channel,
             self.stats_channel,
+            self.warfare_channel,
             Included("rules", "Draft rules", Release(
                 rules.version, None, "Reviewed by the owner", f"{len(rules.rules)} rules"),
                 "Comes with the app. Changes need the owner's review"),
@@ -438,6 +441,8 @@ class MainWindow(QMainWindow):
         elif channel is self.stats_channel:
             self.stats_page.refresh()
             self.draft_page.use_statistics(self.stats_book)
+        elif channel is self.warfare_channel:
+            self.draft_page.refresh()
 
     def use_catalog(self, catalog: HeroCatalog) -> None:
         """Show new hero data everywhere, without a restart and without writing anything."""

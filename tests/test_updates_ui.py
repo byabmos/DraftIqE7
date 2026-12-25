@@ -190,7 +190,7 @@ def test_a_failure_is_seen_from_every_screen(window, server, clock):  # noqa: F8
 
 def test_every_category_says_how_current_it_is(window, clock):  # noqa: F811
     cards = {card.channel.name: card.values for card in window.updates_section.cards}
-    assert list(cards) == ["Heroes and pictures", "RTA statistics", "Draft rules",
+    assert list(cards) == ["Heroes and pictures", "RTA statistics", "Warfare Rules", "Draft rules",
                            "Counters and synergies"]
     heroes = cards["Heroes and pictures"]
     assert heroes["In use"].text() == (

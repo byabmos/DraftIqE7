@@ -31,6 +31,7 @@ from draftiqe7.db.drafts import LOST, WON
 from draftiqe7.draft.choices import Target
 from draftiqe7.draft.outcome import ANSWERS, offered
 from draftiqe7.draft.state import Draft, Kind, Side
+from draftiqe7.draft.warfare import NONE_SHOWN, OTHER, Shown
 from draftiqe7.ui.advice_panel import Reader, brief, guess_text, headings
 from draftiqe7.ui.cards import Lineup, sized
 from draftiqe7.ui.controls import Button, FadeLabel
@@ -57,6 +58,7 @@ HAPPENED = "What happened? For example: “I sent my hero into that one, and it 
 
 
 class Stage(Enum):
+    RULE = "which Warfare Rule"
     FIRST = "who picks first"
     CHOOSE = "enter a hero"
     END = "after the draft"
@@ -66,6 +68,7 @@ class Stage(Enum):
 # before others, like the rule of a match, is one more line above them.
 OPEN = (
     (Stage.END, lambda page: page.target is None),
+    (Stage.RULE, lambda page: page.rule_open),
     (Stage.FIRST, lambda page: page.first_pick_open),
     (Stage.CHOOSE, lambda page: True),
 )
@@ -86,6 +89,7 @@ def protected_place(draft: Draft, place: int) -> bool:
 
 
 def step_of(draft: Draft, target: Target | None, name, *, ask_first: bool = False,
+            ask_rule: bool = False,
             result: str | None = None, plan=None, fight: FightPlan | None = None,
             why: str = "") -> Step:
     """The words for this moment. The order of the steps is the draft's own.
@@ -101,6 +105,9 @@ def step_of(draft: Draft, target: Target | None, name, *, ask_first: bool = Fals
             return Step("WON OR LOST?", "When the battle is over, tap how it ended.", None)
         return Step("HOW DID IT GO?", "Tap what fits, or write a few words. You can also "
                     "leave this empty.", None)
+    if ask_rule:
+        return Step("WARFARE RULE", "The game shows it before the pre-bans. Tap the one you "
+                    "see.", None)
     if ask_first:
         return Step("WHO PICKS FIRST?", "Look at the game, then tap.", None)
     mine, kind = target.side is MINE, target.kind
@@ -203,6 +210,39 @@ class StyleMenu(QMenu):
             super().keyPressEvent(event)
 
 
+class RuleButton(Button):
+    """One Warfare Rule: its name and the game's own words below it."""
+
+    def __init__(self, rule: Shown, words: str) -> None:
+        super().__init__("")
+        self.rule = rule
+        self.setAccessibleName(f"{rule.name}. {words}")
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.name, self.words = QLabel(rule.name), QLabel(words)
+        inside = QVBoxLayout(self)
+        inside.setContentsMargins(16, 10, 16, 10)
+        inside.setSpacing(4)
+        inside.addStretch()
+        for label in (self.name, self.words):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setWordWrap(True)
+            inside.addWidget(label)
+        inside.addStretch()
+        self.name.setStyleSheet(f"color: {COLOURS['accent']};")
+        self.name.setFont(title_font(19))
+        self.words.setFont(sized(self.words.font(), 1.5))
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSizeHint()
+
+    def minimumSizeHint(self) -> QSize:
+        line = QFontMetricsF(self.words.font()).height()
+        return QSize(140, round(24 + QFontMetricsF(self.name.font()).height() + 3 * line))
+
+
 class LiveView(QWidget):
     """`page` is the DraftPage it belongs to."""
 
@@ -223,6 +263,8 @@ class LiveView(QWidget):
 
         self.style_button = Button(icon("bolt"), "")
         self.style_button.clicked.connect(self._choose_style)
+        self.rule_button = Button(icon("shield"), "")
+        self.rule_button.clicked.connect(self._choose_rule)
         self.new_button = Button(icon("finish"), "New draft",
                                  toolTip="Keep this draft in My drafts and start a new one")
         self.new_button.clicked.connect(page.end_draft)
@@ -232,6 +274,7 @@ class LiveView(QWidget):
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(self.style_button)
+        bar.addWidget(self.rule_button)
         bar.addStretch()
         bar.addWidget(self.new_button)
         bar.addWidget(self.details_button)
@@ -294,6 +337,15 @@ class LiveView(QWidget):
             button.clicked.connect(lambda _=False, s=side: self._answer_first(s))
             asking.addWidget(button, 1)
 
+        self._ruling = QWidget()  # the Warfare Rules, large enough to find one at a glance
+        self._ruling.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self._rules = QGridLayout(self._ruling)
+        self._rules.setContentsMargins(0, 0, 0, 0)
+        self._rules.setSpacing(10)
+        self.rules: list[RuleButton] = []
+        self.rules_said = QLabel(objectName="muted")
+        self.rules_said.setWordWrap(True)
+
         self._looking = QHBoxLayout()  # where the search field and the filters stand
         self._looking.setSpacing(6)
         self.board = Board(page._pictures, page._art)
@@ -344,6 +396,8 @@ class LiveView(QWidget):
         self._notice_at = layout.count()  # the page's messages come here
         layout.addWidget(self._actions)
         layout.addWidget(self._asking)
+        layout.addWidget(self._ruling)
+        layout.addWidget(self.rules_said)
         layout.addLayout(self._looking)
         layout.addWidget(self.board)
         layout.addWidget(self.nothing)
@@ -358,8 +412,8 @@ class LiveView(QWidget):
         layout.addLayout(below)
         layout.addStretch()  # takes what is left where nothing else wants it
 
-        for button in (self.style_button, self.new_button, self.details_button, self.undo_button,
-                       *self._also.values(), *self.first.values(), self.nothing_button,
+        for button in (self.style_button, self.rule_button, self.new_button, self.details_button,
+                       self.undo_button, *self._also.values(), *self.first.values(), self.nothing_button,
                        self.enter_button, self.back_button, *self.results.values(),
                        *self.answers.values(), self.next_button):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click leaves the keys alone
@@ -459,7 +513,10 @@ class LiveView(QWidget):
             due = target.kind, number
         self._due = due
         self._show_teams()
-        self.undo_button.setEnabled(page.undo_button.isEnabled() or page.first_pick_answered)
+        self.undo_button.setEnabled(page.undo_button.isEnabled() or page.first_pick_answered
+                                    or page.rule_answered)
+        if self.stage is Stage.RULE:
+            self._offer_rules()
         self._fit_bar()
         self._options(())
         self._shown = ()
@@ -524,7 +581,8 @@ class LiveView(QWidget):
     def _say(self, plan) -> None:
         page = self._page
         self.step = step_of(page.draft, page.target, page._name,
-                            ask_first=self.stage is Stage.FIRST, result=page._result(), plan=plan,
+                            ask_first=self.stage is Stage.FIRST,
+                            ask_rule=self.stage is Stage.RULE, result=page._result(), plan=plan,
                             fight=self.plan, why=self._why_entered())
         self.title.setText(self.step.title)
         self.title.set_ink(INK.get(self.step.side, "text"))
@@ -728,6 +786,16 @@ class LiveView(QWidget):
             if metrics.horizontalAdvance(text) <= room:
                 break
         self.new_button.setText("New draft" if room > 0 else "")
+        rule = self._page.draft.warfare_rule
+        self.rule_button.setVisible(rule is not None)
+        if rule is not None:
+            left = room - metrics.horizontalAdvance(self.style_button.text()) - 60
+            for text in (f"Warfare Rule: {rule.name}", rule.name, ""):
+                self.rule_button.setText(text)
+                if metrics.horizontalAdvance(text) <= left:
+                    break
+            self.rule_button.setAccessibleName(f"Warfare Rule: {rule.name}")
+            self.rule_button.setToolTip(f"{rule.wording} Tap to change it.")
         self.style_button.setAccessibleName(f"Playstyle: {said}" if styles else said)
         self.style_button.setToolTip(
             ("Chosen: " + ", ".join(styles) if styles else "None is chosen, so none counts")
@@ -751,6 +819,11 @@ class LiveView(QWidget):
         typed = bool(page.search.text().strip())
         ended, planned = self.stage is Stage.END, self.plan is not None
         self._asking.setVisible(self.stage is Stage.FIRST)
+        asked = self.stage is Stage.RULE
+        self._ruling.setVisible(asked)
+        self.rules_said.setVisible(asked and bool(self.rules_said.text()))
+        if asked:
+            self._place_rules()
         self.fight.setVisible(planned and not reading)
         self.end.setVisible(ended and not reading)
         self._layout.setStretchFactor(self.end, 0 if planned else 1)
@@ -928,6 +1001,54 @@ class LiveView(QWidget):
 
     def _answer_first(self, side: Side) -> None:
         self._page.answer_first(side)
+
+    # The Warfare Rule of this match
+
+    def _choices(self) -> list[tuple[Shown, str]]:
+        """The season's rules, and what else the player may see."""
+        known = self._page.warfare_rules().rules
+        return [(rule.shown, rule.wording) for rule in known] + [
+            (NONE_SHOWN, "The game shows no rule, for example because the opponent is below "
+                         "Champion"),
+            (OTHER, "One that is not in this list")]
+
+    def _offer_rules(self) -> None:
+        wanted = [(rule, words) for rule, words in self._choices()]
+        if [(button.rule, button.words.text()) for button in self.rules] != wanted:
+            for button in self.rules:
+                self._rules.removeWidget(button)
+                button.hide()
+                button.deleteLater()
+            self.rules = [RuleButton(rule, words) for rule, words in wanted]
+            for button in self.rules:
+                button.clicked.connect(lambda _=False, r=button.rule: self._page.answer_rule(r))
+        listed = self._page.warfare_rules()
+        season = f"Warfare Rules of {listed.season}. " if listed.season else ""
+        self.rules_said.setText((season + (listed.doubt or listed.unknown)).strip())
+
+    def _place_rules(self) -> None:
+        columns = 2 if self.width() >= 560 else 1
+        for place, button in enumerate(self.rules):
+            row, column = divmod(place, columns)
+            if self._rules.itemAtPosition(row, column) is None or self._rules.itemAtPosition(
+                    row, column).widget() is not button:
+                self._rules.addWidget(button, row, column)
+            button.setFixedHeight(max(button.minimumSizeHint().height(),
+                                      min(150, self.height() // 8)))
+
+    def rule_menu(self) -> QMenu:
+        menu = QMenu(self)
+        for rule, _words in self._choices():
+            action = QAction(rule.name, menu, checkable=True,
+                             checked=rule == self._page.draft.warfare)
+            action.triggered.connect(lambda _=False, r=rule: self._page.answer_rule(r))
+            menu.addAction(action)
+        return menu
+
+    def _choose_rule(self) -> None:
+        menu = self.rule_menu()
+        menu.exec(self.rule_button.mapToGlobal(self.rule_button.rect().bottomLeft()))
+        menu.deleteLater()
 
     def _follow(self) -> None:
         advice = self._page.advice

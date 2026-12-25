@@ -56,6 +56,7 @@ from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
 from draftiqe7.draft.unlisted import name_without_data, unlisted_id
+from draftiqe7.draft.warfare import NOTHING_READ, RuleList, Shown
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
@@ -274,6 +275,8 @@ class DraftPage(QWidget):
         self._not_listed = False  # the typed name is no hero's whole name
         self._before: dict | None = None  # an ended draft being corrected, as it was
         self.went: tuple[str, ...] = ()  # what the player said about it; see draft/outcome.py
+        # The Warfare Rules a match can have today; the main window sets where to ask.
+        self.warfare_rules = lambda: RuleList(unknown=NOTHING_READ)
         self._first_known = False  # whether the player has said who picks first
         self._live_on = False
 
@@ -590,6 +593,23 @@ class DraftPage(QWidget):
     def waiting(self) -> bool:
         """Whether advice for what is on the screen is still to come."""
         return self._ask.isActive()
+
+    @property
+    def rule_open(self) -> bool:
+        """This match can have a Warfare Rule, and nobody has said yet which one."""
+        return (self.draft.may_have_warfare and self.draft.warfare is None
+                and not self.draft.actions and self._before is None)
+
+    @property
+    def rule_answered(self) -> bool:
+        """It was answered, and no step has followed: then Undo takes back the answer."""
+        return self._live_on and self.draft.warfare is not None and not self.draft.actions
+
+    def answer_rule(self, rule: Shown | None) -> None:
+        """What the game shows before the pre-bans. None asks again."""
+        self._change(replace(self.draft, warfare=rule))
+        self._arm(self._pressed_at)
+        self.search.setFocus()
 
     @property
     def first_pick_open(self) -> bool:
@@ -1345,6 +1365,9 @@ class DraftPage(QWidget):
 
     def undo(self) -> None:
         """The last thing done: a correction, or else the newest step."""
+        if self.rule_answered:
+            self.answer_rule(None)
+            return
         if self.first_pick_answered:
             self._first_known = False
             self.follow_rules()
