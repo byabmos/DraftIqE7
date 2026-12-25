@@ -1,7 +1,7 @@
 # A calm face for the whole app: the concept
 
 Concept of 2026-12-24 for F9, F19, F49, F50 and F51 of the [owner's findings](../execution/owner_feedback_0.9.md).
-**Parts 1 and 2 are built in 0.12:** the frame, Home, Settings, larger type, and what section 7 says about the frame. Where
+**Parts 1, 2 and 5 are built in 0.12:** the frame, Home, Settings, Heroes, larger type, and what section 7 says about the frame. Where
 each thing is now, and what the owner decided otherwise: section 10. The rest is not built. It builds on the [visual system](visual_system.md). The pictures are drawings with invented
 heroes, skills and numbers; they are kept outside the repository and shown to the owner by the coordinator.
 
@@ -250,13 +250,15 @@ always stand as the game writes them (`docs/game_terms.md`); the names of the pl
 | Draft: Why, Opponent, My team, Basis | As before: "?" in Live; the four buttons in Details. *One page of reasons: part 3* |
 | Draft: all steps, corrections, Redo | "Details". Redo has its key, no button |
 | My drafts | Home, "Your last drafts" and "All". Also in Details |
-| Roster table, roster filters, "Also recommend Built heroes" | Heroes, Roster, as before. *Pictures, groups, one search: part 5* |
+| Roster table | Heroes shows pictures in groups by readiness. The table, whole, is behind "Show as a list"; "Choose several" changes many among the pictures |
+| Roster filters | Heroes: one search (name, nickname, initials, element, class, "no gear"), beside it element, class, "Speed at least" and the order; both views share them. Rarity, use in RTA, readiness, "to" of the speed, "No gear" and "Owned only" are in the list |
+| "Also recommend Built heroes" | "Also suggest Built heroes", beside the name of the group Built, and in the list |
 | Playstyle | A menu from Home and the draft; large choices in the startup guide |
-| Import, undo an import, show the gear | Heroes, Import; the gear in the hero's details |
+| Import, undo an import, show the gear | Heroes, "Update from Fribbels": gold while nobody is there yet, or while the file last chosen was saved again; then one tap reads it. Undo, what changed and the gear of all stand on that page; a hero's own gear is in its details |
 | Statistics, all of it | Meta, Statistics. Figures nobody publishes are left out. *Hero by hero: part 6* |
 | Library: counters, partners, what changed | Meta, Library. *Joined with the statistics: part 6* |
 | Library: review of proposals | Settings, Advanced, "Check entries"; from a hero "Review now" |
-| Nicknames | Settings, Advanced; in the draft where a name is not found. *In the hero's details: part 5* |
+| Nicknames | Settings, Advanced; in the draft where a name is not found; in the hero's details |
 | Profiles | Settings, first line. At the top right only while there are two or more |
 | Updates | Settings, one line with "Look now"; "More" opens the details |
 | Backup | Settings, one line; "Restore" opens restoring and the safety copies |
@@ -276,10 +278,14 @@ always stand as the game writes them (`docs/game_terms.md`); the names of the pl
 | 3 Preview of the last hero | Part 3 |
 | 4 Figures without a value | Gone, with the panel "What these figures do not say"; what it said is in About, Known gaps |
 | 5 Filters in the draft | Stay (owner) |
-| 6 Foot lines | The date of the hero data stays on Roster; sources and rules version are in About |
+| 6 Foot lines | The date of the hero data stays below the heroes; sources and rules version are in About |
 | 7 Trial and update log | Under Advanced |
 | 8 "110 to review" | Gone from the library |
 | 9 "End draft" and Redo | Gone as buttons. Won or Lost ends a draft; "New draft" gives one up |
+
+**Of part 5, otherwise than drawn:** the groups keep the names Ready, Built, In progress and Planned, since the draft, the library, the
+startup guide and the advice use them; "Unavailable" is a group of its own. "Gear these next" (idea 2) is not built: whom to gear is advice, and
+that belongs to the coach. "Good against" and "Good with" are one tap away under Meta instead of a second copy here.
 
 **Not built although drawn:** the size of text as a choice in Settings (it follows Windows), Help on every page (part 8), the
 words of section 3 on the older pages, controls of 46 on the older pages where a table or a small window has no room for them.

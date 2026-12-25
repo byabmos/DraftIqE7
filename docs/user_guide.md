@@ -36,10 +36,10 @@ is kept as you choose it. **Skip for now** leaves at any time. Closing the app i
 goes on at the same step.
 
 1. **Your heroes.** **Choose the file** reads the save file of the Fribbels optimizer (see
-   [Import](#import)); afterwards press **Next: check who is ready** at the top. Or press
+   [Update from Fribbels](#update-from-fribbels)); afterwards press **Next: check who is ready** at the top. Or press
    **Show me the heroes** and tap each one you have geared: it counts as **Ready**. Those used
    in RTA now come first. Tapping again takes back what you just tapped; heroes you had before
-   are changed under **Heroes, Roster**.
+   are changed under **Heroes**.
 2. **Check them.** One group at a time: Ready, Built (improvable), In progress, Planned. Choose
    a hero, then the right word. Only Ready heroes are suggested.
 3. **Style and league.** Tap one or more styles. They change the order of suggestions and never
@@ -83,7 +83,7 @@ made earlier still hold that profile.
 | Page | Holds |
 |---|---|
 | **Home** | The match, your last drafts, and what the advice rests on |
-| **Heroes** | **Roster** and **Import** |
+| **Heroes** | Your heroes with their gear, and **Update from Fribbels** |
 | **Meta** | **Statistics** and **Library** |
 | **Settings** | A few lines, and **Advanced** |
 
@@ -108,29 +108,35 @@ the day. Tap one to open it in **My drafts**, or **All** for the whole list. The
 or **Lost**, write a note, open a draft again to correct it, or delete it. If you play Arena or
 Mock Battles, their last results stand below.
 
-### Roster
+### Heroes
 
-Every hero, with search by name and filters for element and class. **Owned only** shows yours.
+Your heroes as pictures, in groups by how ready they are. The number beside a group says how many;
+a tap on its name folds it. Under each name stands the speed, or "No gear".
 
-| Readiness | Meaning | Suggested? |
+| Group | Meaning | Suggested? |
 |---|---|---|
 | Ready | Fully geared | Yes |
-| Built | Usable, could be better | Only with **Also recommend Built heroes** |
+| Built | Usable, could be better | Only with **Also suggest Built heroes**, beside the group's name |
 | In progress | Being geared | No |
 | Planned | Not geared yet | No |
-| Not owned | You do not have it | No |
+| Unavailable | You ticked **I can't use it right now** | No |
+| Not owned | Shown only with **Add heroes** | No |
 
-In a hero's details, **I can't use this hero right now** switches it off for a while.
-Switching it back brings back its readiness. After an import the details also say what the gear
-suggests.
-**Speed** is optional. A hero without gear and without your own speed shows its base speed,
-marked "no gear". Tap the **Speed** heading, or use the box beside the filters, for fastest
-first, slowest first or the usual order. **Speed … to …** shows only heroes with a speed in that
-range; **No gear** shows those who wear nothing. Heroes without gear always stand after those
-with a speed.
+**Find.** The search takes a name, a nickname, initials, an element or a class, also together, for example
+`fire knight`; `no gear` finds those who wear nothing. Beside it: element, class, **Speed at least**
+and the order (fastest first, slowest first). They are remembered for each profile.
 
-Click a hero, or press Enter, to see skills, build, portrait and where each fact comes from.
-Esc closes it. Facts that are missing are marked unknown.
+**One hero.** Tap it. One more tap sets how ready it is. Below: **Speed** (optional), **I can't use it
+right now** (its readiness comes back when you take the tick away), the gear of your last import and what
+it suggests, how others play the hero if the statistics have it, skills, build, sources and the whole
+picture, and your **Nicknames** for it. **Counters and synergies** leads to the library. Esc closes it. Facts
+that are missing are marked unknown.
+
+**Many heroes.** **Choose several**, tap them (or **All** beside a group), then tap how ready they are. **More…** makes
+them unavailable or takes them out. Or **Show as a list**: all heroes in rows, with every filter: also
+rarity, use in RTA, readiness, **Speed … to …** and **Owned only**. There a tap on the **Speed** heading sorts;
+a hero without gear shows its base speed, marked "no gear". Type a name, press Enter, then the first letter of
+the readiness, and type the next name. **Pictures** leads back.
 
 ### Draft
 
@@ -299,7 +305,7 @@ version of the app is named at the top.
 
 In a chart, the arrow keys show exact values.
 
-### Import
+### Update from Fribbels
 
 Under **Heroes**. Reads the save file of the Fribbels Epic 7 Optimizer. Tried with one real, current file.
 
@@ -309,9 +315,13 @@ Under **Heroes**. Reads the save file of the Fribbels Epic 7 Optimizer. Tried wi
 3. Press **Yes, take them**, or **Change details** first.
 4. **Undo this import…** takes the last import back.
 
+**The next time** the button under Heroes is gold if the file you chose was saved again since. One tap reads it and
+asks as before. The app looks at that one file only, and stores nothing before you say yes.
+
 After each import, and later under **What changed**, the app says how many heroes are new, have
 changed gear, speed or readiness, or are not in the file any more, and what it could not read.
-Tap a line to see who.
+Tap a line to see who. **Show the gear** lists the gear of every hero in the file, also of those the app does not know.
+Each profile has its own import.
 
 If you imported with 0.9, the app offers once to set readiness and speeds from the gear it
 already holds. It asks first and can be undone.

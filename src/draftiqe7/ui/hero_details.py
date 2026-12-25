@@ -565,8 +565,9 @@ class HeroDetails(QFrame):
             left.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Minimum)
             left.setWordWrap(False)
             self._stats.addWidget(left, row, 0, Qt.AlignmentFlag.AlignTop)
-            self._stats.addWidget(
-                wrapped(f"{main}\n" + ", ".join(substats.split("\n"))), row, 1)
+            right = wrapped(f"{main}\n" + ", ".join(substats.split("\n")))
+            right.setAlignment(Qt.AlignmentFlag.AlignTop)
+            self._stats.addWidget(right, row, 1)
 
     def _show_names(self) -> None:
         while self._name_row.count():

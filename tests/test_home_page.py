@@ -97,7 +97,7 @@ def test_four_pages_and_no_match_page_among_them(start):
     assert [window.tabs.tabText(n) for n in range(window.tabs.count())] == [
         "Home", "Heroes", "Meta", "Settings"]
     assert window.shown_page() is window.home
-    assert list(window.heroes.buttons) == ["Roster", "Import"]
+    assert window.heroes.pages.currentWidget() is window.heroes_page
     assert list(window.meta.buttons) == ["Statistics", "Library", "News"]
 
 
@@ -113,18 +113,18 @@ def test_every_older_page_is_still_reached(start):
 
 def test_the_switch_of_two_works_by_mouse_and_keys_and_shows_the_half_in_view(start):
     window = start()
-    window.show_page(window.roster_page)
-    button = window.heroes.buttons["Import"]
+    window.show_page(window.stats_page)
+    button = window.meta.buttons["Library"]
     button.click()
-    assert window.shown_page() is window.import_page and button.isChecked()
-    window.heroes.buttons["Roster"].setFocus()
-    QTest.keyClick(window.heroes.buttons["Roster"], Qt.Key.Key_Space)
-    assert window.shown_page() is window.roster_page
-    window.show_page(window.import_page)
-    assert button.isChecked() and not window.heroes.buttons["Roster"].isChecked()
+    assert window.shown_page() is window.library_page and button.isChecked()
+    window.meta.buttons["Statistics"].setFocus()
+    QTest.keyClick(window.meta.buttons["Statistics"], Qt.Key.Key_Space)
+    assert window.shown_page() is window.stats_page
+    window.show_page(window.library_page)
+    assert button.isChecked() and not window.meta.buttons["Statistics"].isChecked()
 
 
-@pytest.mark.parametrize("page", ["home", "roster_page", "import_page", "stats_page",
+@pytest.mark.parametrize("page", ["home", "heroes_page", "roster_page", "import_page", "stats_page",
                                   "library_page", "settings_page"])
 def test_one_gold_button_and_only_one_on_every_page(start, page):
     window = start(before=lambda one: keep(one, WON))
@@ -286,7 +286,7 @@ def test_the_line_below_the_button_is_true_and_can_be_changed_there(start):
     home.refresh()
     assert home.style_button.text() == "Standard, Control"
     home.ready_button.click()
-    assert window.shown_page() is window.roster_page
+    assert window.shown_page() is window.heroes_page
 
 
 def test_the_last_drafts_with_both_teams_and_how_they_ended(start, monkeypatch):
