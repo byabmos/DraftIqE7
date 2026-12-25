@@ -7,6 +7,7 @@ have small chances, and a hero no rule fits has no known role.
 """
 
 import re
+import time
 from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -101,18 +102,31 @@ def _taken_apart(skill: Skill) -> _Text:
 
 
 class RoleReader:
-    """Reads the roles of all heroes of one catalogue, once."""
+    """Reads the roles of the heroes of one catalogue, each once, when it is first asked for."""
 
     def __init__(self, catalog: HeroCatalog) -> None:
         self._sorted = {stat: sorted(value for hero in catalog.heroes
                                      if (value := _stat(hero, stat)) is not None)
                         for stat in ("Attack", "Health", "Defense", "Speed")}
         self.heroes = {hero.id: hero for hero in catalog.heroes}
-        self._found = {hero.id: self._read(hero) for hero in catalog.heroes}
+        self._found: dict[str, tuple[RoleFinding, ...]] = {}
+        self._ahead = iter(tuple(self.heroes))
 
     def of(self, hero_id: str) -> tuple[RoleFinding, ...]:
         """Empty means unknown, also for a hero the data does not have."""
-        return self._found.get(hero_id, ())
+        if hero_id not in self._found:
+            hero = self.heroes.get(hero_id)
+            self._found[hero_id] = self._read(hero) if hero else ()
+        return self._found[hero_id]
+
+    def read_ahead(self, seconds: float) -> bool:
+        """Read some of the others in a quiet moment. False once all are read."""
+        until = time.perf_counter() + seconds
+        for hero_id in self._ahead:
+            self.of(hero_id)
+            if time.perf_counter() >= until:
+                return True
+        return False
 
     def _read(self, hero: Hero) -> tuple[RoleFinding, ...]:
         return tuple(RoleFinding(role, why, role is Role.SUPPORT and _heals(hero))

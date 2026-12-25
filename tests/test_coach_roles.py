@@ -139,3 +139,18 @@ def test_the_word_health_alone_makes_nobody_a_healer(text, heals):
     skill = SimpleNamespace(slot=2, description=f"Sample {text}")
     assert _heals(SimpleNamespace(skills=(skill,))) is heals
     assert ("healing" in roles_of(text).get(Role.SUPPORT, "")) <= heals
+
+
+def test_roles_are_read_when_asked_for_and_the_rest_in_quiet_moments():
+    """Reading all of them took half a second of every start on the owner's PC."""
+    from coach_world import CATALOG
+    reader, whole = RoleReader(CATALOG), RoleReader(CATALOG)
+    assert not reader._found
+    hero = CATALOG.heroes[3].id
+    assert reader.of(hero) is reader.of(hero) and len(reader._found) == 1
+    assert reader.of("sample:unknown") == ()
+    turns = 1
+    while whole.read_ahead(0):
+        turns += 1
+    assert turns >= len(CATALOG.heroes) and not whole.read_ahead(0)
+    assert whole.of(hero) == reader.of(hero)

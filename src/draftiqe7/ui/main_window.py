@@ -221,6 +221,8 @@ class MainWindow(QMainWindow):
         self.settings_page: SettingsPage | None = None
         self.home: HomePage | None = None
         self.care: Care | None = None  # first steps, backup and the like
+        self._ahead = QTimer(self, interval=40)
+        self._ahead.timeout.connect(self._get_ready)
         self.app_update: AppUpdate | None = None  # new versions of the app itself
         self.news_page: NewsPage | None = None
         self._add_pages()
@@ -682,6 +684,13 @@ class MainWindow(QMainWindow):
             self.updates.start()
         if self.app_update is not None:
             self.app_update.start()
+        self._ahead.start()
+
+    def _get_ready(self) -> None:
+        """Read the skills for the first advice, a little at a time. Whoever is quicker waits
+        only for what is still missing."""
+        if not self.draft_page.read_ahead(0.008):
+            self._ahead.stop()
 
     def _busy(self) -> bool:
         """New data must not come into a draft, nor under an open question or list."""

@@ -1072,6 +1072,10 @@ class DraftPage(QWidget):
         self._ask.start()
         self.live.refresh()
 
+    def read_ahead(self, seconds: float) -> bool:
+        """For a quiet moment after the start. False when there is nothing left to read."""
+        return self._coach.read_ahead(seconds)
+
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""
         self._coach.use_book(book)

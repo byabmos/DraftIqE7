@@ -428,6 +428,7 @@ def test_the_page_takes_no_faces_and_no_keys_before_it_is_seen(start):
     page, asked = window.arena_page, []
     real = window.pictures.icon
     window.show_page(window.roster_page)
+    window.roster_page.load_faces()  # it reads its own ones while it is in view
     window.pictures.icon = lambda hero: asked.append(hero.id) or real(hero)
     page.next_defence()
     QTest.qWait(20)

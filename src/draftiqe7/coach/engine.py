@@ -56,6 +56,10 @@ class Coach:
         self.use_statistics(stats)
         self.use_book(book or KnowledgeBook())
 
+    def read_ahead(self, seconds: float) -> bool:
+        """Get ready for the first question while nothing else is going on. False when done."""
+        return self._reader.read_ahead(seconds)
+
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""
         self.library = Library(book)

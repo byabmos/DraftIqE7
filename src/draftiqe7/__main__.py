@@ -1,5 +1,6 @@
 """Application entry point."""
 
+import gc
 import logging
 import os
 import ssl
@@ -157,6 +158,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
             if copied:
                 log.info("Copied saved data from the previous app name")
             took = _Clock()
+            gc.disable()  # nothing to clean up while the window is built, and looking takes time
             catalog, data_problem = load_hero_database(directory)
             took.now("heroes")
             connection = open_database(directory / "user.db")
@@ -183,6 +185,8 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
         watch_screens(window)  # so that it fits the screen it is on, now and later
         window.show()
         took.now("shown")
+        gc.enable()
+        gc.freeze()  # what is there now stays, so it need not be looked through again
         log.info("Opening took: %s", took)
         result = 0
         if run_event_loop:
@@ -202,6 +206,7 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
         finished_normally = True
         return result
     finally:
+        gc.enable()
         if capture is not None:
             capture.close(clean=finished_normally)
         if connection is not None:
