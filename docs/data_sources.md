@@ -30,6 +30,7 @@ This is a careful reading, not legal advice.
 | [Fribbels Optimizer](https://github.com/fribbels/Fribbels-Epic-7-Optimizer) | Stats, zodiac | No licence | None found | 2026-12-11 |
 | [e7meta](https://github.com/Joordy18/e7meta), texts from [Epic7DB](https://epic7db.com/) | Skills, enhancements, effects, artifacts, equipment; latest balance notice; RTA statistics | No licence. Epic7DB claims copyright; its robots.txt allows all | None found | Each hero's texts are read once and can be several patches old (see Balance notices); statistics daily |
 | [EpicSevenBuilds](https://github.com/Takasss/EpicSevenBuilds) | Imprints, current skill texts; awakening table (code) | MIT **for its code only**. Its [list of third-party material](https://github.com/Takasss/EpicSevenBuilds/blob/main/TERCEIROS.md) leaves game data and texts to their owners | None found | 2026-12-18 |
+| [gacha.gg hero pages](https://www.gacha.gg/epic-seven/characters) | Every skill with all enhancements, before them, and after the third awakening | No terms page. The about and privacy pages name no restriction on this use (read 2026-12-25). robots.txt closes `/api/` and `*_rsc=` only | None found. No written permission: a judgement, as above. Each page once per PC, 4 seconds apart, stops for a day when refused and for good if they object | Agrees word for word with the publisher's notice of 2026-11-19 |
 | [EXCOFF E7 Builder](https://github.com/EXCOFFee/EXCOFF-E7-Builder-and-Guides) | Skills of 2 heroes | MIT for the software; game content stays Smilegate's | None found | 2026-10-27 |
 | [E7 Sidekick](https://github.com/tsukiyakii4uu/e7-e7-sidekick-resources) | Release dates, balance history, equipment, effects | MIT, (c) 2025 Travis Ma, for its files | None; the credit is shown | 2025-11-20 |
 | [CeciliaBot files](https://github.com/CeciliaBot/CeciliaBot.github.io) | Zodiac check, release dates | No licence; **its API may not be used without permission** | API never used, only the public files | 2026-12-18 |
@@ -62,6 +63,27 @@ for each change what a text was and what it became, so each PC applies them to t
 Limits: notices before 2025-11-20 are not read; new exclusive equipment and imprint changes are
 not applied; skill tree bonuses are only marked; the texts are those for a fully enhanced skill.
 The mirror was compared with no second copy of the older notices.
+
+## Skill texts as in World Arena (hero pages)
+
+Everybody in World Arena brings heroes fully awakened with all skills enhanced (owner, 2026-12-25). Our collections
+mixed texts before and after enhancements, some from before a balance change, and none had the form after the third
+awakening. gacha.gg has one page for each of the 394 heroes with all three forms.
+
+- **Asked for:** the list of pages and each hero's page, nothing else. 395 requests for each PC, packed about 40 KB each, 16 MB
+  in all. One at a time, 4 seconds apart, in the background, own geared heroes first, then the most picked. After a restart it goes
+  on where it was. All pages take about 27 minutes with the app open; 60 own heroes about 4.
+- **Again** only after 60 days, or when a notice of the publisher names the hero.
+- **Refused** (401, 403, 429, 503), or three pages in a row in another shape: a day's pause. No connection: an hour. Nothing waits
+  for it, and what is known stays in use.
+- **Kept:** what the page says, as a small file in the import cache. Not the page itself.
+- **Joining** (`ingest/forms.py`): the last form, awakened or else with all enhancements, becomes the text, the cooldown and the Soulburn. The
+  page wins over the older collections: of 1,182 texts 695 were alike; where they differ, those looked at had the newer wording
+  on the page. The publisher's notices come after it, each form with its own rows. A page read after a notice is changed only if it
+  plainly still says the old. Doubts of the older collections about a text fall away with it.
+- **Left out by the pages:** how often some passives can happen ("once every 3 turns"). For 42 skills it is taken from the older text, if that is
+  about the same skill, put behind the sentence it followed there, and named in the hero's notes.
+- `updates/skilltexts.py` collects, `HeroChannel.find_texts` joins from the files that are here, without asking anybody.
 
 ## Usual builds and Speed
 

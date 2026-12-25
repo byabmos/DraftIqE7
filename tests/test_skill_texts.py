@@ -373,6 +373,9 @@ def test_pages_come_into_use_without_asking_anybody(app, tmp_path, server, clock
     app.updates.take_texts()
     app.settle()
     assert app.file() == fingerprint  # no page yet
+    path = tmp_path / "hero_data" / "heroes.json"  # as an older app has left it
+    path.write_text(path.read_text("utf-8").replace('"schema_version": 5', '"schema_version": 4'),
+                    "utf-8")
     improved = skill("Hits the enemy.", "Hits the enemy twice.", name="Hit")
     PageStore(tmp_path / "import_cache").save("e7:c1901", page("Testa", one=improved),
                                               clock().date())

@@ -123,14 +123,15 @@ class SkillTexts(QObject):
                 self._join()
             return
         self._mail = mail = queue.SimpleQueue()
+        names = {one.id: one.name for one in self._catalog().heroes}
         self._thread = threading.Thread(
-            target=self._work, args=(url, mail), name="hero pages", daemon=True)
+            target=self._work, args=(url, mail, names), name="hero pages", daemon=True)
         self._thread.start()
 
-    def _work(self, url: str, mail: queue.SimpleQueue) -> None:
+    def _work(self, url: str, mail: queue.SimpleQueue, names: dict[str, str]) -> None:
         try:
             content = self._download(url)
-            mail.put(content if url == SITEMAP else read_page(content))
+            mail.put(addresses(content, names) if url == SITEMAP else read_page(content))
         except (FetchError, PageError) as error:
             mail.put(error)
         except Exception as error:  # never without an answer, or it would wait for ever
@@ -215,12 +216,10 @@ class SkillTexts(QObject):
             self._keep(read={one: day.isoformat() for one, day in self._read.items()})
             self._new.add(hero)
         else:
-            names = {one.id: one.name for one in self._catalog().heroes}
-            found = addresses(what, names)
-            if not found:
+            if not what:
                 log.warning("The site lists no hero pages any more")
                 return self._rest(timedelta(days=1))
-            self._keep(addresses=found, listed=today.isoformat())
+            self._keep(addresses=what, listed=today.isoformat())
         self.changed.emit()
 
     def _fits(self, hero: str, page) -> bool:

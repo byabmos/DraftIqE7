@@ -79,7 +79,8 @@ def keep_forms(dataset: dict, before: dict) -> None:
 def same_but_texts(a: dict, b: dict) -> bool:
     """Whether two releases differ in nothing but the texts of skills and what goes with them."""
     def bare(dataset: dict) -> str:
-        return digest({name: value for name, value in dataset.items() if name != "notice"} | {
+        return digest({name: value for name, value in dataset.items()
+                       if name not in ("notice", "schema_version")} | {
             "heroes": [{name: value for name, value in hero.items()
                         if name not in ("skills", "notes", "provenance")}
                        for hero in dataset["heroes"]]})
