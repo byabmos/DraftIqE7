@@ -30,7 +30,10 @@ from draftiqe7.coach.model import (
     Go,
     Likely,
     Note,
+    Point,
     Reason,
+    Spot,
+    StyleGuess,
     Suggestion,
     Threat,
 )
@@ -40,6 +43,13 @@ from draftiqe7.models.hero import Hero
 from draftiqe7.ui import icons
 from draftiqe7.ui.cards import lines_of, sized, write
 from draftiqe7.ui.controls import Button, FadeLabel, colour, rounded
+from draftiqe7.ui.fight_view import (
+    LINES,
+    PLACES,
+    SPOT_WORDS,
+    lines_of_plan,
+    says_something,
+)
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import NORMAL, Blend, mix
 from draftiqe7.ui.pictures import HeroPictures
@@ -70,6 +80,32 @@ class Form(Enum):
     ROW = "row"  # a row of cards with the text below
     COLUMN = "column"  # cards one below the other, then the text
     BROAD = "broad"  # cards, text and opponent side by side
+
+
+SURE = {Confidence.HIGH: "quite sure", Confidence.MEDIUM: "probably",
+        Confidence.LOW: "only a guess"}
+
+
+def guess_text(guess: StyleGuess) -> str:
+    """How the opponent seems to want to win, and how sure that is."""
+    return f"{guess.text.rstrip('.')}, {SURE[guess.confidence]}"
+
+
+def _place_why(point: Point) -> str:
+    return f"{'Skill' if point.sure else 'Habit'}: {point.text}"
+
+
+def headings(kind: Kind, styles: tuple[str, ...], many: bool = False) -> tuple[str, ...]:
+    """What the first suggestion is called, or `many` of them: with the names of the chosen
+    playstyles, and in fewer words for where they find no room."""
+    final = kind is Kind.FINAL_BAN
+    words = {Kind.PICK: "Best pick", Kind.PRE_BAN: "Best pre-ban",
+             Kind.FINAL_BAN: "Best ban" if many else "Ban this"}[kind] + "s" * many
+    if not styles:
+        return (words,)
+    about = f"{words}: best for" if final and not many else f"{words} for"
+    every = " and ".join(filter(None, (", ".join(styles[:-1]), styles[-1])))
+    return (f"{about} {every}", f"{about} your style{'s' * (len(styles) > 1)}", words)
 
 
 def points_text(suggestion: Suggestion) -> str:
@@ -314,6 +350,7 @@ class AdvicePanel(QFrame):
         super().__init__(parent, objectName="advice")
         self._pictures, self._hero, self._name = pictures, hero, name
         self.advice: Advice | None = None
+        self.why_entered = ""  # why the hero was taken or banned who is being corrected
         self.view: View | None = None  # None: closed, in a strip only
         self.form = Form.STRIP
         self.is_folded = False
@@ -322,6 +359,10 @@ class AdvicePanel(QFrame):
         self._feedback: Mapping[str, bool] = {}
         self._since = QElapsedTimer()  # when a hero was last entered from here
         self._turned = False  # the review was opened by itself at the end of the draft
+        self._came = False  # so was the plan for the fight, in place of the line-ups
+        self._count = ""  # after the title: how many of the suggestions there is room for
+        self._planned = False  # whether there is a plan for the fight
+        self._mapped = False  # whether there is room to show the places as a map
         self._card_height, self._stacked = 104, False
 
         self.title = FadeLabel(12)
@@ -435,7 +476,8 @@ class AdvicePanel(QFrame):
             if form is Form.STRIP:
                 self.view = None
             elif self.view is None or form is Form.BROAD:
-                self._turned = self.advice is not None and self.advice.target is None
+                self._turned = (self.advice is not None and self.advice.target is None
+                                and not self._planned)
                 self.view = View.TEAM if self._turned else View.WHY
         self._place()
 
@@ -479,7 +521,13 @@ class AdvicePanel(QFrame):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        if self._planned and self._mapped != self._has_room():
+            self._show()
         self._fit()
+
+    def _has_room(self) -> bool:
+        share = 0.38 if self.form is Form.BROAD else 1
+        return share * self.width() >= 44 * QFontMetricsF(self.font()).averageCharWidth()
 
     def _fit(self) -> None:
         """As many cards as can be read, and words on buttons where there is room."""
@@ -492,8 +540,9 @@ class AdvicePanel(QFrame):
             card.setVisible(place < count)
         if self.advice:
             every = len(self.advice.suggestions)
-            self.title.setText(self.advice.title + (
-                f" · {count}/{every}" if 0 < count < every and not self.is_folded else ""))
+            self._count = (f" · {count}/{every}" if 0 < count < every and not self.is_folded
+                           else "")
+            self.title.setText(self._titles()[0] + self._count)
         metrics = QFontMetricsF(self.font())
         self.top_button.setText(USE_TOP if metrics.horizontalAdvance(USE_TOP) + 40 <= width * 0.6
                                 else "Use top players")
@@ -511,7 +560,28 @@ class AdvicePanel(QFrame):
             for button in group:
                 button.setText(self._words[button] if words else "")
         self._group_word.setVisible(self.view is View.BASIS and width > 330)
+        if self.advice and len(self._titles()) > 1:
+            self._shorten_title(width)
         self._place_title(width)
+
+    def _titles(self) -> tuple[str, ...]:
+        """What the suggestions are, from the most words to the fewest."""
+        advice = self.advice
+        if self._planned and self.view is View.WHY:
+            return ("Plan for the fight",)
+        styles = advice.plan.styles if advice.plan else ()
+        if not advice.suggestions or advice.ahead or not styles:
+            return (advice.title,)
+        return headings(advice.target.kind, styles, many=True)
+
+    def _shorten_title(self, width: int) -> None:
+        room = width - sum(button.sizeHint().width() + 6
+                           for button in (*self.buttons.values(), self.fold_button)
+                           if not button.isHidden())
+        metrics = QFontMetricsF(self.title.font())
+        titles = [title + self._count for title in self._titles()]
+        self.title.setText(next((title for title in titles if metrics.horizontalAdvance(title)
+                                 <= (width if width < 420 else room - 6)), titles[-1]))
 
     def _place_title(self, width: int) -> None:
         """On a line of its own where the buttons leave too little of it to read."""
@@ -544,7 +614,16 @@ class AdvicePanel(QFrame):
                                  self._name(suggestion.hero),
                                  why_of(suggestion, advice, self._name))
         finished = advice.target is None
-        if finished and self.view is View.WHY:
+        planned = finished and says_something(advice.fight)
+        if planned and not self._planned:  # the plan comes first; the review waits behind it
+            self._came, self._turned = self.view is None, False
+            self.view = View.WHY
+            self._place()
+        elif not finished and self._came:
+            self.view, self._came = None, False
+            self._place()
+        self._planned = planned
+        if finished and not planned and self.view is View.WHY:
             self.view, self._turned = View.TEAM, True
         elif not finished and self._turned:
             self.view, self._turned = View.WHY if self.view else None, False
@@ -643,6 +722,12 @@ class AdvicePanel(QFrame):
                 part.hide()
             return
         finished = advice.target is None
+        why = self.buttons[View.WHY]
+        self._words[why] = "Fight" if self._planned else View.WHY.value[0]
+        why.setIcon(icon("target" if self._planned else View.WHY.value[1]))
+        why.setAccessibleName("Plan for the fight" if self._planned else View.WHY.value[0])
+        why.setToolTip("Where to place your heroes, and how to play it" if self._planned
+                       else View.WHY.value[2])
         team = self.buttons[View.TEAM]
         self._words[team] = "Review" if finished else View.TEAM.value[0]
         team.setAccessibleName(self._words[team])
@@ -685,13 +770,17 @@ class AdvicePanel(QFrame):
         if notes:
             return " ".join(map(self._note, notes))
         if advice.review:
+            if self._planned and self.view is View.WHY:
+                return ""  # the plan is open, and nothing else is asked now
             good = sum(line.good is True for line in advice.review)
             bad = sum(line.good is False for line in advice.review)
             return escape(f"{good} {'thing' if good == 1 else 'things'} fitted, {bad} worked "
                           "against you. Open Review to read which.")
         if not advice.suggestions and advice.target is not None:
             if advice.target.place is not None:
-                return "Suggestions come back after the correction."
+                why = self.why_entered.rstrip(".")
+                return (f"<b>{escape(why)}.</b> " if why else "") + (
+                    "Suggestions come back after the correction.")
             if advice.likely:
                 return escape("Likely: " + ", ".join(
                     self._name(likely.hero) for likely in advice.likely[:4]) + ".")
@@ -786,6 +875,8 @@ class AdvicePanel(QFrame):
     def _why(self) -> str:
         advice, shown = self.advice, self._explained()
         parts = []
+        if self._planned and self._about is None:
+            return self._fight()
         if shown is None:
             if advice.nothing:
                 parts.append(self._line(self._note(advice.nothing)))
@@ -830,6 +921,52 @@ class AdvicePanel(QFrame):
             parts.append(self._proposals())
         return "".join(parts)
 
+    def _fight(self) -> str:
+        """The same plan as in Live mode, in words: the four places as a small map, then how
+        to play it."""
+        plan, parts = self.advice.fight, []
+        self._mapped = self._has_room()
+        if plan.places and not self._mapped:
+            parts.append(self._caption(PLACES))
+            parts += [self._line(
+                f"{self._face(point.hero, 24)}<span style='color: {COLOURS['accent']}; "
+                f"font-weight: 700'>{SPOT_WORDS[spot]}:</span> {escape(self._name(point.hero))}"
+                + (f"<br>{self._quiet(_place_why(point))}" if point.text else ""))
+                for spot, point in plan.places]
+        elif plan.places:
+            at = {spot: point for spot, point in plan.places}
+
+            def place(spot: Spot) -> str:
+                point = at.get(spot)
+                if point is None:
+                    return "<td></td>"
+                said = _place_why(point) if point.text else ""
+                where = SPOT_WORDS[spot] + (
+                    f", <span style='color: {COLOURS['opponent']}'>facing the enemy&nbsp;›</span>"
+                    if spot is Spot.FRONT else "")
+                return (f"<td width='33%' align='center'>{self._face(point.hero, 44)}<br>"
+                        f"<b>{escape(self._name(point.hero))}</b><br>"
+                        f"<span style='color: {COLOURS['accent']}'>{where}</span>"
+                        + (f"<br>{self._quiet(said)}" if said else "") + "</td>")
+
+            parts.append(self._caption(PLACES))
+            parts.append(
+                "<table width='100%' cellpadding='3'>"
+                f"<tr><td></td>{place(Spot.TOP)}<td></td></tr>"
+                f"<tr>{place(Spot.BACK)}<td></td>{place(Spot.FRONT)}</tr>"
+                f"<tr><td></td>{place(Spot.BOTTOM)}<td></td></tr></table>")
+        lines = lines_of_plan(plan)
+        if lines:
+            parts.append(self._caption(LINES))
+        for line in lines:
+            tone = "danger" if line.tone == "danger" else "accent"
+            why = f"<br>{self._quiet(line.why)}" if line.why else ""
+            parts.append(self._line(
+                f"{self._face(line.hero, 24) if line.hero else ''}<span style='color: "
+                f"{COLOURS[tone]}; font-weight: 700'>{line.caption}:</span> "
+                f"{escape(line.text)}{why}"))
+        return "".join(parts)
+
     def _proposals(self) -> str:
         if not self.advice.not_reviewed:
             return ""
@@ -837,8 +974,15 @@ class AdvicePanel(QFrame):
             self._line(self._quiet(claim)) for claim in self.advice.not_reviewed)
 
     def _enemy(self) -> str:
-        advice = self.advice
-        parts = [self._caption("The opponent's heroes")] if advice.threats else []
+        advice, parts = self.advice, []
+        if guess := advice.their_style:
+            parts.append(self._caption(guess_text(guess)))
+            parts += [self._line(
+                (f"{self._face(point.hero, 24)}<b>{escape(self._name(point.hero))}</b>: "
+                 if point.hero else "") + escape(point.text)
+                + (f"<br>{self._quiet(point.why)}" if point.why else "")) for point in guess.why]
+        if advice.threats:
+            parts.append(self._caption("The opponent's heroes"))
         parts += [self._threat(threat) for threat in advice.threats]
         if advice.likely:
             parts.append(self._caption("What may come next"))
@@ -884,8 +1028,8 @@ class AdvicePanel(QFrame):
         if plan := advice.plan:
             lines = [f"Still missing: {', '.join(plan.needs)}." if plan.needs else "",
                      f"Third pick: {self._name(plan.third)}. {plan.third_why}" if plan.third else "",
-                     "The opponent cannot lose this one any more: "
-                     f"{', '.join(map(self._name, plan.fixed))}." if plan.fixed else ""]
+                     f"You cannot ban {', '.join(map(self._name, plan.fixed))}: Ban Protection."
+                     if plan.fixed else ""]
             if any(lines):
                 parts.append(self._caption("Your plan"))
                 parts += [self._line(escape(line)) for line in lines if line]

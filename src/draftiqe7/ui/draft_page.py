@@ -51,7 +51,7 @@ from draftiqe7.draft.choices import (
     means_refused,
     next_target,
 )
-from draftiqe7.draft.outcome import KEY, answers_in, usable
+from draftiqe7.draft.outcome import KEY, answers_in, fitting, usable
 from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
@@ -88,7 +88,7 @@ log = logging.getLogger("draftiqe7")
 
 TEAM = {Side.MINE: "My team", Side.THEIRS: "Opponent"}
 WHOSE = {Side.MINE: "Your", Side.THEIRS: "Opponent's"}
-STEP = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "final ban"}
+STEP = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "ban"}
 DONE = {Kind.PRE_BAN: "pre-banned", Kind.PICK: "picked", Kind.FINAL_BAN: "banned"}
 TEAM_WIDTH = (224, 380)  # least and most
 WIDER_TEAM = 480  # the most where the advice has a column of its own
@@ -221,7 +221,6 @@ class DraftPage(QWidget):
     kept = Signal(str)  # something worth a short confirmation
     go = Signal(object)  # a coach.model.Go: the player wants the review, Roster or Statistics
     league_chosen = Signal()  # it is the profile's league, which Statistics shows too
-    playstyle_chosen = Signal()  # it is the profile's, which Playstyle shows too
 
     live_first = True  # every new draft begins in Live mode; the player can open Details
 
@@ -375,7 +374,8 @@ class DraftPage(QWidget):
         self.search.textChanged.connect(self._show_choices)
         self.element_filter = _Filter("Element", "All elements", catalog.elements)
         self.class_filter = _Filter("Class", "All classes", catalog.classes)
-        for box in (self.element_filter, self.class_filter):
+        self.filter_boxes = self.element_filter, self.class_filter
+        for box in self.filter_boxes:
             box.setFocusPolicy(Qt.FocusPolicy.TabFocus)
             box.activated.connect(self._filtered)
         self.show_all_button = Button(icon("close"), "", toolTip="Show all heroes again")
@@ -568,11 +568,11 @@ class DraftPage(QWidget):
             self._live_on = on
             self.panel.close_text()
             if on:
-                self._reset_filters()  # nothing there would show that one is set
-                self.live.borrow()
+                self.live.borrow()  # with the filters, which stay as they are set
             else:
                 self.live.give_back()
                 self._looking.insertWidget(0, self.search, 1)
+                self._place_filters()
                 self._choosing.insertWidget(0, self.finding, 1)
                 self.finding.show()
                 middle = self.centre.layout()
@@ -631,11 +631,11 @@ class DraftPage(QWidget):
         self._keep()
         self.live.refresh()
 
-    def choose_playstyle(self, style: Playstyle) -> None:
-        """This one from now on. Several at once are chosen on the Playstyle page."""
-        if save(self, lambda: self._profiles.set_playstyles(self._profile_id, [style])):
-            self.playstyles = frozenset((style,))
-            self.playstyle_chosen.emit()
+    def toggle_playstyle(self, style: Playstyle) -> None:
+        """Add this one or take it away. The others stay as they are."""
+        chosen = self.playstyles ^ {style}
+        if save(self, lambda: self._profiles.set_playstyles(self._profile_id, chosen)):
+            self.playstyles = frozenset(chosen)
             self.refresh()
         self.search.setFocus()
 
@@ -678,7 +678,7 @@ class DraftPage(QWidget):
         column.addWidget(QLabel("PICKS", objectName="caption"))
         for number in range(self._rules.team_size):
             column.addWidget(self._add_slot(Kind.PICK, side, number), 1)
-        column.addWidget(QLabel("FINAL BAN", objectName="caption"))
+        column.addWidget(QLabel("BAN", objectName="caption"))
         column.addWidget(self._add_slot(Kind.FINAL_BAN, side, 0))
         column.addStretch()
         _fix_heights(inside)
@@ -719,18 +719,27 @@ class DraftPage(QWidget):
             self._actions.setParent(None)
             middle.insertLayout(1, self._actions)
             middle.setAlignment(self._actions, Qt.AlignmentFlag.AlignRight)
-            middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
         else:
             self._bar.takeAt(4)
             self._bar.insertWidget(4, self._turn, 1)
             middle.removeItem(self._actions)
             self._actions.setParent(None)
             self._top.addLayout(self._actions)
-            self._looking.addWidget(self._filter_row)
+        self._place_filters()
         for panel in self._panels.values():
             column = panel.findChild(QScrollArea).widget().layout()
             column.setContentsMargins(*((5, 4, 5, 6) if narrow else (10, 6, 10, 8)))
             panel.setMinimumWidth(NARROW_TEAM[0] if narrow else TEAM_WIDTH[0])
+
+    def _place_filters(self) -> None:
+        """Beside the search field, or under it where the middle is narrow."""
+        if self._live_on:
+            return  # Live mode has them
+        if self._narrow:
+            middle = self.centre.layout()
+            middle.insertWidget(middle.indexOf(self._looking) + 1, self._filter_row)
+        else:
+            self._looking.addWidget(self._filter_row)
 
     def _fit_to_text(self) -> None:
         """Under each other where side by side would cut words: narrow windows, and large
@@ -1058,9 +1067,13 @@ class DraftPage(QWidget):
 
     def _show_advice(self) -> None:
         self._advice = self._coach.advise(self._situation())
+        self._show_reasons()
         if self._live_on:
             self.live.show_advice(self._advice)
             return
+        target = self.target
+        self.panel.why_entered = "" if target is None or target.place is None else (
+            self._advice.entered.get(self.draft.actions[target.place].hero, ""))
         self.panel.show_advice(self._advice, self._given())
         self._make_room(self.panel.is_open)
 
@@ -1209,9 +1222,15 @@ class DraftPage(QWidget):
     def _filters(self) -> tuple[object, object]:
         return self.element_filter.currentData(), self.class_filter.currentData()
 
+    @property
+    def filtered(self) -> bool:
+        return self._filters() != (ANY, ANY)
+
     def _filtered(self) -> None:
         self.search.clear()
         self._show_choices()
+        if self._live_on:
+            self.live.narrowed()
 
     def _reset_filters(self) -> None:
         for box in (self.element_filter, self.class_filter):
@@ -1220,6 +1239,8 @@ class DraftPage(QWidget):
     def clear_filters(self) -> None:
         self._reset_filters()
         self._show_choices()
+        if self._live_on:
+            self.live.narrowed()
         self.search.setFocus()
 
     # Steps
@@ -1358,7 +1379,7 @@ class DraftPage(QWidget):
                    for a in self.draft.actions if a.kind is Kind.PICK):
                 said.append("The later picks moved up by one. Check the teams.")
             if had_bans and not any(a.kind is Kind.FINAL_BAN for a in self.draft.actions):
-                said.append("Enter the final bans again.")
+                said.append("Enter the bans again.")
             if said:
                 self.kept.emit(" ".join(said))
         self._back_to_search()
@@ -1416,8 +1437,7 @@ class DraftPage(QWidget):
 
     def _set_result(self, result: str | None) -> None:
         self._show_result(result, self.note.text())
-        if result is None:
-            self.went = ()
+        self.went = fitting(self.went, result)  # after a win nothing went wrong, and so on
         self._keep()
         self.live.refresh()
 
@@ -1608,7 +1628,7 @@ class DraftPage(QWidget):
         if turn is None:
             return "Draft finished"
         if turn.side is None:
-            return {Kind.PRE_BAN: "Pre-bans", Kind.FINAL_BAN: "Final bans"}[turn.kind]
+            return {Kind.PRE_BAN: "Pre-bans", Kind.FINAL_BAN: "Bans"}[turn.kind]
         many = f"{turn.left} {STEP[turn.kind]}s" if turn.left > 1 else f"1 {STEP[turn.kind]}"
         return f"{WHOSE[turn.side]} turn: {many}"
 
@@ -1648,6 +1668,13 @@ class DraftPage(QWidget):
         turn = self.draft.turn()
         now = done.index(False) if turn and turn.kind is Kind.PICK and False in done else None
         self.track.show_order(sides, done, now)
+
+    def _show_reasons(self) -> None:
+        """Why each hero was taken or banned, as far as the last advice says."""
+        entered = self._advice.entered if self._advice else {}
+        for (kind, side, number), slot in self.slots.items():
+            heroes = self.draft.chosen(kind, side)
+            slot.show_reason(entered.get(heroes[number], "") if number < len(heroes) else "")
 
     def _show_slot(self, slot: HeroCard, kind: Kind, side: Side, number: int,
                    target: Target | None) -> None:

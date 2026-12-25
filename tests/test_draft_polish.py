@@ -102,7 +102,7 @@ def test_a_double_click_enters_one_hero(page):
 
 def test_a_double_click_at_the_final_ban_does_not_ban_for_the_opponent(page):
     type_heroes(page, *range(1, 15))
-    assert page.where.text() == "Your final ban"
+    assert page.where.text() == "Your ban"
     double_click(page, 1)
     assert len(entered(page)) == 15 and page.draft.actions[-1].side is MINE
 
@@ -420,7 +420,7 @@ def test_the_stage_is_named_and_follows_the_draft(page):
     type_heroes(page, 1, 2, 3, 4)
     assert stage(page) == ("Picks", True)
     type_heroes(page, *range(5, 15))
-    assert stage(page) == ("Final bans", True)
+    assert stage(page) == ("Bans", True)
     type_heroes(page, 6, 5)
     assert stage(page) == ("Result", True)
     assert page.stages.accessibleName() == "Stage of the draft: Result"

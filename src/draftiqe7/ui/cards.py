@@ -97,7 +97,8 @@ class HeroCard(QAbstractButton):
         self._side, self._pictures, self._art = side, pictures, art
         self._number = number  # None for the small card of a ban
         self._hero: Hero | None = None
-        self.name = self.what = self.remark = ""
+        self.name = self.what = self.remark = self.why = ""
+        self._tip = self._said = ""  # without the reason
         self.banned = self.protected = False
         self._drawn: tuple | None = None  # what the pictures below were made for
         self._picture: QPixmap | None = None
@@ -141,17 +142,19 @@ class HeroCard(QAbstractButton):
         changed = name != self.name
         if changed:
             self._leaving = self._picture if self._hero and not name else None
+            self.why = ""  # until the advice for this hero is there
         self.what, self.name, self._hero = what, name, hero
         self.banned, self.protected = banned, protected
         self.remark = ", ".join(filter(None, (
-            "Protected" if protected else "", "Banned" if banned else "")))
+            "Ban Protection" if protected else "", "Banned" if banned else "")))
         tip = (f"{what}: {name}. Click to change it." if name
                else f"{what}: click to enter it now.")
         if protected:
-            tip += (" It is protected, yet a final ban was entered for it." if banned
-                    else " The final ban cannot take this pick.")
-        self.setToolTip(tip)
-        self.setAccessibleName(", ".join(filter(None, (what, name or "empty", self.remark))))
+            tip += (" It has Ban Protection, yet a ban was entered for it." if banned
+                    else " It has Ban Protection, so it cannot be banned.")
+        self._tip = tip
+        self._said = ", ".join(filter(None, (what, name or "empty", self.remark)))
+        self._say()
         self._ban.to(banned)
         if changed:
             waiting = self._number and hero is not None and self._art.get(hero) is None
@@ -159,6 +162,19 @@ class HeroCard(QAbstractButton):
             self._sharp.value = self._sharp.target = 0.0 if waiting else 1.0
             self._enter.restart()
         self.update()
+
+    def show_reason(self, why: str) -> None:
+        """Why this hero was taken or banned, in a few words. Where the card has no room for
+        it, the tooltip and the screen reader have it."""
+        if why != self.why:
+            self.why = why
+            self._say()
+            self.update()
+
+    def _say(self) -> None:
+        why = self.why.rstrip(".")
+        self.setToolTip(f"{why}. {self._tip}" if why else self._tip)
+        self.setAccessibleName(f"{self._said}. {why}" if why else self._said)
 
     def _art_ready(self, hero_id: str) -> None:
         if self._hero is not None and self._hero.id == hero_id and self._number:
@@ -339,15 +355,19 @@ class HeroCard(QAbstractButton):
         room = words.height() - rows * name_height - 6
         # Low cards show what matters most: the name, then the marks, then the facts.
         marks = [mark for on, mark in (
-            (self.protected, ("shield", "Protected", "accent")),
+            (self.protected, ("shield", "Ban Protection", "accent")),
             (self.banned, ("ban", "Banned", "danger"))) if on]
         widths = [line + 9 + QFontMetricsF(small).horizontalAdvance(word) for _, word, _ in marks]
         side_by_side = sum(widths) - 8 <= words.width()
         rows_of_marks = max(0, min(len(marks), int(room // line), 1 if side_by_side else 2))
         if 11 + QFontMetricsF(small).horizontalAdvance(facts) > words.width():
             facts = ""  # half a word says nothing; the name and the marks count more
-        facts = facts if room >= line * (rows_of_marks + 1) else ""
-        height = rows * name_height + line * (bool(facts) + rows_of_marks)
+        # The reason tells more than the facts, but is written in full or not at all.
+        why = lines_of(self.why, QFontMetricsF(small), words.width(), 9) if self.why else []
+        if any("…" in part for part in why) or len(why) * line > room - line * rows_of_marks:
+            why = []
+        facts = facts if room >= line * (rows_of_marks + 1 + len(why)) else ""
+        height = rows * name_height + line * (bool(facts) + rows_of_marks + len(why))
         words.setTop(words.center().y() - height / 2)
         ink = colour("muted" if self.banned or not self.name else "text")
         words.setTop(write(painter, words, text, name_font, ink, 2))
@@ -357,6 +377,8 @@ class HeroCard(QAbstractButton):
             painter.setBrush(element_colour(self._hero.element))
             painter.drawEllipse(dot, 3.2, 3.2)
             words.setTop(write(painter, words.adjusted(11, 0, 0, 0), facts, small, colour("muted")))
+        if why:
+            words.setTop(write(painter, words, self.why, small, colour("text"), len(why)))
         if rows_of_marks < 1:
             if self.protected and not self.name:  # an empty narrow place: beside its word
                 after = words.left() + QFontMetricsF(name_font).horizontalAdvance(text) + 8
@@ -387,7 +409,7 @@ class StageLine(QWidget):
     """The stages of a draft by name, around the marks of the picks. The one that is due is
     gold, bold and underlined; where the names do not all fit, only that one is shown."""
 
-    NAMES = ("Pre-bans", "Picks", "Final bans", "Result")
+    NAMES = ("Pre-bans", "Picks", "Bans", "Result")
 
     def __init__(self, track: QWidget) -> None:
         super().__init__()

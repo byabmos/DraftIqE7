@@ -84,14 +84,14 @@ def test_whole_draft_from_the_keyboard(page):
     type_heroes(page, 5)
     assert step(page) == ("Opponent's turn: 2 picks", "Opponent's pick 1")
     type_heroes(page, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-    assert step(page) == ("Final bans", "Your final ban")
+    assert step(page) == ("Bans", "Your ban")
     type_heroes(page, 6, 5)
     assert page.step.text() == "Draft finished"
     assert page.draft.picks(MINE) == tuple(map(name, (5, 8, 9, 12, 13)))
     assert page.draft.lineup(THEIRS) == tuple(map(name, (7, 10, 11, 14)))
     assert page.message.isHidden() and page.result_row.isVisible()
     assert page.slots[Kind.PICK, THEIRS, 0].remark == "Banned"
-    assert page.slots[Kind.PICK, MINE, 2].remark == "Protected"
+    assert page.slots[Kind.PICK, MINE, 2].remark == "Ban Protection"
 
 
 def test_opponent_first(page):

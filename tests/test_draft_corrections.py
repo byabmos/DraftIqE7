@@ -442,7 +442,7 @@ def test_removing_the_last_pick_says_that_the_bans_are_gone(page):
                if kind is Kind.PICK and side is THEIRS)
     page.slots[Kind.PICK, THEIRS, last].click()
     page.remove_button.click()
-    assert said[-1] == "Enter the final bans again."
+    assert said[-1] == "Enter the bans again."
 
 
 def test_the_windows_own_controls_do_not_take_the_keys(start):

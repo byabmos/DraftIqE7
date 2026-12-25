@@ -23,6 +23,7 @@ screens reuse the same parts. There is no light theme.
 | `controls.py` | Button, page tabs, titles, messages, confirmation, cards, empty states, light and shadow |
 | `motion.py` | All movement: timing, reduced motion, dissolving, page changes |
 | `live_view.py`, `live_parts.py` | Live mode: the step in large words, its pictures and team rows |
+| `fight_view.py` | The plan for the fight: the four places as hexagons, then how to play it |
 | `cards.py` | Hero card, hero grid and tile, line-up, spotlight, team faces, turn track |
 | `art.py` | Cropping, background loading, element colours |
 | `icons.py` | One set of line icons, drawn in code |
@@ -141,11 +142,16 @@ draft itself (`step_of`), never from a second list of steps.
 | Part | What it does | Rule |
 |---|---|---|
 | Band | The step in large words, with the large Undo | Gold or purple, and the words name the side too |
-| Team rows | Both teams, always in view | Only filled places can be tapped, to correct them |
-| Board | The best choice large, four smaller | One reason each. Letters give way before words do |
+| Team rows | Both teams, and for each hero one reason why it was taken or banned | From 140 per place and 900 high the reason stands below the hero, else a tap on it says it. The same tap corrects. Height and places follow the window, never the text |
+| Their playstyle | One quiet line beside THEM, with how sure it is | A tap says why. Without a guess there is no line |
+| Board | The best choice large, four smaller | One reason each. Letters give way before words do. The heading names the chosen playstyles |
+| Filters | Element and class, beside the search field | Setting one shows the list at once. The filter stays for the draft, yet the next step begins with the suggestions again |
+| Team Formation | After the bans: places, then danger, first target, whom to leave, start, care | "Skill" or "Habit" before each reason. Empty parts are left out. A tap on a line says where it comes from. In small windows the team rows give way |
 | List | Below the board where a whole row fits | While typing it stands alone, right below the field |
 
-- It borrows the page's search field, list, messages and note (`borrow`), so there is one of each.
+- The order of the steps is one list (`OPEN` in `live_view.py`); the first open one is shown. A new
+  step is one more line there, its words in `step_of`, and its part in `LiveView.fit`.
+- It borrows the page's search field, filters, list, messages and note (`borrow`), so there is one of each.
 - A tap enters. The rest of a double click is swallowed, also where the next step has buttons.
 - Between steps the words and pictures come up within 160 ms (`STEP_MS`).
 - Below 520 high only what the step needs is shown.
