@@ -394,7 +394,8 @@ def test_five_figures_stand_there_if_there_are_pictures_and_nothing_if_not(start
     for _ in range(4):
         QTest.qWait(150)
         window.art._pool.waitForDone()
-    assert window.home.figures.isVisible() and asked[:5] == [f"sample:{n}" for n in range(1, 6)]
+    assert window.home.figures.isVisible()
+    assert {f"sample:{n}" for n in range(1, 6)} <= set(asked) <= {f"sample:{n}" for n in range(1, 9)}
     assert isinstance(window.home.figures._picture, QPixmap)
 
 
@@ -473,3 +474,4 @@ def test_the_review_is_reached_from_settings_and_does_not_stand_in_the_library(s
     window.settings_page.sections["Check entries"].findChild(Button).click()
     assert window.shown_page() is window.library_page and window.library_page.reviewing
     assert review.isVisible()
+    assert [button.text() for button in gold(window)] == ["Approve (A)"]

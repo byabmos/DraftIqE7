@@ -59,7 +59,7 @@ from draftiqe7.ui.controls import Button, Empty, NoticeArea, colour, rounded
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.theme import GAP, PAGE, RADIUS, title_font
+from draftiqe7.ui.theme import GAP, PAGE, RADIUS, is_large, title_font
 
 NAMES = {Measure.PICK: "Most picked", Measure.PREBAN: "Most pre-banned",
          Measure.FIRST: "Most often the first pick", Measure.WIN: "Highest win rate",
@@ -984,12 +984,12 @@ class StatsPage(QWidget):
         """What it needs folded. In a low window it folds, so it never makes one higher,
         not even while another page is in view."""
         hint = super().minimumSizeHint()
-        return QSize(hint.width(), min(hint.height(), 26 * self.fontMetrics().lineSpacing()))
+        return QSize(hint.width(), min(hint.height(), 460, 26 * self.fontMetrics().lineSpacing()))
 
     def _arrange(self, again: bool = False) -> None:
         shape = shape_of(self.size())
-        # On very large displays text and rows take a step up instead of only more of them.
-        large = self.width() >= 2500 and self.height() >= 1250
+        # On large and upright displays text and rows take a step up instead of only more.
+        large = is_large(self.width(), self.height())
         if large != self._large:
             self._large = large
             for part in self.inside.findChildren(QWidget):  # with a stylesheet none inherits it

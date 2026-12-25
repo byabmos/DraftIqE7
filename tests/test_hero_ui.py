@@ -284,6 +284,7 @@ def test_details_open_in_the_window_by_mouse_or_keyboard(start):
     window = start()
     window.show()
     page = window.roster_page
+    window.show_page(page)
     table, panel = page.table, page.panel
     window.activateWindow()
     assert QTest.qWaitForWindowActive(window)

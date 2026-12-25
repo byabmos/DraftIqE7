@@ -17,7 +17,9 @@ from draftiqe7.draft.state import Kind, Side
 from draftiqe7.knowledge.book import open_book
 from draftiqe7.roster import Readiness
 from draftiqe7.ui import main_window
+from draftiqe7.ui.controls import Button
 from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.match import Mode
 from test_knowledge import entry, file
 
 COUNTER = entry("counter-a", heroes=(1,), against=(2,))
@@ -72,9 +74,24 @@ def mark_ready(window, *numbers):
     window.roster_page.changed.emit()
 
 
+def to_the_draft(window):
+    """The player's way: Home, the gold button, and the first time the mode."""
+    if window.match.isVisible():
+        window.match.leave_button.click()
+    window.tabs.setCurrentWidget(window.home)
+    window.home.start_button.click()
+    if window.home.asking:
+        window.home.choices[Mode.WORLD_ARENA].click()
+    assert window.shown_page() is window.draft_page
+
+
 def approve_everything(window):
-    window.show_page(window.library_page)
-    window.library_page.open_review()
+    if window.match.isVisible():
+        window.match.leave_button.click()
+    window.tabs.setCurrentWidget(window.settings_page)
+    window.settings_page.advanced.click()
+    window.settings_page.heads["Check entries"].click()
+    window.settings_page.sections["Check entries"].findChild(Button).click()
     QApplication.processEvents()
     for _ in range(2):
         QTest.mouseClick(window.library_page.review.approve, Qt.MouseButton.LeftButton)
@@ -83,7 +100,7 @@ def approve_everything(window):
 def test_roster_review_draft_advice_history_and_restart(start):
     window = start()
     draft = window.draft_page
-    window.show_page(draft)
+    to_the_draft(window)
     assert not suggested(draft)  # no hero is marked, so nothing is suggested
     mark_ready(window, 1, 3, 5)
     type_heroes(draft, 37, 38, 39, 40)
@@ -92,7 +109,7 @@ def test_roster_review_draft_advice_history_and_restart(start):
     assert not suggested(draft)  # ready heroes, but nobody has reviewed the counter
 
     approve_everything(window)
-    window.show_page(draft)
+    to_the_draft(window)
     assert suggested(draft)[0] == "sample:1"  # answers their hero 2, and is owned and ready
     type_heroes(draft, 1)
     assert "sample:1" not in suggested(draft)
@@ -115,7 +132,7 @@ def test_roster_review_draft_advice_history_and_restart(start):
     window = start()  # everything is as it was
     draft = window.draft_page
     assert draft._drafts.history(window.current_profile_id()) == kept
-    window.show_page(draft)
+    to_the_draft(window)
     draft.set_first(Side.THEIRS)
     type_heroes(draft, 37, 38, 39, 40, 2)
     assert suggested(draft)[0] == "sample:1"
@@ -132,7 +149,7 @@ def test_playstyle_and_profile_keep_to_themselves(start):
     first = window.current_profile_id()
     window.create_profile("Second")
     draft = window.draft_page
-    window.show_page(draft)
+    to_the_draft(window)
     type_heroes(draft, 37, 38, 39, 40)
     assert not suggested(draft)  # the second profile owns nobody
     window.profiles.setCurrentIndex(window.profiles.findData(first))
@@ -158,7 +175,7 @@ def test_new_hero_data_reaches_every_screen(start):
     assert window.library_page not in old and window.draft_page not in old
     approve_everything(window)
     draft = window.draft_page
-    window.show_page(draft)
+    to_the_draft(window)
     draft.set_first(Side.THEIRS)
     type_heroes(draft, 37, 38, 39, 40, 2)
     assert suggested(draft) == ["sample:1"]

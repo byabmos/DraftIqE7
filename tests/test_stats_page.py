@@ -300,8 +300,9 @@ def wide_text():
     """Windows test runs measure text about twice as wide."""
     app = QApplication.instance()
     before, font = QFont(app.font()), QFont(app.font())
-    font.setPointSizeF(font.pointSizeF() * 1.7)
-    assert QFontMetricsF(font).horizontalAdvance("Statistics") > 1.6 * QFontMetricsF(
+    # 1.7 of the 9 points a page had until 0.11; of the 11 it has now this is a little more.
+    font.setPointSizeF(max(font.pointSizeF() * 1.5, 16.5))
+    assert QFontMetricsF(font).horizontalAdvance("Statistics") > 1.4 * QFontMetricsF(
         before).horizontalAdvance("Statistics")
     app.setFont(font)
     yield

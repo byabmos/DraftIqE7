@@ -380,6 +380,8 @@ def test_the_app_opens_on_home_and_leads_on_without_heroes(tmp_path):
     connection = open_database(tmp_path / "user.db")
     window = MainWindow(connection, CATALOG, tmp_path)
     window.show()
+    window.data_notice.hide()  # about sample data, which no player sees
+    window.home.refresh()
     assert window.shown_page() is window.home and window.home.reminder.what == "heroes"
     window.home.reminder.buttons.itemAt(1).widget().click()
     assert window.shown_page() is window.roster_page

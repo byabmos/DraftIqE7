@@ -653,7 +653,7 @@ class MockPage(QWidget):
                 and running.room.battle_rules is BattleRules.DRAFT_MODE else self._match)
         self.pages.setCurrentWidget(page)
         busy = bool(self._draft_page().draft.actions) and running is None
-        self.why_not.setText("Another draft is open. Home leads back to it: end it first."
+        self.why_not.setText("Another draft is open. End it first: Home leads back to it."
                              if busy and not self.correcting else "")
         if page is self._rules:
             self._show_rules()

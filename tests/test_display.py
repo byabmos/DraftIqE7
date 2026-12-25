@@ -226,7 +226,8 @@ def test_compact_shows_more_at_once_and_comfortable_comes_back_exactly(start):
     assert rows_in_view(page) > before[0] and page.table.rowHeight(0) < before[1]
     assert margins(window.centralWidget()) < before[2]
     cell = grid.itemDelegate().cell(grid.font())
-    assert cell.width() < before[3].width() and cell.height() < before[3].height()
+    assert cell.width() <= before[3].width()  # a long name needs the same room in both
+    assert cell.height() < before[3].height()
     assert margins(window.library_page) < before[4]  # a screen that knows nothing of density
     assert (window.font().pointSizeF(), page.table.font().pointSizeF()) == text
 
@@ -291,6 +292,7 @@ def test_a_new_density_waits_while_a_draft_is_on_the_screen(start, monkeypatch):
     before = places(window)
     section = display_of(window)
     window.show_page(window.settings_page)
+    window.settings_page.show_section("Display")
     section.densities[theme.Density.COMPACT].click()
     assert section.waiting.isVisible() and theme.density() is theme.Density.COMFORTABLE
     assert load_display(window.settings).density is theme.Density.COMPACT  # already stored
@@ -694,8 +696,7 @@ def test_tiles_widen_with_the_text_so_that_names_are_not_cut(start, large_text):
 
 
 def test_tab_names_are_whole_again_after_the_window_grows(start):
-    window = start((1000, 640))
-    window.show_page(window.draft_page)
+    window = start((640, 672))
     narrow = window.tabs.tabBar().sizeHint().width()
     window.resize(1366, 768)
     settle(window)
@@ -874,6 +875,8 @@ def overlaps(parts, page):
 def test_every_page_fits_a_narrow_window(start, size):
     window = start(size)
     window.data_notice.hide()  # about sample data, which no player sees
+    window._repo.create("Second")
+    window._reload_profiles(None)  # with two profiles there is a choice above the pages
     window.draft_page.enter("sample:1")
     for name, page in window.every_page():
         window.show_page(page)
@@ -885,7 +888,7 @@ def test_every_page_fits_a_narrow_window(start, size):
                 assert area.horizontalScrollBar().maximum() == 0, (name, area)
     bar = window.tabs.tabBar()
     assert bar.sizeHint().width() <= bar.width()  # no page is scrolled out of the tabs
-    for control in (window.profiles, window.delete_button, window.report_button):
+    for control in (window.profiles, window.start_button, window.report_button):
         assert control.isVisible()
         assert control.mapTo(window, QPoint(control.width(), 0)).x() <= size[0]
 
@@ -929,6 +932,10 @@ def test_a_narrow_high_window_gives_every_suggestion_a_line(start):
 
 def test_the_usual_arrangement_returns_in_a_wider_window(start):
     window = start((640, 1040))
+    window._repo.create("A second profile")
+    window._reload_profiles(None)
+    window.show_page(window.roster_page)
+    settle(window)
     page = window.draft_page
     window.show_page(page)
     page.enter("sample:1")

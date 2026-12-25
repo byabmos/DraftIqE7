@@ -399,6 +399,9 @@ class MainWindow(QMainWindow):
 
     def _moved(self) -> None:
         shown = self.shown_page()
+        used = QApplication.focusWidget()
+        if used is not None and used.objectName() == "switch" and not used.isDown():
+            shown.setFocus()  # Qt gave the keys to the switch only because it comes first
         reveal(shown)
         self._tidy.start()
         self._fit_header()
@@ -519,6 +522,7 @@ class MainWindow(QMainWindow):
                            self._book_problem, self.settings.get, self.settings.set)
         page.kept.connect(self.toast.say)
         page.book_changed.connect(self._take_book)
+        page.views.currentChanged.connect(lambda _: self._fit_header())
         self.library_page = page
         return page
 
@@ -857,7 +861,8 @@ class MainWindow(QMainWindow):
         if self.home is not None and self._shown_profile is not None:
             first = self.home._first()
             self.start_button.setText(self.match.words(first) if first else "Start draft")
-        quiet = shown in (self.import_page,)
+        quiet = shown is self.import_page or (
+            shown is self.library_page and self.library_page.views.currentIndex() == 2)
         if quiet is (self.start_button.objectName() == "primary"):
             self.start_button.setObjectName("" if quiet else "primary")
             self.start_button.update()

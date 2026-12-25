@@ -320,7 +320,7 @@ def test_the_owner_reviews_by_keyboard(library, tmp_path):
     page.book_changed.connect(told.append)
     page.open_view("review")
     review = page.review
-    assert page.view_buttons["review"].text() == "Review (3)"
+    assert page.view_buttons["review"].text() == "Check entries (3)"
     assert review.item.id == "counter-d"  # approved once, but the game has changed
     assert "not the one that was checked" in review.notice.text()
     assert "Not the text the entry was checked with." in review.texts.toPlainText()

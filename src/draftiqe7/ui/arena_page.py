@@ -48,7 +48,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save
-from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, retidy
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, is_large, retidy, title_font
 from draftiqe7.ui.welcome import scrolled
 
 log = logging.getLogger("draftiqe7")
@@ -865,6 +865,7 @@ class ArenaPage(QWidget):
         """Side by side in a wide window, else one below the other."""
         wide, high = self.width(), self.height()
         beside = wide >= _SIDE_BY_SIDE and wide > 0.9 * high
+        self.title.setFont(title_font(15 if wide < 700 else 20))  # a large page has its own
         across, down = QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom
         both = not self.picker.isHidden() and not self.body.isHidden()
         self._main.setDirection(across if beside else down)
