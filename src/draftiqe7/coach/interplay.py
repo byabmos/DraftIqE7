@@ -158,6 +158,11 @@ class Interplay:
                  for hero, ally in ((one, other), (other, one)))
         return tuple(filter(None, found))
 
+    def leads(self, one: str, other: str) -> str:
+        """The sentence by which `other` acts whenever `one` does, if `one` stands in front."""
+        chain = self._chains.between(one, other)
+        return chain.step.why if chain and chain.kind is Kind.TURNS else ""
+
     def _does_for(self, hero: str, ally: str, one: str, team: Iterable[str],
                   enemies: Iterable[str]) -> Link | None:
         """What `ally` does to `hero`: what it takes from it first, then for its turn."""

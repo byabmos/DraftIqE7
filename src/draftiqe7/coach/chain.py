@@ -548,10 +548,12 @@ class _Board:
             return bool(self.on[theirs])
         if wanted := _wanted(part):
             had = self.has.get(read.id, set())
-            if wanted == "a buff":  # later on, whoever can give itself one has it
-                return bool(had or self.later and read.gives) and not self.no_buffs
-            if wanted in had:
+            if wanted in had or wanted == "a buff" and had:
                 return not self.no_buffs
+            if self.later and (wanted in read.gives or wanted == "a buff" and read.gives):
+                return None  # later on it may have given itself that
+            if wanted == "a buff":
+                return False
             if wanted in read.gives or wanted in BUFFS or wanted == "barrier":
                 return False
         if "single attack" in part:

@@ -139,6 +139,11 @@ def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
     if len(mine) != len(SPOTS):
         return ()
     said = [says for hero in mine for says in _read(hero)]
+    if interplay:  # whoever is soon on its turn again brings a waiting ally one each time
+        said += [_Says(hero.id, Spot.FRONT, WANTED, f"each of its turns brings {other.name} one",
+                       f"{other.name}, {why[:1].lower()}{why[1:]}", True)
+                 for hero in mine for other in mine
+                 if hero is not other and (why := interplay.leads(hero.id, other.id))]
     hits_front = [hero for hero in theirs if aims_in_front(hero)]
     gone = any(map(takes_the_front_away, hits_front))  # then being sturdy is no help
     needed = missed(mine, reader, interplay) if hits_front else {}
