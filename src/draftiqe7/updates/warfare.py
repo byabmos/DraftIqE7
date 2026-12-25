@@ -109,13 +109,15 @@ class WarfareChannel:
         reports = warfare.joined(self._reports, read, KEPT)
         before, after = (current(known, self._today()) for known in (self._reports, reports))
         problems = {"The publisher's notices": old} if old else {}
+        # Worth a word only once a notice said something: before that "nothing yet" is enough.
+        note = after.unknown.rstrip(".") if reports else ""
         if reports == self._reports:
             if old:
                 raise UpdateError(f"The publisher's notices were {old}", UNREACHABLE)
-            return Found(False, after.season, note=after.unknown.rstrip("."))
+            return Found(False, after.season, note=note)
         self._staged = reports
         return Found(True, after.season, changes=_changes(before, after), problems=problems,
-                     note=after.unknown.rstrip("."))
+                     note=note)
 
     def activate(self) -> None:
         if self._staged is None:

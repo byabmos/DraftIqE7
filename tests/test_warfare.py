@@ -24,6 +24,7 @@ from draftiqe7.draft.state import Action, Draft, Kind, Side
 from draftiqe7.draft.warfare import (
     NONE_SHOWN,
     OTHER,
+    Match,
     Report,
     Shown,
     WarfareRule,
@@ -234,7 +235,32 @@ def test_only_champion_and_above_are_asked():
     assert not Draft(NEWEST, Side.MINE, NEWEST.leagues[-1]).may_have_warfare
 
 
+def test_in_a_mock_battle_the_room_decides_whatever_the_league():
+    for league in (None, *NEWEST.leagues):
+        assert may_apply(league, NEWEST.leagues, Match.MOCK, switched_on=True)
+        assert not may_apply(league, NEWEST.leagues, Match.MOCK, switched_on=False)
+    # The setting of a room means nothing in ranked.
+    assert may_apply("champion", NEWEST.leagues, Match.RANKED, switched_on=False)
+    assert not may_apply(NEWEST.leagues[-1], NEWEST.leagues, switched_on=True)
+    room = Draft(NEWEST, Side.MINE, NEWEST.leagues[-1], match=Match.MOCK)
+    assert room.may_have_warfare
+    assert not replace(room, warfare=NONE_SHOWN).may_have_warfare
+    wall = WarfareRule("Wall", WALL).shown
+    assert replace(room, warfare=wall).warfare_rule == wall
+
+
 # The rule in a stored draft
+
+
+def test_the_kind_of_match_is_stored_and_ranked_unless_it_says_otherwise():
+    ranked = Draft(NEWEST, Side.MINE, "champion")
+    assert ranked.match is Match.RANKED and "match" not in ranked.to_dict()
+    mock = replace(ranked, match=Match.MOCK).add(Action(Kind.PRE_BAN, Side.MINE, "h1"))
+    again = Draft.read(json.dumps(mock.to_dict()), RULES)
+    assert again == mock and again.match is Match.MOCK and "Mock Battle" in describe(again, str)
+    for damaged in (None, 3, [], "sample"):
+        stored = mock.to_dict() | {"match": damaged}
+        assert Draft.read(json.dumps(stored), RULES).match is Match.RANKED
 
 
 def test_a_draft_keeps_its_rule_with_the_words_it_had():

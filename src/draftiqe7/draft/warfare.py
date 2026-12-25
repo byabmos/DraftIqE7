@@ -1,4 +1,4 @@
-"""The Warfare Rules: one random rule for a match in Champion league and above.
+"""The Warfare Rules: one random rule for a match, in ranked from Champion league on.
 
 This module knows what a rule is, which list holds on a day and what a rule's words mean.
 The lists themselves are not part of the program: each PC reads them from the publisher's
@@ -15,17 +15,34 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
 
-LOWEST = "champion"  # both players must be in this league or above
+LOWEST = "champion"  # in ranked, both players must be in this league or above
 OLD = timedelta(days=130)  # a list has never held longer than about four months
 LOOKED = timedelta(days=14)  # without a look for so long, a new season may have been missed
 MAX_NAME, MAX_WORDING = 40, 300
 
 
-def may_apply(league: str | None, leagues: Sequence[str]) -> bool:
-    """Whether a match in this league can have a rule. leagues: the highest first.
+class Match(StrEnum):
+    """What kind of match a draft is for."""
 
-    An unknown league gives False, because below Champion the question must not be asked.
+    RANKED = "ranked"  # also every draft that does not say otherwise
+    MOCK = "mock"  # a Mock Battle, in a room with settings of its own
+
+    @classmethod
+    def read(cls, raw: object) -> "Match":
+        """Never fails: the rest of a stored draft counts more than this."""
+        return cls(raw) if raw in tuple(cls) else cls.RANKED
+
+
+def may_apply(league: str | None, leagues: Sequence[str], match: Match = Match.RANKED,
+              switched_on: bool = True) -> bool:
+    """Whether a match can have a rule. leagues: the highest first.
+
+    In a Mock Battle the room decides, whatever the league: switched_on is its setting, which
+    means nothing in ranked. An unknown league gives False there, because below Champion the
+    question must not be asked.
     """
+    if match is Match.MOCK:
+        return switched_on
     return league in leagues and LOWEST in leagues and (
         leagues.index(league) <= leagues.index(LOWEST))
 
@@ -67,8 +84,8 @@ class Shown:
         return cls(parts[0], parts[1][:MAX_NAME], parts[2][:MAX_WORDING])
 
 
-# Answers too: "none" because the opponent may be below Champion, "other" because the list
-# may be unknown or out of date. Neither has an effect on advice.
+# Answers too: "none" because the opponent may be below Champion or a room has them switched
+# off, "other" because the list may be unknown or out of date. Neither has an effect on advice.
 NONE_SHOWN = Shown("none", "None shown")
 OTHER = Shown("other", "Another rule")
 
