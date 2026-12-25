@@ -36,7 +36,7 @@ SHOWN = 60  # entries of the log
 DOING = {
     service.CHECK: "Checking for updates", service.BACK: "Changing the version",
     service.PACK: "Reading the data pack", service.RESUME: "Checking the waiting update",
-    service.TEST: "Trying broken updates",
+    service.TEST: "Trying broken updates", service.TEXTS: "Taking in the skill texts",
 }
 
 
