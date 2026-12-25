@@ -409,8 +409,12 @@ def _fought(draft: Draft) -> bool:
 
 
 def _with_builds(suggestion: Suggestion, table: Table) -> Suggestion:
-    usual = table.builds.usual(suggestion.hero)
-    return replace(suggestion, built=f"{usual.text} {usual.origin}") if usual.text else suggestion
+    usual, entry = table.builds.usual(suggestion.hero), None
+    if suggestion.hero not in table.picks[THEIRS]:  # their hero is not mine, though I own it
+        entry = table.situation.roster.get(suggestion.hero)
+    own = table.builds.beside_others(suggestion.hero, entry.speed if entry else None)
+    said = " ".join(filter(None, (usual.text, own, usual.origin)))
+    return replace(suggestion, built=said) if usual.text else suggestion
 
 
 def _close(suggestions: tuple[Suggestion, ...]) -> bool:

@@ -6,7 +6,7 @@ usual among many. How the one opponent of this match built the hero nobody knows
 line here says it.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -23,6 +23,27 @@ USUALLY, CAN_BE = 0.5, 0.2  # from when on a hero is called faster, and "can be"
 MEANS = {"Speed Set": "fast", "Counter Set": "strikes back"}
 SAME_PLAYER = ("A player counts again in every battle. How this opponent built the hero is not "
                "known.")
+
+
+@dataclass(frozen=True)
+class Sign:
+    """A hint of a written guide which build it is. It is no count, and says so."""
+
+    set: str  # by the name of the game
+    beside: frozenset[str]  # any of these in the same team
+    why: str
+    source: str
+    read_on: date
+
+
+# Only signs that tell two counted builds apart and that somebody has written down. Most hints
+# found on 2026-12-25 name only the usual build, an Artifact or a place, which nobody can see.
+SIGNS: Mapping[str, tuple[Sign, ...]] = {
+    "e7:c2007": (Sign(  # Arbiter Vildred beside Conqueror Lilias, Briar Witch Iseria, Ran, Lua
+        "Speed Set", frozenset({"e7:c2089", "e7:c2024", "e7:c1118", "e7:c1126"}),
+        "fast behind an opener", "https://e7baron.com/guides/arbiter-vildred-build-guide",
+        date(2026, 12, 25)),),
+}
 
 
 @dataclass(frozen=True)
@@ -89,9 +110,14 @@ class Faster:
         return self.most >= CAN_BE
 
     @property
+    def open(self) -> bool:
+        """Whether both are so fast that the publisher does not tell them apart."""
+        return self.least < CAN_BE <= self.most and self.least < self.most
+
+    @property
     def often(self) -> str:
         """"7 of 10", never more exact than such figures are."""
-        return f"{round(10 * (self.least if self.least >= CAN_BE else self.most))} of 10"
+        return f"{round(10 * (self.most if self.open else self.least))} of 10"
 
     @property
     def why(self) -> str:
@@ -110,8 +136,9 @@ class Builds:
     """The usual builds for one draft: those of the player's league."""
 
     def __init__(self, stats: StatsBook | None, league: str | None,
-                 name: Callable[[str], str]) -> None:
-        self._stats, self._league, self.name = stats, league, name
+                 name: Callable[[str], str],
+                 signs: Mapping[str, tuple[Sign, ...]] = SIGNS) -> None:
+        self._stats, self._league, self.name, self._signs = stats, league, name, signs
         self._found: dict[str, Usual] = {}
 
     def usual(self, hero: str) -> Usual:
@@ -146,9 +173,9 @@ class Builds:
     def likely(self, hero: str, team: Iterable[str] = (), slot: int | None = None) -> Likely:
         """Which build is the likelier one beside these teammates and in this pick.
 
-        Nobody publishes builds by teammates or by pick, so today both change nothing: one build
-        that most use is called usual, and otherwise all stay possible. Signs that tell
-        them apart join here.
+        Nobody counts builds by teammates or by pick. So one build that most use is called
+        usual, a sign of a guide only adds "maybe" to a build that is common anyway, and
+        otherwise all stay possible. The pick changes nothing yet.
         """
         builds = self.usual(hero).builds
         if not builds:
@@ -156,7 +183,15 @@ class Builds:
         if builds[0].share >= MOSTLY or len(builds) == 1:
             return Likely(builds[:1], f"Usually {builds[0].text}.")
         said = "Both are common" if len(builds) == 2 else "All of these are common"
-        return Likely(builds, f"{said}: {', '.join(build.text for build in builds)}.")
+        said = f"{said}: {', '.join(build.text for build in builds)}."
+        team = set(team)
+        for sign in self._signs.get(hero, ()):
+            if (beside := sorted(sign.beside & team)) and (
+                    hinted := [build for build in builds if sign.set in build.sets]):
+                rest = tuple(build for build in builds if build not in hinted)
+                return Likely((*hinted, *rest), f"{said} Beside {self.name(beside[0])} maybe the "
+                              f"{sign.set}: {sign.why}, says a guide.")
+        return Likely(builds, said)
 
     # In words
 
@@ -166,22 +201,39 @@ class Builds:
         enemies = list(enemies)
         found = [faster for enemy in enemies if (faster := self.faster(speed, enemy))]
         found.sort(key=lambda faster: (-faster.least, -faster.most, faster.enemy))
+
+        def than(others: Iterable[str]) -> str:
+            return "yours" if own in others else f"your {self.name(own)}"
+
+        def who(enemy: str) -> str:
+            return f"Their {self.name(enemy)}" if enemy == own else self.name(enemy)
+
         if named := [faster for faster in found if faster.usually][:2]:
-            who = " and ".join(f"{self.name(f.enemy)} ({f.often})" for f in named)
-            text = (f"{who} {'is' if len(named) == 1 else 'are'} usually faster than your "
-                    f"{self.name(own)}.")
+            text = (" and ".join(f"{who(f.enemy)} ({f.often})" for f in named)
+                    + f" {'is' if len(named) == 1 else 'are'} usually faster than "
+                    + than(f.enemy for f in named) + ".")
         elif named := [faster for faster in found if faster.can_be][:1]:
             first = named[0]
-            text = (f"{self.name(first.enemy)} can be faster: {first.often} have {FAST} Speed or "
-                    "more." if first.least < first.most else
-                    f"{self.name(first.enemy)} can be faster than your {self.name(own)} "
-                    f"({first.often}).")
+            text = f"{who(first.enemy)} can be faster than {than([first.enemy])}" + (
+                f", which has {speed}: {first.often} have {FAST} Speed or more."
+                if first.open else f" ({first.often}).")
         elif found and len(found) == len(enemies):
             text, named = f"Theirs are usually slower than your {self.name(own)}.", found
         else:
             return "", ""
         return text, " ".join((f"Your {self.name(own)} has {speed} Speed.",
                                *(f"{self.name(f.enemy)}: {f.why}" for f in named), SAME_PLAYER))
+
+    def beside_others(self, hero: str, speed: int | None) -> str:
+        """How the player's own hero stands beside the same hero of others: everybody brings
+        it fully awakened with all skills enhanced, so the gear makes the difference."""
+        found = self.faster(speed, hero) if speed else None
+        if found is None:
+            return ""
+        if found.open:
+            return f"Yours has {speed} Speed; {found.often} of others have {FAST} or more."
+        return (f"Yours has {speed} Speed; that of others is faster in "
+                f"{found.often} cases.")
 
 
 def _sets(found: HeroBuild | None) -> list[Build]:
