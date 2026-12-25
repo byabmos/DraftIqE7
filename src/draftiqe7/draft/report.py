@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 
 from draftiqe7.draft.state import Draft, Kind, Side
+from draftiqe7.draft.warfare import Match
 
 _STEPS = {Kind.PRE_BAN: "pre-ban", Kind.PICK: "pick", Kind.FINAL_BAN: "final ban"}
 _SIDES = {Side.MINE: "Me", Side.THEIRS: "Opponent"}
@@ -14,6 +15,9 @@ def describe(draft: Draft, name: Callable[[str], str]) -> str:
     lines = [
         f"Draft rules: {draft.rules.version}",
         f"First pick: {_SIDES[draft.first]}, league: {draft.league or 'not set'}",
+        *(["Mock Battle"] if draft.match is Match.MOCK else []),
+        *([f"Warfare Rule: {draft.warfare.name}. {draft.warfare.wording}".strip()]
+          if draft.warfare else []),
         "",
         *(f"{number}. {_SIDES[a.side]}, {_STEPS[a.kind]}: {name(a.hero)} ({a.hero})"
           for number, a in enumerate(draft.actions, 1)),

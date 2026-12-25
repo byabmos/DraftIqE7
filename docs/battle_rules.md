@@ -1,4 +1,4 @@
-# Battle rules: how a fight works
+# How a fight works (battle rules in the wide sense; the "Battle Rules" of a room are in mock_battle.md)
 
 Begun on 2026-12-25 (owner: "there are Warfare Rules and battle rules"). [Warfare Rules](warfare_rules.md) are one random rule for a match from Champion on;
 battle rules hold for every fight. More is being researched ([assignment](execution/assignments/research_battle.md)).

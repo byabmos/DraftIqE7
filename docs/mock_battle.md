@@ -1,31 +1,29 @@
-# Mock Battle with friends (owner, 2026-12-25: "so that during the mock battles I can set what is in place and go with it")
+# Battle Rules: Mock Battle with friends (G17)
 
-In the game a room is made with friends, and its settings decide how the draft goes. The app cannot see the room: the player sets the same in the
-app, once, and every draft of that evening follows it. From the [in-game help](https://www.gacha.gg/epic-seven/modes) (a copy without a date, read
-on 2026-12-25) and the [notice of 2025-09-11](https://epic7db.com/news/911-thu-update-content) (a copy).
+**"Battle Rules" is the game's own word for the mode of a Mock Battle room** (picture from the owner, 2026-12-25: the list of rooms shows Standard, Round
+Mode, Lunatic Draft). Not to be confused with [how a fight works](battle_rules.md) or [Warfare Rules](warfare_rules.md). In the game a room is made under
+World Arena, Mock Battle, Create Room. The app cannot see the room: the player sets the same in the app, and every draft of the series follows it.
 
-| Setting in the game | What it changes in the draft | Ready in the app |
+| Battle Rules | How the draft goes | Source |
 |---|---|---|
-| Single match, usual rules | As ranked | Yes |
-| Warfare Rules on or off | One rule before the pre-bans, whatever the league | With 0.11 |
-| **Round Mode:** one, best of three, five or seven | 0 to 2 pre-bans in the first round, by the room's setting, and "one additional hero as each round progresses"; pre-bans stay for the later rounds, up to 16 in the end | No |
-| **Lunatic Draft** | The ten heroes who were banned in the round before stay banned for the next one, and are set free after it; pre-bans as in Round Mode; up to 38 banned | No |
-| **No Duplicate Classes** | Five heroes of five different classes | No |
-| **Draft Mode** | Both choose one of three random heroes at the same time, heroes and gear are given; then one ban each | No. The own roster means nothing there; the app could only compare the three |
+| **Standard** | As in ranked: two pre-bans each, 1-2-2-2-2-1, third pick protected, one ban each | [In-game help](https://www.gacha.gg/epic-seven/modes), a copy; the protected pick: "not available in Draft Arena or regular Arena" |
+| **Round Mode** | One round, best of 3, 5 or 7. First round 0 to 2 pre-bans each, by the room's setting; **from then on one more each in every round**. All pre-bans stay for the later rounds. After the first round **the loser chooses who picks first** | [Notice of 2022-03](https://epic7x.com/3-02-update-specialty-change-adin-glenn-tywin-banner-and-new-chapter/); best of 7, "0-2" and "16 in the end": the help. It adds up: 4, and 2 in each of 6 more rounds, are 16 |
+| **Lunatic Draft** | Rounds and first pre-bans set in the lobby; pre-bans add up; **all ten heroes picked in the round before are banned for both in the next one**, then free again. Only for players with more than 8 heroes of each class | [Notice of 2025-04-24](https://epic7db.com/news/424-thu-update-content); "reset each round", up to 38: the help. 38 fits if each player pre-bans two in every round (28, and 10): **inferred** |
+| **No Duplicate Classes** | Five heroes of five different classes, then one ban each | The help |
+| **Draft Mode** | Both choose one of three random heroes at the same time, with given gear, five times; then one ban each | [Notice of 2023-07-06](https://epic7x.com/july-6th-patch-ocean-breeze-luluca-and-lethe-coming-soon/); the help |
 
-## Not clear yet
-- Which ten heroes Lunatic Draft bans: the help says "the 10 Heroes who were banned the previous round", but one draft has four pre-bans and two
-  final bans. Perhaps the ten who were picked. **The owner can see it in a room.**
-- The exact number of pre-bans in each round, and whether both sides add one.
-- Whether the protected third pick holds in every mode, who picks first in later rounds, and whether modes can be combined.
-- Whether a notice of 2026 has changed any of it.
+**Warfare Rules** can be switched on or off in the room ([notice of 2025-09-11](https://epic7db.com/news/911-thu-update-content)), whatever the league. If both pre-ban
+the same hero it is shown twice in that round and counts once later ([notice of 2022-06](https://epic7x.com/6-9-patch-update-new-balance-changes-implementation/)).
+The moderator can pause a match. Imprints from the Imprint Circuit do not count (April 2026).
 
-Until such a point is known it is asked or can be switched in the app, and never guessed.
+**To see in the room settings (owner; a picture of Create Room):** the exact options and their limits today; how many pre-bans each round in Lunatic Draft;
+whether the third pick is protected in every mode; whether modes can be combined. Until then these can be switched in the app and say "check in the room".
+
+Since April 2026 the game has a **Ban Pick Assistant** of its own in World Arena ([event notice](https://epic7db.com/news/ban-pick-assistant-release-celebration-world-arena-play-event)).
+What it shows is not known here. The owner may say what it does well, so that ours does more than repeat it.
 
 ## In the app
-"New draft" asks **Ranked** or **Mock Battle**. For a Mock Battle one page with the room's settings: mode, number of rounds, pre-bans, Warfare Rules
-(one, random, off), league does not matter. The settings are remembered and can be saved under a name ("Friday with the guys"). A series shows
-the score of the rounds, and heroes no longer free are struck out by themselves. After the series: what worked against this friend.
-Mock drafts are marked and never mixed into the figures of ranked drafts. A friend can be named, on this PC only.
-
-**Practice** (redesign, idea 5) uses the same page with the app as the opponent.
+"New draft" asks **Ranked** or **Mock Battle**. For a Mock Battle one page, **Battle Rules**, with the options of the room; remembered, and to be saved under a name
+("Friday with the guys"). A series shows its score, round by round; heroes no longer free are struck out by themselves; after the first round it asks who picks
+first. Advice knows what is gone, in Lunatic Draft also that a hero used now is missing in the next round. Mock drafts are marked and kept out of the
+figures of ranked ones. A friend can be named, on this PC only.

@@ -364,6 +364,10 @@ class Updates(QObject):
             self._failed(job, result)
         else:
             self._succeeded(job, result)
+        if job.kind == CHECK:  # what reads the files of this channel looks at them now
+            for channel in self.channels:
+                if getattr(channel, "follows", None) == job.channel.id:
+                    self._add(_Job(CHECK, channel, job.by))
 
     def _failed(self, job: _Job, error: UpdateError) -> None:
         reason = f"{str(error).rstrip('.')}. What you have stays in use."
