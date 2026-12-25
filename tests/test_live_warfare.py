@@ -91,3 +91,17 @@ def test_every_basis_has_a_word_on_the_cards():
     from draftiqe7.coach.model import Basis
     from draftiqe7.ui.advice_panel import SHORT
     assert set(SHORT) == set(Basis)
+
+
+def test_the_rules_are_explained_with_how_sure_they_are():
+    from datetime import date
+    from draftiqe7.ui.rules_dialog import BATTLE, RulesDialog, warfare_text
+    listed = RuleList(RULES, "Sample Season", date(2026, 12, 1))
+    dialog = RulesDialog(listed)
+    said = dialog.battle.toPlainText()
+    for word in ("Battle Frenzy", "Ban Protection", "Team Formation", "Protector's Punishment"):
+        assert word in said
+    assert "Not confirmed for today" in said and all(sure for _, _, sure in BATTLE)
+    assert "Sample One" in dialog.warfare.toPlainText() and "2026-12-01" in warfare_text(listed)
+    unknown = RulesDialog(RuleList(unknown="Nobody knows."))
+    assert "Nobody knows." in unknown.warfare.toPlainText()

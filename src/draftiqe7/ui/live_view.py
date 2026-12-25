@@ -45,6 +45,7 @@ from draftiqe7.ui.fight_view import (
 )
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.live_parts import INK, STEP_MS, THIRD, Band, Board, Option, TeamRow
+from draftiqe7.ui.rules_dialog import RulesDialog
 from draftiqe7.ui.theme import COLOURS, PAGE, pick, title_font
 
 CLOSE = "Close call"
@@ -271,11 +272,15 @@ class LiveView(QWidget):
         self.details_button = Button(icon("info"), "Details",
                                      toolTip="Everything about this draft on one screen")
         self.details_button.clicked.connect(lambda _=False: page.show_live(False))
+        self.rules_button = Button(icon("question"), "Rules",
+                                   toolTip="Warfare Rules, and how a battle goes on")
+        self.rules_button.clicked.connect(self.show_rules)
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(self.style_button)
         bar.addWidget(self.rule_button)
         bar.addStretch()
+        bar.addWidget(self.rules_button)
         bar.addWidget(self.new_button)
         bar.addWidget(self.details_button)
 
@@ -412,7 +417,7 @@ class LiveView(QWidget):
         layout.addLayout(below)
         layout.addStretch()  # takes what is left where nothing else wants it
 
-        for button in (self.style_button, self.rule_button, self.new_button, self.details_button,
+        for button in (self.style_button, self.rule_button, self.rules_button, self.new_button, self.details_button,
                        self.undo_button, *self._also.values(), *self.first.values(), self.nothing_button,
                        self.enter_button, self.back_button, *self.results.values(),
                        *self.answers.values(), self.next_button):
@@ -779,13 +784,14 @@ class LiveView(QWidget):
         """Words on the buttons at the top, as far as there is room. "Details" keeps its own."""
         styles = self._styles()
         metrics, more = QFontMetricsF(self.style_button.font()), len(styles) - 1
-        room = self.width() - 40 - 3 * 54 - metrics.horizontalAdvance("New draftDetails")
+        room = self.width() - 40 - 4 * 54 - metrics.horizontalAdvance("RulesNew draftDetails")
         said = f"{styles[0]}{f' +{more}' if more > 0 else ''}" if styles else "Choose a playstyle"
         for text in ((f"Playstyle: {said}",) if styles else ()) + (said, ""):
             self.style_button.setText(text)
             if metrics.horizontalAdvance(text) <= room:
                 break
         self.new_button.setText("New draft" if room > 0 else "")
+        self.rules_button.setText("Rules" if room > 0 else "")
         rule = self._page.draft.warfare_rule
         self.rule_button.setVisible(rule is not None)
         if rule is not None:
@@ -1002,7 +1008,14 @@ class LiveView(QWidget):
     def _answer_first(self, side: Side) -> None:
         self._page.answer_first(side)
 
-    # The Warfare Rule of this match
+    # The Warfare Rule of this match, and all rules in short
+
+    def show_rules(self) -> None:
+        dialog = RulesDialog(self._page.warfare_rules(), self)
+        dialog.pages.setCurrentIndex(int(self.stage is Stage.RULE))
+        dialog.exec()
+        dialog.deleteLater()
+        self._page.search.setFocus()
 
     def _choices(self) -> list[tuple[Shown, str]]:
         """The season's rules, and what else the player may see."""
