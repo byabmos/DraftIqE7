@@ -253,10 +253,9 @@ def _open_every_screen(app: QApplication, directory: Path, opened: list[str],
     try:
         window = MainWindow(connection, catalog, directory, data_problem=problem)
         window.resize(1260, 760)
-        for index in range(window.tabs.count()):
-            window.tabs.setCurrentIndex(index)
+        for name, page in window.every_page():
+            window.show_page(page)
             app.processEvents()
-            name = window.tabs.tabText(index)
             if window.grab().isNull():
                 failures.append(f"The {name} screen could not be drawn")
             opened.append(name)

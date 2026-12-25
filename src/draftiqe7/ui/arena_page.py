@@ -56,7 +56,7 @@ log = logging.getLogger("draftiqe7")
 GUIDE = "What does the game's Attack Guide say?"
 MY_DEFENCE = "My Defense Team"
 _SIDE_BY_SIDE = 860  # from this width on the advice stands beside what is entered
-_HIGH = 1300  # from this height on everything takes a step up, as on the Mock Battle page
+_HIGH = 1300  # from this height on the places of the defenders are large
 _MOST_NAMED = 3  # heroes who answer a danger
 _LARGE = "FadeLabel#title { font-size: 26pt; }"
 
@@ -892,7 +892,7 @@ class ArenaPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         wide, high = self.width(), self.height()
-        large = is_large(wide, high) or wide >= _SIDE_BY_SIDE and high >= _HIGH
+        large = is_large(wide, high)
         if large != self._large:
             self._large = large
             self.setStyleSheet(LARGE_TEXT + _LARGE if large else "")

@@ -171,14 +171,14 @@ def run_app(folder: Path, started: float, profiled: bool) -> dict:
             window.art._pool.waitForDone()
         app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
-    for index in range(window.tabs.count()):
-        window.tabs.setCurrentIndex(index)
+    for name, screen in window.every_page():
+        window.show_page(screen)
         settle()
         window.grab()
-        note(f"Screen: {window.tabs.tabText(index)}")
+        note(f"Screen: {name}")
 
     page = window.draft_page
-    window.tabs.setCurrentWidget(page)
+    window.show_page(page)
     page.set_first(Side.MINE)
     settle()
     note("Draft screen ready")

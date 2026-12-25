@@ -187,6 +187,13 @@ class _Flow(QLayout):
     def count(self) -> int:
         return len(self._items)
 
+    centred = False
+
+    def set_centred(self, on: bool) -> None:
+        if on != self.centred:
+            self.centred = on
+            self.invalidate()
+
     def itemAt(self, index: int):
         return self._items[index] if 0 <= index < len(self._items) else None
 
@@ -223,8 +230,10 @@ class _Flow(QLayout):
         high = 0
 
         def end_row() -> None:
+            spare = rect.x() + rect.width() - (row[-1][1] + row[-1][2].width()) if row else 0
+            more = max(0, spare // 2) if self.centred else 0
             for item, left, size in row if move else ():  # on one line, in the middle of it
-                item.setGeometry(QRect(QPoint(left, y + (high - size.height()) // 2), size))
+                item.setGeometry(QRect(QPoint(left + more, y + (high - size.height()) // 2), size))
 
         for item in self._items:
             if item.isEmpty():

@@ -58,7 +58,7 @@ from draftiqe7.ui.icons import icon
 from draftiqe7.ui.library_parts import Tag, row_of, wrapped
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.saving import save, save_quietly
-from draftiqe7.ui.theme import GAP, LARGE_TEXT, OWN_DENSITY, is_large
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, LEAST_POINTS, OWN_DENSITY, is_large
 from draftiqe7.ui.welcome import scrolled
 
 log = logging.getLogger("draftiqe7")
@@ -66,7 +66,6 @@ log = logging.getLogger("draftiqe7")
 CHECK = "Check in the room"
 _WIDEST = 1180  # of the column in the middle
 _SIDE_BY_SIDE = 860  # from this width on the Battle Rules and their options stand side by side
-_HIGH = 1300  # from this height on everything takes a step up
 _LARGE_TITLES = "FadeLabel#title { font-size: 26pt; } FadeLabel#score { font-size: 42pt; }"
 _EMBLEMS = {
     BattleRules.STANDARD: "swords", BattleRules.ROUND_MODE: "history",
@@ -169,7 +168,7 @@ class _Face(QWidget):
         words = QRect(0, self._face + 3, self.width(), self.height() - self._face - 3)
         lines = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
         font = self.font()
-        font.setPointSizeF(max(7.0, font.pointSizeF() - 1.5))
+        font.setPointSizeF(LEAST_POINTS)
         painter.setFont(font)
         painter.drawText(words, lines | Qt.TextFlag.TextWordWrap, self._name)
 
@@ -694,7 +693,7 @@ class MockPage(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         wide, high = self.width(), self.height()
-        large = is_large(wide, high) or wide >= _SIDE_BY_SIDE and high >= _HIGH
+        large = is_large(wide, high)
         if large != self._large:  # an upright monitor has the room, and is read from afar
             self._large = large
             self.setStyleSheet(LARGE_TEXT + _LARGE_TITLES if large else "")

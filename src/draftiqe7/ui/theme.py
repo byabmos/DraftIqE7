@@ -37,22 +37,27 @@ COLOURS = {
     "on_accent": "#171307",
     "secondary": "#9d82d6", "opponent": "#bda6ee", "black": "#000000", "secondary_deep": "#3a2d5c",
     "notice": "#211c2e", "notice_border": "#5c4b86", "notice_text": "#ded4f4",
-    "danger": "#c4606a",
+    "danger": "#c4606a", "danger_text": "#e08a93",
     # Hints beside the written element name, never the only sign of it.
     "element_fire": "#d9694a", "element_ice": "#5aa7d6", "element_earth": "#7fae55",
     "element_light": "#e3cf86", "element_dark": "#9a78cf", "element_aether": "#6fc3b8",
 }
-RADIUS = 10  # of panels and cards; buttons and fields use 7
+RADIUS = 16  # of panels and cards
+CORNER = 12  # of buttons and fields
+# Sizes of letters in points at 100%, for the four pages: docs/design/redesign.md, section 5.
+TYPE = {"page": 40, "section": 18, "text": 11, "small": 11, "large_text": 14, "large_small": 12}
 GAP = 12  # between panels; 8 inside them
 PAGE = (12, 8, 12, 0)  # margins of every page; room for the light around the panels
-LEAST_POINTS = 8.0  # no text the app draws itself is smaller than this, in either density
+LEAST_POINTS = 11.0  # no text on a page is smaller than this, in either density
+_WINDOWS = 9.0  # the size Windows uses for its own text while nobody has made it larger
 # A widget with this property keeps the margins it was given; it minds density itself.
 OWN_DENSITY = "ownDensity"
-# On very large screens a plain setFont does not reach what the app's stylesheet has touched.
-LARGE_TEXT = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
-QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
-QLabel#dialogTitle { font-size: 20pt; } QLabel#mineTitle, QLabel#theirsTitle { font-size: 16pt; }
-FadeLabel { font-size: 18pt; }"""
+# On large and tall screens everything takes a step up. A plain setFont does not reach what
+# the app's stylesheet has touched, so a page puts this on itself.
+LARGE_TEXT = """QWidget { font-size: 14pt; } QLabel#caption { font-size: 12pt; }
+QLabel#heroName { font-size: 21pt; } QLineEdit#search { font-size: 16pt; }
+QLabel#dialogTitle { font-size: 21pt; } QLabel#mineTitle, QLabel#theirsTitle { font-size: 18pt; }
+FadeLabel { font-size: 20pt; }"""
 
 
 class Density(StrEnum):
@@ -81,15 +86,22 @@ def tighten(value: int) -> int:
     return value if value <= 4 or value > 24 else max(4, round(value * 0.6))
 
 
+def page_margin(width: int) -> int:
+    """The room at both sides of a page: air where there is some, none to waste else."""
+    return 40 if width >= 1000 else 24 if width >= 700 else 16
+
+
 def is_large(width: int, height: int) -> bool:
-    """A very large display, where text and cards take a step up instead of only more."""
-    return min(width, height) >= 1300 and max(width, height) >= 2300
+    """A very large display, or an upright one, which is read from farther away: there text
+    and cards take a step up instead of only more."""
+    return (min(width, height) >= 1300 and max(width, height) >= 2300
+            or width >= 860 and height >= 1300)
 
 
 # The room inside standard controls, comfortable and compact. Text sizes are the same in both.
 _ROOM = {
-    "button": ("7px 14px", "4px 10px"), "tool": ("6px", "4px"),
-    "field": ("7px 10px", "4px 8px"), "search": ("8px 10px", "5px 8px"),
+    "button": ("8px 16px", "4px 10px"), "tool": ("7px", "4px"),
+    "field": ("8px 12px", "4px 8px"), "search": ("9px 12px", "5px 8px"),
     "tab": ("9px 20px", "5px 14px"), "page_tab": ("12px 20px", "8px 16px"),
     "tight_tab": ("12px 9px", "8px 8px"), "narrow_tab": ("12px 4px", "8px 4px"), "hero_tab": ("8px 12px", "5px 10px"),
     "cell": ("0 10px", "0 6px"), "header": ("9px 10px", "5px 8px"),
@@ -119,14 +131,22 @@ QWidget#root {
         stop: 0 #241d34, stop: 0.3 #17141f, stop: 0.6 $backdrop, stop: 1 #0b0b0e);
 }
 QLabel#appTitle { color: $accent; font-size: 17pt; font-weight: 700; }
+QLabel#matchTitle { color: $muted; font-size: 13pt; font-weight: 600; }
+QPushButton#switch { padding: 6px 14px; }
+QLabel#sectionTitle { font-size: 18pt; font-weight: 600; }
+QLabel#reminderTitle { font-size: 13pt; font-weight: 600; }
+QFrame#reminder { background: $notice; border: 1px solid $notice_border; border-radius: $radius; }
+QLabel#lineTitle { font-size: 14pt; font-weight: 600; }
+QFrame#line { background: transparent; border: none; border-top: 1px solid $border; }
+QPushButton#link { padding: 6px 2px 9px 2px; text-align: left; }
 QLabel#muted, QLabel#description { color: $muted; }
-QLabel#caption { color: $muted; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }
+QLabel#caption { color: $muted; font-size: 11pt; font-weight: 600; letter-spacing: 1px; }
 
 /* Buttons in the app draw themselves (controls.py). This also gives them their size, and
    covers the buttons of message boxes. */
 QPushButton {
     background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 $raised, stop: 1 $surface);
-    color: $text; border: 1px solid $border; border-radius: 7px; padding: $button;
+    color: $text; border: 1px solid $border; border-radius: $corner; padding: $button;
 }
 QPushButton:hover { background: $hover; border-color: $secondary; }
 QPushButton:pressed { background: $window; }
@@ -136,14 +156,14 @@ QPushButton#tool { padding: $tool; }
 
 QLineEdit, QPlainTextEdit {
     background: $window; color: $text; border: 1px solid $border;
-    border-radius: 7px; padding: $field; selection-background-color: $secondary_deep;
+    border-radius: $corner; padding: $field; selection-background-color: $secondary_deep;
     selection-color: $text;
 }
 QLineEdit:hover, QPlainTextEdit:hover { border-color: $border_strong; }
 QLineEdit:focus, QPlainTextEdit:focus { border-color: $secondary; }
-QLineEdit#search { font-size: 12pt; padding: $search; }
+QLineEdit#search { font-size: 13pt; padding: $search; }
 
-QTabWidget::pane { background: $surface; border: 1px solid $border; border-radius: 10px; top: -1px; }
+QTabWidget::pane { background: $surface; border: 1px solid $border; border-radius: $radius; top: -1px; }
 QTabWidget#pages::pane { background: transparent; border: none; }
 QTabBar::tab {
     background: transparent; color: $muted; padding: $tab; margin-right: 2px;
@@ -152,13 +172,13 @@ QTabBar::tab {
 QTabBar::tab:hover { color: $text; }
 QTabBar::tab:selected { color: $accent; }
 QTabBar::tab:selected:focus { color: $accent_hover; }
-QTabWidget#pages > QTabBar::tab { font-size: 11pt; padding: $page_tab; }
+QTabWidget#pages > QTabBar::tab { font-size: 13pt; padding: $page_tab; }
 QTabWidget#pages > QTabBar[tight="true"]::tab { padding: $tight_tab; margin-right: 0; }
 QTabWidget#pages > QTabBar[narrow="true"]::tab { padding: $narrow_tab; }
 
 QTableWidget {
     background: $surface; alternate-background-color: $alternate; color: $text;
-    border: 1px solid $border; border-radius: 10px;
+    border: 1px solid $border; border-radius: $radius;
 }
 QTableWidget::item { padding: $cell; border-bottom: 1px solid #24222a; }
 QTableWidget::item:hover { background: #211f28; }
@@ -171,11 +191,11 @@ QTableCornerButton::section { background: $raised; border: none; }
 
 QFrame#panel, QFrame#heroPanel {
     background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 $raised, stop: 0.35 $surface);
-    border: 1px solid $border; border-radius: 10px;
+    border: 1px solid $border; border-radius: $radius;
 }
 QFrame#mine, QFrame#theirs {
     background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 $raised, stop: 0.35 $surface);
-    border: 1px solid $border; border-radius: 10px;
+    border: 1px solid $border; border-radius: $radius;
 }
 QFrame#mine { border-top: 2px solid $accent; }
 QFrame#theirs { border-top: 2px solid $secondary; }
@@ -187,7 +207,7 @@ QLabel#dialogTitle { font-size: 16pt; color: $accent; }
 QLabel#heroName { color: $accent; font-family: $title; font-size: 16pt; font-weight: 700; }
 QPushButton#closePanel { padding: 0; }
 QTabWidget#heroTabs QTabBar::tab { padding: $hero_tab; }
-QTextBrowser#heroText { background: $surface; border: none; border-radius: 10px; padding: $hero_text; }
+QTextBrowser#heroText { background: $surface; border: none; border-radius: $radius; padding: $hero_text; }
 
 QListView#heroGrid { background: transparent; border: none; padding: 0; }
 QFrame#card QCheckBox { font-size: 11pt; font-weight: 600; }
@@ -210,7 +230,7 @@ QComboBox QAbstractItemView {
 QComboBox QAbstractItemView::item { min-height: $choice; padding: 0 8px; border-radius: 5px; }
 QComboBox QAbstractItemView::item:hover { background: $hover; }
 QComboBox QAbstractItemView::item:selected { background: $secondary_deep; color: $accent_hover; }
-QMessageBox QLabel { font-size: 10pt; }
+QMessageBox QLabel { font-size: 11pt; }
 QMessageBox QPushButton { min-width: 72px; }
 """)
 
@@ -301,7 +321,7 @@ class _ThemeStyle(QProxyStyle):
         border = c["secondary"] if focused or over else c["border"]
         painter.setPen(QPen(QColor(border), 1))
         painter.setBrush(QColor(c["hover"] if over else c["raised"] if enabled else c["window"]))
-        painter.drawRoundedRect(box, 7, 7)
+        painter.drawRoundedRect(box, 9, 9)
         pen = QPen(QColor(c["muted"] if enabled else c["disabled"]), 1.6)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
@@ -344,7 +364,8 @@ def stylesheet() -> str:
     """The style of standard controls, in the density in use."""
     at = 1 if _density is Density.COMPACT else 0
     room = {name: sizes[at] for name, sizes in _ROOM.items()}
-    return STYLESHEET.substitute(COLOURS, title=_TITLE, **room)
+    return STYLESHEET.substitute(
+        COLOURS, title=_TITLE, radius=f"{RADIUS}px", corner=f"{CORNER}px", **room)
 
 
 # Where the values as designed are kept while a layout is tightened.
@@ -439,6 +460,18 @@ def set_density(app: QApplication, chosen: Density) -> None:
             widget.fit_density()
 
 
+def _set_text(app: QApplication) -> None:
+    """The size of all text that has none of its own, once for each run. Whoever has made
+    text larger in Windows gets as much more here."""
+    if app.property("pageText"):
+        return
+    app.setProperty("pageText", True)
+    font = app.font()
+    more = max(0.0, font.pointSizeF() - _WINDOWS)
+    font.setPointSizeF(TYPE["text"] + more)
+    app.setFont(font)
+
+
 def apply_theme(app: QApplication) -> None:
     """Make the whole application dark, whatever Windows itself is set to.
 
@@ -449,6 +482,7 @@ def apply_theme(app: QApplication) -> None:
     if app.styleSheet() == sheet and app.palette().color(QPalette.ColorRole.Window) == QColor(
             c["window"]):
         return
+    _set_text(app)
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark)  # also the Windows title bar
     # Fusion looks the same on every Windows version and obeys the palette.
     app.setStyle(_ThemeStyle(c))

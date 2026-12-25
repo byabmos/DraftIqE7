@@ -5,9 +5,9 @@ Kept apart from the main window, which only makes one `Care` and places its stri
 
 import logging
 import sqlite3
+from datetime import date
 
 from PySide6.QtCore import QObject
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from draftiqe7 import edition
 from draftiqe7.db.drafts import DraftRepository
@@ -16,6 +16,7 @@ from draftiqe7.ui.about_section import AboutSection
 from draftiqe7.ui.backup_section import TITLE as BACKUP_TITLE
 from draftiqe7.ui.backup_section import BackupSection
 from draftiqe7.ui.controls import Button
+from draftiqe7.ui.match import Mode
 from draftiqe7.ui.files_section import (
     PICTURES_TITLE,
     SIGNED_TITLE,
@@ -23,6 +24,7 @@ from draftiqe7.ui.files_section import (
     SignedSection,
 )
 from draftiqe7.ui.saving import save_quietly
+from draftiqe7.ui.settings_page import Line
 from draftiqe7.ui.welcome import (
     CHECK,
     DONE,
@@ -42,22 +44,49 @@ from draftiqe7.ui.welcome import (
 log = logging.getLogger("draftiqe7")
 
 LAST_PROFILE = "last_profile_id"  # as the main window names it
+LAST_BACKUP = "last_backup"  # the day of the last backup saved here
 
 
-class _FirstStartSection(QFrame):
+class _GuideLine(Line):
     def __init__(self, show) -> None:
-        super().__init__(objectName="panel")
-        column = QVBoxLayout(self)
-        column.setContentsMargins(14, 10, 14, 12)
-        column.setSpacing(8)
-        text = QLabel("Your heroes, how you like to win, your league and a practice draft, "
-                      f"step by step. Edition: {edition.name()}.")
-        text.setWordWrap(True)
         self.button = Button("Show me around")
         self.button.setAccessibleName("Show me around: open the startup guide")
         self.button.clicked.connect(show)
-        column.addWidget(text)
-        column.addWidget(self.button, 0)
+        super().__init__("question", "Startup guide",
+                         "Your heroes, how you like to win, your league and a practice draft. "
+                         f"Edition: {edition.name()}.", (self.button,))
+
+
+class _BackupLine(Line):
+    """When the last backup was saved. Everything else about backups opens below."""
+
+    def __init__(self, section: BackupSection, settings: Settings) -> None:
+        self._section, self._settings = section, settings
+        self.save_button, self.more_button = Button("Save a backup"), Button("Restore")
+        self.save_button.clicked.connect(self._save)
+        self.more_button.setCheckable(True)
+        self.more_button.setToolTip("Restore a backup, and the safety copies")
+        super().__init__("finish", controls=(self.save_button, self.more_button))
+        self.add_detail(section)
+        self.more_button.toggled.connect(section.setVisible)
+        section.stored.connect(self._stored)
+        self.refresh()
+
+    def _save(self) -> None:
+        self.more_button.setChecked(True)  # what was saved, and where, is said there
+        self._section.save_backup()
+
+    def _stored(self) -> None:
+        save_quietly(lambda: self._settings.set(LAST_BACKUP, date.today().isoformat()))
+        self.refresh()
+
+    def refresh(self) -> None:
+        try:
+            last = self._settings.get(LAST_BACKUP)
+        except sqlite3.Error:
+            last = None
+        self.say(f"Your last backup: {last}" if last else "No backup saved here yet",
+                 "Keep your heroes and drafts safe, for example on a USB stick.")
 
 
 class Care(QObject):
@@ -82,7 +111,7 @@ class Care(QObject):
         window.updates.changed.connect(self._updates_changed)
         window.updates.progress.connect(self.start.show_progress)
 
-        self.first = _FirstStartSection(self._open_again)
+        self.first = _GuideLine(self._open_again)
         self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
@@ -90,10 +119,17 @@ class Care(QObject):
         self.signed = SignedSection(directory)
         self.signed.changed.connect(self._new_knowledge)
         self.about = AboutSection(lambda: window.catalog, lambda: window.book)
-        for title, section in (("Startup guide", self.first), (BACKUP_TITLE, self.backup),
-                               (PICTURES_TITLE, self.pictures), (SIGNED_TITLE, self.signed),
-                               ("About", self.about)):
-            window.settings_page.add_section(title, section)
+        self.backup_line = _BackupLine(self.backup, settings)
+        window.settings_page.add_line(BACKUP_TITLE, self.backup_line)
+        window.settings_page.add_line("Startup guide", self.first)
+
+    def add_sections(self) -> None:
+        """What stands under Advanced."""
+        for title, section, words in (
+                (PICTURES_TITLE, self.pictures, "Shown instead of the collected ones."),
+                (SIGNED_TITLE, self.signed, "Counters and synergies the owner has signed."),
+                ("About", self.about, "Version, what is new, privacy, sources and draft rules.")):
+            self._window.settings_page.add_section(title, section, words)
 
     # The first start
 
@@ -144,14 +180,12 @@ class Care(QObject):
 
     def _finished(self) -> None:
         self.leave_first_steps()
-        self._window.tabs.setCurrentWidget(self._window.draft_page)
+        self._window.play(Mode.WORLD_ARENA)
 
     def _practise(self) -> None:
         """On the real Draft page; leaving practice leads to the last step."""
-        window = self._window
         self._leave()
-        window.tabs.setCurrentWidget(window.draft_page)
-        window.draft_page.practice.start(after=lambda: self.start_first(DONE))
+        self._window.play(Mode.PRACTICE, after=lambda: self.start_first(DONE))
 
     def _strip_next(self) -> None:
         self.start_first(HEROES if self.guide.note else CHECK)
@@ -165,7 +199,7 @@ class Care(QObject):
     def _choose_file(self) -> None:
         window = self._window
         self._leave()
-        window.tabs.setCurrentWidget(window.import_page)
+        window.show_page(window.import_page)
         self.guide.as_return()
         self.guide.show()
         window.import_page.choose_button.click()

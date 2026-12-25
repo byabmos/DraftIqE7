@@ -63,16 +63,13 @@ from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.roster_page import NOT_OWNED, READINESS_LABELS
 from draftiqe7.ui.saving import save_quietly
-from draftiqe7.ui.theme import GAP, PAGE
+from draftiqe7.ui.theme import GAP, LARGE_TEXT, PAGE, is_large
 
 log = logging.getLogger("draftiqe7")
 
 FILTERS = "library_filters_{}"  # the setting that holds the filters of one profile
 MOST_LINES = 300  # of the history on the screen at once
 # On very large screens. A plain setFont does not reach what the app's stylesheet has touched.
-LARGE = """QWidget { font-size: 12pt; } QLabel#caption { font-size: 10pt; }
-QLabel#heroName { font-size: 20pt; } QLineEdit#search { font-size: 15pt; }
-FadeLabel { font-size: 18pt; }"""
 READY = {Ready.ANY: "Any readiness", Ready.DRAFT: "Can be drafted now",
          **{Ready(level.value): label for level, label in READINESS_LABELS.items()}}
 LEAST = {None: "Any trust", Trust.VERIFIED: "Verified only", Trust.OFFICIAL: "Official or better",
@@ -900,10 +897,9 @@ class LibraryPage(QWidget):
             self.form = form
             self._arrange()
         # On a very large screen text and tiles take a step up in size too.
-        large = min(self.width(), self.height()) >= 1300 and max(
-            self.width(), self.height()) >= 2300
+        large = is_large(self.width(), self.height())
         if large != bool(self.styleSheet()):
-            self.setStyleSheet(LARGE if large else "")
+            self.setStyleSheet(LARGE_TEXT if large else "")
             self.grid.fit()
 
     def eventFilter(self, watched, event) -> bool:

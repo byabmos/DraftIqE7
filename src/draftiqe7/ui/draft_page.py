@@ -310,7 +310,7 @@ class DraftPage(QWidget):
         self.end_button.clicked.connect(self.end_draft)
         self.history_button = Button(
             icon("history"), "My drafts", toolTip="Earlier drafts, their results and your notes")
-        self.history_button.clicked.connect(self.open_history)
+        self.history_button.clicked.connect(lambda _=False: self.open_history())
         self.live_button = Button(
             icon("done", "on_accent"), "Live", objectName="primary",
             toolTip="Back to one step at a time, in large words and pictures")
@@ -566,6 +566,12 @@ class DraftPage(QWidget):
     @property
     def live_on(self) -> bool:
         return self._live_on
+
+    @property
+    def own_draft(self) -> tuple[Draft, str | None]:
+        """The player's own draft and its result, also while practice stands in its place."""
+        kept = self.practice._kept if self.practice.on else {}
+        return kept.get("draft", self.draft), kept["result"] if kept else self._result()
 
     def show_live(self, on: bool) -> None:
         """Show the draft step by step, or everything at once."""
@@ -1561,11 +1567,15 @@ class DraftPage(QWidget):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
-    def open_history(self) -> None:
+    def open_history(self, chosen: int | None = None) -> bool:
+        """True if an earlier draft was taken back to correct it. `chosen`: its number."""
         dialog = self.history_dialog()
+        if chosen is not None:
+            dialog.choose(chosen)
         dialog.exec()
         if dialog.reopened:
             self.show_reopened()
+        return dialog.reopened
 
     def history_dialog(self) -> DraftHistory:
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
