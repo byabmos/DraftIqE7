@@ -882,6 +882,7 @@ class RosterPage(QWidget):
         shown = f"Filtered: showing {len(matches)} of {len(self._catalog.heroes)}.   "
         self.summary.setText((shown if filtered else "") + self._counts)
         self._lay_columns()
+        self._arrange()  # other rows in view can ask for other widths: fold again
         self._build_visible()
 
     # Speed
@@ -934,8 +935,9 @@ class RosterPage(QWidget):
         header = self.table.horizontalHeader()
         header.setSortIndicatorShown(order in ORDERS)
         if order in ORDERS:
-            header.setSortIndicator(SPEED, Qt.SortOrder.DescendingOrder if order == FASTEST
-                                    else Qt.SortOrder.AscendingOrder)
+            # Qt's look draws the arrow downwards for "ascending".
+            header.setSortIndicator(SPEED, Qt.SortOrder.AscendingOrder if order == FASTEST
+                                    else Qt.SortOrder.DescendingOrder)
         if self._shown is None:
             return
         rows = range(self.table.rowCount())

@@ -31,6 +31,7 @@ from draftiqe7.catalog import HeroIndex
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.db.repositories import AppSettings, ProfileRepository
 from draftiqe7.draft.rules import current_rules
+from draftiqe7.models.hero import Hero
 from draftiqe7.models.rta_stats import LEAGUES
 from draftiqe7.roster import Readiness, eligible_hero_ids
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
@@ -52,7 +53,7 @@ HEROES, STYLE, LEAGUE = "heroes", "style", "league"
 STEPS = {HEROES: "Your heroes", STYLE: "Your style", LEAGUE: "Your league"}
 _WIDEST = 1000  # of the column in the middle
 _SIDE_BY_SIDE = 900  # from this width on the two ways stand beside each other
-_TILE, _FACE = QSize(116, 116), 68
+_TILE, _FACE = QSize(122, 132), 68  # room for a name on two lines
 
 
 def is_fresh(profiles: ProfileRepository, drafts: DraftRepository) -> bool:
@@ -126,11 +127,17 @@ class _Tiles(QListWidget):
         self.setMovement(QListWidget.Movement.Static)
         self.setUniformItemSizes(True)
         self.setWordWrap(True)
+        self.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.setIconSize(QSize(_FACE, _FACE))
         self.setGridSize(_TILE)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setAccessibleName("Heroes. Enter or Space marks a hero as yours.")
         self.itemClicked.connect(lambda item: self.tapped.emit(item))
+        # The one the keys stand on is ringed; the mark on the face says which are yours.
+        self.setStyleSheet(
+            "QListView::item { border: 2px solid transparent; border-radius: 8px; }"
+            "QListView::item:selected { background: transparent; "
+            f"border-color: {COLOURS['secondary']}; color: {COLOURS['text']}; }}")
 
     def keyPressEvent(self, event) -> None:
         if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -138,6 +145,28 @@ class _Tiles(QListWidget):
                 self.tapped.emit(self.currentItem())
             return
         super().keyPressEvent(event)
+
+
+def _marked(face: QIcon) -> QIcon:
+    """The face of a hero who is yours: a gold frame and a tick, seen without the colour."""
+    picture = face.pixmap(_FACE, _FACE)
+    ratio = picture.devicePixelRatio()
+    wide, high = picture.width() / ratio, picture.height() / ratio
+    painter = QPainter(picture)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor(COLOURS["accent"]), 4))
+    painter.drawRoundedRect(QRectF(2, 2, wide - 4, high - 4), 6, 6)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(COLOURS["accent"]))
+    corner = QPointF(wide - 13, high - 13)
+    painter.drawEllipse(corner, 12, 12)
+    painter.setPen(QPen(QColor(COLOURS["on_accent"]), 3))
+    painter.drawPolyline(QPolygonF([corner + QPointF(x, y)
+                                    for x, y in ((-6, 0), (-2, 5), (6, -5))]))
+    painter.end()
+    made = QIcon(picture)
+    made.addPixmap(picture, QIcon.Mode.Selected)  # Qt would tint a selected picture
+    return made
 
 
 def _scrolled(body: QWidget) -> QScrollArea:
@@ -163,6 +192,7 @@ class FirstStart(QWidget):
         self._window = window
         self._profile_id: int | None = None
         self._added: set[str] = set()  # tapped in this visit: only these can be untapped
+        self._heroes: dict[str, Hero] = {}  # those shown as faces
         self.step = HEROES
 
         head = QHBoxLayout()
@@ -186,7 +216,7 @@ class FirstStart(QWidget):
         self._ways = self._ways_page()
         self._tap = self._tap_page()
         self.styles = StyleCards(window._repo)
-        self._style = self._middle(self.styles)
+        self._style = self._under_title(self.styles)
         self._league = self._league_page()
         for page in (self._ways, self._tap, self._style, self._league):
             self.pages.addWidget(page)
@@ -219,14 +249,13 @@ class FirstStart(QWidget):
 
     # The pages
 
-    def _middle(self, content: QWidget) -> QScrollArea:
-        """In the middle of the height where there is room, scrolled where there is not."""
+    def _under_title(self, content: QWidget) -> QScrollArea:
+        """Close under the question, and scrolled where the window is not high enough."""
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addStretch(1)
+        layout.setContentsMargins(0, 24, 0, 0)
         layout.addWidget(content)
-        layout.addStretch(2)
+        layout.addStretch(1)
         return _scrolled(body)
 
     def _card(self, title: str, words: str, extra: str, button: Button) -> QFrame:
@@ -239,6 +268,7 @@ class FirstStart(QWidget):
         layout.addWidget(wrapped(words))
         layout.addWidget(wrapped(extra, "muted"))
         layout.addStretch()
+        button.setMinimumHeight(48)
         layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
         return card
 
@@ -284,7 +314,7 @@ class FirstStart(QWidget):
         self._two.addWidget(self.tap_card, 1)
         layout.addLayout(self._two)
         layout.addWidget(self.have)
-        return self._middle(content)
+        return self._under_title(content)
 
     def _tap_page(self) -> QWidget:
         page = QWidget()
@@ -311,7 +341,7 @@ class FirstStart(QWidget):
             button.setMinimumHeight(44)
             button.clicked.connect(lambda _=False, chosen=league: self._choose_league(chosen))
             self.leagues[league] = button
-        return self._middle(row_of(*self.leagues.values(), gap=10))
+        return self._under_title(row_of(*self.leagues.values(), gap=10))
 
     # Going through it
 
@@ -345,7 +375,7 @@ class FirstStart(QWidget):
                       "So that the figures of your league are used.")
             self._show_league()
             self.pages.setCurrentWidget(self._league)
-            self._focus(self.leagues[None])
+            self._focus(self.leagues[self._rank().current])
 
     def _say(self, title: str, sentence: str) -> None:
         self.title.setText(title)
@@ -427,12 +457,14 @@ class FirstStart(QWidget):
         first = used.heroes if used else frozenset()
         heroes = sorted(catalog.heroes, key=lambda hero: hero.id not in first)  # stable
         self.tiles.clear()
+        self._heroes = {hero.id: hero for hero in heroes}
         for hero in heroes:
             item = QListWidgetItem(window.pictures.icon(hero), hero.name)
             item.setData(Qt.ItemDataRole.UserRole, hero.id)
             item.setData(Qt.ItemDataRole.UserRole + 1, hero.name)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter)
             item.setToolTip(hero.name)
+            item.setSizeHint(_TILE)
             self.tiles.addItem(item)
             self._mark(item, hero.id in roster)
         self.tiles.setCurrentRow(0)
@@ -452,8 +484,9 @@ class FirstStart(QWidget):
         item.setText(f"✓ {name}" if mine else name)
         item.setData(Qt.ItemDataRole.AccessibleTextRole,
                      f"{name}, {'yours' if mine else 'not marked'}")
-        item.setData(Qt.ItemDataRole.BackgroundRole,
-                     QColor(COLOURS["accent_deep"]) if mine else None)
+        hero = self._heroes[item.data(Qt.ItemDataRole.UserRole)]
+        face = self._window.pictures.icon(hero)
+        item.setIcon(_marked(face) if mine else face)
 
     def _tapped(self, item: QListWidgetItem) -> None:
         repo, profile = self._window._repo, self._profile_id
@@ -520,7 +553,10 @@ class FirstStart(QWidget):
         large = is_large(self.width(), self.height())
         if large != bool(self.styleSheet()):
             self.setStyleSheet(LARGE_TEXT if large else "")
-        wide = self.width() >= _SIDE_BY_SIDE
+        # Upright, the two ways stand one above the other and take the room there is.
+        wide = self.width() >= _SIDE_BY_SIDE and self.width() > self.height()
+        for card in (self.file_card, self.tap_card):
+            card.setMinimumHeight(260 if self.height() > max(self.width(), 1400) else 0)
         self._two.setDirection(QHBoxLayout.Direction.LeftToRight if wide
                                else QHBoxLayout.Direction.TopToBottom)
 
