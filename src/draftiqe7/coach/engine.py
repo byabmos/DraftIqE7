@@ -148,7 +148,7 @@ class Coach:
         enemies = Enemies(table, self.library, seen, roles)
         bans = BanJudge(table, self.library, seen, roles)
         target = situation.target or next_target(situation.draft)
-        checker = Checker(seen, seen.name)
+        checker, caution = Checker(seen, seen.name), None
         ahead, suggestions, likely, nothing = False, (), (), None
         third, third_why = None, ""
         if target is None:
@@ -163,6 +163,10 @@ class Coach:
                 likely = bans.likely_pre_bans()
                 if mine:
                     suggestions = self._bans(bans, target.kind)
+                    if left := bans.left_to_them(suggestions):
+                        caution = Note(f"{seen.name(left[0])} is pre-banned in {left[1]:.0%} of "
+                                       "the matches, so the other side probably does it. If you "
+                                       "do not count on that, ban it yourself.")
             elif target.kind is Kind.PICK:
                 ahead = (blocked or not mine) and table.places[MINE] > 0
                 title = ("Ahead: your next pick" if ahead else "Whom to pick" if mine
@@ -182,7 +186,8 @@ class Coach:
         return Advice(
             target, title, ahead,
             tuple(_with_builds(s, table) for s in suggestions), nothing,
-            self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
+            caution or self._caution(table, target, suggestions), _rests(enemies), likely,
+            enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, roles, self.library, seen, seen.popular(SEEN), self._names),
             review(enemies, bans, self._not_taken(table, seen)) if target is None else (),

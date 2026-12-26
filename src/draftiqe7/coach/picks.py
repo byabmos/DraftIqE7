@@ -618,7 +618,7 @@ class PickJudge:
         if first_helped(sequence(*self._sides((hero,)))) == chain:
             return None
         giver, helped = map(self.name, chain)
-        return Link(f"With it, {helped} no longer acts right after {giver}.", "", 2,
+        return Link(f"With it, {helped} no longer acts right after {giver}.", "", 3,
                     fitted(f"Stops {giver} from setting off {helped}",
                            f"Stops {helped} from acting at once", "Breaks their start"), chain[1])
 

@@ -320,7 +320,10 @@ class Fight:
         found += [(OPENING, begins)] if (begins := self._their_opening()) else []
         found += [(SOONER, waits)] if (waits := self._own_order(
             in_front.hero if in_front else "")) else []
-        found += [(HELD, held)] if (held := self._held_only_by()) else []
+        held = self._held_only_by()
+        if held and not (in_front and held.hero == in_front.hero and any(
+                map(takes_the_front_away, self._theirs))):
+            found.append((HELD, held))
         found += [(FOR_A_WHILE, line) for line in self._for_a_while()[:1]]
         for hero in self._theirs:
             # Whoever stands there because of it has it written on the place already.
@@ -358,7 +361,8 @@ class Fight:
         mine, theirs = [h.id for h in self._mine], [h.id for h in self._theirs]
         whole = self._strength.value(mine, theirs)
         starts, counted = self._starts()
-        later = [p.hero for p in (self._way_in(), self._own_order()) if p and p.later]
+        later = [p.hero for p in (self._way_in(), self._own_order(),
+                                    self._held_only_by()) if p and p.later]
         return Needs({hero: whole - self._strength.value([one for one in mine if one != hero],
                                                          theirs) for hero in mine},
                      starts, counted, frozenset(later) & set(mine))
@@ -448,7 +452,8 @@ class Fight:
                 found.append((3, Point(mine.id, _fitted(
                     f"Keep {mine.name} alive: without it {helped} acts right after {giver}.",
                     f"Keep {mine.name} alive: it breaks their start.",
-                    f"Keep {mine.name} alive."), True, "Worked out from the skills of these eight.")))
+                    f"Keep {mine.name} alive."), True, "Worked out from the skills of these "
+                    "eight.", later=True)))
             for enemy in self._theirs:
                 found += [(loss.points, Point(mine.id, _fitted(
                     f"Keep {mine.name} alive: with it {loss.short}.",

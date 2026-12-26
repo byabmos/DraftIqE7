@@ -415,7 +415,8 @@ def test_who_the_four_would_miss_most_never_stands_where_the_foremost_is_taken(t
         worth = {n: sum(gap for (one, _), (_, _, gap) in gaps.items() if one == n)
                  for n in (1, 2, 3, 4)}
         front = dict(plan.places)[Spot.FRONT].hero
-        assert worth[int(front.split(":")[1])] < max(worth.values()) or len(set(worth.values())) == 1
+        assert worth[int(front.split(":")[1])] < max(worth.values()) or (
+            len(set(worth.values())) == 1)
 
 
 def test_whom_the_plan_names_for_later_is_not_given_away_in_front(tmp_path):

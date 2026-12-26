@@ -63,7 +63,8 @@ class Checker:
         careful = tuple(one for one in careful if not (one.text in told or told.add(one.text)))
         return replace(
             plan, places=self._places(plan.places, field, frozenset(
-                point.hero for point in (first, *careful) if point and point.later)), danger=danger, first=first,
+                point.hero for point in (first, *careful) if point and point.later)),
+            danger=danger, first=first,
             leave=leave, careful=careful, start=self._start(plan.start, leave, field, turns))
 
     def _kept(self, point: Point | None, part: str, field: Field) -> Point | None:
