@@ -97,6 +97,16 @@ def test_the_first_way_is_the_build_of_now():
     assert other.shares[Aim.DAMAGE] > other.shares[Aim.SPEED]
 
 
+def test_a_build_without_critical_hits_stays_one():
+    burns = "Attacks the enemy with a blaze, with a 100% chance to inflict burn for 1 turn."
+    worn = [piece for piece in geared(attack_percent=20) if piece.slot is not Slot.NECKLACE]
+    worn.append(sample_piece(4, Slot.NECKLACE, "speed", 1, (Stat.ATTACK_PERCENT, 65)))
+    found = needs(burns, worn=worn)
+    assert not found.way().critical and found.critical is Critical.COUNTS
+    assert "how much its Burn does, and with what it grows" in found.unknown
+    assert needs(burns, worn=geared()).way().critical
+
+
 def test_without_full_gear_and_without_roles_no_way_is_invented():
     assert needs(ATTACKS, worn=geared()[:5]).ways == ()
     nothing = needs()

@@ -154,7 +154,7 @@ class Builder:
         slope = self.scorer.slope(self.total(build))
         rows = self.rows
         close = []
-        for slot, places in enumerate(pool):
+        for places in pool:
             ranked = sorted(places, key=lambda place: (
                 -sum(map(mul, slope, rows[place])), place))
             # The best of each set, since a pair may complete one.

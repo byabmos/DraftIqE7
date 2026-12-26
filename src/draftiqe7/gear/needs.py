@@ -61,6 +61,7 @@ class Way:
     why: str
     now: bool = False  # as the player has built it
     sets: tuple[str, ...] = ()  # those the way is about, as the import calls them
+    critical: bool = True  # False: the player has built the hero without critical hits
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,7 @@ _WITHOUT_OWNER = {"attack": Value.ATTACK, "max health": Value.HEALTH}
 # Whether Effectiveness counts for each of these is written nowhere we read. All may be resisted.
 _RESISTED = frozenset({What.DEBUFF, What.STRIP, What.STEAL, What.PUSH_BACK, What.COOLDOWN_UP,
                        What.BUFFS_SHORTER, What.DEBUFFS_LONGER, What.TRANSFER, What.TAKE})
+_OVER_TIME = ("Bleed", "Bomb", "Burn", "Poison", "Venom")
 _SHARED_HELP = frozenset({What.HEAL, What.BARRIER})
 
 NOW = "as it is built now"
@@ -112,6 +114,7 @@ ROLL: Mapping[Value, float] = {
     Value.CRITICAL_CHANCE: 5, Value.CRITICAL_DAMAGE: 7, Value.EFFECTIVENESS: 8,
     Value.RESISTANCE: 8}
 PIECES = 6
+WITHOUT = 0.1  # below this share of all gear, critical hits are not what a build is for
 TILT = 0.1  # how much more an aim counts for each two pieces of a set that serves it
 _LEAST = {Aim.SPEED: 0.15, Aim.SURVIVAL: 0.10}  # nobody can do without either
 
@@ -149,7 +152,7 @@ class _Read:
         """What its attacks grow with. The texts name the stats but not the proportion, so
         stats named for the same attack count alike."""
         shares = []
-        for slot, attack in sorted(self.attacks.items()):
+        for slot in sorted(self.attacks):
             also = {}
             for fact in self.facts:
                 if fact.slot == slot and fact.what in (What.GROWS, What.EXTRA_DAMAGE) and (
@@ -170,6 +173,11 @@ class _Read:
             if len({frozenset(share) for share in shares}) > 1 or any(
                     len(share) > 1 for share in shares):
                 self.unknown.append("in what proportion its damage grows with each stat")
+        over_time = sorted({fact.thing for fact in self.facts if fact.what in (
+            What.DEBUFF, What.DETONATE) and fact.who.hostile and fact.thing in _OVER_TIME})
+        if over_time:
+            self.unknown.append(f"how much its {', '.join(over_time)} does, and with what it "
+                                "grows")
         return _mean(shares)
 
     def helps(self) -> dict[Value, float]:
@@ -270,10 +278,12 @@ def _as_now(hero: GearHero, needs: Needs, effective: bool) -> Way | None:
     if effective:
         aims[Aim.EFFECTIVENESS] = put[Value.EFFECTIVENESS]
     hits = sum(put[value] * share for value, share in needs.damage.items())
-    if needs.critical is Critical.COUNTS:
-        hits += put[Value.CRITICAL_CHANCE]
-    if needs.critical is not Critical.NEVER:
-        hits += put[Value.CRITICAL_DAMAGE]
+    critical = (put[Value.CRITICAL_CHANCE] * (needs.critical is Critical.COUNTS)
+                + put[Value.CRITICAL_DAMAGE] * (needs.critical is not Critical.NEVER))
+    # Hardly anything put into critical hits is a decision too, for example for burn effects.
+    without = needs.critical is Critical.COUNTS and critical < WITHOUT * sum(put.values())
+    if not without:
+        hits += critical
     aims[Aim.DAMAGE] = hits if needs.damage else 0.0
     # Health that heals is survival already; only Attack that heals would else be missed.
     aims[Aim.HELP] = sum(put[value] * share for value, share in needs.help.items()) / 2
@@ -281,7 +291,10 @@ def _as_now(hero: GearHero, needs: Needs, effective: bool) -> Way | None:
     if not total:
         return None
     shares = {aim: max(amount / total, _LEAST.get(aim, 0.0)) for aim, amount in aims.items()}
-    return Way(NOW, _whole(shares), "Counts what your gear on it goes into now", now=True)
+    why = "Counts what your gear on it goes into now"
+    if without:
+        why += ". You put next to nothing into critical hits, so they do not count"
+    return Way(NOW, _whole(shares), why, now=True, critical=not without)
 
 
 def _whole(shares: Mapping[Aim, float]) -> dict[Aim, float]:
@@ -320,7 +333,9 @@ def _usual_ways(usual: Usual, start: Way | None) -> list[Way]:
             if aim := _served(name):
                 shares[aim] = shares.get(aim, 0.0) + TILT * SETS[name].pieces / 2
         ways.append(Way("usual: " + " + ".join(build.sets), _whole(shares),
-                        f"{build.share:.0%} of those counted wear it ({usual.of})", sets=names))
+                        f"{build.share:.0%} of those counted wear it ({usual.of})", sets=names,
+                        critical=start.critical or not {"critical", "destruction"}.isdisjoint(
+                            names)))
     return ways
 
 

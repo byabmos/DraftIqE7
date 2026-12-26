@@ -40,7 +40,7 @@ class Scorer:
         self.base = hero.base.values
         self.start: Row = (*hero.base.start(), 0)
         self.own_chance = needs.chance_of_its_own
-        self.critical = needs.critical
+        self.critical = needs.critical if way.critical else Critical.NEVER
         self._weigh(needs, way)
         self.required = self._required_sets(hero, wish)
         self.low = tuple((VALUES.index(value), number, max(1.0, number))
