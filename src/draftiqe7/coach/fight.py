@@ -10,12 +10,19 @@ from dataclasses import replace
 from functools import cached_property
 
 from draftiqe7.coach.battle import FRENZY, WEAK_ELEMENT, strong_element, weak_element
-from draftiqe7.coach.chain import begun, opening, sequence, told
+from draftiqe7.coach.chain import begun, first_helped, opening, sequence, told
 from draftiqe7.coach.builds import SAME_PLAYER
 from draftiqe7.coach.check import Checker
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import STRONG, listed
-from draftiqe7.coach.field import Field, Guards, Lasts
+from draftiqe7.coach.field import (
+    Field,
+    Guards,
+    Lasts,
+    Rule,
+    heals_or_cleanses,
+    lives_on_buffs,
+)
 from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.model import Basis, FightPlan, Point, Reason, Spot, Threat
 from draftiqe7.coach.passives import (
@@ -41,6 +48,8 @@ WORTH_LEAVING = 7  # what a reaction has to matter, so that it is no first targe
 FADES = 6  # what the warning about a long fight matters
 CHAIN = 9  # the same for somebody who acts right after another one
 OPENING = 11  # and for what they probably begin with, before I have done anything
+HELD = 8.5  # that one of mine keeps their plan from working, so it has to live
+FOR_A_WHILE = 7  # that a skill of theirs can stop what my team rests on for some turns
 SOONER = 8  # that skills of mine have to come before another one of mine
 ACTED_ON = 5  # below this nobody could do anything about it, so it is no line
 NOTHING_ARRIVES = 9  # that the first hits do no damage at all
@@ -309,7 +318,10 @@ class Fight:
         found = [(FADES, fades)] if (fades := self._healing_fades()) else []
         found += [(CHAIN, chain)] if (chain := self._their_chain()) else []
         found += [(OPENING, begins)] if (begins := self._their_opening()) else []
-        found += [(SOONER, waits)] if (waits := self._own_order()) else []
+        found += [(SOONER, waits)] if (waits := self._own_order(
+            in_front.hero if in_front else "")) else []
+        found += [(HELD, held)] if (held := self._held_only_by()) else []
+        found += [(FOR_A_WHILE, line) for line in self._for_a_while()[:1]]
         for hero in self._theirs:
             # Whoever stands there because of it has it written on the place already.
             if in_front and hero.name not in in_front.text and (aimed := aims_in_front(hero)):
@@ -423,11 +435,57 @@ class Fight:
             f"{name} acts right after skill {first.slot} of {self._name(first.hero)}.",
             f"{name} can act right after its team."), True, turn.by.why)
 
-    def _own_order(self) -> Point | None:
-        """Skills of my own team that work only until another one of mine is used."""
+    def _held_only_by(self) -> Point | None:
+        """Whom of mine they have to get rid of before their own plan works: a chain that starts
+        as soon as he is gone, or something his rule forbids them."""
+        found = []
+        now = first_helped(sequence(self._theirs, self._mine, soul=self._soul()))
+        for mine in self._mine:
+            others = tuple(one for one in self._mine if one is not mine)
+            then = first_helped(sequence(self._theirs, others, soul=self._soul()))
+            if then and then != now:
+                giver, helped = map(self._name, then)
+                found.append((3, Point(mine.id, _fitted(
+                    f"Keep {mine.name} alive: without it {helped} acts right after {giver}.",
+                    f"Keep {mine.name} alive: it breaks their start.",
+                    f"Keep {mine.name} alive."), True, "Worked out from the skills of these eight.")))
+            for enemy in self._theirs:
+                found += [(loss.points, Point(mine.id, _fitted(
+                    f"Keep {mine.name} alive: with it {loss.short}.",
+                    f"Keep {mine.name} alive."), True, loss.rule.why))
+                    for loss in self.field.losses(enemy.id)
+                    if loss.rule.by == mine.id and loss.points > 1]
+        return max(found, key=lambda entry: entry[0])[1] if found else None
+
+    def _for_a_while(self) -> list[Point]:
+        """What a skill of theirs can take from my whole team for some turns, where my team rests
+        on it."""
+        rests = {Rule.HEALING: any(map(heals_or_cleanses, self._mine)),
+                 Rule.READINESS: any(self.field.able(mine.id, pushes) and _pushes_all(mine)
+                                     for mine in self._mine),
+                 Rule.BUFFS: any(lives_on_buffs(mine)[0] for mine in self._mine)}
+        found = []
+        for enemy in self._theirs:
+            by: dict[int, list] = {}
+            for rule in self.field.rules:
+                if rule.by == enemy.id and rule.lasts is Lasts.LATER and rests.get(rule.rule):
+                    by.setdefault(rule.slot, []).append(rule)
+            for slot, rules in by.items():
+                what = listed(rule.rule.value for rule in rules)
+                found.append((len(rules), Point(enemy.id, _fitted(
+                    f"Skill {slot} of {enemy.name} can stop {what} of your team for a while.",
+                    f"Skill {slot} of {enemy.name} can stop your {what}."), True, rules[0].why)))
+        return [point for _, point in sorted(found, key=lambda entry: -entry[0])]
+
+    def _own_order(self, spared: str = "") -> Point | None:
+        """Skills of my own team that work only until another one of mine is used. `spared`: who
+        stands in front, where a skill may take him away first."""
         found: dict[tuple[str, int], list[str]] = {}
         why = {}
+        taken = any(map(takes_the_front_away, self._theirs))
         for mine in self._mine:
+            if taken and mine.id == spared:
+                continue
             for loss in self.field.losses(mine.id):
                 if loss.rule.lasts is Lasts.LATER and self.field.own[loss.rule.by] and (
                         not loss.rule.lands):

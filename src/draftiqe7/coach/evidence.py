@@ -58,6 +58,27 @@ def fitted(*texts: str) -> str:
     return next((text for text in texts if len(text) <= WIDEST), texts[-1])
 
 
+# Shorter words for the praise of a card, where a warning needs the room.
+_SHORTER = (
+    (re.compile(r"^Brings damage, a front line and help for allies$"), "Balanced"),
+    (re.compile(r"^Brings .*$"), "Needed"),
+    (re.compile(r"^You still need .*$"), "Needed"),
+    (re.compile(r"^Skill (\d) gets past the sharing of .*$"), r"Skill \1 gets past their sharing"),
+    (re.compile(r"^(Strong|Holds) against ([^,]+?)(?:,| and ).*$"), r"\1 against \2"),
+    (re.compile(r"^(?:Strong|Holds) against .*$"), "Good against one of them"),
+    (re.compile(r"^.* with your? .*$|^.* beside .*$|^Works well with .*$"), "Good in your team"),
+    (re.compile(r"^.*$"), "Good"))
+
+
+def warned(praise: str, *warnings: str) -> str:
+    """A headline that says what is good and whom to fear. If both do not fit, the praise gets
+    shorter, never the warning. `warnings`: the same one, the longest first."""
+    praises = [praise, *(shorter.sub(said, praise) for shorter, said in _SHORTER
+                         if shorter.match(praise))]
+    return fitted(*(f"{good}, but {bad}" for good in praises for bad in warnings),
+                  warnings[-1][:1].upper() + warnings[-1][1:])
+
+
 def weight(item: Item) -> int:
     """An entry on uncertain ground, or whose texts changed since the review, counts least."""
     if item.check_again or item.trust is Trust.UNCERTAIN:

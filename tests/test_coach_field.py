@@ -128,7 +128,9 @@ def test_a_counterattack_nobody_can_make_is_no_warning():
                 "counterattack.", 1: "Attacks all enemies."}
     warned = fight(world(texts)).careful
     assert [point.hero for point in warned] == [sid(7)]
-    assert fight(world(texts | {2: NO_COUNTER})).careful == ()
+    # Instead the plan says what keeps it so.
+    assert texts_of(fight(world(texts | {2: NO_COUNTER})).careful) == [
+        "Keep Sample Hero 02 alive: with it Sample Hero 06 cannot counterattack."]
     enemy, mine = heroes(texts[7], NO_COUNTER)
     state = Field((mine,), (enemy,))
     assert set_off(enemy) and not set_off(enemy, lambda fact: state.happens(enemy.id, fact))

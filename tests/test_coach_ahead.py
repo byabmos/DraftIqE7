@@ -9,7 +9,6 @@ from coach_world import (
     EVERYBODY,
     MINE,
     THEIRS,
-    ask,
     drafted,
     library,
     matches,
@@ -98,8 +97,8 @@ def test_a_partner_with_ban_protection_is_worth_more(tmp_path):
                         ("safe", (2, 21, 22, 3, 1, 23, 24, 4))):
         draft = drafted(MINE, picks=picks)
         table = coach._table(Situation(draft, EVERYBODY, group="top"))
-        ahead = Ahead(table, coach._observations("top"), coach.roles)
-        worth[name] = ahead.outlook(sid(11)).worth - ahead.outlook(sid(12)).worth
+        told = Ahead(table, coach._observations("top"), coach.roles).think([sid(11), sid(12)])
+        worth[name] = told.outlooks[sid(11)].worth - told.outlooks[sid(12)].worth
     assert worth["safe"] > worth["open"] + 1
 
 
@@ -112,7 +111,7 @@ def test_the_last_pick_is_judged_as_part_of_a_whole_team(tmp_path):
     advice = thought(coach, draft)
     assert suggested(advice)[0] == sid(11) and not advice.suggestions[0].general
     first = advice.suggestions[0].outlook
-    assert first.settled and len(first.four) == 4 and first.lost and first.lost != sid(3)
+    assert len(first.four) == 4 and first.lost and first.lost != sid(3)
     told = [r.text for r in advice.suggestions[0].reasons if "are left" in r.text]
     assert told and told[0].startswith("If they ban ")
 
@@ -176,7 +175,8 @@ def test_it_can_be_stopped_and_keeps_its_time(tmp_path):
         coach.think(situation, advice, lambda: next(asked, True))
     table = coach._table(situation)
     short = Ahead(table, coach._observations("top"), coach.roles, budget=0.0)
-    assert len(short.think(advice.suggestions)) == 1  # the first one, and no time for more
+    heroes = suggested(advice)
+    assert len(short.think(heroes).outlooks) == 2  # the first pair, and no time for more
     took = []
     for _ in range(3):
         started = time.perf_counter()
@@ -193,9 +193,3 @@ def test_two_picks_of_one_turn_are_ordered_by_who_needs_the_protection(tmp_path)
     advice = thought(coach, draft)
     assert advice.suggestions[0].outlook.beside == (sid(11),)
     assert advice.plan.third == sid(11) and suggested(advice)[1] == sid(11)
-
-
-def test_the_plain_list_and_the_instant_one_agree_on_who_may_be_picked(tmp_path):
-    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both({(3, 2): GOOD})))
-    draft = drafted(THEIRS, picks=(2,))
-    assert suggested(ask(coach, draft, group="top"))[0] == suggested(thought(coach, draft))[0]

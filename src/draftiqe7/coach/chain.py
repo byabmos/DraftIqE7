@@ -273,6 +273,14 @@ def sequence(team: tuple[Hero, ...], enemies: tuple[Hero, ...] = (),
                key=lambda one: (one.known, len(one.helped), -len(one.turns)), default=None)
 
 
+def first_helped(found: Sequence | None) -> tuple[str, str] | None:
+    """Who brings whom a turn first of all, or nobody."""
+    if found is None or not found.helped:
+        return None
+    turn = found.helped[0]
+    return found.turns[found.turns.index(turn) - 1].hero, turn.hero
+
+
 def _play(first: str, team: tuple[Hero, ...], enemies: tuple[Hero, ...], soul: int | None,
           known: Openings | None) -> tuple[Turn, ...]:
     board = Board(team, enemies)

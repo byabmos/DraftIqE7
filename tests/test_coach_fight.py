@@ -421,8 +421,23 @@ def test_who_the_four_would_miss_most_never_stands_where_the_foremost_is_taken(t
 def test_whom_the_plan_names_for_later_is_not_given_away_in_front(tmp_path):
     """The owner's match of 2026-12-25: "then skill 3 of" the very hero who stood in front."""
     last = ("While the stance is maintained, changes the battlefield into the Sanctuary of Battle.")
-    texts = {1: last, 2: "Attacks all enemies, inflicting fear for 2 turns.", 8: TAKES_AWAY}
+    fear = "Attacks all enemies, inflicting fear for 2 turns."
+    texts = {1: last, 2: fear, 3: fear, 8: TAKES_AWAY}
     weak = {(1, enemy): (3_000, 0.40, -0.10) for enemy in (6, 7, 9)}  # by the figures it could go
     plan = fight(world(texts), stats=matches(tmp_path, enemies=both(weak)), group="top")
     assert any(point.hero == sid(1) and point.later for point in plan.careful)
     assert dict(plan.places)[Spot.FRONT].hero != sid(1)
+
+
+def test_whoever_keeps_their_plan_from_working_has_to_live():
+    texts = {6: "Increases Combat Readiness of the ally by 100%.", 2: "All Heroes cannot revive.",
+             7: "Revives all dead allies."}
+    lines = texts_of(fight(world(texts)).careful)
+    assert "Keep Sample Hero 02 alive: with it Sample Hero 07 cannot revive anybody." in lines
+
+
+def test_what_a_skill_of_theirs_can_stop_for_a_while_is_said_if_my_team_rests_on_it():
+    stops = "Attacks all enemies, inflicting unhealable for 2 turns."
+    assert texts_of(fight(world({6: stops, 1: "Recovers Health of all allies."})).careful)[0] == (
+        "Skill 2 of Sample Hero 06 can stop healing of your team for a while.")
+    assert not any("can stop" in text for text in texts_of(fight(world({6: stops})).careful))

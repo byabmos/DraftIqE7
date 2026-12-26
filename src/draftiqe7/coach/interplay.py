@@ -257,8 +257,10 @@ class Interplay:
             return None
         said, why, points = taken or waits[0]
         mate = names["ally" if hero == one else "hero"]
-        return Link(said.format(**names), why, points,
-                    "" if points < 0 else f"Its skills work with your {mate}", hero)
+        plain = f"Its skills work with your {mate}"
+        if "gets stronger" in said:
+            plain = f"Stronger beside your {mate}" if hero == one else f"Makes your {mate} stronger"
+        return Link(said.format(**names), why, points, "" if points < 0 else plain, hero)
 
     def _linked(self, chain: Chain, one: str, names: dict[str, str]) -> Link:
         soon, mine = chain.kind is Kind.ACTS, chain.hero == one

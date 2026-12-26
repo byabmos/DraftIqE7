@@ -200,7 +200,7 @@ def test_a_hero_of_the_style_who_loses_stays_behind_and_says_so(tmp_path):
     judged, _ = coach.about(Situation(drafted(THEIRS, picks=(2,)), EVERYBODY, group="top",
                                       playstyles=CONTROL), sid(11))
     assert judged.points(Basis.STYLE) == 0
-    assert judged.headline == "Fits your playstyle, but loses too often"
+    assert judged.headline == "Fits your playstyle, but not against this team"
     assert "counts nothing" in next(r.text for r in judged.reasons if r.basis is Basis.STYLE)
 
 

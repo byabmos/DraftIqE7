@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from statistics import stdev
 
-from draftiqe7.coach.evidence import MIN_BATTLES, STRONG, Observations, fitted, listed
+from draftiqe7.coach.evidence import MIN_BATTLES, STRONG, Observations, fitted, listed, warned
 from draftiqe7.coach.field import heals_or_cleanses
 from draftiqe7.coach.model import Basis, Outlook, Reason, Suggestion
 from draftiqe7.coach.pace import Pace
@@ -134,11 +134,10 @@ class Ahead:
                 key=lambda one: (-adds[one] - pace.pair(hero, one), one))[:PARTNERS])
         # In which order they are entered matters only for Ban Protection. First the one the
         # opponent would rather ban in the safe place; for the best few both are tried.
-        return [self._entry(self._ordered(pair), extra) for pair in found]
+        return [self._entry(self._ordered(pair, adds), extra) for pair in found]
 
-    def _ordered(self, pair: tuple[str, str]) -> tuple[str, str]:
-        quick = self.quick()
-        first, second = sorted(pair, key=lambda hero: (-quick[hero], hero))
+    def _ordered(self, pair: tuple[str, str], adds: Mapping[str, float]) -> tuple[str, str]:
+        first, second = sorted(pair, key=lambda hero: (-adds[hero], hero))
         if self._protects and len(self._table.picks[MINE]) not in self._safe:
             return second, first
         return first, second
@@ -358,13 +357,14 @@ class Ahead:
                        risks=(*(r for r in bad if r.brief not in known), *one.risks),
                        general=one.general and adds < ADDS)
 
-    def _best_fact(self, hero: str) -> str:
-        """What counts most for it beside the present picks, if it is won more often than not."""
+    def _best_fact(self, hero: str, beside: Sequence[str] = ()) -> str:
+        """What counts most for it beside the present picks, and whom I take with it, if it is
+        won more often than not."""
         strength, seen, table = self._strength, self._seen, self._table
         found = [(strength.gap(hero, enemy), seen.any_matchup(hero, enemy), enemy, True)
                  for enemy in table.picks[THEIRS]]
         found += [(strength.pair(hero, one), seen.any_pair(hero, one), one, False)
-                  for one in table.picks[MINE]]
+                  for one in (*table.picks[MINE], *beside)]
         found = [entry for entry in found if entry[0] >= ADDS and entry[1] is not None
                  and entry[1].win.sample >= MIN_BATTLES and entry[1].win.value >= 0.5]
         if not found:
@@ -374,19 +374,36 @@ class Ahead:
         return fitted(f"Works well with {other}" if not against else f"Strong against {other}"
                       if pair.win.value >= STRONG else f"Holds against {other}")
 
+    def _stands_up_to(self, hero: str) -> str:
+        """An enemy who will nearly surely still come, and whom this hero clearly beats."""
+        seen, table = self._seen, self._table
+        open_ = [one for one in self._popular[:CHOICE // 2] if (
+            table.places[THEIRS] and seen.opened(one) >= NEARLY_ALWAYS)]
+        return next((one for one in open_ if (pair := seen.matchup(hero, one)) and pair.gap > 0
+                     and pair.win.value >= STRONG), "")
+
+    def _with_partner(self, hero: str, partner: str) -> str:
+        """What the two of this turn do for each other by their skills."""
+        links = self._roles.interplay.beside(
+            hero, partner, (*self._table.picks[MINE], hero, partner), self._table.picks[THEIRS])
+        found = max((link for link in links if link.points > 0 and link.plain),
+                    key=lambda link: link.points, default=None)
+        return found.plain.replace("your ", "") if found else ""
+
     def headline(self, one: Suggestion, outlook: Outlook) -> str:
-        """The one reason on the card. What was good about it stays; an answer that is still open
-        and probable is named beside it."""
-        name, base = self._seen.name, one.headline
-        if ", but " not in base and not any(
-                reason.plain == base and reason.points > 0 and not reason.overall
-                for reason in one.reasons):
-            base = self._best_fact(one.hero) or base
-        if not outlook.answer or ", but " in base:
-            return base
-        won = self._seen.matchup(outlook.answer, outlook.hero, clear=False)
-        if won is None or won.win.value < STRONG:
-            return base
-        answer = name(outlook.answer)
-        return fitted(f"{base}, but {answer} can still answer", f"{base}, but {answer} is open",
-                      base)
+        """The one reason on the card: the best that is known of this very draft. A warning stays
+        whatever it costs, and an answer that is still open and probable is one."""
+        name, (base, but, warning) = self._seen.name, one.headline.partition(", but ")
+        if not any(reason.plain == base and reason.points > 0 and not reason.overall and (
+                reason.basis in (Basis.SKILLS, Basis.REVIEWED) or reason.basis is Basis.OBSERVED
+                and base.startswith(("Strong", "Works"))) for reason in one.reasons):
+            against = self._stands_up_to(one.hero)
+            base = (outlook.beside and self._with_partner(one.hero, outlook.beside[0])) or (
+                f"Stands up to {name(against)}" if against else "") or (
+                self._best_fact(one.hero, outlook.beside)) or base
+        if warning.startswith("weak to"):  # who is there already comes before who may come
+            return warned(base, warning)
+        if outlook.answer and self._seen.strong(outlook.answer, one.hero):
+            answer = name(outlook.answer)
+            return warned(base, f"{answer} can still answer", f"{answer} is open")
+        return warned(base, warning) if but else base
