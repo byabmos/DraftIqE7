@@ -577,7 +577,7 @@ class LiveView(QWidget):
             self.next_button.setObjectName("primary" if result else "")
             self.lineup.show_teams(*([(page._heroes.get(hero), page._name(hero))
                                       for hero in draft.lineup(side)] for side in Side))
-        self.banner.say(page.practice.all_heroes)
+        self.banner.say(page.practice.all_heroes, bool(page.practice.lent))
         self.foot.setText(page.practice.figures.words if practising else page.whose_figures())
         self.foot.setToolTip(self.foot.text())
         self._say(None)

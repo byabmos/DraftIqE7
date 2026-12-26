@@ -3,8 +3,10 @@
 It takes the whole window, is offered at the first start and for a new profile, can be left
 at any time and comes back from Settings. Everything is stored as it is chosen. For the way
 through the optimizer's file the Import page does the work, under a strip that leads back;
-the practice draft is the real Draft page. The tester version also says that it is one, how
-to report and what to watch for.
+the practice draft is the real Draft page. The tester version has a tour over the whole
+window instead (ui/tour.py), which borrows some pages from here; there the guide itself opens
+for a new profile only, and also says that this is a test version, how to report and what to
+watch for.
 """
 
 import logging
@@ -249,8 +251,11 @@ class FirstStart(QWidget):
         self._added: set[str] = set()  # tapped in this visit: only these can be untapped
         self._heroes: dict[str, Hero] = {}  # those shown as faces
         self.step = HEROES
+        self.lent = False  # a page of it is shown by the tour, which has the words
 
-        head = QHBoxLayout()
+        self._head = QWidget()
+        head = QHBoxLayout(self._head)
+        head.setContentsMargins(0, 0, 0, 0)
         mark = QLabel()
         mark.setPixmap(QIcon(str(ICON)).pixmap(34, 34))
         mark.setAccessibleName(f"{PRODUCT} logo")
@@ -285,7 +290,9 @@ class FirstStart(QWidget):
         self.back_button.clicked.connect(self._back)
         self.next_button = Button()
         self.next_button.clicked.connect(self._next)
-        foot = QHBoxLayout()
+        self._foot = QWidget()
+        foot = QHBoxLayout(self._foot)
+        foot.setContentsMargins(0, 0, 0, 0)
         foot.addWidget(self.back_button)
         foot.addStretch()
         foot.addWidget(self.next_button)
@@ -295,12 +302,12 @@ class FirstStart(QWidget):
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP)
-        layout.addLayout(head)
+        layout.addWidget(self._head)
         layout.addWidget(self.bar)
         layout.addWidget(self.title)
         layout.addWidget(self.sentence)
         layout.addWidget(self.pages, 1)
-        layout.addLayout(foot)
+        layout.addWidget(self._foot)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(16, 10, 16, 14)
         outer.addStretch(1)
@@ -409,9 +416,13 @@ class FirstStart(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP)
         layout.addWidget(self.styles)
-        asked = wrapped("Which league are you in?", "heroName")
-        layout.addWidget(asked)
-        layout.addWidget(self._league_page())
+        self.league_part = QWidget()
+        league = QVBoxLayout(self.league_part)
+        league.setContentsMargins(0, 0, 0, 0)
+        league.setSpacing(GAP)
+        league.addWidget(wrapped("Which league are you in?", "heroName"))
+        league.addWidget(self._league_page())
+        layout.addWidget(self.league_part)
         return self._under_title(content)
 
     def _check_page(self) -> QWidget:
@@ -485,7 +496,15 @@ class FirstStart(QWidget):
 
     # Going through it
 
+    def lend(self, lent: bool) -> None:
+        """To the tour: a page alone, without the guide's own words and buttons, and without
+        remembering it as the place where the guide was left."""
+        self.lent = lent
+        for part in (self._head, self.bar, self.title, self.sentence, self._foot):
+            part.setVisible(not lent)
+
     def start(self, step: str = HEROES) -> None:
+        self.lend(False)
         self._added = set()
         self.search.clear()
         self.show_step(step_of(step))
@@ -493,7 +512,8 @@ class FirstStart(QWidget):
     def show_step(self, step: str) -> None:
         self.step = step
         self._profile_id = self._window.current_profile_id()
-        save(self, lambda: self._window.settings.set(STEP, step))
+        if not self.lent:
+            save(self, lambda: self._window.settings.set(STEP, step))
         self.edition_mark.setVisible(edition.is_tester())
         self.bar.show_step(list(STEPS).index(step))
         self.back_button.setVisible(step != HEROES)

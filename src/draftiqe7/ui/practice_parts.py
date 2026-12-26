@@ -47,6 +47,7 @@ class PracticeMode(QObject):
         self.on = False
         self.started = False  # who picks first has been answered
         self.all_heroes = False  # too few Ready heroes: all owned ones are suggested
+        self.lent: dict[str, RosterEntry] = {}  # by the tour, to who has too few of their own
         self.figures = practice.Figures()
         self.opponent = practice.Opponent(())
         self._after: Callable[[], None] | None = None
@@ -118,7 +119,7 @@ class PracticeMode(QObject):
         """End it without bringing anything back: the page reads its draft anew."""
         self._timer.stop()
         self.on = self.started = self.all_heroes = False
-        self._after, self._kept = None, {}
+        self._after, self._kept, self.lent = None, {}, {}
 
     def _empty(self, first: Side) -> None:
         page = self._page
@@ -148,12 +149,16 @@ class PracticeMode(QObject):
 
     def missing(self) -> int:
         page = self._page
+        if self.lent:
+            return 0
         return practice.missing_ready(page._roster, page._heroes, page.draft.rules.team_size,
                                       page._include_built)
 
     def roster(self) -> dict[str, RosterEntry]:
         """What suggestions are made from."""
         roster = self._page._roster
+        if self.on and self.lent:
+            return {**self.lent, **practice.all_owned(roster)}
         return practice.all_owned(roster) if self.on and self.all_heroes else roster
 
     def undo(self) -> None:
@@ -205,9 +210,10 @@ class PracticeBar(QWidget):
         row.addWidget(self.stop_button)
         self._said: tuple[str, str] = ("", "")
 
-    def say(self, all_heroes: bool) -> None:
+    def say(self, all_heroes: bool, lent: bool = False) -> None:
         """What holds for this practice, in as many words as there is room for."""
-        self._said = (("All your heroes are suggested, also those not Ready.",
+        self._said = (("With lent heroes. Nothing is saved.", "With lent heroes") if lent else
+                      ("All your heroes are suggested, also those not Ready.",
                        "With all your heroes") if all_heroes else
                       ("The opponent is invented. Nothing is saved.", "Nothing is saved"))
         self.setAccessibleName(f"Practice draft. {self._said[0]}")
