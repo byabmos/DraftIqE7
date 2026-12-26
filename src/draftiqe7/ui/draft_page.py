@@ -247,6 +247,7 @@ class DraftPage(QWidget):
         self._catalog = catalog
         self.shown = shown or Shown(None)  # what was suggested, for a report about a draft
         self.token: str | None = new_token()  # of this draft there; None in practice
+        self._whole: tuple[str, str | None, str, str] | None = None  # as stored when it was done
         # Makes a report about an earlier draft, given its number; set by the main window.
         self.report: Callable[[int], None] | None = None
         self._keep_shown = QTimer(self, singleShot=True, interval=KEEP_AFTER)
@@ -975,6 +976,9 @@ class DraftPage(QWidget):
         self.draft = self._open(running)
         self._first_known = False
         self._show_result(running.result if running else None, running.note if running else "")
+        self._whole = None
+        if running is not None and self.draft.finished and self._before is None:
+            self._whole = (running.record, running.result, running.note, running.feedback or "")
         if self.draft.league is None and self._before is None:
             self.draft = replace(self.draft, league=self._league())
         self.search.clear()
@@ -1313,11 +1317,39 @@ class DraftPage(QWidget):
             # comes next is a new draft and must not take its place.
             self.leave_unchanged()
             return
+        if self._whole and self._before is None and not self.practice.on and not any(
+                action.kind is Kind.PICK for action in draft.actions):
+            if not self._end_whole():
+                return  # nothing is lost: it is still on the screen
         self.draft = draft
         self._chosen = None
         self.search.clear()
         self._keep()
         self.refresh()
+
+    def _only_taken_back(self) -> bool:
+        """The draft was finished, and since then steps were taken back and none was entered."""
+        if self._whole is None or self._before is not None or self.draft.finished:
+            return False
+        was, now = json.loads(self._whole[0])["actions"], self.draft.to_dict()["actions"]
+        return [list(step) for step in now] == [list(step) for step in was[:len(now)]]
+
+    def _end_whole(self) -> bool:
+        """A finished draft that was taken back to before its picks is a match that was played,
+        and not a mistake: it stays in My drafts, and what is on the screen is a new one. Until
+        0.12.2 it was deleted with the last step (the owner's match of 2026-12-26)."""
+        def store() -> None:
+            self._drafts.keep(self._profile_id, *self._whole)
+            self._drafts.end(self._profile_id)
+
+        if not save(self, store):
+            return False
+        self._whole, self._feedback, self.went = None, (), ()
+        self.token = new_token()
+        self._forget_corrections()
+        self._show_result(None, "")
+        self.kept.emit("The finished draft stays in My drafts")
+        return True
 
     def _attempt(self, change) -> bool:
         """Make a change, or say why it is not possible and leave everything as it is."""
@@ -1520,9 +1552,10 @@ class DraftPage(QWidget):
             # What it was before stays with it until it is ended again, also after a restart.
             before = {"before": self._before} if self._before is not None else {}
             record = json.dumps(self._record(self.draft) | before)
-            saved = save_quietly(lambda: self._drafts.keep(
-                self._profile_id, record, self._result(), self.note.text().strip(),
-                to_text(self._feedback)))
+            kept = record, self._result(), self.note.text().strip(), to_text(self._feedback)
+            saved = save_quietly(lambda: self._drafts.keep(self._profile_id, *kept))
+            if self.draft.finished:
+                self._whole = kept
         else:
             self._show_result(None, "")
             self.went = ()
@@ -1534,6 +1567,10 @@ class DraftPage(QWidget):
     def end_draft(self) -> None:
         if self.practice.on:
             self.practice.stop()
+            return
+        if self._only_taken_back():
+            if self._end_whole():
+                self._begin_anew()
             return
         if not self.draft.finished and self.draft.actions:
             answer = QMessageBox.question(
@@ -1562,6 +1599,7 @@ class DraftPage(QWidget):
     def _begin_anew(self) -> None:
         self._forget_corrections()
         self._before, self._feedback, self.went = None, (), ()
+        self._whole = None
         self.token = new_token()
         self._first_known = False
         self._reset_filters()
