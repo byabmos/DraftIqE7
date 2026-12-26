@@ -4,4 +4,4 @@
 # (installer/version.py) and the installer all read them from here; pyproject.toml is
 # checked against them by a test.
 __version__ = "0.12.1"
-__date__ = "2026-12-25"
+__date__ = "2026-12-26"
