@@ -4,6 +4,7 @@ The weights are chosen settings, listed in docs/coach.md. They are small whole n
 that the player can follow how a place came about.
 """
 
+import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
@@ -270,6 +271,27 @@ class Observations:
         found = self.matchup(hero, enemy, clear=False)
         return found if (found and self.average is not None
                          and found.win.interval[1] < self.average) else None
+
+    def opened(self, hero: str) -> float:
+        """In what part of the matches where nobody pre-bans it this hero is picked, by either
+        side: how surely it comes if it stays open."""
+        found = self.hero(hero)
+        if found is None or not found.pick.sample:
+            return 0.0
+        return min(1.0, found.pick.value / max(0.05, 1 - (
+            found.preban.value if found.preban else 0.0)))
+
+    def also_banned(self, hero: str) -> float:
+        """How probably the other side pre-bans this hero too, if both sides ban alike: a hero
+        pre-banned in 86 of 100 matches is so by each side in about 63."""
+        found = self.hero(hero)
+        share = found.preban.value if found and found.preban else 0.0
+        return 1 - math.sqrt(1 - min(1.0, share))
+
+    def beaten_by(self, hero: str) -> tuple[PairStats, ...]:
+        """Of the heroes one is likely to meet, those it clearly loses to."""
+        return tuple(pair for pair, _ in self.field(hero)
+                     if pair.gap < 0 and self.clear(pair) and pair.win.value <= 1 - STRONG)
 
     def feared(self, hero: str) -> tuple[PairStats, ...]:
         """Of the heroes one is likely to meet, those it loses to by the largest step."""

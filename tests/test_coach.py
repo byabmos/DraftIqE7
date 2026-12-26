@@ -659,7 +659,7 @@ def test_a_hero_taken_late_is_no_opening(tmp_path):
     for draft in (drafted(MINE), drafted(THEIRS, picks=(30,)), drafted(MINE, picks=(5, 30, 31))):
         risks = about(coach, draft, 11, group="top").risks
         habits += [sum(r.points for r in risks if "Usually taken late" in r.text)]
-    assert habits == [-6, -2, 0]
+    assert habits == [-4, -1, 0]
 
 
 def test_being_opened_with_often_is_never_a_reason(tmp_path):

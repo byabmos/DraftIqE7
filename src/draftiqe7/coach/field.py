@@ -57,6 +57,9 @@ class Lasts(StrEnum):
     LATER = "for some turns, after a skill"
 
 
+_STRENGTH = {lasts: place for place, lasts in enumerate(Lasts)}
+
+
 @dataclass(frozen=True)
 class Standing:
     """One rule, and the hero with whom it ends."""
@@ -220,8 +223,7 @@ def rules_of(hero: Hero, meanings: Mapping[str, str] = MEANINGS) -> tuple[Standi
             for words, rule in _SAID:
                 if words.search(unread.quote):
                     add(rule, Who.ENEMIES, Lasts.LATER, unread.slot, unread.quote, lands=True)
-    order = tuple(Lasts)
-    return tuple(sorted(found.values(), key=lambda one: order.index(one.lasts)))
+    return tuple(sorted(found.values(), key=lambda one: _STRENGTH[one.lasts]))
 
 
 def carried_by(hero: Hero, meanings: Mapping[str, str] = MEANINGS) -> Carry | None:
@@ -353,6 +355,7 @@ class Field:
         self.heroes = {hero.id: hero for hero in (*self.theirs, *self.mine)}
         self.own = {hero.id: hero in self.mine for hero in self.heroes.values()}
         self.rules = tuple(rule for hero in self.heroes.values() for rule in self._read(hero)[0])
+        self.standing = {one.rule for one in self.rules if one.lasts is Lasts.STANDS}
 
     def _read(self, hero: Hero) -> tuple[tuple[Standing, ...], Carry | None, tuple[Guard, ...]]:
         kept = self.readers.get(hero.id)
@@ -383,9 +386,9 @@ class Field:
 
     def over(self, hero: str, rule: Rule, *lasts: Lasts) -> Standing | None:
         """What takes this from a hero, the strongest first; of the named strengths only."""
-        return next((one for one in sorted(self.rules, key=lambda one: (
-            tuple(Lasts).index(one.lasts), -one.percent)) if one.rule is rule
-            and (not lasts or one.lasts in lasts) and self.reaches(one, hero)), None)
+        found = [one for one in self.rules if one.rule is rule
+                 and (not lasts or one.lasts in lasts) and self.reaches(one, hero)]
+        return min(found, key=lambda one: (_STRENGTH[one.lasts], -one.percent), default=None)
 
     def forbidden(self, hero: str, rule: Rule) -> Standing | None:
         """What takes this from a hero altogether, from the first second on."""

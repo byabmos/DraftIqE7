@@ -85,6 +85,7 @@ from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.practice_parts import PracticeMode
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.theme import GAP, PAGE, RADIUS
+from draftiqe7.ui.thinking import Thinking
 
 log = logging.getLogger("draftiqe7")
 
@@ -254,6 +255,8 @@ class DraftPage(QWidget):
         # Advice is worked out after the entered hero is on the screen, so entering never waits.
         self._ask = QTimer(self, singleShot=True, interval=0)
         self._ask.timeout.connect(self._show_advice)
+        self.thinking = Thinking(self, self._reads_reasons, self._over_cards)
+        self.thinking.ready.connect(self._show_thought)
         self._shape: Shape | None = None
         self._large = False
         self._narrow = False  # a window narrower than 861
@@ -1097,7 +1100,24 @@ class DraftPage(QWidget):
                          self.group, self._chosen)
 
     def _show_advice(self) -> None:
-        self._advice = self._coach.advise(self._situation())
+        situation = self._situation()
+        self._advice = self._coach.advise(situation)
+        self.thinking.about(self._coach, situation, self._advice)
+        self._put_advice()
+
+    def _show_thought(self, advice: Advice) -> None:
+        """The same list, thought through to the end of the draft."""
+        if not self._ask.isActive():
+            self._advice = advice
+            self._put_advice()
+
+    def _reads_reasons(self) -> bool:
+        return self.live.reading is not None if self._live_on else self.panel.is_open
+
+    def _over_cards(self) -> bool:
+        return (self.live.board if self._live_on else self.panel).underMouse()
+
+    def _put_advice(self) -> None:
         self._show_reasons()
         if self._live_on:
             self.live.show_advice(self._advice)
@@ -1111,6 +1131,9 @@ class DraftPage(QWidget):
     def enter_suggested(self, hero: str) -> None:
         """Only what is suggested for the draft as it is at this moment."""
         advice = self.advice
+        if self.thinking.too_soon(next((n for n, s in enumerate(advice.suggestions)
+                                        if s.hero == hero), -1), hero):
+            return  # the list has just changed under the finger
         if not advice.ahead and hero in [s.hero for s in advice.suggestions]:
             self.panel.close_text()
             self.enter(hero)
@@ -1647,6 +1670,7 @@ class DraftPage(QWidget):
         if self._shape is not None:
             self._fit_to_text()
         self._ask.start()
+        self.thinking.stop()
         self._show_choices()
         self.live.refresh()
         self.practice.follow()

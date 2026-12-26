@@ -220,12 +220,14 @@ class Fight:
             who = self._name(hero)
             return Point(hero, _fitted(
                 f"Skill {slot} of your {who} gets past the damage {self._name(carry.by)} shares.",
-                f"Only skill {slot} of your {who} gets past their damage sharing."), True, carry.why)
+                f"Only skill {slot} of your {who} gets past their damage sharing."), True,
+                carry.why)
         taker = next((one for one in self._mine if takes_the_front_away(one)), None)
         if taker:
             slot, _ = aims_in_front(taker)
             return Point(taker.id, _fitted(
-                f"Skill {slot} of {taker.name} on their front hero, who takes {share} of all damage.",
+                f"Skill {slot} of {taker.name} on their front hero, who takes {share} of all "
+                "damage.",
                 f"First their front hero, with skill {slot} of {taker.name}."), True, carry.why)
         return Point(carry.by, f"First their front hero, who takes {share} of the damage.", True,
                      carry.why)

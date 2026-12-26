@@ -33,8 +33,8 @@ NO_COUNTER = "All Heroes except for the caster cannot counterattack."
 STRIKES = "When attacked, has a 30% chance to counterattack."
 HELPS_BACK = ("After an ally except for the caster is attacked, counterattacks.")
 SANCTUARY = ("Grants a stance to the caster for 3 turns. While the stance is maintained, changes "
-             "the battlefield into the Sanctuary of Battle. Begins the first battle with a full skill "
-             "cooldown count.")
+             "the battlefield into the Sanctuary of Battle. Begins the first battle with a full "
+             "skill cooldown count.")
 FEAR = "Attacks all enemies, inflicting fear for 2 turns."
 OFFERS = "At the start of battle, grants offering to the foremost ally."
 PAST = "Attacks all enemies and when the target is a Hero, ignores damage sharing."

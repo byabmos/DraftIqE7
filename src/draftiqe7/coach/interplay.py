@@ -113,6 +113,8 @@ class Interplay:
         self._reactions: dict[tuple[str, tuple[Rule, ...]], tuple[Reaction, ...]] = {}
         self._does: dict[tuple[Callable, str], bool] = {}
         self._chains = Chains(heroes, lambda hero: Role.DAMAGE in roles(hero))
+        self._lost: dict[tuple[str, str, bool], tuple[tuple[Link, str, str], ...]] = {}
+        self._openers = lambda hero: Role.OPENER in roles(hero)
         self._waits: dict[str, tuple[tuple[str, Callable[[str], bool], str, int], ...]] = {}
 
     def _doing(self, what: Callable[[Hero], object], hero: str) -> bool:
@@ -124,7 +126,7 @@ class Interplay:
     def _set_off(self, owner: str, field: Field | None) -> tuple[Reaction, ...]:
         """What can be set off in this hero, as far as the rules of this fight leave it."""
         held = () if field is None else tuple(
-            rule for rule in STILLS if field.forbidden(owner, rule))
+            rule for rule in STILLS if rule in field.standing and field.forbidden(owner, rule))
         key = owner, held
         if key not in self._reactions:
             self._reactions[key] = set_off(self._heroes[owner], (
@@ -162,10 +164,26 @@ class Interplay:
                 best = reaction, hit
         return best
 
-    @staticmethod
-    def lost(field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+    def lost(self, field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
         """What the rules of this fight take from this hero, and what its own rules take from
         others, beyond what `reacts` and `beside` say: whose loss it is, and by whom."""
+        if hero not in field.own:
+            return ()
+        found = []
+        for other in field.heroes:
+            if other == hero:
+                continue
+            key = hero, other, field.own[hero] == field.own[other]
+            if key not in self._lost:  # asked for every hero in every step
+                self._lost[key] = self._losses(Field(
+                    (field.heroes[hero], field.heroes[other]) if key[2] else (field.heroes[hero],),
+                    () if key[2] else (field.heroes[other],), field.meanings, frozenset(filter(
+                        self._openers, (hero, other))), field.readers), hero)
+            found += self._lost[key]
+        return tuple(found)
+
+    def _losses(self, field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+        """The same for two heroes by themselves."""
         found = []
         for one in field.heroes:
             for loss in field.losses(one):
@@ -180,7 +198,7 @@ class Interplay:
                 found.append((Link(
                     f"{loss.text}.", loss.rule.why, loss.points,
                     f"With it, {loss.short}" if loss.short else "", by), one, by))
-        return (*found, *Interplay._ways_past(field, hero))
+        return (*found, *self._ways_past(field, hero))
 
     @staticmethod
     def _ways_past(field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:

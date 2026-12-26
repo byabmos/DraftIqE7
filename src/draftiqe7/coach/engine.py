@@ -45,6 +45,7 @@ from draftiqe7.stats.book import Age, StatsBook
 SUGGESTIONS = 5
 REMEMBERED = 500  # steps whose reason is kept, so that it is worked out once
 THIN = 2  # with a smaller lead than this it is a close call
+NEAR = 3  # of how many of the first the partner for the same turn is thought through too
 SLIGHT = 1.0  # the same once it is thought through, in points of win rate
 # What thinking ahead leaves as it is: it knows neither the library nor what the player likes.
 KEPT = frozenset({Basis.REVIEWED, Basis.STYLE, Basis.WARFARE})
@@ -199,7 +200,18 @@ class Coach:
         chosen = list(dict.fromkeys([
             *(s for s in ranking.found if s.hero in first), *by_worth]))[:CANDIDATES]
         found = thought(chosen, ahead.think(chosen), KEPT)
-        third, why = None, ""
+        third, why, turn = None, "", table.draft.turn()
+        if table.my_turn() and turn and turn.left > 1:
+            # Whoever goes best with one of the first may add nothing by itself, so the partners
+            # are thought through as well, and theirs.
+            told = {s.hero: s.outlook for s in found if s.outlook}
+            near = [s.hero for s in found[:NEAR] if s.outlook]
+            for _ in range(2):
+                near = sorted({one for hero in near for one in told[hero].beside})
+                told |= {hero: ahead.outlook(hero) for hero in near if hero not in told}
+            known = {s.hero for s in found}
+            found = thought([*found, *(ranking.judged(hero) for hero in sorted(told)
+                                       if hero not in known)], told, KEPT)
         if table.my_turn():
             found, third, why = self._two_places(found, ranking, ahead, table)
         found = tuple(ahead.tell(ranking.shown(s)) for s in _shown(list(found)))
@@ -215,21 +227,30 @@ class Coach:
     @staticmethod
     def _two_places(found: tuple[Suggestion, ...], ranking: Ranking, ahead: Ahead, table: Table
                     ) -> tuple[tuple[Suggestion, ...], str | None, str]:
-        """Of two picks in one turn, in which order to enter them: whoever the plan needs most
-        gets the place with Ban Protection, by what is left after the bans."""
-        if not found or not ranking.safe_now:
+        """Of two picks in one turn both stand first, in the order to enter them: whoever the plan
+        needs most gets the place with Ban Protection, by what is left after the bans. Without
+        that place, whoever adds more by itself comes first."""
+        if not found:
             return found, None, ""
-        first, where = found[0], third_in_turn(table)
-        partner = next((s for s in found[1:] if s.hero in first.outlook.beside[:1]), None)
-        if where is None or partner is None:
-            return found, first.hero, ranking.why_third(first.hero, ())
+        first, where, safe = found[0], third_in_turn(table), ranking.safe_now
+        beside = next(iter(first.outlook.beside), "") if first.outlook else ""
+        partner = next((s for s in found if s.hero == beside), None)
+        if partner is None or safe and where is None:
+            return found, first.hero if safe else None, (
+                ranking.why_third(first.hero, ()) if safe else "")
         one, other = first.hero, partner.hero
-        if ahead.outlook(other, one).worth > ahead.outlook(one, other).worth:
+        if not safe:
+            quick = ahead.quick()
+            swapped = quick.get(other, 0.0) > quick.get(one, 0.0)
+        else:
+            swapped = ahead.outlook(other, one).worth > ahead.outlook(one, other).worth
+        if swapped:
             first, partner = partner, first
-        third = first if where == 0 else partner
-        rest = [s for s in found if s is not first and s is not partner]
-        return (first, partner, *rest), third.hero, ranking.why_third(third.hero, (
-            partner.hero if third is first else first.hero,))
+        pair = (first, partner, *(s for s in found if s is not first and s is not partner))
+        if not safe:
+            return pair, None, ""
+        third, second = (first, partner) if where == 0 else (partner, first)
+        return pair, third.hero, ranking.why_third(third.hero, (second.hero,))
 
     @staticmethod
     def _thought_bans(found: tuple[Suggestion, ...], ahead: Ahead, checker: Checker

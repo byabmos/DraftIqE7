@@ -39,7 +39,10 @@ MINE, THEIRS = Side.MINE, Side.THEIRS
 STYLE = (3, 1)
 # How rarely a hero is the very first pick, as a share of its own picks, and what that costs
 # for the first pick of the draft. A hero taken without regard to order would be at 10%.
-SELDOM_OPENED = ((0.02, -6), (0.05, -3))
+SELDOM_OPENED = ((0.02, -4), (0.05, -2))
+# What the worst answer that is still open costs, by how surely it comes; twice that before the
+# opponent has anybody.
+COMES = ((0.6, -3), (0.25, -2), (0.0, -1))
 # How often a hero is banned at the end after being picked, and what it is then worth to have
 # it in the protected place. In any other place it costs the same. One in five is banned.
 OFTEN_BANNED = ((0.35, 2), (0.25, 1))
@@ -52,7 +55,7 @@ THEIR_STYLE = (4, 0.25, 1)
 # need no first turn. As little as one step of an observed result, since nobody knows the gear
 # of this opponent.
 OUTRUN = (-2, 1)
-NEVER_MET = -3  # what it costs that nothing at all is counted of a hero
+NEVER_MET = -5  # what it costs that nothing at all is counted of a hero
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
 EVEN = 0.5  # won so often, a hero at least holds against another one
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
@@ -352,14 +355,20 @@ class PickJudge:
                 found.append(reviewed(
                     item, f"The opponent can still answer with {listed(map(name, heroes))}.",
                     -cost, heroes, brief=f"{listed(map(name, heroes))} can still answer"))
-        # Before the opponent has anybody, the whole field is weighed instead.
-        feared = [pair for pair in self.seen.feared(hero) if table.free(THEIRS, pair.other)
-                  ] if self.theirs else []
+        # The first pick is the most exposed of all: the opponent has all five answers left.
+        lost = self.seen.feared(hero) if self.theirs else self.seen.beaten_by(hero)
+        feared = [pair for pair in lost if table.free(THEIRS, pair.other)]
         if feared:
-            worst = min(feared, key=lambda pair: (beyond_chance(pair), pair.other))
+            # Whoever nearly always comes when nobody bans it weighs more than a rare answer.
+            worst = min(feared, key=lambda pair: (
+                beyond_chance(pair) * self.seen.opened(pair.other), pair.other))
+            comes = self.seen.opened(worst.other)
             found.append(replace(self.seen.reason(
-                worst, f"The opponent can still pick {name(worst.other)}. Against that hero it"),
-                points=-2, effect=0.0, brief=f"{name(worst.other)} can still answer"))
+                worst, f"The opponent can still pick {name(worst.other)}, who is taken in "
+                f"{comes:.0%} of the matches where nobody pre-bans it. Against that hero it"),
+                effect=0.0, points=next(cost for least, cost in COMES if comes >= least)
+                * (1 if self.theirs else 2),
+                brief=f"{name(worst.other)} can still answer"))
         found.sort(key=lambda reason: reason.points)
         return [found[0], *(replace(r, points=0) for r in found[1:2])] if found else []
 
@@ -369,9 +378,9 @@ class PickJudge:
         if not self.seen.pairings or self.seen.record(hero):
             return None
         return Reason(
-            Basis.MET, f"Hardly anybody among {self.seen.players.lower()} brings it, so how well it "
-            "does is not known.", NEVER_MET, source=self.seen.players, day=self.seen.origin.until,
-            brief="Hardly anybody brings it")
+            Basis.MET, f"Hardly anybody among {self.seen.players.lower()} brings it, so how well "
+            "it does is not known.", NEVER_MET, source=self.seen.players,
+            day=self.seen.origin.until, brief="Hardly anybody brings it")
 
     def _seldom_opened(self, hero: str) -> Reason | None:
         """A hero taken late as an answer looks good in every figure, but not as an opening."""
@@ -399,6 +408,8 @@ class PickJudge:
         points = next((points for least, points in OFTEN_BANNED if stats.ban.value >= least), 0)
         if not points:
             return None
+        if self.table.places[MINE] == 1:
+            points = 0  # no later pick could make up for it, whoever it is
         text = (f"Banned at the end after {stats.ban.value:.0%} of {stats.ban.sample:,} picks "
                 f"among {self.seen.players.lower()}")
         return Reason(
@@ -433,10 +444,21 @@ class PickJudge:
         return better + ([named] if named else []), worse
 
     def _scaled(self, reason: Reason) -> Reason:
-        """An observed answer counts by what it adds to the team. Partners always count."""
-        share = self._shares.get(reason.heroes[0], 1.0) if reason.effect > 0 else 1.0
+        """An observed answer counts by what it adds to the team, and a partner by how probably
+        it is still there after the bans: with Ban Protection for sure."""
+        other = reason.heroes[0]
+        if other in self.mine:
+            share = 1.0 if other in self.table.draft.protected(MINE) else 1 - self._lost(other)
+        else:
+            share = self._shares.get(other, 1.0) if reason.effect > 0 else 1.0
+        points = math.ceil(abs(reason.points) * share)
         return reason if share == 1 else replace(
-            reason, points=math.ceil(reason.points * share), effect=reason.effect * share)
+            reason, points=points if reason.points > 0 else -points, effect=reason.effect * share)
+
+    def _lost(self, hero: str) -> float:
+        """How often the opponent bans this hero at the end."""
+        stats = self.seen.hero(hero)
+        return stats.ban.value if stats and stats.ban and stats.ban.sample else 0.0
 
     def _partners_ready(self, hero: str) -> list[Reason]:
         """For the very first pick, when there is nobody yet to fit or to answer."""

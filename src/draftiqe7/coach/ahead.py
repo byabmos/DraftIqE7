@@ -41,21 +41,25 @@ SILENT = 500  # with fewer matches the skills are asked
 SKILL_POINT = 1.0  # win rate that one point of what two skills do to each other stands for
 CANDIDATES = 12  # who is thought through
 PLAYS = 32  # how often a draft is played on for each of them
+LATER = 24  # of my own free heroes, among whom my later picks are taken
 CHOICE = 40  # of the most picked heroes, who the opponent is taken to choose from
-# How much better an answer has to be to be taken e times as often, in points of win rate: people
-# pick what they know as much as what is best.
-WILFUL = 4.0
+# How much better a pick has to be to be taken e times as often, in points of win rate. Measured on
+# 890 picks and 192 bans of 96 real matches: people pick what they know far more than what is best
+# just now, and ban what hurts only a little more than what is always banned.
+WILFUL = 15.0
 MINE_WILFUL = 1.5  # my own later picks follow the advice more closely
-BANS = 3.0  # the same for whom they ban
+BANS = 12.0  # the same for whom they ban
 RARE = 0.05  # added to how often a hero is banned, so that nobody is ever safe
 OPEN = {"damage": 4.0}  # what a finished team loses without it; the other needs:
 OPEN_ELSE = 1.0
+_LACKING = tuple(sum(OPEN.get(need.name, OPEN_ELSE) for n, need in enumerate(NEEDS)
+                     if not met >> n & 1) for met in range(1 << len(NEEDS)))
 START = 2.0  # what a team whose plan rests on the first turn loses if it does not get it
 FRONT = 1.0  # and what it loses if a skill takes the foremost, whom nobody can be spared
 BUDGET = 1.2  # seconds; on a slow PC the last ones are then not thought through
 TELLING = 2.0  # points of win rate an answer has to cost before it is named
 ADDS = 1.0  # points of win rate beside the present picks, from which a hero is no general choice
-COMES = 0.2  # and in what part of the plays it has to come
+COMES = 0.12  # and in what part of the plays it has to come
 
 
 class Cancelled(Exception):
@@ -70,7 +74,7 @@ class Strength:
         self._own: dict[str, float] = {}
         self._gap: dict[tuple[str, str], float] = {}
         self._pair: dict[tuple[str, str], float] = {}
-        self._flags: dict[str, tuple[bool, ...]] = {}
+        self._flags: dict[str, int] = {}
         self._chances: dict[tuple[int, str], float] = {}
 
     @staticmethod
@@ -91,10 +95,12 @@ class Strength:
         """What `hero` wins against this enemy beyond what both usually win."""
         key = hero, enemy
         if key not in self._gap:
-            found = self._seen.any_matchup(hero, enemy)
+            found, sign = self._seen.any_matchup(hero, enemy), 100
+            if found is None:  # some are published from one side only
+                found, sign = self._seen.any_matchup(enemy, hero), -100
             sample = found.win.sample if found else 0
             says = self._skills(hero, enemy) if sample < SILENT else 0.0
-            self._gap[key] = self._drawn(100 * found.gap if found else 0.0, sample, says)
+            self._gap[key] = self._drawn(sign * found.gap if found else 0.0, sample, says)
             self._gap[enemy, hero] = -self._gap[key]
         return self._gap[key]
 
@@ -102,7 +108,7 @@ class Strength:
         """The same for two of one team."""
         key = (one, other) if one < other else (other, one)
         if key not in self._pair:
-            found = self._seen.any_pair(one, other)
+            found = self._seen.any_pair(one, other) or self._seen.any_pair(other, one)
             sample = found.win.sample if found else 0
             says = self._beside(one, other) if sample < SILENT else 0.0
             self._pair[key] = self._drawn(100 * found.gap if found else 0.0, sample, says,
@@ -132,18 +138,20 @@ class Strength:
         points -= sum(link.points for link, _, _ in both.lost(state, one))
         return SKILL_POINT * max(-3, min(3, points))
 
-    def meets(self, hero: str) -> tuple[bool, ...]:
-        """Which of the needs of a team it meets."""
+    def meets(self, hero: str) -> int:
+        """Which of the needs of a team it meets, one bit for each."""
         if hero not in self._flags:
             roles = self._roles.set(hero)
-            self._flags[hero] = tuple(bool(roles & set(need.roles)) for need in NEEDS)
+            self._flags[hero] = sum(bool(roles & set(need.roles)) << n
+                                    for n, need in enumerate(NEEDS))
         return self._flags[hero]
 
-    def lacks(self, team: Sequence[str]) -> float:
+    def lacks(self, team: Iterable[str]) -> float:
         """What a finished team loses for the jobs nobody in it does."""
-        flags = [self.meets(hero) for hero in team]
-        return sum(OPEN.get(need.name, OPEN_ELSE) for n, need in enumerate(NEEDS)
-                   if not any(flag[n] for flag in flags))
+        met = 0
+        for hero in team:
+            met |= self.meets(hero)
+        return _LACKING[met]
 
     def value(self, mine: Sequence[str], theirs: Sequence[str]) -> float:
         """How much better my team is than theirs, by the counted matches and its jobs."""
@@ -241,10 +249,13 @@ class Ahead:
 
     def _best(self, play: _Play, last: bool) -> str:
         """My next one: whoever adds most, at the last place beside what the team still lacks."""
+        gains, meets = play.gains, self._strength.meets
         if not last:
-            return max(play.gains, key=lambda hero: (play.gains[hero], hero))
-        return max(play.gains, key=lambda hero: (
-            play.gains[hero] - self._strength.lacks((*play.mine, hero)), hero))
+            return max(gains, key=lambda hero: (gains[hero], hero))
+        met = 0
+        for hero in play.mine:
+            met |= meets(hero)
+        return max(gains, key=lambda hero: (gains[hero] - _LACKING[met | meets(hero)], hero))
 
     def _rest(self, play: _Play, sides: Sequence[Side], number: int) -> _Play:
         """Both sides fill their teams. `number`: which of the plays it is, for its chances."""
@@ -323,6 +334,10 @@ class Ahead:
             raise Cancelled
         play = self._root.copy()
         self._take(play, MINE, hero)
+        if len(play.gains) > LATER:  # those far behind would not be taken later either
+            play.gains = {one: play.gains[one] for one in sorted(
+                play.gains, key=play.gains.get, reverse=True)[:LATER] + [then] * (
+                    then in play.gains)}
         sides = list(self._sides)
         if MINE in sides:
             sides.remove(MINE)
@@ -430,6 +445,8 @@ class Ahead:
 
     def tell(self, one: Suggestion) -> Suggestion:
         """The same with what thinking it through adds in words."""
+        if one.outlook is None:
+            return one
         good, bad = self.reasons(one.outlook)
         known = {reason.brief for reason in one.risks}
         # What many small results add up to is something on record for this draft as well.
@@ -474,12 +491,14 @@ class Ahead:
 def thought(found: Sequence[Suggestion], outlooks: Mapping[str, Outlook],
             keeps: frozenset[Basis]) -> tuple[Suggestion, ...]:
     """The suggestions in the order that thinking them through gives. What only the player or the
-    library can know (`keeps`) counts on top of it, a point as a point of win rate."""
+    library can know (`keeps`) counts on top of it, a point as a point of win rate. Those there
+    was no time for follow as they were."""
     told = [replace(one, outlook=outlooks[one.hero]) for one in found if one.hero in outlooks]
-    return tuple(sorted(told, key=lambda one: (-round(worth_of(one, keeps), 1), -one.total,
-                                               one.hero)))
+    told.sort(key=lambda one: (-round(worth_of(one, keeps), 1), -one.total, one.hero))
+    return (*told, *(one for one in found if one.hero not in outlooks))
 
 
 def worth_of(one: Suggestion, keeps: frozenset[Basis]) -> float:
     """What the order of a list that was thought through goes by."""
-    return one.outlook.worth + sum(one.points(basis) for basis in keeps)
+    return (one.outlook.worth if one.outlook else 0.0) + sum(
+        one.points(basis) for basis in keeps)
