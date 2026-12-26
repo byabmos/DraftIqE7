@@ -102,13 +102,12 @@ class Strength:
         """How much better than anywhere it did in the drafts it was brought into: what it gained
         against five enemies and beside four partners, less what those are worth themselves."""
         found = 0.0
-        for pairs, others, sign in ((self._seen.matchups(hero), 5, -1),
-                                    (self._seen.with_others(hero), 4, 1)):
-            counted = [(pair, wins) for pair in pairs
-                       if (wins := self._wins(pair.other)) is not None]
-            every = sum(pair.win.sample for pair, _ in counted)
-            found += others * sum((100 * pair.gap + sign * wins) * pair.win.sample
-                                  for pair, wins in counted) / (every + USUAL)
+        for pairs, sign in ((self._seen.matchups(hero), -1), (self._seen.with_others(hero), 1)):
+            # In every match there are five enemies and four partners. Where a pair is not
+            # published nothing is known, and nothing is taken off for it.
+            found += sum((100 * pair.gap + sign * wins) * pair.win.sample for pair in pairs
+                         if (wins := self._wins(pair.other)) is not None)
+        found /= self._seen.hero(hero).win.sample + USUAL
         return max(0.0, found)  # nobody is brought where it does not fit: less is an accident
 
     def gap(self, hero: str, enemy: str) -> float:

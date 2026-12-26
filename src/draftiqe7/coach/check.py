@@ -162,10 +162,18 @@ class Checker:
             return found
         if not reasoned(found[0]) and (better := next((
                 one for one in found[1:] if reasoned(one)
-                and found[0].total - one.total <= CLOSE), None)):
+                and _behind(found[0], one) <= CLOSE), None)):
             self._note("a first suggestion without a skill or a match", "suggestions")
             found = (better, *(one for one in found if one is not better))
         return found
+
+
+def _behind(first: Suggestion, other: Suggestion) -> float:
+    """How far another one is behind the first, by what their list goes by. A point of win rate
+    after thinking ahead is worth more than one of the first look."""
+    if first.outlook and other.outlook:
+        return 2 * (first.outlook.worth - other.outlook.worth)
+    return first.total - other.total
 
 
 def reasoned(one: Suggestion) -> bool:

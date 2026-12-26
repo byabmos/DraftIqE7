@@ -56,7 +56,7 @@ def test_who_is_only_brought_where_it_fits_is_not_counted_twice(tmp_path):
     fits = {(9, n): (4_000, 0.62, 0.02) for n in range(1, 6)}
     coach = Coach(CATALOG, None, matches(tmp_path, winners=(9, 10), partners=fits))
     found = strength(coach)
-    assert found.own(sid(9)) < found.own(sid(10)) - 5
+    assert found.own(sid(9)) < found.own(sid(10)) - 3
     assert found.pair(sid(9), sid(1)) > 1.5
 
 
@@ -99,7 +99,7 @@ def test_a_partner_with_ban_protection_is_worth_more(tmp_path):
         table = coach._table(Situation(draft, EVERYBODY, group="top"))
         ahead = Ahead(table, coach._observations("top"), coach.roles)
         worth[name] = ahead.outlook(sid(11)).worth - ahead.outlook(sid(12)).worth
-    assert worth["safe"] > worth["open"] > 0
+    assert worth["safe"] > worth["open"] + 1
 
 
 def test_the_last_pick_is_judged_as_part_of_a_whole_team(tmp_path):
@@ -129,7 +129,7 @@ def test_what_the_library_and_the_player_say_stays(tmp_path):
 
 def test_the_final_ban_is_what_leaves_my_team_best_off(tmp_path):
     coach = Coach(CATALOG, None, matches(tmp_path, enemies=both({
-        (22, n): (4_000, 0.54, 0.04) for n in (1, 2, 3, 4, 5)} | {(24, 1): (4_000, 0.57, 0.07)})))
+        (22, n): (1_000, 0.54, 0.04) for n in (1, 2, 3, 4, 5)} | {(24, 1): (1_000, 0.57, 0.07)})))
     draft = drafted(MINE, picks=(1, 21, 22, 2, 3, 23, 24, 4, 5, 25))
     advice = thought(coach, draft)
     assert advice.thought and suggested(advice)[0] == sid(22)

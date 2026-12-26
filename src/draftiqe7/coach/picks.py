@@ -25,6 +25,7 @@ from draftiqe7.coach.evidence import (
 )
 from draftiqe7.coach.interplay import weighed
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
+from draftiqe7.coach.passives import has
 from draftiqe7.coach.plan import OPEN
 from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.coach.shape import WANTED, Roles, fitting, fitting_plainly, missing, said_plainly
@@ -32,6 +33,7 @@ from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.entries import Confidence, Kind
 from draftiqe7.roster import Playstyle
+from draftiqe7.skills.model import What, Who
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 # What the first and the second chosen style add that a hero fits. More than one step of an
@@ -247,7 +249,11 @@ class PickJudge:
         if (good := max(found, default=None)) and good[0] > 0:
             return fitted(good[1], "Holds against one of theirs")
         roles = self.roles.of(hero)
-        return f"Can be your {roles[0].role}" if roles else "Ready and still free"
+        if roles:
+            return f"Can be your {roles[0].role}"
+        facts = self.roles.hero(hero)
+        return "Strengthens your whole team" if facts and has(
+            facts, What.BUFF, who=(Who.ALLIES,)) else "Ready and still free"
 
     # Reviewed knowledge
 
