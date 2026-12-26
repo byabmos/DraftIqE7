@@ -38,15 +38,18 @@ from PySide6.QtWidgets import (
 
 from draftiqe7.ui.controls import Button, colour
 from draftiqe7.ui.library_parts import wrapped
+from draftiqe7.ui.theme import is_large
 
 log = logging.getLogger("draftiqe7")
 
 LOOK = 120  # milliseconds between two looks at where the lit part is
 PATIENCE = 8  # looks at a part that is not there before its step is left out
 AROUND, APART = 8, 14  # light around a part; from there to the words
-DARK = 205  # of 255
-_WIDEST, _BESIDE = 560, 350  # of the words: floating, and in a column of their own
+DARK = 180  # of 255
+_WIDEST, _BESIDE = 560, 336  # of the words: floating, and in a column of their own
 _LEAST_PAGE = QSize(1000, 640)  # what a page keeps when it moves aside
+_LARGER = """QLabel { font-size: 18pt; } QLabel#tourTitle { font-size: 26pt; font-weight: 700; }
+QLabel#tourCount { font-size: 14pt; } QPushButton { font-size: 16pt; }"""  # is_large says when
 _WORDS = """QLabel { font-size: 14pt; } QLabel#tourTitle { font-size: 20pt; font-weight: 700; }
 QLabel#tourCount { font-size: 12pt; } QPushButton { font-size: 13pt; }"""
 
@@ -145,6 +148,11 @@ class Words(QFrame):
             button.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.setStyleSheet(_WORDS)
 
+    def set_large(self, large: bool) -> None:
+        wanted = _LARGER if large else _WORDS
+        if self.styleSheet() != wanted:
+            self.setStyleSheet(wanted)
+
     @property
     def buttons(self) -> tuple[_Key, ...]:
         return self.next_button, self.do_button, self.back_button, self.skip_button
@@ -152,7 +160,7 @@ class Words(QFrame):
     def high(self, width: int) -> int:
         layout = self.layout()
         layout.activate()
-        return max(layout.totalHeightForWidth(width), layout.totalMinimumSize().height())
+        return layout.totalHeightForWidth(width)
 
 
 class Tour(QWidget):
@@ -176,6 +184,7 @@ class Tour(QWidget):
         self._missing = 0
         self._looks = 0
         self._state: tuple = ()
+        self._keys_for: tuple = ()
         self._aside = Qt.Edge(0)  # on which side the page has moved away for the words
         self.words = Words(self)
         self.words.next_button.clicked.connect(self._next_pressed)
@@ -286,7 +295,7 @@ class Tour(QWidget):
             self._make_room(Qt.Edge(0), 0)  # steps that belong together keep the words' place
         self.step, self.asking = step, False
         self._missing = self._looks = 0
-        self._state = ()
+        self._state, self.holes = (), []
         if came_back:
             self._asked(step.back, True)
         self._bring(step)
@@ -301,14 +310,7 @@ class Tour(QWidget):
         self.raise_()  # a page may have put something above everything
         self._window.layout().activate()
         self.look()
-        button = self.words.next_button
-        if self._acting and self._in_light(QApplication.focusWidget()):
-            pass  # a field that is ready to be typed into
-        elif button.isHidden():
-            (self.words.back_button if self.words.do_button.isHidden()
-             else self.words.do_button).setFocus()
-        else:
-            button.setFocus()
+        self._give_keys()
         self._announce()
 
     def _announce(self) -> None:
@@ -484,17 +486,22 @@ class Tour(QWidget):
             self._missing = 0
         self._say(step, ready, done)
         self._light(holes)
-        used = QApplication.focusWidget()
-        if (used is not None and used.window() is self._window and used is not self._window
+        used, now = QApplication.focusWidget(), (step.key, self._acting, ready, done)
+        if now != self._keys_for:
+            self._keys_for = now
+            self._give_keys()
+        elif (used is not None and used.window() is self._window and used is not self._window
                 and not self.isAncestorOf(used) and not (self._acting and self._in_light(used))):
-            self._keep_keys()
+            self._give_keys()  # a page has taken them while it came into view
 
-    def _keep_keys(self) -> None:
-        """A page has taken the keys while it came into view."""
-        first = next((button for button in self.words.buttons if button.isVisible()), None)
-        if self._acting:
-            field = next((top for top in self._lit() if isinstance(top, QLineEdit)), None)
-            first = field or first
+    def _give_keys(self) -> None:
+        """To the field that can be typed into, else to the button that leads on."""
+        if self._acting and self._in_light(QApplication.focusWidget()):
+            return
+        fields = [top for part in self._lit() for top in (part, *part.findChildren(QLineEdit))
+                  if isinstance(top, QLineEdit) and top.isVisible()] if self._acting else []
+        first = next(iter(fields), None) or next(
+            (button for button in self.words.buttons if not button.isHidden()), None)
         if first is not None:
             first.setFocus()
 
@@ -552,7 +559,6 @@ class Tour(QWidget):
                 button.setAccessibleName(said)
             button.setVisible(bool(said))
         words.skip_button.setVisible(skip and go != "Done")
-        words.mark.setVisible(skip and getattr(self.ground, "testing", False))
         words.progress.show_share(share)
         words.progress.setVisible(bool(share))
         if had in words.buttons and had.isHidden():
@@ -581,6 +587,9 @@ class Tour(QWidget):
     def _place(self, holes: list[QRect]) -> None:
         """Beside the light without covering any of it; else the page moves aside."""
         words, whole = self.words, self.rect()
+        large = is_large(whole.width(), whole.height())
+        words.set_large(large)
+        most = _WIDEST + 200 * large
         around = QRect()
         for hole in holes:
             around = around.united(hole)
@@ -590,14 +599,14 @@ class Tour(QWidget):
                 whole.height() - size.height()) // 2
             place = QPoint(whole.right() - _BESIDE - APART + 1, y)
         elif self._aside == Qt.Edge.BottomEdge:
-            wide = min(_WIDEST + 100, whole.width() - 2 * APART)
+            wide = min(most + 100, whole.width() - 2 * APART)
             size = QSize(wide, words.high(wide))
             if size.height() + 2 * APART > self._page().contentsMargins().bottom():
                 self._page().setContentsMargins(0, 0, 0, size.height() + 2 * APART)
             x = (around if holes else whole).center().x() - wide // 2
             place = QPoint(x, whole.bottom() - size.height() - APART + 1)
         else:
-            wide = min(_WIDEST, whole.width() - 2 * APART)
+            wide = min(most, whole.width() - 2 * APART)
             size = QSize(wide, words.high(wide))
             place, covers = self._free_place(size, holes, around)
             if covers and self._can_step_aside(size.height()):
@@ -606,6 +615,8 @@ class Tour(QWidget):
         place.setX(max(area.left(), min(place.x(), area.right() - size.width() + 1)))
         place.setY(max(area.top(), min(place.y(), area.bottom() - size.height() + 1)))
         words.setGeometry(QRect(place, size))
+        words.mark.setVisible(getattr(self.ground, "testing", False) and not self.asking
+                              and size.width() > 400)
 
     def _free_place(self, size: QSize, holes: list[QRect], around: QRect) -> tuple[QPoint, bool]:
         """The nearest place that covers the least of the light."""

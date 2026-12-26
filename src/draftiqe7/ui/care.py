@@ -133,8 +133,6 @@ class Care(QObject):
         self.tour.finished.connect(lambda: self._tour_over(DONE))
         self._showing_news = False
         self.start.tap_button.clicked.connect(lambda: self._way_chosen(tour_steps.FACES))
-        for button in self.start.leagues.values():
-            button.clicked.connect(lambda: setattr(self._ground, "league_said", True))
         window.updates.progress.connect(self._ground.progress)
         self.first = _GuideLine(self._open_again, self.show_news if (
             edition.is_tester() and tour_steps.news(None, __version__)) else None)
@@ -236,7 +234,7 @@ class Care(QObject):
                            (SETTING, LEFT), (MENTIONED, "1")):  # it takes the guide's place
             save_quietly(lambda k=key, v=value: settings.set(k, v))
         self.guide.hide()
-        ground.late, ground.way, ground.league_said = late, "", False
+        ground.late, ground.way = late, ""
         self._showing_news = False
         self.tour.begin(tour_steps.full(late), step)
 

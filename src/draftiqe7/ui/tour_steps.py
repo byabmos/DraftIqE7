@@ -35,7 +35,6 @@ class Ground:
     def __init__(self, window) -> None:
         self.window = window
         self.way = ""  # FILE or FACES, once chosen
-        self.league_said = False
         self.late = False  # the heroes come later in the tour: they were not there at the start
         self._before: dict[str, object] = {}  # the practice draft at the start of each step
         self._progress = ""
@@ -337,8 +336,7 @@ LIKES = (
          "The app then looks at matches of your league. If you have no rank yet, tap I don't "
          "know.",
          ("leagues",), lambda g: g.guide_page(welcome.STYLE),
-         done=lambda g: g.league_said or g.start._rank().current is not None,
-         do_it=lambda g: g.start.leagues[None].click()),
+         done=lambda g: True),  # "I don't know" is an answer, and stands ticked at the start
 )
 
 HOME = Step(
@@ -389,8 +387,8 @@ DRAFT = (
               "play them.",
               ("plan",), Ground.over),
     _practice("result", "After the battle",
-              "In a match, Won and Lost stand here: tap how it ended. This was practice, so it "
-              "asks nothing.",
+              "In a match the buttons Won and Lost stand here; tap how the battle ended. This was "
+              "practice, so they are missing.",
               ("result",), Ground.over),
 )
 
