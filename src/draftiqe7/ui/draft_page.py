@@ -1337,7 +1337,7 @@ class DraftPage(QWidget):
     def _end_whole(self) -> bool:
         """A finished draft that was taken back to before its picks is a match that was played,
         and not a mistake: it stays in My drafts, and what is on the screen is a new one. Until
-        0.12.2 it was deleted with the last step (the owner's match of 2026-12-26)."""
+        0.12.2 it was deleted with the last step (a draft the owner tried on 2026-12-26)."""
         def store() -> None:
             self._drafts.keep(self._profile_id, *self._whole)
             self._drafts.end(self._profile_id)

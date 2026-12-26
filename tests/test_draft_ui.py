@@ -445,7 +445,7 @@ def test_note_being_typed_survives_closing_the_window(start):
 
 
 def test_a_finished_draft_is_not_lost_when_every_step_is_taken_back(page):
-    """The owner's match of 2026-12-26, 15:14: gone from My drafts after Undo to the start."""
+    """A draft the owner tried on 2026-12-26: gone from My drafts after Undo to the start."""
     said = []
     page.kept.connect(said.append)
     type_heroes(page, *range(1, 15), 6, 5)
