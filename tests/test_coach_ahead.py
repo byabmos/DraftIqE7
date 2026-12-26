@@ -259,7 +259,8 @@ def test_a_warning_is_never_dropped_for_the_praise():
                    "You still need a healer"):
         said = warned(praise, f"{long} can still answer", f"{long} is open")
         assert long in said.partition(", but ")[2] and len(said) <= 60
-    assert warned("Brings damage, a front line and help for allies", "Sample A can still answer") == (
+    assert warned("Brings damage, a front line and help for allies",
+                  "Sample A can still answer") == (
         "Balanced, but Sample A can still answer")
 
 
