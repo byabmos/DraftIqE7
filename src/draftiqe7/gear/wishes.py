@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from draftiqe7.gear.stats import Value
 
 SPEED_LOSS = 0.0  # Speed decides who acts first, so by default nobody gets slower
-OTHER_LOSS = 0.05  # of any other aim that counts, even if the hero gains on the whole
+# Of any other aim that counts, even if the hero gains on the whole. Critical Hit Chance, where it
+# counts, may fall by so many points.
+OTHER_LOSS = 0.05
 
 
 @dataclass(frozen=True)

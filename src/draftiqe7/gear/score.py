@@ -56,6 +56,11 @@ class Scorer:
             for aim, amount in self.now_aims.items():
                 most = rules.speed_loss if aim is Aim.SPEED else rules.other_loss
                 self.floors[aim] = amount + (log(1 - most) if most < 1 else -inf) - SAME
+        # The average alone would let sure critical hits go for more Critical Hit Damage.
+        self.least_chance = 0.0
+        if self.floors and self.hits and self.critical is Critical.COUNTS:
+            self.least_chance = (min(self.stats(self.now)[CHANCE], 100 - self.own_chance)
+                                 - 100 * rules.other_loss)
         self.strict = bool(self.low or self.high or self.required or self.floors)
         self.now_value = self.value(self.now)
 
@@ -190,6 +195,8 @@ class Scorer:
             # The game shows whole numbers, so 150.7 is still 150.
             if (over := stats[place] - number - 1) >= -ALMOST:
                 found += once + far * (over + 1) / size
+        if (short := self.least_chance - stats[CHANCE]) > ALMOST:
+            found += once + far * short / 100
         for aim, floor in self.floors.items():
             if found >= enough:
                 break
@@ -261,6 +268,8 @@ class Scorer:
         for place, number, size in self.high:
             if stats[place] - number - 1 >= -ALMOST:
                 found.append(tuple(-1 / size if at == place else 0.0 for at in range(8)))
+        if self.least_chance - stats[CHANCE] > ALMOST:
+            found.append(tuple(0.01 if at == CHANCE else 0.0 for at in range(8)))
         aims = self.aims(total) if self.floors else {}
         for aim, floor in self.floors.items():
             if aims[aim] < floor:
