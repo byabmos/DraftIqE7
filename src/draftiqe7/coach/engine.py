@@ -1,10 +1,11 @@
 """The coach: one question, one answer, always the same for the same situation."""
 
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 
 from draftiqe7.coach import entered
-from draftiqe7.coach.ahead import CANDIDATES, Ahead, Strength, thought, worth_of
+from draftiqe7.coach.ahead import CANDIDATES, Ahead
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.builds import Builds
 from draftiqe7.coach.check import Checker
@@ -30,6 +31,7 @@ from draftiqe7.coach.ranking import Ranking
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
 from draftiqe7.coach.shape import SEEN, STYLE_NAMES, Roles, missing, weaknesses
+from draftiqe7.coach.strength import Strength
 from draftiqe7.coach.style import StyleReader
 from draftiqe7.coach.table import Table
 from draftiqe7.coach.warfare import WarfareEffects
@@ -45,10 +47,9 @@ from draftiqe7.stats.book import Age, StatsBook
 SUGGESTIONS = 5
 REMEMBERED = 500  # steps whose reason is kept, so that it is worked out once
 THIN = 2  # with a smaller lead than this it is a close call
-NEAR = 3  # of how many of the first the partner for the same turn is thought through too
-SLIGHT = 1.0  # the same once it is thought through, in points of win rate
-# What thinking ahead leaves as it is: it knows neither the library nor what the player likes.
-KEPT = frozenset({Basis.REVIEWED, Basis.STYLE, Basis.WARFARE})
+OFTEN_MET = 110  # of whom it is worked out in quiet moments what they do to each other
+SLIGHT = 1.0  # the same for bans once they are thought through, in points of win rate
+BALANCED = 1  # what "Standard" adds at most to a hero who was thought through
 NOT_CONSIDERED = ("Support Heroes and heroes banned for the season. The app does not know them.")
 MINE, THEIRS = Side.MINE, Side.THEIRS
 
@@ -67,8 +68,28 @@ class Coach:
         self.use_book(book or KnowledgeBook())
 
     def read_ahead(self, seconds: float) -> bool:
-        """Get ready for the first question while nothing else is going on. False when done."""
-        return self._reader.read_ahead(seconds)
+        """Get ready for the first question while nothing else is going on. False when done: the
+        texts of all heroes, then what the often picked ones do to each other."""
+        if self._reader.read_ahead(seconds):
+            return True
+        until = time.perf_counter() + seconds
+        while time.perf_counter() < until:
+            if self._ahead is None:
+                self._ahead = self._meetings()
+            if next(self._ahead, None) is None:
+                return False
+        return True
+
+    def _meetings(self) -> Iterator[int]:
+        """Works out two of those that are often met, against and beside each other, at a time."""
+        seen = self._observations(TOP)
+        strength = self._strength(TOP)
+        often = seen.popular(OFTEN_MET) if seen.pairings else ()
+        for number, one in enumerate(often, 1):
+            for other in often[:number]:
+                strength.gap(one, other)
+                strength.pair(one, other)
+                yield number
 
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""
@@ -88,6 +109,7 @@ class Coach:
         self._styles: dict[str | None, StyleReader] = {}
         self._told: dict[tuple, str] = {}
         self._strengths: dict[str | None, Strength] = {}
+        self._ahead: Iterator[int] | None = None
 
     def _observations(self, group: str | None) -> Observations:
         if group not in self._seen:
@@ -126,7 +148,7 @@ class Coach:
         enemies = Enemies(table, self.library, seen, roles)
         bans = BanJudge(table, self.library, seen, roles)
         target = situation.target or next_target(situation.draft)
-        checker = Checker(seen, seen.name)
+        checker, caution = Checker(seen, seen.name), None
         ahead, suggestions, likely, nothing = False, (), (), None
         third, third_why = None, ""
         if target is None:
@@ -141,6 +163,10 @@ class Coach:
                 likely = bans.likely_pre_bans()
                 if mine:
                     suggestions = self._bans(bans, target.kind)
+                    if left := bans.left_to_them(suggestions):
+                        caution = Note(f"{seen.name(left[0])} is pre-banned in {left[1]:.0%} of "
+                                       "the matches, so the other side probably does it. If you "
+                                       "do not count on that, ban it yourself.")
             elif target.kind is Kind.PICK:
                 ahead = (blocked or not mine) and table.places[MINE] > 0
                 title = ("Ahead: your next pick" if ahead else "Whom to pick" if mine
@@ -160,7 +186,8 @@ class Coach:
         return Advice(
             target, title, ahead,
             tuple(_with_builds(s, table) for s in suggestions), nothing,
-            self._caution(table, target, suggestions), _rests(enemies), likely, enemies.threats(),
+            caution or self._caution(table, target, suggestions), _rests(enemies), likely,
+            enemies.threats(),
             self._gaps(table),
             weaknesses(table.pool, roles, self.library, seen, seen.popular(SEEN), self._names),
             review(enemies, bans, self._not_taken(table, seen)) if target is None else (),
@@ -169,8 +196,14 @@ class Coach:
             # Two heroes meant for one turn are no choice between them.
             _close(suggestions) and not (third and table.draft.turn().left > 1),
             self._entered(situation, table.their_style), table.their_style,
-            Fight(enemies, self._reader, self.roles.interplay).checked(checker)
+            Fight(enemies, self._reader, self.roles.interplay, self._strength(
+                situation.group)).checked(checker)
             if _fought(situation.draft) else None)
+
+    def _strength(self, group: str | None) -> Strength:
+        if group not in self._strengths:
+            self._strengths[group] = Strength(self._observations(group), self.roles)
+        return self._strengths[group]
 
     def think(self, situation: Situation, advice: Advice,
               cancelled: Callable[[], bool] = lambda: False) -> Advice:
@@ -183,9 +216,7 @@ class Coach:
                 not advice.suggestions or not seen.pairings):
             return advice
         table = self._table(situation)
-        if situation.group not in self._strengths:
-            self._strengths[situation.group] = Strength(seen, self.roles)
-        ahead = Ahead(table, seen, self.roles, self._strengths[situation.group], cancelled)
+        ahead = Ahead(table, seen, self.roles, self._strength(situation.group), cancelled)
         checker = Checker(seen, seen.name)
         if target.kind is Kind.FINAL_BAN:
             found = self._thought_bans(advice.suggestions, ahead, checker)
@@ -194,71 +225,42 @@ class Coach:
         if target.kind is not Kind.PICK:
             return advice
         ranking = self._ranking(table, seen)
+        extra = {s.hero: self._kept(s) for s in ranking.found}
         quick, first = ahead.quick(), [s.hero for s in advice.suggestions]
-        by_worth = sorted(ranking.found, key=lambda s: -(
-            quick.get(s.hero, 0.0) + sum(s.points(basis) for basis in KEPT)))
-        chosen = list(dict.fromkeys([
-            *(s for s in ranking.found if s.hero in first), *by_worth]))[:CANDIDATES]
-        found = thought(chosen, ahead.think(chosen), KEPT)
-        third, why, turn = None, "", table.draft.turn()
-        if table.my_turn() and turn and turn.left > 1:
-            # Whoever goes best with one of the first may add nothing by itself, so the partners
-            # are thought through as well, and theirs.
-            told = {s.hero: s.outlook for s in found if s.outlook}
-            near = [s.hero for s in found[:NEAR] if s.outlook]
-            for _ in range(2):
-                near = sorted({one for hero in near for one in told[hero].beside})
-                told |= {hero: ahead.outlook(hero) for hero in near if hero not in told}
-            known = {s.hero for s in found}
-            found = thought([*found, *(ranking.judged(hero) for hero in sorted(told)
-                                       if hero not in known)], told, KEPT)
-        if table.my_turn():
-            found, third, why = self._two_places(found, ranking, ahead, table)
-        found = tuple(ahead.tell(ranking.shown(s)) for s in _shown(list(found)))
-        if third is None:
+        by_worth = sorted(extra, key=lambda hero: (-quick.get(hero, 0.0) - extra[hero], hero))
+        told = ahead.think(list(dict.fromkeys([*first, *by_worth]))[:CANDIDATES], extra)
+        found = [replace(ranking.judged(hero), outlook=told.outlooks[hero]) for hero in told.order]
+        found += [s for s in ranking.found if s.hero not in told.outlooks]
+        third, why = None, ""
+        if table.my_turn() and ranking.safe_now:
+            place = third_in_turn(table) or 0 if told.pair else 0
+            third, others = told.order[place], told.order[:2] if told.pair else ()
+            why = ranking.why_third(third, tuple(one for one in others if one != third))
+        found = tuple(ahead.tell(ranking.shown(s)) for s in _shown(found))
+        if not told.pair:
             found = checker.suggestions(found)
         plan = replace(advice.plan, third=third, third_why=why) if advice.plan else None
         return replace(
             advice, suggestions=tuple(_with_builds(s, table) for s in found), plan=plan,
-            caution=self._caution(table, target, found), thought=True,
-            close=len(found) > 1 and not (third and table.draft.turn().left > 1) and (
-                worth_of(found[0], KEPT) - worth_of(found[1], KEPT) < SLIGHT))
+            caution=self._caution(table, target, found), thought=True, close=told.close)
 
     @staticmethod
-    def _two_places(found: tuple[Suggestion, ...], ranking: Ranking, ahead: Ahead, table: Table
-                    ) -> tuple[tuple[Suggestion, ...], str | None, str]:
-        """Of two picks in one turn both stand first, in the order to enter them: whoever the plan
-        needs most gets the place with Ban Protection, by what is left after the bans. Without
-        that place, whoever adds more by itself comes first."""
-        if not found:
-            return found, None, ""
-        first, where, safe = found[0], third_in_turn(table), ranking.safe_now
-        beside = next(iter(first.outlook.beside), "") if first.outlook else ""
-        partner = next((s for s in found if s.hero == beside), None)
-        if partner is None or safe and where is None:
-            return found, first.hero if safe else None, (
-                ranking.why_third(first.hero, ()) if safe else "")
-        one, other = first.hero, partner.hero
-        if not safe:
-            quick = ahead.quick()
-            swapped = quick.get(other, 0.0) > quick.get(one, 0.0)
-        else:
-            swapped = ahead.outlook(other, one).worth > ahead.outlook(one, other).worth
-        if swapped:
-            first, partner = partner, first
-        pair = (first, partner, *(s for s in found if s is not first and s is not partner))
-        if not safe:
-            return pair, None, ""
-        third, second = (first, partner) if where == 0 else (partner, first)
-        return pair, third.hero, ranking.why_third(third.hero, (second.hero,))
+    def _kept(suggestion: Suggestion) -> float:
+        """What thinking ahead leaves as it is: it knows neither the library nor what the player
+        likes. A balanced team was not found to win more, so asking for one decides little."""
+        style = suggestion.points(Basis.STYLE)
+        balanced = any(r.basis is Basis.STYLE and r.text.startswith("Standard")
+                       for r in suggestion.reasons)
+        return suggestion.points(Basis.REVIEWED) + suggestion.points(Basis.WARFARE) + (
+            min(BALANCED, style) if balanced else style)
 
     @staticmethod
     def _thought_bans(found: tuple[Suggestion, ...], ahead: Ahead, checker: Checker
                       ) -> tuple[Suggestion, ...]:
         """The final ban by what is left of both teams, whomever they ban."""
         worth = ahead.bans()
-        told = [replace(s, outlook=Outlook(s.hero, round(worth[s.hero] + sum(
-            s.points(basis) for basis in KEPT), 2))) for s in found if s.hero in worth]
+        told = [replace(s, outlook=Outlook(s.hero, round(worth[s.hero] + Coach._kept(s), 2)))
+                for s in found if s.hero in worth]
         return checker.suggestions(tuple(sorted(told, key=lambda s: (
             -s.outlook.worth, -s.total, s.hero)))) or found
 

@@ -55,6 +55,7 @@ NO_WEAKNESS = Reason(Basis.FACT, "Nothing on record speaks against this ban. Tha
                                  "that nothing does.", brief="Nothing is on record against it")
 
 
+TWICE = "Often banned by the other side too"
 NOTHING_CLEAR = "Nothing clear on record"
 NO_REASON = Reason(Basis.FACT, "Nothing on record speaks for this ban.")
 
@@ -152,6 +153,19 @@ class BanJudge:
         return [replace(record, points=min(MOST_ANYWAY, round(record.effect / OWN_STEP)),
                         overall=False, plain="Wins against most heroes")]
 
+    def left_to_them(self, shown: Iterable[Suggestion]) -> tuple[str, float] | None:
+        """The hero who would come first if the other side did not usually ban it as well, and in
+        how many matches it is pre-banned. Said, because this opponent may be another one."""
+        shown, often = list(shown), [hero for hero, _ in self.seen.pre_bans()]
+        found = [(judged.total - sum(r.points for r in judged.risks if r.brief == TWICE),
+                  judged.hero) for judged in self.pre_bans(often)]
+        if not found or not shown:
+            return None
+        most, hero = max(found)
+        if most <= shown[0].total or hero in [s.hero for s in shown[:2]]:
+            return None
+        return hero, self.seen.hero(hero).preban.value
+
     def _banned_twice(self, hero: str, reasons: list[Reason]) -> Reason | None:
         """A ban does nothing where the other side makes it as well. So what speaks for it counts
         less, the more probably they do."""
@@ -165,7 +179,7 @@ class BanJudge:
             f"{self.seen.players.lower()}, so the other side probably bans it in about "
             f"{often:.0%}, and yours would do nothing.", -points, sample=found.preban.sample,
             day=found.preban.date, source=self.seen.players,
-            brief="Often banned by the other side too")
+            brief=TWICE)
 
     def _punishes(self, hero: str, met: list[PairStats]) -> Reason | None:
         """Whose passive many of my ready heroes would set off. Counted matches hold that

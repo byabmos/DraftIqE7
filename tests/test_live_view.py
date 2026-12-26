@@ -514,7 +514,8 @@ def test_the_top_players_matches_are_used_by_themselves(screen, tmp_path):
     one = screen(entries=(), stats=matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)}))
     save_rank(one.settings, one.me, RankChoice(chosen="gold"))
     page = one.show(1080, 1880)
-    begin(page, drafted(THEIRS, picks=(2,)))
+    # My third place, where it cannot be banned: before that, the coach waits with it.
+    begin(page, drafted(THEIRS, picks=(2, 3, 4, 21, 22)))
     assert [o.hero_id for o in page.live.board.options][0] == sid(20)
     assert "top players" in page.live.foot.text() and "2" in page.live.foot.text()
     page._choose_group(None)  # the league alone, chosen by hand

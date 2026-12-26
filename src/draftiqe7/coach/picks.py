@@ -6,6 +6,7 @@ from functools import cached_property
 
 from draftiqe7.coach.battle import WEAK_ELEMENT, certainly_faster, weak_element
 from draftiqe7.coach.builds import Faster
+from draftiqe7.coach.chain import first_helped, sequence
 from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
@@ -21,9 +22,10 @@ from draftiqe7.coach.evidence import (
     reviewed,
     split,
     tempered,
+    warned,
     weight,
 )
-from draftiqe7.coach.interplay import weighed
+from draftiqe7.coach.interplay import Link, weighed
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
 from draftiqe7.coach.passives import has
 from draftiqe7.coach.plan import OPEN
@@ -59,6 +61,7 @@ THEIR_STYLE = (4, 0.25, 1)
 OUTRUN = (-2, 1)
 NEVER_MET = -5  # what it costs that nothing at all is counted of a hero
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
+COMMON = 0.1  # picked in so many matches, a partner is one to plan with
 EVEN = 0.5  # won so often, a hero at least holds against another one
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
@@ -228,13 +231,20 @@ class PickJudge:
                       fitted(*(f"{does} against {listed(map(name, said[:most]))}"
                                for most in (3, 2, 1))) if enemies else self._something(hero)))
         best = max(found, key=lambda entry: entry[0])[1]
-        if not (beaten := self.cover.beaten_by(hero)):
-            # A hero of the style whose results speak against it stays behind, and says so.
-            behind = any(r.basis is Basis.STYLE and not r.points and r.plain
-                         for r in judged.reasons)
-            return "Fits your playstyle, but loses too often" if behind and sum(
-                judged.points(basis) for basis in EVIDENCE) < 0 else best
-        return fitted(f"{best}, but weak to {name(beaten[0])}", f"{best}, but risky", best)
+        if beaten := self.cover.beaten_by(hero):
+            return warned(best, f"weak to {name(beaten[0])}")
+        # The hardest answer that is still open, where it wins clearly and not just seldom comes.
+        for risk in judged.risks:
+            if risk.brief.endswith("can still answer") and risk.points <= -2 and (
+                    len(risk.heroes) == 1 and self.seen.strong(risk.heroes[0], hero)):
+                return warned(best, risk.brief, f"{name(risk.heroes[0])} is open")
+        # A hero of the style whose results speak against it stays behind, and says so.
+        behind = any(r.basis is Basis.STYLE and not r.points and r.plain for r in judged.reasons)
+        if behind and sum(judged.points(basis) for basis in EVIDENCE) < 0:
+            record = self.seen.record(hero)
+            return "Fits your playstyle, but " + ("loses too often" if (
+                record and record.effect < 0) else "not against this team")
+        return best
 
     def _something(self, hero: str) -> str:
         """For a hero for whom nothing clear speaks: the best that was counted all the same, or
@@ -472,12 +482,16 @@ class PickJudge:
                  if pair.other in self.table.pool and self.table.free(MINE, pair.other)]
         if not pairs:
             return []
-        best = max(pairs, key=lambda pair: (beyond_chance(pair), pair.other))
+        # Of two about as good, the one who can be counted on: a rare hero is seldom taken after.
+        often = {pair.other: self.seen.popularity(pair.other) for pair in pairs}
+        best = max(pairs, key=lambda pair: (
+            beyond_chance(pair) * min(1.0, often[pair.other] / COMMON), pair.other))
         more = f" {len(pairs) - 1} more of your ready heroes did well with it." if pairs[1:] else ""
         reason = self.seen.reason(
             best, f"With {self.name(best.other)}, whom you have ready, the team")
         return [replace(reason, text=reason.text + more, points=min(2, reason.points),
-                        plain=f"Works well with your {self.name(best.other)}")]
+                        plain=f"Works well with your {self.name(best.other)}" if (
+                            often[best.other] >= COMMON / 2) else "")]
 
     def _open_field(self, hero: str) -> Reason | None:
         """How it does against those one is likely to meet. It counts by the picks the opponent
@@ -584,7 +598,29 @@ class PickJudge:
             if links := both.beside(hero, ally, self.mine, self.theirs):
                 went = seen.went(seen.pair(hero, ally))
                 found += [(link, 1, went, ally) for link in links]
+        if stopped := self._breaks_chain(hero):
+            found.append((stopped, 1, None, stopped.owner))
         return weighed(found)
+
+    @cached_property
+    def _their_chain(self) -> tuple[str, str] | None:
+        """Who of theirs brings whom a turn right at the start, if none of mine stops it yet."""
+        return first_helped(sequence(*self._sides(())))
+
+    def _sides(self, more: tuple[str, ...]) -> tuple:
+        field = self.roles.field((*self.mine, *more), self.theirs)
+        return field.theirs, field.mine
+
+    def _breaks_chain(self, hero: str) -> Link | None:
+        """Whether their plan for the start no longer works with this hero against it."""
+        if len(self.theirs) < 2 or not (chain := self._their_chain):
+            return None
+        if first_helped(sequence(*self._sides((hero,)))) == chain:
+            return None
+        giver, helped = map(self.name, chain)
+        return Link(f"With it, {helped} no longer acts right after {giver}.", "", 3,
+                    fitted(f"Stops {giver} from setting off {helped}",
+                           f"Stops {helped} from acting at once", "Breaks their start"), chain[1])
 
     def _weak_element(self, hero: str) -> Reason | None:
         """A small risk for whoever has to hit. Counted matches hold it already, so it counts only

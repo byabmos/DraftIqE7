@@ -807,3 +807,14 @@ def test_a_balanced_player_reads_what_a_hero_brings():
     roles = frozenset({Role.BRUISER})
     assert fitting_plainly(Playstyle.STANDARD, roles, NEEDS) == "Brings damage and a front line"
     assert fitting_plainly(Playstyle.CONTROL, roles, NEEDS) == "Fits your playstyle"
+
+
+def test_a_hero_left_to_the_other_side_is_named(tmp_path):
+    """Lisette, 2026-12-26: the strongest of the season stayed open without a word."""
+    beats = {(1, n): (2_000, 0.62, 0.12) for n in range(2, 20)}
+    beats |= {(m, n): (2_000, 0.58, 0.08) for m in (30, 31) for n in range(2, 20)}
+    stats = matches(tmp_path, enemies=beats, prebanned={1: 34_400})
+    advice = ask(Coach(CATALOG, None, stats), drafted(MINE, bans=()), roster(*range(2, 20)),
+                 group="top")
+    assert {s.hero for s in advice.suggestions[:2]} == {sid(30), sid(31)}
+    assert "Sample Hero 01 is pre-banned in 86% of the matches" in advice.caution.text

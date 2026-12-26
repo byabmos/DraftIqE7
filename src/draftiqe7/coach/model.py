@@ -62,7 +62,7 @@ class Outlook:
     lost: str = ""  # whom the opponent then probably bans
     four: tuple[str, ...] = ()  # who is left of my team
     beside: tuple[str, ...] = ()  # whom I would take in the same turn
-    settled: bool = False  # the opponent has no pick left
+    turn: tuple[str, ...] = ()  # the heroes of this turn in the order to enter them
 
 
 @dataclass(frozen=True)
@@ -242,6 +242,7 @@ class Point:
     text: str  # plain words, at most about 80 characters
     sure: bool = False  # a skill's own words say so; otherwise it is a habit or a guess
     why: str = ""  # for whoever asks: the skill, or the figures with sample and date
+    later: bool = False  # the plan counts on this own hero later in the fight
 
 
 @dataclass(frozen=True)

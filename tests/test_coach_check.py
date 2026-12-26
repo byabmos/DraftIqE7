@@ -138,3 +138,14 @@ def test_the_check_leaves_a_sound_plan_as_it_is():
     check = checker()
     assert check.plan(plan, state({6: STRIKES}), Turns(First.UNKNOWN)) == plan
     assert not check.broken and MINE is not THEIRS
+
+
+def test_the_check_takes_whom_the_plan_counts_on_out_of_the_front():
+    texts = {6: "Pierces the foremost enemy Hero with light, inflicting detain."}
+    places = ((Spot.FRONT, Point(sid(1), "")), (Spot.TOP, Point(sid(2), "")))
+    line = Point(sid(1), "First B, then skill 3 of A.", True, later=True)
+    plan = checker().plan(FightPlan(places, careful=(line,)), state(texts), Turns(First.UNKNOWN))
+    assert [(spot, point.hero) for spot, point in plan.places] == [
+        (Spot.FRONT, sid(2)), (Spot.TOP, sid(1))]
+    calm = checker().plan(FightPlan(places, careful=(line,)), state(), Turns(First.UNKNOWN))
+    assert calm.places[0][1].hero == sid(1)  # nobody takes the front away

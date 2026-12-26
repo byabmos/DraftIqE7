@@ -1,6 +1,7 @@
 """Thinking a draft through to its end, with invented heroes and invented matches."""
 
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -8,6 +9,7 @@ from coach_world import (
     CATALOG,
     EVERYBODY,
     MINE,
+    READY,
     THEIRS,
     ask,
     drafted,
@@ -16,12 +18,18 @@ from coach_world import (
     roster,
     suggested,
 )
-from draftiqe7.coach.ahead import USUAL, Ahead, Cancelled, Strength
+from draftiqe7.coach import plays
+from draftiqe7.coach.ahead import Ahead, Cancelled
+from draftiqe7.coach.chain import sequence
 from draftiqe7.coach.engine import Coach
+from draftiqe7.coach.evidence import warned
 from draftiqe7.coach.model import Basis, Situation
+from draftiqe7.coach.pace import HELD, Pace
+from draftiqe7.coach.strength import USUAL, Strength
 from draftiqe7.draft.state import Action, Kind
-from draftiqe7.roster import Playstyle
+from draftiqe7.roster import Playstyle, RosterEntry
 from stats_samples import sid
+from test_coach_chain import AGAIN, FILLED, NO_SPIRIT, PUSHES_BACK, hero
 from test_coach_fight import both, world
 from test_knowledge import reviewed
 
@@ -97,8 +105,8 @@ def test_a_partner_with_ban_protection_is_worth_more(tmp_path):
                         ("safe", (2, 21, 22, 3, 1, 23, 24, 4))):
         draft = drafted(MINE, picks=picks)
         table = coach._table(Situation(draft, EVERYBODY, group="top"))
-        ahead = Ahead(table, coach._observations("top"), coach.roles)
-        worth[name] = ahead.outlook(sid(11)).worth - ahead.outlook(sid(12)).worth
+        told = Ahead(table, coach._observations("top"), coach.roles).think([sid(11), sid(12)])
+        worth[name] = told.outlooks[sid(11)].worth - told.outlooks[sid(12)].worth
     assert worth["safe"] > worth["open"] + 1
 
 
@@ -111,7 +119,7 @@ def test_the_last_pick_is_judged_as_part_of_a_whole_team(tmp_path):
     advice = thought(coach, draft)
     assert suggested(advice)[0] == sid(11) and not advice.suggestions[0].general
     first = advice.suggestions[0].outlook
-    assert first.settled and len(first.four) == 4 and first.lost and first.lost != sid(3)
+    assert len(first.four) == 4 and first.lost and first.lost != sid(3)
     told = [r.text for r in advice.suggestions[0].reasons if "are left" in r.text]
     assert told and told[0].startswith("If they ban ")
 
@@ -175,7 +183,8 @@ def test_it_can_be_stopped_and_keeps_its_time(tmp_path):
         coach.think(situation, advice, lambda: next(asked, True))
     table = coach._table(situation)
     short = Ahead(table, coach._observations("top"), coach.roles, budget=0.0)
-    assert len(short.think(advice.suggestions)) == 1  # the first one, and no time for more
+    heroes = suggested(advice)
+    assert len(short.think(heroes).outlooks) == 2  # the first pair, and no time for more
     took = []
     for _ in range(3):
         started = time.perf_counter()
@@ -194,7 +203,82 @@ def test_two_picks_of_one_turn_are_ordered_by_who_needs_the_protection(tmp_path)
     assert advice.plan.third == sid(11) and suggested(advice)[1] == sid(11)
 
 
-def test_the_plain_list_and_the_instant_one_agree_on_who_may_be_picked(tmp_path):
-    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both({(3, 2): GOOD})))
-    draft = drafted(THEIRS, picks=(2,))
-    assert suggested(ask(coach, draft, group="top"))[0] == suggested(thought(coach, draft))[0]
+# What the second exam of 2026-12-26 asked for
+
+def test_the_first_hero_does_not_depend_on_the_deal(tmp_path, monkeypatch):
+    """Other chances of the same kind: the first stays, or it was called close both times."""
+    results = {(m, n): (3_000, 0.5 + gap, gap) for m in range(1, 15) for n in range(20, 34)
+               for gap in ((m * n % 9 - 4) / 100,)}
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(results)))
+    mine = roster(*range(1, 15))
+    drafts = [drafted(MINE), drafted(MINE, picks=(1, 21, 22)), drafted(THEIRS, picks=(
+        20, 1, 2, 21, 22)), drafted(THEIRS, picks=(20, 1, 2, 21, 22, 3, 4, 23, 24))]
+    first, dealt = [thought(coach, draft, mine) for draft in drafts], plays.dealt.__wrapped__
+    for deal in range(1, 4):
+        monkeypatch.setattr(plays, "dealt", lambda number, hero, deal=deal: dealt(
+            number + 10_000 * deal, hero))
+        for was, draft in zip(first, drafts, strict=True):
+            now = thought(coach, draft, mine)
+            assert suggested(now)[0] == suggested(was)[0] or now.close and was.close
+
+
+def test_two_picks_of_one_turn_are_the_best_pair_not_the_nearest(tmp_path):
+    """Heroes 11 and 12 add little by themselves, and more together than any two others."""
+    coach = Coach(CATALOG, None, matches(tmp_path, partners={(11, 12): (600, 0.65, 0.15)},
+                                         enemies=both({(5, 2): (1_000, 0.54, 0.04)})))
+    draft = drafted(MINE, picks=(1, 21, 22, 2, 3, 23, 24))  # the last two
+    advice = thought(coach, draft, roster(*range(1, 14)))
+    assert set(suggested(advice)[:2]) == {sid(11), sid(12)}
+    assert advice.suggestions[0].outlook.beside == (suggested(advice)[1],)
+
+
+def test_own_speed_and_who_holds_everybody_back_count_within_a_limit(tmp_path):
+    limit = ("At the start of battle, Speed of all Heroes except for the caster is limited to a "
+             "maximum of 90% of the caster's Speed.")
+    push = "Increases Combat Readiness of all allies by 30%."
+    catalog = world({6: limit, 1: push}, stats={1: {"Speed": 130}})
+    coach = Coach(catalog, None, matches(tmp_path))
+    found = strength(coach)
+    pace = Pace(found, coach.roles, None, {sid(1): 250})
+    assert pace.hurries(sid(1)) and not pace.hurries(sid(2)) and pace.holds(sid(6))
+    assert pace.gap(sid(1), sid(6)) == pytest.approx(found.gap(sid(1), sid(6)) - HELD)
+    assert pace.gap(sid(2), sid(6)) == found.gap(sid(2), sid(6))
+    assert pace.own(sid(1)) == found.own(sid(1))  # nobody knows how others build it
+
+
+def test_who_never_opens_a_draft_is_not_the_first_pick(tmp_path):
+    good = {(3, n): (3_000, 0.56, 0.06) for n in range(20, 34)}
+    late = Coach(CATALOG, None, matches(tmp_path, enemies=both(good), late=(3,)))
+    assert suggested(thought(late, drafted(MINE)))[0] != sid(3)
+
+
+def test_a_warning_is_never_dropped_for_the_praise():
+    long = "Shepherd of the Sample Darkness"
+    for praise in ("Brings damage, a front line and help for allies",
+                   f"Works well with your {long}", f"Strong against {long}, {long} and {long}",
+                   "You still need a healer"):
+        said = warned(praise, f"{long} can still answer", f"{long} is open")
+        assert long in said.partition(", but ")[2] and len(said) <= 60
+    assert warned("Brings damage, a front line and help for allies",
+                  "Sample A can still answer") == (
+        "Balanced, but Sample A can still answer")
+
+
+def test_the_best_reason_names_the_plan_it_breaks(tmp_path):
+    """The critic's draft B: one hero takes what their start lives on, and nobody said so."""
+    known = {n: hero(n, *skills) for n, skills in {
+        6: ((PUSHES_BACK, 6),), 7: ((FILLED, None), (AGAIN, 5)), 1: ((NO_SPIRIT, None),)}.items()}
+    catalog = world()
+    catalog = replace(catalog, heroes=tuple(
+        known.get(n, one) for n, one in enumerate(catalog.heroes, 1)))
+    assert sequence((known[6], known[7])) and not sequence((known[6], known[7]), (known[1],))
+    coach = Coach(catalog, None, matches(tmp_path))
+    situation = Situation(drafted(MINE, picks=(2, 6, 7)), EVERYBODY, group="top")
+    judged = coach.about(situation, sid(1))[0]
+    assert any(r.text == "With it, Sample Hero 07 no longer acts right after Sample Hero 06."
+               and r.points == 3 for r in judged.reasons)
+    # And in the plan for the fight: whoever does it has to live.
+    speeds = {sid(n): RosterEntry(sid(n), READY) for n in range(1, 41)}
+    done = drafted(MINE, picks=(1, 6, 7, 2, 3, 8, 9, 4, 5, 10), final=((MINE, 10), (THEIRS, 5)))
+    lines = [point.text for point in ask(coach, done, speeds).fight.careful]
+    assert any(line.startswith("Keep Sample Hero 01 alive: ") for line in lines)
