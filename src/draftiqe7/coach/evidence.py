@@ -40,6 +40,8 @@ OWN_STEP, MOST_OWN = 1.5, 4
 MOST_OBSERVED = 8  # points all observations can add, and take away
 FIELD = 20  # how many of the most picked heroes count as those one is likely to meet
 WIDEST = 60  # letters of a headline
+TOO_OFTEN = "loses too often"  # what is said of a hero of my style who mostly loses
+UNDER_HALF = "wins under half"  # and of one who loses just a little more than it wins
 OFTEN = 0.10  # share of matches from which a habit is worth telling
 # Sentences of an entry which say that the effect does not spare one's own side.
 _OWN_SIDE = re.compile(
@@ -58,23 +60,31 @@ def fitted(*texts: str) -> str:
     return next((text for text in texts if len(text) <= WIDEST), texts[-1])
 
 
-# Shorter words for the praise of a card, where a warning needs the room.
+# Shorter words for the praise of a card, where a warning needs the room. {} is the first hero it
+# names: whom it is good against, or beside whom, is what the player wants to know.
 _SHORTER = (
-    (re.compile(r"^Brings damage, a front line and help for allies$"), "Balanced"),
-    (re.compile(r"^Brings .*$"), "Needed"),
-    (re.compile(r"^You still need .*$"), "Needed"),
-    (re.compile(r"^Skill (\d) gets past the sharing of .*$"), r"Skill \1 gets past their sharing"),
-    (re.compile(r"^(Strong|Holds) against ([^,]+?)(?:,| and ).*$"), r"\1 against \2"),
-    (re.compile(r"^(?:Strong|Holds) against .*$"), "Good against one of them"),
-    (re.compile(r"^.* with your? .*$|^.* beside .*$|^Works well with .*$"), "Good in your team"),
-    (re.compile(r"^.*$"), "Good"))
+    (re.compile(r"^Skill (\d) gets past the sharing of "), ("Skill {n} gets past their sharing",)),
+    (re.compile(r"^Strong against "), ("Strong against {}", "Answers {}")),
+    (re.compile(r"^Stands up to "), ("Answers {}",)),
+    (re.compile(r"^Holds against "), ("Holds against {}", "Holds {}")),
+    (re.compile(r"^(?:Works well with|Stronger beside|Holds its own beside) (?:your )?"),
+     ("Good with {}",)),
+    (re.compile(r"^Makes (?:your )?"), ("Helps {}",)),
+    (re.compile(r"^Stops "), ("Stops {}",)))
 
 
-def warned(praise: str, *warnings: str) -> str:
+def warned(praise: str, *warnings: str, names: Iterable[str] = (), job: str = "") -> str:
     """A headline that says what is good and whom to fear. If both do not fit, the praise gets
-    shorter, never the warning. `warnings`: the same one, the longest first."""
-    praises = [praise, *(shorter.sub(said, praise) for shorter, said in _SHORTER
-                         if shorter.match(praise))]
+    shorter, never the warning, and still names a hero or a job. `warnings`: the same one, the
+    longest first. `names`: the heroes the praise may speak of. `job`: what the hero does."""
+    praises = [praise]
+    for begins, shorter in _SHORTER:
+        if found := begins.match(praise):
+            rest = praise[found.end():]
+            name = max((one for one in names if rest.startswith(one)), key=len, default="")
+            praises += [said.format(name, n=found[1] if found.groups() else "")
+                        for said in shorter if name or "{}" not in said]
+    praises += [f"Your {job}"] if job else []
     return fitted(*(f"{good}, but {bad}" for good in praises for bad in warnings),
                   warnings[-1][:1].upper() + warnings[-1][1:])
 
@@ -290,6 +300,12 @@ class Observations:
         """Whether it wins clearly more often than not against this enemy. None: not counted."""
         found = self.matchup(hero, enemy, clear=False)
         return found.win.value >= STRONG if found else None
+
+    def beaten(self, hero: str, enemy: str) -> bool:
+        """Whether this hero clearly loses to that one: the limit for whoever is called weak to
+        somebody, and for whoever is not the first suggestion against him."""
+        pair = self.matchup(hero, enemy)
+        return pair is not None and pair.gap < 0 and pair.win.value <= 1 - STRONG
 
     def loses(self, hero: str, enemy: str) -> PairStats | None:
         """The counted matchup, if even the good end of its range is below the average."""

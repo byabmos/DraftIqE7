@@ -211,3 +211,11 @@ def test_the_same_question_twice_gives_the_same_plan():
     roster = {sid(n): RosterEntry(sid(n), READY) for n in range(1, 41)}
     assert ask(Coach(catalog), drafted(picks=(1, 6, 7)), roster) == ask(
         Coach(catalog), drafted(picks=(1, 6, 7)), roster)
+
+
+def test_the_order_of_the_own_skills_comes_before_who_has_to_live():
+    texts = {1: SANCTUARY, 2: FEAR, 3: "All Heroes cannot revive.", 7: "Revives all dead allies."}
+    lines = texts_of(fight(world(texts)).careful)
+    order = next(n for n, line in enumerate(lines) if line.startswith("First "))
+    keep = next(n for n, line in enumerate(lines) if line.startswith("Keep "))
+    assert order < keep

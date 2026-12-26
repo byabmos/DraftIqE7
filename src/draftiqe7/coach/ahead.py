@@ -21,6 +21,7 @@ from draftiqe7.coach.evidence import MIN_BATTLES, STRONG, Observations, fitted, 
 from draftiqe7.coach.field import heals_or_cleanses
 from draftiqe7.coach.model import Basis, Outlook, Reason, Suggestion
 from draftiqe7.coach.pace import Pace
+from draftiqe7.coach.picks import late_pick
 from draftiqe7.coach.places import Needs, missed, takes_the_front_away
 from draftiqe7.coach.plays import Plays, Tally
 from draftiqe7.coach.roles import Role, opening_move
@@ -258,21 +259,24 @@ class Ahead:
     def risky(self, hero: str) -> str:
         """The enemy who clearly beats this hero and is there, or will nearly surely come."""
         seen, table = self._seen, self._table
-        found = [enemy for enemy in table.picks[THEIRS] if self._beaten(hero, enemy)]
+        found = [enemy for enemy in table.picks[THEIRS] if seen.beaten(hero, enemy)]
         if table.places[THEIRS]:
             found += [enemy for enemy in self._popular[:CHOICE // 2]
-                      if seen.opened(enemy) >= NEARLY_ALWAYS and self._beaten(hero, enemy)]
+                      if seen.opened(enemy) >= NEARLY_ALWAYS and seen.beaten(hero, enemy)]
         return found[0] if found else ""
 
-    def _beaten(self, hero: str, enemy: str) -> bool:
-        pair = self._seen.matchup(hero, enemy)
-        return pair is not None and pair.gap < 0 and pair.win.value <= 1 - STRONG
+    def beaten(self, hero: str) -> bool:
+        """Whether somebody who is already there clearly beats it."""
+        return any(self._seen.beaten(hero, enemy) for enemy in self._table.picks[THEIRS])
 
     def _thought(self, entries: list[_Entry], best: list[_Entry]) -> Thought:
-        """Of those as good as the first, whoever nobody clearly beats comes first."""
+        """Of those as good as the first, whoever nobody clearly beats comes first. At my last
+        two picks somebody who is already there weighs more than who may come."""
         lead = max(entry.worth for entry in best)
         near = [entry for entry in best if entry.worth > lead - CLOSE]
+        late = late_pick(self._table)
         first = min(near, key=lambda entry: (
+            late and sum(map(self.beaten, entry.heroes)),
             sum(bool(self.risky(hero)) for hero in entry.heroes), *self._rank(entry)))
         of: dict[str, _Entry] = {}
         for entry in [first, *sorted(entries, key=self._rank)]:
@@ -420,9 +424,10 @@ class Ahead:
             base = (outlook.beside and self._with_partner(one.hero, outlook.beside[0])) or (
                 f"Stands up to {name(against)}" if against else "") or (
                 self._best_fact(one.hero, outlook.beside)) or base
+        short = self._roles.short(one.hero, name)
         if warning.startswith("weak to"):  # who is there already comes before who may come
-            return warned(base, warning)
+            return warned(base, warning, **short)
         if outlook.answer and self._seen.strong(outlook.answer, one.hero):
             answer = name(outlook.answer)
-            return warned(base, f"{answer} can still answer", f"{answer} is open")
-        return warned(base, warning) if but else base
+            return warned(base, f"{answer} can still answer", f"{answer} is open", **short)
+        return warned(base, warning, **short) if but else base

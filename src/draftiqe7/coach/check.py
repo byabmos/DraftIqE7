@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from draftiqe7.coach.chain import opening
-from draftiqe7.coach.evidence import MIN_BATTLES, Observations
+from draftiqe7.coach.evidence import MIN_BATTLES, TOO_OFTEN, UNDER_HALF, Observations
 from draftiqe7.coach.field import Field, Guards, Rule
 from draftiqe7.coach.model import Basis, FightPlan, Point, Spot, Suggestion
 from draftiqe7.coach.passives import attacks_all, when_attacked
@@ -22,6 +22,7 @@ from draftiqe7.logging_setup import LOGGER_NAME
 
 HALF = 0.5
 CLOSE = 2  # so near behind, a hero with a reason comes before a first one without
+LEVEL = 2.0  # points of win rate after thinking ahead; nearer than this two are equal
 FEEDS = 8  # a reaction of the whole other team to a hit
 _PRAISE = ("does well against", "holds well against", "strong against", "holds against")
 
@@ -166,17 +167,50 @@ class Checker:
 
     # The heroes suggested
 
-    def suggestions(self, found: tuple[Suggestion, ...]) -> tuple[Suggestion, ...]:
-        """The first one has a reason of this draft, if anybody near it has. All stay: the player
-        always gets five to choose from (F40)."""
+    def suggestions(self, found: tuple[Suggestion, ...], beaten: Callable[[str], bool] = (
+            lambda hero: False), late: bool = False) -> tuple[Suggestion, ...]:
+        """The first one has a reason of this draft, is not beaten by somebody who is already there
+        (`beaten`; at my `late` picks), and does not lose too often, if anybody near it is so. All
+        stay: the player always gets five to choose from (F40)."""
         if not found:
             return found
         if not reasoned(found[0]) and (better := next((
-                one for one in found[1:] if reasoned(one)
-                and _behind(found[0], one) <= CLOSE), None)):
+                one for one in found[1:] if reasoned(one) and _behind(found[0], one) <= CLOSE
+                and (beaten(found[0].hero) or not beaten(one.hero))), None)):
             self._note("a first suggestion without a skill or a match", "suggestions")
-            found = (better, *(one for one in found if one is not better))
-        return found
+            found = _with_first(found, better)
+        for wrong, rule in ((lambda one: late and beaten(one.hero), "whom one already there beats"),
+                            (_loses, "that loses too often")):
+            if wrong(found[0]) and (better := next((
+                    one for one in found[1:] if not wrong(one) and _level(found[0], one)
+                    and (reasoned(one) or not reasoned(found[0]))
+                    and (beaten(found[0].hero) or not beaten(one.hero))), None)):
+                self._note(f"a first suggestion {rule}", "suggestions")
+                found = _with_first(found, better)
+        return self.first_words(found)
+
+    @staticmethod
+    def first_words(found: tuple[Suggestion, ...]) -> tuple[Suggestion, ...]:
+        """Whoever is suggested first all the same is not called a hero who loses too often."""
+        if not found or not _loses(found[0]):
+            return found
+        said = found[0].headline.removesuffix(TOO_OFTEN) + UNDER_HALF
+        return replace(found[0], headline=said), *found[1:]
+
+
+def _loses(one: Suggestion) -> bool:
+    return one.headline.endswith(TOO_OFTEN)
+
+
+def _with_first(found: tuple[Suggestion, ...], first: Suggestion) -> tuple[Suggestion, ...]:
+    return first, *(one for one in found if one is not first)
+
+
+def _level(first: Suggestion, other: Suggestion) -> bool:
+    """Whether the two are as good as equal: what the screen calls close."""
+    if first.outlook and other.outlook:
+        return first.outlook.worth - other.outlook.worth < LEVEL
+    return first.total - other.total <= CLOSE
 
 
 def _behind(first: Suggestion, other: Suggestion) -> float:

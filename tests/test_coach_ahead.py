@@ -252,16 +252,44 @@ def test_who_never_opens_a_draft_is_not_the_first_pick(tmp_path):
     assert suggested(thought(late, drafted(MINE)))[0] != sid(3)
 
 
-def test_a_warning_is_never_dropped_for_the_praise():
-    long = "Shepherd of the Sample Darkness"
-    for praise in ("Brings damage, a front line and help for allies",
-                   f"Works well with your {long}", f"Strong against {long}, {long} and {long}",
-                   "You still need a healer"):
-        said = warned(praise, f"{long} can still answer", f"{long} is open")
-        assert long in said.partition(", but ")[2] and len(said) <= 60
-    assert warned("Brings damage, a front line and help for allies",
-                  "Sample A can still answer") == (
-        "Balanced, but Sample A can still answer")
+def test_a_warning_is_never_dropped_and_the_praise_still_names_a_hero_or_a_job():
+    """The critic, 2026-12-26: "Good, but ..." says nothing; against whom?"""
+    long, other = "Shepherd of the Sample", "Rose and Thorn"
+    for praise, named in ((f"Makes {long} {long}", None), (f"Strong against {other} and {long}",
+                          other), ("Brings damage, a front line and help for allies", None)):
+        said = warned(praise, f"{long} can still answer", f"{long} is open",
+                      names=("Rose", other, long), job="tank")
+        good, _, bad = said.partition(", but ")
+        assert long in bad and len(said) <= 60
+        assert good == ("Your tank" if named is None else f"Answers {named}")
+    assert warned("Brings damage, a front line and help for allies", f"{long} is open") == (
+        f"{long} is open")  # nothing to name: the warning alone
+    assert warned("Stands up to Sample Rose Tree", f"{long} is open", names=(
+        "Sample Rose Tree",)) == (f"Answers Sample Rose Tree, but {long} is open")
+
+
+def test_no_card_praises_a_team_that_is_not_there(tmp_path):
+    results = {(n, m): (3_000, 0.44, -0.06) for n in range(1, 8) for m in range(20, 26)}
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(results)))
+    for draft in (drafted(MINE), drafted(THEIRS, picks=(20,))):
+        advice = thought(coach, draft, roster(*range(1, 8)))
+        for one in advice.suggestions:
+            assert "in your team" not in one.headline
+            assert not one.headline.startswith(("Good, ", "Good against one", "Needed", "Balanced"))
+
+
+def test_weak_to_has_the_limit_that_decides_who_is_first(tmp_path):
+    """Clear and at most 47 of 100, on the card and for the order of the last picks."""
+    beaten = {(1, 21): (2_000, 0.465, -0.035)}
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies=both(beaten), winners=(1,)))
+    judged = coach.about(Situation(drafted(THEIRS, picks=(21,)), EVERYBODY, group="top"),
+                         sid(1))[0]
+    assert judged.headline.endswith("weak to Sample Hero 21")
+    draft = drafted(MINE, picks=(5, 21, 22, 6, 7, 23, 24))  # my fourth and fifth pick
+    advice = thought(coach, draft, roster(1, *range(5, 14)))
+    assert suggested(advice)[0] != sid(1)
+    seen = coach._observations("top")
+    assert seen.beaten(sid(1), sid(21)) and not seen.beaten(sid(21), sid(1))
 
 
 def test_the_best_reason_names_the_plan_it_breaks(tmp_path):
