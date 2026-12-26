@@ -29,6 +29,8 @@ from draftiqe7.ui.tour import Key
 # Each kind has a sign and a colour of its own; the word beside them says the same.
 LOOK = {NEW: ("add", "accent_hover"), FIXED: ("done", "element_aether"),
         BETTER: ("bolt", "opponent")}
+_LINES = "QLabel#patchLine { font-size: 13pt; }"  # they are what one comes to read
+_LARGE_LINES = LARGE_TEXT + "QLabel#patchLine { font-size: 16pt; }"
 _WIDEST = 1240
 _BESIDE = 900  # from this width of the column on the groups stand beside each other
 
@@ -66,7 +68,7 @@ class Group(QFrame):
         head.addWidget(self.name)
         head.addStretch(1)
         self._ink = colour(LOOK[kind][1])
-        self.lines = [wrapped(line) for line in lines]
+        self.lines = [wrapped(line, "patchLine") for line in lines]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 18)
         layout.setSpacing(12)
@@ -101,6 +103,13 @@ class _Groups(QWidget):
         beside = wide >= _BESIDE and len(self.groups) > 1
         self._row.setDirection(QBoxLayout.Direction.LeftToRight if beside
                                else QBoxLayout.Direction.TopToBottom)
+
+
+class _Body(QWidget):
+    """Scrolled. Its height follows from its width and the words, not from the least width."""
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, 0)
 
 
 class PatchNotes(QWidget):
@@ -142,7 +151,7 @@ class PatchNotes(QWidget):
         self.shown, self.folds, self._groups = patches, {}, []
         self.tour_button.setVisible(tour)
         newest = patches[0]
-        body = QWidget(objectName="scrollBody")
+        body = _Body(objectName="scrollBody")
         self._column = QWidget()
         self._column.setMaximumWidth(_WIDEST)
         column = QVBoxLayout(self._column)
@@ -160,6 +169,8 @@ class PatchNotes(QWidget):
         for label in (self.title, self.about, self.day):
             label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             head.addWidget(label)
+        if len(patches) == 1:
+            column.addStretch(1)  # alone it stands a little above the middle
         column.addLayout(head)
         column.addSpacing(6)
         column.addWidget(self._made(newest))
@@ -175,7 +186,7 @@ class PatchNotes(QWidget):
             self.folds[patch.version] = fold
             column.addWidget(fold)
             column.addWidget(groups)
-        column.addStretch(1)
+        column.addStretch(2)
         outer = QHBoxLayout(body)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addStretch(1)
@@ -203,8 +214,9 @@ class PatchNotes(QWidget):
         if not self._groups:
             return
         large = is_large(self.width(), self.height())
-        if large != bool(self.styleSheet()):
-            self.setStyleSheet(LARGE_TEXT if large else "")
+        wanted = _LARGE_LINES if large else _LINES
+        if self.styleSheet() != wanted:
+            self.setStyleSheet(wanted)
         side = page_margin(self.width())
         self._column.layout().setContentsMargins(side, 26 if self.height() > 700 else 12, side, 8)
         as_title(self.title, 46 if large else 34 if self.width() >= 700 else 28)

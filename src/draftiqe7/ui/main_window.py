@@ -270,6 +270,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(central)
         if self.care is not None:
             self.stack.addWidget(self.care.start)
+            self.stack.addWidget(self.care.notes)
         self.setCentralWidget(self.stack)
         self._say_data(data_problem)
         tabs.currentChanged.connect(lambda _: self._moved())
@@ -439,6 +440,8 @@ class MainWindow(QMainWindow):
             reveal(shown)
         self._tidy.start()
         self._fit_header()
+        if self.care is not None:
+            self.care.moved()
 
     def play(self, mode: Mode, after: Callable[[], None] | None = None) -> None:
         """A match in this mode, or back to the one that is open."""
@@ -450,6 +453,8 @@ class MainWindow(QMainWindow):
     def _leave_match(self) -> None:
         self.show_page(self.home)
         self.home.refresh()
+        if self.care is not None:
+            self.care.moved()
 
     def _start_match(self) -> None:
         """The gold button above the other pages: the same as the one on Home."""

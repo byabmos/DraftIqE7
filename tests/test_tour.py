@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 import account_files
 import coach_world as world
 from draftiqe7 import __version__, edition
+from draftiqe7.changes import number
 from draftiqe7.db.database import open_database
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.models.hero import NO_DATA
@@ -124,7 +125,7 @@ def test_this_version_says_what_is_new():
         f"Version {__version__} has no entry in NEWS, in src/draftiqe7/ui/tour_steps.py. Write one "
         "to four steps over the new places, or () for nothing to show: docs/tester.md")
     for version, steps in NEWS.items():
-        assert tour_steps.number(version), version
+        assert number(version), version
         assert len(steps) <= tour_steps.MOST_NEWS, version
 
 
@@ -229,17 +230,16 @@ def test_the_normal_edition_has_no_tour_and_no_news(open_window):
     window.care.offer_first_steps()
     assert not window.care.touring and window.care.starting
     window.care.leave_first_steps()
-    window.settings.set(care.NEWS_SEEN, "0.1")
     window.care.offer_first_steps()
     assert not window.care.touring
     window.care.first.button.click()
     assert window.care.starting and not window.care.touring
-    assert window.care.first.news_button.isHidden()
 
 
 def test_it_comes_by_itself_only_once_and_again_from_settings(open_window):
     window = open_window(heroes=8)  # also for who used the app before
     window.care.offer_first_steps()
+    window.care.notes.go_button.click()  # they are told of the update first
     guide = window.care.tour
     assert guide.step.key == "welcome" and not window.care.starting
     assert guide.words.mark.text() == "TEST" and guide.words.mark.isVisible()
@@ -267,68 +267,13 @@ def test_it_comes_by_itself_only_once_and_again_from_settings(open_window):
     ("no such step", "welcome")])
 def test_an_interruption_goes_on_where_it_was(open_window, left_at, goes_on):
     window = open_window()
-    window.care.start_tour()
+    window.care.offer_first_steps()
     window.care._tour_moved(left_at)
     window.care.tour.end()
     window.close()
     again = open_window()
     again.care.offer_first_steps()
     assert again.care.tour.step.key == goes_on
-
-
-def test_what_is_new_comes_once_after_an_update(open_window, monkeypatch):
-    monkeypatch.setattr(care, "__version__", "9.2.0")
-    steps = {version: tuple(tour.Step(f"{version} {n}", "New", "Here.", ("report",),
-                                      lambda g: g.show(g.window.home)) for n in range(many))
-             for version, many in (("9.0.0", 2), ("9.1.0", 3), ("9.2.0", 2), ("9.10.0", 1))}
-    monkeypatch.setattr(tour_steps, "NEWS", steps)
-    window = open_window(heroes=8)
-    window.settings.set(care.TOUR, care.DONE)
-    window.settings.set(care.NEWS_SEEN, "9.0.0")
-    window.care.offer_first_steps()
-    guide = window.care.tour
-    assert [step.key for step in guide.steps] == ["9.2.0 0", "9.2.0 1", "9.1.0 0", "9.1.0 1"]
-    guide.ask_to_leave()
-    guide.words.back_button.click()
-    assert window.settings.get(care.TOUR) == care.DONE
-    window.care.offer_first_steps()
-    assert not guide.running
-    window.care.first.news_button.click()  # again, whenever wanted
-    assert [step.key for step in guide.steps] == ["9.2.0 0", "9.2.0 1"]
-
-
-def test_who_knows_the_tester_version_without_a_tour_is_told_of_it(open_window, monkeypatch):
-    monkeypatch.setattr(care, "__version__", "0.12.3")
-    window = open_window(heroes=8)
-    window.settings.set("tester_guide_shown", "1")
-    window.settings.set("first_steps", "left")
-    window.care.offer_first_steps()
-    guide = window.care.tour
-    assert [step.key for step in guide.steps] == ["0.12.3 tour"]
-    guide.next()
-    window.care.offer_first_steps()
-    assert not guide.running
-    window.care.first.button.click()
-    assert guide.step.key == "welcome"
-
-
-def test_who_was_still_in_the_guide_of_that_version_gets_the_tour(open_window):
-    window = open_window()
-    window.settings.set("tester_guide_shown", "1")
-    window.settings.set("first_steps", "open")
-    window.settings.set("first_start_step", "heroes")
-    window.care.offer_first_steps()
-    assert window.care.tour.step.key == "welcome"
-
-
-def test_who_has_just_had_the_whole_tour_is_not_told_what_is_new(open_window):
-    window = open_window()
-    window.care.offer_first_steps()
-    assert window.settings.get(care.NEWS_SEEN) == __version__
-    window.care.tour.end()
-    window.settings.set(care.TOUR, care.LEFT)
-    window.care.offer_first_steps()
-    assert not window.care.touring
 
 
 # With no hero data yet, which is how every tester begins
@@ -528,5 +473,6 @@ def test_the_guide_for_a_new_profile_has_its_own_words_again(open_window):
 
 def test_the_words_of_the_page_for_testers_agree():
     text = (Path(__file__).parent.parent / "docs" / "tester.md").read_text(encoding="utf-8")
-    for words in ("tour_steps.py", "NEWS", "What is new", "test_tour.py", "Show me around"):
+    for words in ("tour_steps.py", "NEWS", "changes.py", "test_patch_notes.py", "test_tour.py",
+                  "Show me around"):
         assert words in text, words
