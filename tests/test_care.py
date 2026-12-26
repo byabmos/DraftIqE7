@@ -13,7 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import coach_world as world
-from draftiqe7 import own_pictures, signed_knowledge
+from draftiqe7 import changes, own_pictures, signed_knowledge
 from draftiqe7.access.signed import OlderFileError, SignedFileError
 from draftiqe7.backup import SUFFIX, create_backup
 from draftiqe7.db.database import open_database
@@ -413,7 +413,13 @@ def test_about_says_version_sources_privacy_and_gaps(start):
     QApplication.processEvents()
     text = {title: block.text.text() for title, block in window.care.about.blocks.items()}
     assert "0.12.3" in text["Version"] and "developed by Abmos" in text["Version"]
-    assert "Version 0.9.0" in text["What changed"]
+    newest = changes.CHANGES[0]
+    assert f"Version {newest.version}, {newest.when}" in text["What changed"]
+    assert all(line in text["What changed"] for _, lines in newest.groups for line in lines)
+    window.care.about.notes_button.click()
+    assert window.care.notes.isVisible() and "0.9.0" in window.care.notes.folds
+    window.care.notes.go_button.click()
+    assert window.shown_page() is window.settings_page
     assert "Test data: Made for tests." in text["Sources and credits"]
     assert "Smilegate" in text["Sources and credits"]
     assert all(host in text["Sources and credits"] for host in

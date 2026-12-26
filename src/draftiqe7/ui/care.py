@@ -8,9 +8,10 @@ import logging
 import sqlite3
 from datetime import date
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QTimer
+from PySide6.QtWidgets import QApplication
 
-from draftiqe7 import __version__, edition
+from draftiqe7 import __version__, changes, edition
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.stats.rank import Settings
 from draftiqe7.ui.about_section import AboutSection
@@ -26,6 +27,7 @@ from draftiqe7.ui.files_section import (
     PicturesSection,
     SignedSection,
 )
+from draftiqe7.ui.patch_notes import PatchNotes
 from draftiqe7.ui.saving import save_quietly
 from draftiqe7.ui.settings_page import Line
 from draftiqe7.ui import tour_steps
@@ -54,24 +56,17 @@ GREETED = "tester_guide_shown"  # written by 0.12.2, the tester version without 
 TOUR = "tour"  # of the tester version: OPEN, LEFT or DONE; absent before it was ever shown
 TOUR_STEP = "tour_step"  # where it goes on
 TOUR_LATE = "tour_without_heroes"  # "1": it began before there was hero data
-NEWS_SEEN = "news_seen"  # the version whose "What is new" has been shown
+NEWS_SEEN = "news_seen"  # the version whose patch notes have been shown, or the first one here
 
 
 class _GuideLine(Line):
-    def __init__(self, show, show_news=None) -> None:
-        """`show_news`: only in the tester version, and only if there is something to show."""
+    def __init__(self, show) -> None:
         self.button = Button("Show me around")
         self.button.setAccessibleName("Show me around: open the startup guide")
         self.button.clicked.connect(show)
-        self.news_button = Button("What is new")
-        self.news_button.setAccessibleName("What is new in this version")
-        self.news_button.setVisible(show_news is not None)
-        if show_news is not None:
-            self.news_button.clicked.connect(show_news)
         super().__init__("question", "Startup guide",
                          "Your heroes, how you like to win, your league and a practice draft. "
-                         f"Edition: {edition.name()}.", (self.button, self.news_button)
-                         if show_news is not None else (self.button,))
+                         f"Edition: {edition.name()}.", (self.button,))
 
 
 class _BackupLine(Line):
@@ -136,8 +131,12 @@ class Care(QObject):
         self._showing_news = False
         self.start.tap_button.clicked.connect(lambda: self._way_chosen(tour_steps.FACES))
         window.updates.progress.connect(self._ground.progress)
-        self.first = _GuideLine(self._open_again, self.show_news if (
-            edition.is_tester() and tour_steps.news(None, __version__)) else None)
+        self.first = _GuideLine(self._open_again)
+        self.notes = PatchNotes()  # the whole window, too
+        self.notes.closed.connect(self._notes_closed)
+        self.notes.tour_wanted.connect(self._show_news)
+        self._notes_wait = False  # there are some, and a draft was running
+        self._guides_next = False  # the guides are offered when the patch notes are closed
         self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
@@ -145,9 +144,13 @@ class Care(QObject):
         self.signed = SignedSection(directory)
         self.signed.changed.connect(self._new_knowledge)
         self.about = AboutSection(lambda: window.catalog, lambda: window.book)
+        self.about.notes_wanted.connect(self.show_notes)
         self.backup_line = _BackupLine(self.backup, settings)
         window.settings_page.add_line(BACKUP_TITLE, self.backup_line)
         window.settings_page.add_line("Startup guide", self.first)
+        window.settings_page.add_button_line(
+            "bolt", "What is new", "The patch notes of this version and of every one before it.",
+            "Patch notes").clicked.connect(self.show_notes)
         self.edition_line = EditionLine(directory)
 
     def add_sections(self) -> None:
@@ -166,9 +169,20 @@ class Care(QObject):
         return self.start.isVisibleTo(self._window)
 
     def offer_first_steps(self) -> None:
-        """At a start: on a fresh installation, and while it was not left. The tester version
-        shows its tour instead, once, and what is new at the first start of a later one."""
+        """At a start: the patch notes of a newer version, and after them the guides."""
+        self._guides_next = True
+        try:
+            self._notes_wait = self._notes_due()
+            if not self._open_when_quiet():
+                self._offer_guides()
+        except sqlite3.Error:
+            log.warning("Could not tell whether to show the patch notes", exc_info=True)
+
+    def _offer_guides(self) -> None:
+        """On a fresh installation, and while it was not left. The tester version shows its
+        tour instead, once."""
         window = self._window
+        self._guides_next = False
         try:
             if edition.is_tester():
                 self._offer_tour()
@@ -212,20 +226,20 @@ class Care(QObject):
         return self.tour.running
 
     def _offer_tour(self) -> None:
-        settings = self._window.settings
-        state, seen = settings.get(TOUR), settings.get(NEWS_SEEN) or ""
-        if state is None and settings.get(GREETED) and not is_open(
-                settings, self._window._repo, self._drafts):
-            # Somebody who knows the app from 0.12.2 is told of the tour, not led through it.
-            state, seen = LEFT, "0.12.2"
-            settings.set(TOUR, LEFT)
-            settings.set(NEWS_SEEN, seen)
-        if state not in (LEFT, DONE):
+        if self._knows_the_app():
+            self._window.settings.set(TOUR, LEFT)
+        elif self._tour_open():
             self.start_tour()
-        elif steps := tour_steps.news(seen, __version__):
-            self._begin_news(steps)
-        else:
-            settings.set(NEWS_SEEN, __version__)
+
+    def _tour_open(self) -> bool:
+        """The whole tour comes by itself: it was never shown, or interrupted."""
+        return self._settings.get(TOUR) not in (LEFT, DONE)
+
+    def _knows_the_app(self) -> bool:
+        """Somebody from 0.12.2 is told of the tour by the patch notes, not led through it."""
+        settings = self._settings
+        return (settings.get(TOUR) is None and settings.get(GREETED) is not None
+                and not is_open(settings, self._window._repo, self._drafts))
 
     def start_tour(self, again: bool = False) -> None:
         """Where it was interrupted or left; from the beginning once it has been finished."""
@@ -238,7 +252,6 @@ class Care(QObject):
         except sqlite3.Error:
             log.warning("Could not tell where the tour was left", exc_info=True)
         for key, value in ((TOUR, OPEN), (TOUR_LATE, "1" if late else "0"),
-                           (NEWS_SEEN, __version__),  # the tour shows what is new, too
                            (SETTING, LEFT), (MENTIONED, "1")):  # it takes the guide's place
             save_quietly(lambda k=key, v=value: settings.set(k, v))
         self.guide.hide()
@@ -246,9 +259,73 @@ class Care(QObject):
         self._showing_news = False
         self.tour.begin(tour_steps.full(late), step)
 
-    def show_news(self) -> None:
-        """What this version brought, once more."""
-        self._begin_news(tour_steps.news(None, __version__))
+    # The patch notes
+
+    def _notes_due(self) -> bool:
+        """At the first start of a newer version, but not of a new installation."""
+        settings, window = self._settings, self._window
+        seen = settings.get(NEWS_SEEN)
+        if seen is None and (settings.get(SETTING) is None and settings.get(TOUR) is None
+                             and is_fresh(window._repo, self._drafts)):
+            settings.set(NEWS_SEEN, __version__)
+            return False
+        return (changes.number(seen) < changes.number(__version__)
+                and bool(changes.since(seen, __version__)))
+
+    def _quiet(self) -> bool:
+        """Home is in view and nothing is going on."""
+        window = self._window
+        return (window.stack.currentIndex() == 0 and window.shown_page() is window.home
+                and not self.touring and not window.draft_page.practice.on
+                and not window.draft_page.draft.actions
+                and not any(window.match.open_in(mode) for mode in Mode)
+                and QApplication.activeModalWidget() is None)
+
+    def moved(self) -> None:
+        """Another page is in view: perhaps the quiet moment the patch notes wait for."""
+        if self._notes_wait:
+            QTimer.singleShot(0, self._open_when_quiet)
+
+    def _open_when_quiet(self) -> bool:
+        if not self._notes_wait or not self._quiet():
+            return False
+        self._notes_wait = False
+        try:
+            seen = self._settings.get(NEWS_SEEN) or (
+                "0.12.2" if self._settings.get(GREETED) else None)
+            self._settings.set(NEWS_SEEN, __version__)  # now, so that they never come twice
+        except sqlite3.Error:
+            log.warning("The patch notes were not shown", exc_info=True)
+            return False
+        new = changes.since(seen, __version__)
+        if seen is None:  # which version was here before is not known: the others lie below
+            self._open_notes(changes.since("0", __version__), 1, seen)
+        else:
+            self._open_notes(new, len(new), seen)
+        return True
+
+    def show_notes(self) -> None:
+        """From Settings: all versions, the newest open."""
+        self._open_notes(changes.since("0", __version__), 1, None)
+
+    def _open_notes(self, patches, opened: int, seen: str | None) -> None:
+        self._news_steps = tour_steps.news(seen, __version__)
+        led_anyway = self._guides_next and self._tour_open() and not self._knows_the_app()
+        self.notes.show_patches(patches, opened, tour=bool(
+            edition.is_tester() and self._news_steps and not led_anyway))
+        self._window.stack.setCurrentWidget(self.notes)
+        self.notes.open()
+
+    def _notes_closed(self) -> None:
+        self._window.stack.setCurrentIndex(0)
+        if self._guides_next:
+            self._offer_guides()
+
+    def _show_news(self) -> None:
+        """The tester version shows the new places themselves."""
+        self._notes_closed()
+        if not self.touring:
+            self._begin_news(self._news_steps)
 
     def _begin_news(self, steps) -> None:
         self._showing_news = True
@@ -259,9 +336,7 @@ class Care(QObject):
             save_quietly(lambda: self._settings.set(TOUR_STEP, key))
 
     def _tour_over(self, state: str) -> None:
-        if self._showing_news:
-            save_quietly(lambda: self._settings.set(NEWS_SEEN, __version__))
-        else:
+        if not self._showing_news:
             save_quietly(lambda: self._settings.set(TOUR, state))
         self._ground.show(self._window.home)
 

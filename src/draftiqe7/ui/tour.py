@@ -75,8 +75,8 @@ class Step:
     back: Callable | None = None  # what has to be undone when coming here with Back
 
 
-class _Key(Button):
-    """A button of the tour. Enter presses it; the arrow keys belong to the tour."""
+class Key(Button):
+    """Enter presses it; the arrow keys belong to what it stands in."""
 
     def keyPressEvent(self, event) -> None:
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -119,10 +119,10 @@ class Words(QFrame):
         self.progress = _Progress()
         self.title, self.text = wrapped(name="tourTitle"), wrapped()
         self.more = wrapped(name="muted")  # how far a collection is
-        self.skip_button = _Key("Skip the tour", objectName="tool")
-        self.back_button = _Key("Back")
-        self.do_button = _Key("")
-        self.next_button = _Key("Next", objectName="primary")
+        self.skip_button = Key("Skip the tour", objectName="tool")
+        self.back_button = Key("Back")
+        self.do_button = Key("")
+        self.next_button = Key("Next", objectName="primary")
         head = QHBoxLayout()
         head.addWidget(self.count)
         head.addWidget(self.mark)
@@ -154,7 +154,7 @@ class Words(QFrame):
             self.setStyleSheet(wanted)
 
     @property
-    def buttons(self) -> tuple[_Key, ...]:
+    def buttons(self) -> tuple[Key, ...]:
         return self.next_button, self.do_button, self.back_button, self.skip_button
 
     def high(self, width: int) -> int:

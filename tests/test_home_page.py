@@ -447,7 +447,7 @@ def test_the_lines_first_and_the_rest_under_advanced(start):
     page = window.settings_page
     window.show_page(page)
     assert list(page.lines) == ["Profile", "Game data", "Backup and restore", "Startup guide",
-                                "Movement", "Something wrong, or an idea?"]
+                                "What is new", "Movement", "Something wrong, or an idea?"]
     assert list(page.sections) == [
         "Updates", "Display", "Nicknames", "Check entries", "Your own pictures", "Signed files",
         "Edition", "About"]

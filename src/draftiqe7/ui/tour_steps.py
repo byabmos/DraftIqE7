@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QWidget
 
 from draftiqe7 import edition
+from draftiqe7.changes import number
 from draftiqe7.draft.state import Kind, Side
 from draftiqe7.roster import Playstyle, Readiness, RosterEntry
 from draftiqe7.stats import TOP, Measure, Scope
@@ -469,8 +470,8 @@ def full(late: bool) -> tuple[Step, ...]:
     return (WELCOME, *HEROES, *LIKES, HOME, *DRAFT, *REST, QUESTIONS, REPORT, DONE)
 
 
-# What is new, by version: one to four steps, or () for "nothing to show". Shown once at the
-# first start of a newer version, and again from Settings.
+# What is new, by version: one to four steps, or () for "nothing to show". "Show me" on the
+# patch notes of the tester version leads through them; what the notes say is in changes.py.
 MOST_NEWS = 4
 NEWS: dict[str, tuple[Step, ...]] = {
     "0.12.3": (
@@ -486,14 +487,6 @@ NEWS: dict[str, tuple[Step, ...]] = {
              ("report",), lambda g: g.show(g.window.home)),
     ),
 }
-
-
-def number(version: str) -> tuple[int, ...]:
-    """To compare versions. What cannot be read counts as older than everything."""
-    try:
-        return tuple(int(part) for part in version.split("."))
-    except (ValueError, AttributeError):
-        return ()
 
 
 def news(seen: str | None, now: str) -> tuple[Step, ...]:

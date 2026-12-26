@@ -215,6 +215,7 @@ def test_what_the_old_third_step_left_behind_is_understood(start):
     window.settings.set(welcome.SETTING, welcome.OPEN)
     window.settings.set(welcome.STEP, "league")
     window.care.offer_first_steps()
+    window.care.notes.go_button.click()  # an update came between: first its patch notes
     assert window.care.start.step == welcome.STYLE
 
 
@@ -222,6 +223,7 @@ def test_who_used_the_app_before_gets_one_quiet_line_once(start):
     window = start()
     window._repo.set_readiness(window.current_profile_id(), "sample:1", Readiness.READY)
     window.care.offer_first_steps()
+    window.care.notes.go_button.click()  # the patch notes come first
     strip = window.care.guide
     assert not shown(window) and strip.isVisible() and "Settings" in strip.text.text()
     strip.leave_button.click()
