@@ -96,21 +96,21 @@ Movement in the app follows Windows unless you choose otherwise in Settings: swi
 Visual effects) and nothing moves.
 
 ## Report a Bug
-Press **Report a Bug**, describe what happened, read each tab, then **Save
-report…**. You get a ZIP containing:
+Press **Report a Bug**, or **Report this draft** in the list of your drafts. Say what is wrong, read
+everything, take out what you like, then **Save the file**. You get one ZIP containing:
 
-- `report.txt`: your steps and the app, system and data versions
-- `log.txt`: the recent app log
-- `crash.txt`: details recorded during hard crashes
-- `draft.txt`: the current or last draft, without your note
-- `screenshot.png`: only if you tick it. It shows the app window as it was when
-  you opened the report, with the profile name and your draft note painted over
+- `report.txt`: what you wrote
+- `about.txt`: versions, Windows and how old the data is
+- `draft.txt`: the chosen draft with what the app suggested at each own step and why, and the plan
+  for the fight; without your note
+- `heroes.txt`: your heroes with readiness and Speed
+- `log.txt`: the recent app log and the details of hard crashes
+- `picture.png` or `.jpg`: only if you chose one. A picture of the app's window has the profile name
+  and your draft note painted over
 
-The app sends nothing. The text files pass through a privacy filter, and the
-review screen shows exactly what will be saved. The filter cannot recognise
-everything (for example an unlabelled password, or your name in a custom folder),
-so read a report before sharing it. The screenshot is not text-filtered: look at
-it before ticking it.
+The app sends nothing. The texts pass through a privacy filter, and the window shows exactly what
+will be saved. The filter cannot recognise every private detail, and none in a picture, so check
+before you share the file. `tools/read_report.py FILE` prints a report and refuses any other ZIP.
 
 If something fails while the app is running it offers to make a report. After a
 crash, the next start shows a notice. If the app cannot start at all, the error

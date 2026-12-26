@@ -1,0 +1,78 @@
+DRAFTIQ - TESTER VERSION
+========================
+
+Thank you for trying it. You need Windows 11 or Windows 10, and about
+1 GB of free space. You do not need to know anything about computers.
+
+
+1. UNPACK IT
+------------
+Do not start anything while you are still looking into the ZIP file.
+
+ a) Close this text. Right-click the ZIP file you got.
+ b) Choose "Extract All...", then "Extract".
+ c) A new folder opens. Go on in that folder.
+
+
+2. INSTALL IT
+-------------
+ a) Double-click the file that begins with "DraftIqE7-Setup".
+
+ b) A blue window may come: "Windows protected your PC", unknown publisher.
+    This is what it means: Windows does not know who made the app, because
+    we did not buy a certificate. Windows has not found anything bad in it.
+    Click "More info", then "Run anyway".
+    Do this only if you know who gave you the file. If you are not sure,
+    stop and ask them.
+
+ c) Click Next until it is finished.
+
+There is a small text file, tester_version.txt, beside the installer. Leave
+it there: it turns on the parts for testers.
+
+
+3. FIRST STEPS
+--------------
+ a) Open DRAFTIQ from the Start menu.
+ b) If it asks for an access key, paste the one you were given.
+ c) A guide opens by itself: your heroes, how you like to win, your league,
+    and a draft for practice. You can skip it. It is in Settings again.
+ d) The first time, the app collects the heroes and their pictures from the
+    internet. This takes a while. You can go on meanwhile.
+
+You tap what happens in the game. The app suggests, you decide. It does not
+touch the game.
+
+
+4. TELL US SOMETHING
+--------------------
+ a) Press the small warning sign at the top right: "Report or ask".
+ b) Choose: Something is wrong, A question, or A wish. A few words are enough.
+    If it is about a draft, choose which one.
+ c) Press "Next: read it". You see everything that will be in the file.
+    Your own heroes are in it too. "Take this out" removes a part.
+ d) Press "Save the file". The desktop is a good place.
+ e) Send this file to whoever gave you DRAFTIQ, the way you usually send them
+    something. "Show the file" opens the folder it is in.
+
+The app itself sends nothing. What is not in the file stays on your PC.
+
+A few questions wait for you too: Meta, Library, "Questions for you".
+You can skip each one. "Save my answers" makes a file as well.
+
+If "Report or ask" is not there: Settings, Advanced, Edition, "Choose the
+small file", and take tester_version.txt from the folder of step 1. Then
+close the app and open it again.
+
+
+5. REMOVE IT
+------------
+ a) Windows Settings, Apps, Installed apps.
+ b) Find DRAFTIQ, click the three dots, then "Uninstall".
+ c) You are asked whether to delete your saved data as well. "Yes" removes
+    everything. "No" keeps your heroes and drafts for another time.
+ d) Delete the ZIP file and the folder from step 1.
+
+
+This is a private test version for our household and friends. Please do not
+pass it on, and do not put it or its pictures on the internet.

@@ -1,0 +1,4 @@
+DRAFTIQ tester version
+
+Leave this file beside the installer. It turns on the parts for testers.
+There is nothing secret in it.

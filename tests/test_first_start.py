@@ -240,7 +240,7 @@ def test_the_tester_version_says_what_it_is_and_promises_no_sending(start, monke
     QTest.qWait(30)
     assert all(card.isVisible() for card in flow.tester_parts)
     words = " ".join(line for _, lines in welcome.TESTER_PARTS for line in lines)
-    assert "Save report" in words and "sent" not in words.lower().split()
+    assert "save it as one file. The app sends nothing" in words
 
 
 def test_hero_data_that_is_still_coming_shows_how_far_it_is(start):

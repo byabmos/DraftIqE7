@@ -450,7 +450,7 @@ def test_the_lines_first_and_the_rest_under_advanced(start):
                                 "Movement", "Something wrong, or an idea?"]
     assert list(page.sections) == [
         "Updates", "Display", "Nicknames", "Check entries", "Your own pictures", "Signed files",
-        "About"]
+        "Edition", "About"]
     assert not page.folded.isVisible()
     for title, section in page.sections.items():
         page.show_section(title)

@@ -56,8 +56,9 @@ opens where you left it, and Home reminds you once that it is not finished. If y
 it exists; nothing opens by itself.
 
 The **tester version** shows **TEST VERSION** in the guide, and its last step also says that it
-is a test version, how to send a report, a question or a wish (**Report a Bug**, **Save
-report**: a file on your PC that you pass on yourself) and what to watch for.
+is a test version, how to make a report, a question or a wish (**Report or ask**, the same
+window as [Report a Bug](#12-report-a-bug)) and what to watch for. It opens the guide once by
+itself, and its Library asks short questions. More: [the tester version](tester.md).
 
 ### Why there may be no suggestions yet
 
@@ -370,6 +371,7 @@ No other program's file is read. More: [account import](account_import.md).
 | Check entries | The review of counters and synergies |
 | Your own pictures | Using your pictures of heroes |
 | Signed files | Opening knowledge the owner has signed |
+| Edition | Normal, or the version for testers |
 | Access key | Only once keys are set up |
 | About | Version, changes, sources, draft rules, privacy, known gaps |
 
@@ -499,10 +501,28 @@ internet address, like any website.
 
 ## 12. Report a Bug
 
-Press **Report a Bug** (the small warning sign at the top right of every page and match, or the
-line in Settings), say what happened, read each tab, then **Save report…**. You get a ZIP
-file. Nothing is sent. Private details are filtered, but not everything can be recognised, so
-read it before you pass it on. After a crash, the next start tells you.
+Press **Report a Bug**: the small warning sign at the top right of every page and match, or the
+line in Settings. For an earlier draft: open your drafts from Home, choose it, press **Report this
+draft**.
+
+1. Say whether something is wrong, or you have a question or a wish. A few words are enough.
+2. Choose the draft it is about. The one on the screen is chosen already.
+3. **Next: read it** shows everything that will be in the file. **Take this out** removes a part.
+4. **Save the file** makes one ZIP file, for example `DRAFTIQ report 2026-12-26 0915.zip`. The save
+   window begins on your desktop. **Show the file** opens the folder it is in.
+
+The app sends nothing: you hand the file on yourself. It holds what you wrote; version, Windows and
+how old the data is; the draft with every step, what the app suggested at each of yours and why, and
+the plan for the fight; your heroes with readiness and Speed; the notes of the app; a picture if you
+chose one. Your note about a draft is not in it.
+
+Names of the PC, its user and your profiles, e-mail addresses, keys and long numbers are replaced,
+but not everything can be recognised, and **nothing in a picture is**: look at it before you pass the
+file on.
+
+What was suggested is kept for your last 20 drafts, in the folder `shown` of your data, and goes when
+you delete the draft. It is not part of a backup. For other drafts the app works it out again with
+today's data, and the file says so. After a crash, the next start tells you.
 
 ## 13. Troubleshooting
 

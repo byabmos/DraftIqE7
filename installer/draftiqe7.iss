@@ -60,6 +60,10 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#Built}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The tester version: if its small file lies beside the installer, it goes to the player's
+; data, where every update leaves it. "external" means that it is looked for there and then,
+; on the tester's PC: it is not inside the installer, which is the same for everybody.
+Source: "{src}\tester_version.txt"; DestDir: "{localappdata}\{#Program}"; Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall
 
 [Icons]
 Name: "{autoprograms}\{#Product}"; Filename: "{app}\{#Program}.exe"

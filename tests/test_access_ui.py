@@ -131,6 +131,7 @@ def test_with_a_refused_key_backup_report_and_a_new_key_work(
     saved = {}
 
     def save_report(dialog):
+        dialog.next_button.click()
         assert dialog.save_to(tmp_path / "report.zip")
         saved["report"] = True
 

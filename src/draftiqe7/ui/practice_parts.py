@@ -35,7 +35,7 @@ log = logging.getLogger("draftiqe7")
 PAUSE = 800  # milliseconds before the other side's step, when movement is on
 # What belongs to the draft on the page and is put aside whole.
 _ASIDE = ("draft", "_chosen", "_corrections", "_uncorrected", "_before", "_feedback", "went",
-          "_first_known")
+          "_first_known", "token")
 
 
 class PracticeMode(QObject):
@@ -125,6 +125,7 @@ class PracticeMode(QObject):
         page._chosen = None
         page._forget_corrections()
         page._before, page._feedback, page.went = None, (), ()
+        page.token = None  # nothing of practice is kept
         page._first_known = True  # never asked in the middle
         page._show_result(None, "")
         page._reset_filters()

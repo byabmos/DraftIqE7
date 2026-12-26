@@ -4,7 +4,6 @@ import socket
 import subprocess
 import sys
 import threading
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ from PySide6.QtCore import qWarning
 from draftiqe7 import diagnostics
 from draftiqe7.diagnostics import CrashCapture, Report
 from draftiqe7.logging_setup import LOGGER_NAME, setup_logging
+from draftiqe7.report.file import Category, compose, load, save
 from hero_datasets import load_sample_catalog
 
 SRC = Path(__file__).resolve().parent.parent / "src"
@@ -46,48 +46,46 @@ def planted(tmp_path):
     return Report(tmp_path, load_sample_catalog(), ["Secret Squad"], env=ENV)
 
 
-def unzip(path):
-    with zipfile.ZipFile(path) as archive:
-        return {name: archive.read(name) for name in archive.namelist()}
+def saved(report, path, steps=""):
+    """The texts of the file, as the window makes it."""
+    save(compose(Category.BUG, steps, private=report.clean, about=report.about,
+                 log=f"{report.log}\nCrashes:\n{report.crash}"), path)
+    return {part.name: part.text for part in load(path).parts}
 
 
-def test_planted_private_details_are_not_in_the_zip(tmp_path):
+def test_planted_private_details_are_not_in_the_file(tmp_path):
     report = planted(tmp_path)
     before = (tmp_path / "logs" / "app.log").read_bytes()
-    report.export(tmp_path / "r.zip", LINE)
-    files = unzip(tmp_path / "r.zip")
-    assert sorted(files) == ["crash.txt", "log.txt", "report.txt"]
-    everything = b"".join(files.values()).decode("utf-8")
+    files = saved(report, tmp_path / "r.zip", LINE)
+    assert sorted(files) == ["about.txt", "log.txt", "report.txt"]
     for private in PLANTED:
-        assert private not in everything
+        assert private not in "".join(files.values())
     assert (tmp_path / "logs" / "app.log").read_bytes() == before
 
 
-def test_report_holds_versions_and_steps_and_matches_the_preview(tmp_path):
-    report = planted(tmp_path)
-    report.export(tmp_path / "r.zip", "clicked Ready")
-    files = {name: data.decode("utf-8") for name, data in unzip(tmp_path / "r.zip").items()}
-    assert files == report.files("clicked Ready")
-    for wanted in ("App version: 0.12.1", "Edition: Normal", "System: ", "Database format: 5",
-                   "Hero data: sample sample-3, format 5", "clicked Ready"):
-        assert wanted in files["report.txt"]
+def test_a_report_holds_versions_and_steps(tmp_path):
+    files = saved(planted(tmp_path), tmp_path / "r.zip", "clicked Ready")
+    assert "clicked Ready" in files["report.txt"]
+    for wanted in ("App version: 0.12.2", "Edition: Normal", "System: ", "Database format: 5",
+                   "Hero data: sample sample-3, format 5"):
+        assert wanted in files["about.txt"]
 
 
 def test_long_logs_keep_the_newest_lines(tmp_path, monkeypatch):
     monkeypatch.setattr(diagnostics, "REPORT_LOG_LIMIT", 100)
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "app.log").write_text("old line\n" * 50 + "newest line\n", encoding="utf-8")
-    text = Report(tmp_path, None, env=ENV).files("")["log.txt"]
+    text = Report(tmp_path, None, env=ENV).log
     assert text.startswith("[older lines left out]") and text.endswith("newest line\n")
     assert len(text) < 150
 
 
 def test_no_logs_yet_still_makes_a_report(tmp_path):
-    files = Report(tmp_path, None, env=ENV).files("")
-    assert files["log.txt"] == "Nothing recorded.\n" and "not loaded" in files["report.txt"]
+    report = Report(tmp_path, None, env=ENV)
+    assert report.log == report.crash == "Nothing recorded.\n" and "not loaded" in report.about
 
 
-def test_failed_export_leaves_nothing_and_keeps_an_older_file(tmp_path, monkeypatch):
+def test_a_failure_while_saving_leaves_nothing_and_keeps_an_older_file(tmp_path, monkeypatch):
     report = planted(tmp_path)
     target = tmp_path / "r.zip"
     target.write_bytes(b"older")
@@ -95,10 +93,11 @@ def test_failed_export_leaves_nothing_and_keeps_an_older_file(tmp_path, monkeypa
     def fail(*args):
         raise OSError("disk full")
 
-    monkeypatch.setattr(diagnostics.os, "replace", fail)
+    monkeypatch.setattr(os, "replace", fail)
     with pytest.raises(OSError):
-        report.export(target, "")
-    assert target.read_bytes() == b"older" and not (tmp_path / "r.zip.part").exists()
+        saved(report, target)
+    assert target.read_bytes() == b"older"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["logs", "r.zip"]
 
 
 def test_making_a_report_opens_no_connection(tmp_path, monkeypatch):
@@ -108,7 +107,7 @@ def test_making_a_report_opens_no_connection(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "socket", refuse)
     monkeypatch.setattr(socket, "create_connection", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    planted(tmp_path).export(tmp_path / "r.zip", "steps")
+    saved(planted(tmp_path), tmp_path / "r.zip", "steps")
 
 
 def test_only_the_game_data_updates_can_use_the_network():
@@ -193,8 +192,7 @@ def test_a_forced_error_can_be_diagnosed_from_the_zip(tmp_path):
     result = run_app(tmp_path, "error")
     assert result.returncode == 0, result.stderr
     assert "told" in result.stdout
-    Report(tmp_path, None).export(tmp_path / "r.zip", "")
-    text = unzip(tmp_path / "r.zip")["log.txt"].decode("utf-8")
+    text = saved(Report(tmp_path, None), tmp_path / "r.zip")["log.txt"]
     for wanted in ("Traceback", "RuntimeError: Forced test error", "force_crash", "diagnostics.py"):
         assert wanted in text
 
@@ -208,11 +206,10 @@ def test_a_forced_hard_crash_can_be_diagnosed_from_the_zip(tmp_path):
     capture.start()
     capture.close(clean=True)
     assert capture.previous_session_crashed
-    Report(tmp_path, None, previous_session_crashed=True).export(tmp_path / "r.zip", "")
-    files = unzip(tmp_path / "r.zip")
-    crash = files["crash.txt"].decode("utf-8")
+    files = saved(Report(tmp_path, None, previous_session_crashed=True), tmp_path / "r.zip")
+    crash = files["log.txt"]
     assert "most recent call first" in crash and "force_crash" in crash
-    assert "ended unexpectedly: yes" in files["report.txt"].decode("utf-8")
+    assert "ended unexpectedly: yes" in files["about.txt"]
 
 
 def test_a_normal_shutdown_logs_no_thread_warnings(tmp_path):

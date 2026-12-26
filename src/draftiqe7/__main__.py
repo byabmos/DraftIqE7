@@ -16,7 +16,7 @@ from PySide6.QtGui import QIcon, QImageReader
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 # Absolute imports so that PyInstaller can use this file as its entry script.
-from draftiqe7 import __version__
+from draftiqe7 import __version__, edition
 from draftiqe7.access.checking import Access
 from draftiqe7.app_update.files import Ready
 from draftiqe7.app_update.notice import UpdateProblem
@@ -154,7 +154,8 @@ def _run(app: QApplication, directory: Path, run_event_loop: bool, copied: bool,
             setup_logging(directory / "logs")
             capture = CrashCapture(directory)
             capture.start()
-            log.info("Starting version %s", __version__)
+            edition.start(directory)  # the small file is read here, once
+            log.info("Starting version %s, edition: %s", __version__, edition.name())
             if copied:
                 log.info("Copied saved data from the previous app name")
             took = _Clock()

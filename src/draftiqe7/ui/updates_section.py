@@ -421,7 +421,7 @@ class UpdatesSection(QWidget):
     def _ask_wrong(self) -> None:
         if self._sure("I found a wrong value",
                       "This puts the trial back to day 0, as agreed for a wrong or lost value. "
-                      "Report a Bug keeps the details.\n\nGo on?"):
+                      "A report keeps the details.\n\nGo on?"):
             self._updates.report_wrong_value()
 
     def _set_automatic(self, on: bool) -> None:

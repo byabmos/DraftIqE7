@@ -68,9 +68,10 @@ TESTER_PARTS = (
         "It has been used in very few real drafts. If something is odd, that is useful.",
         "It is for our household. Please do not pass it on, nor its data.")),
     ("A report, a question or a wish", (
-        "Press Report a Bug at the top right. Write what happened or what you wish for.",
-        "Read each tab, then Save report. It is a file on your PC: hand it to the one who "
-        "gave you the app. A short message with a few words is also fine.")),
+        "Press the warning sign at the top right, Report or ask. A few words are enough.",
+        "You read everything first, then save it as one file. The app sends nothing.",
+        "Send this file to whoever gave you DRAFTIQ.",
+        "The Library, under Meta, has a few questions for you: you know the game.")),
     ("What to watch for", (
         "Was the app fast enough to tap while the game clock ran?",
         "Was a suggestion strange? Was the list ever empty?",
@@ -499,7 +500,10 @@ class FirstStart(QWidget):
         self.next_button.setText(_NEXT[step])
         self._make_gold(self.next_button, step not in (HEROES, PRACTICE))
         if step == HEROES:
-            self._say("Which heroes do you have?", "Everything else is worked out from them.")
+            self._say("Which heroes do you have?",
+                      "Everything else is worked out from them." if not edition.is_tester() else
+                      "This is a test version: if something is odd, tell us with the warning "
+                      "sign at the top right. Now first your heroes.")
             self.pages.setCurrentWidget(self._ways)
             self.refresh()
             self._focus(self.file_button)

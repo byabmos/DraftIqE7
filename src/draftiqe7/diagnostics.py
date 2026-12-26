@@ -1,16 +1,14 @@
-"""Crash capture and the local problem report (milestone M4).
+"""Crash capture, and what a problem report says about the app (milestone M4).
 
-Nothing here uses the network. A report is a ZIP the user saves; every text in it
-has been through the privacy filter, and the review screen shows those same texts.
+Nothing here uses the network. Every text for a report has been through the privacy filter;
+report/file.py puts the file together, and its window shows those same texts.
 """
 
 import faulthandler
 import logging
-import os
 import platform
 import sys
 import threading
-import zipfile
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
@@ -139,7 +137,7 @@ def _latest(text: str) -> str:
 
 
 class Report:
-    """One problem report. The logs are read and filtered once, when it is made."""
+    """What the app can say about itself. The logs are read and filtered once, at the start."""
 
     def __init__(
         self,
@@ -148,7 +146,6 @@ class Report:
         profile_names: Iterable[str] = (),
         previous_session_crashed: bool = False,
         env: Mapping[str, str] | None = None,
-        draft: str = "",
     ) -> None:
         users, computers = local_identifiers(env)
         self._names = {
@@ -162,7 +159,7 @@ class Report:
             if catalog
             else "not loaded"
         )
-        self._system = "\n".join(
+        self.about = self.clean("\n".join(
             [
                 f"{PRODUCT} problem report",
                 f"Created: {datetime.now():%Y-%m-%d %H:%M}",
@@ -174,34 +171,11 @@ class Report:
                 f"Hero data: {heroes}",
                 f"Previous session ended unexpectedly: {'yes' if previous_session_crashed else 'no'}",
             ]
-        )
+        ))
         logs = directory / "logs"
-        self._log = _latest(self._filter(_read(logs / "app.log.1", logs / "app.log")))
-        self._crash = _latest(self._filter(_read(logs / CRASH_LOG)))
-        self._draft = self._filter(draft)
+        self.log = _latest(self.clean(_read(logs / "app.log.1", logs / "app.log")))
+        self.crash = _latest(self.clean(_read(logs / CRASH_LOG)))
 
-    def _filter(self, text: str) -> str:
+    def clean(self, text: str) -> str:
+        """Without the private details this report knows of."""
         return redact(text, **self._names)
-
-    def files(self, steps: str) -> dict[str, str]:
-        """Exactly what the ZIP will hold, by file name."""
-        report = f"{self._system}\n\nSteps to reproduce:\n{steps.strip() or '(not described)'}\n"
-        files = {
-            "report.txt": self._filter(report),
-            "log.txt": self._log,
-            "crash.txt": self._crash,
-        }
-        return files | {"draft.txt": self._draft} if self._draft else files
-
-    def export(self, path: Path, steps: str, screenshot: bytes | None = None) -> None:
-        """Write the ZIP. A failure leaves no half-written file behind."""
-        partial = path.with_name(path.name + ".part")
-        try:
-            with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
-                for name, text in self.files(steps).items():
-                    archive.writestr(name, text)
-                if screenshot is not None:
-                    archive.writestr("screenshot.png", screenshot)
-            os.replace(partial, path)
-        finally:
-            partial.unlink(missing_ok=True)

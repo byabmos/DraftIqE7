@@ -17,6 +17,7 @@ from draftiqe7.draft.state import Draft, Kind, Side
 from draftiqe7.models.hero import parse_catalog
 from draftiqe7.roster import Readiness
 from draftiqe7.ui.about_section import rules_words
+from draftiqe7.ui.report_drafts import cases
 from draftiqe7.ui.main_window import MainWindow
 from hero_datasets import dataset, hero
 from illegal_drafts import ALL, HEROES, steps
@@ -345,7 +346,7 @@ def test_damaged_draft_is_put_aside_and_the_app_still_starts(start):
     assert not page.draft.actions
     history = page.history_dialog()
     assert "cannot be read" in history.table.item(0, 3).text()
-    assert "could not be read" in page.report_text()
+    assert not cases(page)  # and it does not stand in the way of a report
 
 
 def test_roster_changes_reach_the_list_at_once(start):
@@ -402,6 +403,11 @@ def test_report_holds_the_draft_but_no_note_or_profile_name(start, tmp_path):
     page.note.setText("planted secret")
     page.note.editingFinished.emit()
     dialog = window.report_dialog()
+    dialog.next_button.click()
+    for _ in range(300):
+        QTest.qWait(20)
+        if dialog.pages.currentIndex():
+            break
     assert "Hero 05" in dialog.previews["draft.txt"].toPlainText()
     assert dialog.save_to(tmp_path / "report.zip")
     with zipfile.ZipFile(tmp_path / "report.zip") as archive:
@@ -412,7 +418,7 @@ def test_report_holds_the_draft_but_no_note_or_profile_name(start, tmp_path):
     corner = page.note.mapTo(window, QPoint(3, 3)) * picture.devicePixelRatio()
     assert picture.pixelColor(corner) == QColor("#808080")
     page.end_draft()
-    assert "Hero 05" in page.report_text()  # the last draft, once it has ended
+    assert "Hero 05" in cases(page)[0].write(lambda: False)  # once it has ended
 
 
 def test_window_fits_a_low_screen(start):

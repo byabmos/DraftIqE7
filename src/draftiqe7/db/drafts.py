@@ -72,6 +72,10 @@ class DraftRepository:
             "ORDER BY id DESC", (profile_id,))
         return [StoredDraft(*row) for row in rows]
 
+    def records(self) -> list[str]:
+        """Of all profiles: to see which files beside the database still have a draft."""
+        return [record for record, in self._db.execute("SELECT record FROM drafts")]
+
     def describe(self, profile_id: int, draft_id: int, result: str | None, note: str) -> None:
         with self._db:
             self._db.execute(

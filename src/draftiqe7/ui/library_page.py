@@ -35,8 +35,10 @@ from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.book import Item, KnowledgeBook
 from draftiqe7.knowledge.entries import Kind, Status
 from draftiqe7.knowledge.filters import Filters, Ready, split
+from draftiqe7.knowledge.nicknames import common
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.roster import RosterEntry, is_eligible
+from draftiqe7.tester.questions import Answers
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import HeroGrid, HeroTile, Spotlight
 from draftiqe7.ui.controls import Button, Empty, NavBar, NoticeArea
@@ -61,6 +63,7 @@ from draftiqe7.ui.library_parts import (
 from draftiqe7.ui.library_review import ReviewView
 from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
+from draftiqe7.ui.tester_questions import QuestionsView
 from draftiqe7.ui.roster_page import NOT_OWNED, READINESS_LABELS
 from draftiqe7.ui.saving import save_quietly
 from draftiqe7.ui.theme import GAP, LARGE_TEXT, PAGE, is_large
@@ -240,8 +243,10 @@ class LibraryPage(QWidget):
         recall: Callable[[str], str | None] = lambda name: None,
         remember: Callable[[str, str], object] = lambda name, value: None,
         parent=None,
+        answers: Answers | None = None,
     ) -> None:
-        """recall and remember read and write one setting, as AppSettings.get and set do."""
+        """recall and remember read and write one setting, as AppSettings.get and set do.
+        With `answers`, in the tester version, questions stand in the place of the review."""
         super().__init__(parent)
         self._profiles, self._pictures, self._art = profiles, pictures, art
         self._recall, self._remember = recall, remember
@@ -257,7 +262,8 @@ class LibraryPage(QWidget):
 
         # Views
         self.view_buttons = {name: Button(text, checkable=True) for name, text in (
-            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Check entries"))}
+            ("heroes", "Heroes"), ("changes", "What changed"), ("review", "Check entries"),
+            *([("questions", "Questions for you")] if answers is not None else []))}
         group = QButtonGroup(self)
         for name, button in self.view_buttons.items():
             group.addButton(button)
@@ -271,6 +277,9 @@ class LibraryPage(QWidget):
         self.changes.anchorClicked.connect(self._follow_link)
         self._views = {"heroes": self._build_heroes(), "changes": self.changes,
                        "review": self.review}
+        self.questions: QuestionsView | None = None
+        if answers is not None:
+            self.questions = self._views["questions"] = QuestionsView(answers, pictures)
         for name, view in self._views.items():
             self.views.addWidget(view if name == "heroes" else centred(view))
         self.credit = wrapped("", "muted")
@@ -421,7 +430,13 @@ class LibraryPage(QWidget):
             self.hero_id, self.opened = None, False
         self._load_filters()
         self.review.start(book)
+        self._renew_questions()
         self._show_book()
+
+    def _renew_questions(self) -> None:
+        if self.questions is not None:
+            named = frozenset(hero for heroes in common().values() for hero in heroes)
+            self.questions.set_data(self._catalog, self.book, self._roster, named)
 
     def _take_book(self, book: KnowledgeBook) -> None:
         """After a decision or a note in the review."""
@@ -449,8 +464,9 @@ class LibraryPage(QWidget):
         if len(lines) > MOST_LINES:
             text += paragraph(quiet(f"{len(lines) - MOST_LINES} older changes are not shown."))
         self.changes.setHtml(text or paragraph(
-            "Nothing has been added, corrected or withdrawn yet. New proposals wait in Settings, "
-            "Advanced, Check entries."))
+            "Nothing has been added, corrected or withdrawn yet."
+            + ("" if self.questions is not None else
+               " New proposals wait in Settings, Advanced, Check entries.")))
 
     # Profile and roster
 
@@ -463,6 +479,7 @@ class LibraryPage(QWidget):
         self._profile_id, self._include_built = profile_id, profile.include_built
         self._load_filters()
         self.review.set_roster(self._roster)
+        self._renew_questions()
         self._show_heroes()
         self._show_hero()
 
@@ -475,6 +492,7 @@ class LibraryPage(QWidget):
         except sqlite3.Error:
             log.warning("Could not reread the roster", exc_info=True)
         self.review.set_roster(self._roster)
+        self._renew_questions()
         self._show_hero()
 
     def _state(self, hero_id: str) -> tuple[str, bool]:
@@ -668,7 +686,7 @@ class LibraryPage(QWidget):
         if hero.changes:
             lines.append(f"Last known balance change: {hero.changes[-1]}")
         self.head.show_hero(hero, "\n".join(lines))
-        self.head.review.setVisible(bool(waiting))
+        self.head.review.setVisible(bool(waiting) and self.questions is None)
         for place, section in enumerate(Section):
             many = len(found.get(section, ()))
             self.tabs.setTabText(place, f"{section.value} ({many})" if many else section.value)
@@ -750,6 +768,8 @@ class LibraryPage(QWidget):
     # Views
 
     def open_view(self, name: str) -> None:
+        if name == "review" and self.questions is not None:
+            name = "questions"  # the review is the owner's
         self.view_buttons[name].setChecked(True)
         # Work for the owner: it opens from Settings, or from a hero, and only then stands here.
         self.view_buttons["review"].setVisible(name == "review")
@@ -803,7 +823,9 @@ class LibraryPage(QWidget):
     @property
     def reviewing(self) -> bool:
         """The review is on the screen, perhaps with a note being written."""
-        return self.review.isVisible()
+        asked = self.questions
+        return self.review.isVisible() or (
+            asked is not None and asked.isVisible() and asked.unsaved)
 
     # New hero data: the window builds the page again
     def state(self) -> dict:
@@ -819,7 +841,7 @@ class LibraryPage(QWidget):
 
     def private(self) -> list[QWidget]:
         """Everything that may show the owner's own words, to be hidden in a problem report."""
-        found = [self.review.note]
+        found = [self.review.note, *([self.questions.words] if self.questions else [])]
         if self.review.item is not None and self.review.item.note:
             found.append(self.review.evidence)
         if any(decision.note for decision in self.book.reviews.decisions):

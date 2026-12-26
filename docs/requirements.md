@@ -57,7 +57,7 @@ What each does for the player. Details and tests follow in 1.1 to 1.6.
 | Ban advice | Legal pre-bans and final ban with reasons | Same place, at the ban steps | Suggestions | All (M11) |
 | Fribbels import | Brings in owned heroes and gear after a preview | Import screen with undo | A real file | Finish M15; real file |
 | Access keys | Opens the app only with a key for this PC | One question at first start | The owner's key maker | Finish M13A; real key pair |
-| Report a Bug | Private report after a fault or a crash | Review screen, ZIP | – | Nothing |
+| Report a Bug | Private report after a fault, a crash or a draft that made no sense: the draft with every suggestion, places, plan and own heroes | Review screen, one file | – | Nothing |
 | Settings and screen shapes | One place for choices; fits every monitor | Settings screen | All screens | Most (1.4) |
 | Installation | Installs, guides the first start, backs up | Installer, guidance, guide | All above | All (1.6) |
 

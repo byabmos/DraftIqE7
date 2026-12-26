@@ -223,13 +223,18 @@ class DraftHistory(QDialog):
         hero: Callable[[str], Hero | None] = lambda _: None,
         pictures: HeroPictures | None = None,
         free: Callable[[], bool] = lambda: True,
+        report: Callable[[int], None] | None = None,
+        deleted: Callable[[], None] = lambda: None,
     ) -> None:
+        """`report`: makes one about the draft with this number. `deleted`: called after any
+        were."""
         super().__init__(parent)
         self.setWindowTitle("My drafts")
         self._drafts, self._profile_id = drafts, profile_id
         self._rules, self._name, self._hero = rules, name, hero
         self._pictures = pictures
         self._free = free  # whether no draft is on the screen, saved or not
+        self._deleted = deleted
         self.form = Form.STANDARD
         self.entries: list[StoredDraft] = []
         self.controls: dict[int, tuple[QComboBox, QLineEdit]] = {}
@@ -265,17 +270,24 @@ class DraftHistory(QDialog):
         self.reopen_button = Button(icon("undo"), "Correct selected")
         self.reopen_button.setToolTip("Open this draft again to correct a step")
         self.reopen_button.clicked.connect(self._reopen)
+        self.report_button = Button(icon("report"), "Report this draft")
+        self.report_button.setToolTip("Make a file about this draft: what was suggested, and "
+                                      "what you say about it")
+        self.report_button.setVisible(report is not None)
+        self.report_button.clicked.connect(lambda: report(self._selected().id))
         self.delete_button = Button(icon("delete"), "Delete selected")
         self.delete_button.clicked.connect(self._ask_delete)
         self.delete_all_button = Button("Delete all")
         self.delete_all_button.clicked.connect(self._ask_delete_all)
         close = Button("Close", objectName="primary")
         close.clicked.connect(self.accept)
-        for button in (self.reopen_button, self.delete_button, self.delete_all_button, close):
+        for button in (self.report_button, self.reopen_button, self.delete_button,
+                       self.delete_all_button, close):
             button.setAutoDefault(False)  # Enter in a note must not press one of these
         buttons = WrapRow(
             [self.consent],
-            [self.reopen_button, self.delete_button, self.delete_all_button, close], gap=8)
+            [*([self.report_button] if report is not None else []), self.reopen_button,
+             self.delete_button, self.delete_all_button, close], gap=8)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
@@ -525,7 +537,9 @@ class DraftHistory(QDialog):
     def _selection_changed(self) -> None:
         entry = self._selected()
         self.delete_button.setEnabled(entry is not None)
-        self.reopen_button.setEnabled(entry is not None and entry.id not in self._unreadable)
+        readable = entry is not None and entry.id not in self._unreadable
+        self.reopen_button.setEnabled(readable)
+        self.report_button.setEnabled(readable)
         if self.as_cards:
             for row, each in enumerate(self.entries):
                 card = self.table.cellWidget(row, CARD)
@@ -568,9 +582,11 @@ class DraftHistory(QDialog):
         entry = self._selected()
         if entry and self._confirmed(f"Delete the draft of {entry.started}?"):
             save(self, lambda: self._drafts.delete(self._profile_id, entry.id))
+            self._deleted()
             self.reload()
 
     def _ask_delete_all(self) -> None:
         if self._confirmed(f"Delete all {len(self.entries)} ended drafts of this profile?"):
             save(self, lambda: self._drafts.delete_history(self._profile_id))
+            self._deleted()
             self.reload()

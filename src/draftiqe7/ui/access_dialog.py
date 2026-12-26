@@ -247,7 +247,7 @@ def allow_access(directory: Path, connection: sqlite3.Connection,
         try:
             names = [profile.name for profile in ProfileRepository(connection).list()]
             ReportDialog(Report(directory, catalog, names, previous_session_crashed),
-                         None, parent).exec()
+                         parent=parent).exec()
         except Exception as error:  # never show unfiltered details instead
             log.error("The report could not be made", exc_info=True)
             QMessageBox.warning(

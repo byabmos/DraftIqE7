@@ -150,10 +150,10 @@
   },
   {
    "title": "Only for this version",
-   "intro": "What is new in 0.12.1: mostly what you found wrong in 0.12. Later versions get their own page here.",
+   "intro": "What is new in 0.12.1 and 0.12.2: what you found wrong in 0.12, and the report. Later versions get their own page here.",
    "parts": [
     {
-     "title": "10. New in 0.12.1",
+     "title": "10. New since 0.12",
      "items": [
       {
        "check": "Leave it open for 5 minutes after the first start.",
@@ -174,7 +174,11 @@
        "check": "Arena: tap a hero, then the place. The team fits a battle on Auto.",
        "more": "Bait and first target are guesses: look whether the computer really does that."
       },
-      "Heroes, Show as a list: sorted by Speed and only your own, no hero is missing."
+      "Heroes, Show as a list: sorted by Speed and only your own, no hero is missing.",
+      {
+       "check": "**Report this draft**, the day after a draft, still shows what was suggested.",
+       "more": "My drafts, choose one. It makes one file; send me that."
+      }
      ]
     },
     {

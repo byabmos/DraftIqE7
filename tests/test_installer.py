@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QTimer
 
-from draftiqe7 import __date__, __main__, __version__
+from draftiqe7 import __date__, __main__, __version__, edition
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "installer"))
@@ -71,8 +71,13 @@ def test_it_installs_for_one_user_on_64_bit_windows():
 
 def test_it_takes_only_the_checked_program_and_downloads_nothing():
     files = [line for line in section("Files").splitlines() if line.startswith("Source:")]
-    assert files == ['Source: "{#Built}\\*"; DestDir: "{app}"; '
-                     "Flags: ignoreversion recursesubdirs createallsubdirs"]
+    program, marker = files
+    assert program == ('Source: "{#Built}\\*"; DestDir: "{app}"; '
+                       "Flags: ignoreversion recursesubdirs createallsubdirs")
+    # The small file of the testers is looked for beside the installer, on the tester's PC.
+    assert marker == (
+        f'Source: "{{src}}\\{edition.MARKER}"; DestDir: "{{localappdata}}\\{{#Program}}"; '
+        "Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall")
     assert not re.search(r"https?://|DownloadTemporaryFile|CreateDownloadPage|keymaker", SCRIPT)
 
 

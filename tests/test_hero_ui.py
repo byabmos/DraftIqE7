@@ -192,7 +192,7 @@ def test_refused_data_is_explained_and_nothing_is_lost(tmp_path, start):
 
 def test_problem_reports_name_the_hero_data_version(tmp_path):
     report = Report(tmp_path, parse_catalog(dataset()))
-    assert "sample test-1, format 5, 1 heroes" in report.files("")["report.txt"]
+    assert "sample test-1, format 5, 1 heroes" in report.about
 
 
 def shown(page, hero_id):

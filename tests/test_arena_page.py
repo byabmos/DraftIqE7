@@ -15,6 +15,7 @@ from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.roster import Readiness
 from draftiqe7.ui.arena_page import STRONGER, What
 from draftiqe7.ui.main_window import MainWindow
+from draftiqe7.ui.report_drafts import cases
 from stats_samples import sid
 from test_coach_fight import world
 
@@ -353,7 +354,9 @@ def test_nothing_reaches_the_drafts_nor_a_problem_report(start):
     page.won_button.click()
     assert DraftRepository(window._connection).history(window.current_profile_id()) == []
     assert not window.draft_page.draft.actions
-    told = "".join(window.report_dialog()._report.files("").values())
+    report = window.report_dialog()._report
+    told = report.about + report.log + report.crash + "".join(
+        case.write(lambda: False) for case in cases(window.draft_page))
     assert "Sample Hero 01" not in told and "sample:1" not in told
 
 

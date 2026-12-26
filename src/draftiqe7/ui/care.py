@@ -16,6 +16,8 @@ from draftiqe7.ui.about_section import AboutSection
 from draftiqe7.ui.backup_section import TITLE as BACKUP_TITLE
 from draftiqe7.ui.backup_section import BackupSection
 from draftiqe7.ui.controls import Button
+from draftiqe7.ui.edition_line import TITLE as EDITION_TITLE
+from draftiqe7.ui.edition_line import EditionLine
 from draftiqe7.ui.match import Mode
 from draftiqe7.ui.files_section import (
     PICTURES_TITLE,
@@ -45,6 +47,7 @@ log = logging.getLogger("draftiqe7")
 
 LAST_PROFILE = "last_profile_id"  # as the main window names it
 LAST_BACKUP = "last_backup"  # the day of the last backup saved here
+TESTER_GREETED = "tester_guide_shown"  # the guide has opened by itself in the tester version
 
 
 class _GuideLine(Line):
@@ -122,12 +125,14 @@ class Care(QObject):
         self.backup_line = _BackupLine(self.backup, settings)
         window.settings_page.add_line(BACKUP_TITLE, self.backup_line)
         window.settings_page.add_line("Startup guide", self.first)
+        self.edition_line = EditionLine(directory)
 
     def add_sections(self) -> None:
         """What stands under Advanced."""
         for title, section, words in (
                 (PICTURES_TITLE, self.pictures, "Shown instead of the collected ones."),
                 (SIGNED_TITLE, self.signed, "Counters and synergies the owner has signed."),
+                (EDITION_TITLE, self.edition_line, "The normal one, or the one for testers."),
                 ("About", self.about, "Version, what is new, privacy, sources and draft rules.")):
             self._window.settings_page.add_section(title, section, words)
 
@@ -141,7 +146,11 @@ class Care(QObject):
         """At a start: on a fresh installation, and while it was not left."""
         window = self._window
         try:
-            if is_open(window.settings, window._repo, self._drafts):
+            # A tester who used the app before is told once, too, that this is a test version.
+            greet = edition.is_tester() and window.settings.get(TESTER_GREETED) is None
+            if greet:
+                window.settings.set(TESTER_GREETED, "1")
+            if greet or is_open(window.settings, window._repo, self._drafts):
                 self.start_first(step_of(window.settings.get(STEP)))
             elif (window.settings.get(MENTIONED) is None
                   and not is_fresh(window._repo, self._drafts)):

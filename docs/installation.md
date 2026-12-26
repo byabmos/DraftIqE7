@@ -60,6 +60,8 @@ error box during the self-check, a part of Qt is missing: close the box and repo
 `build_installer.bat` checks the program again and writes
 `dist\installer\DraftIqE7-Setup-<version>.exe`.
 
+**For testers:** `build_tester.bat` then makes a ZIP with a readme and the installer: [tester.md](tester.md).
+
 **Version:** `__version__` and `__date__` in `src/draftiqe7/__init__.py`. The program file's
 Windows details and the installer take them from there. Raise both for every installer you
 hand out. `pyproject.toml` must say the same; a test checks it.
@@ -69,7 +71,7 @@ hand out. `pyproject.toml` must say the same; a test checks it.
 Silent commands, from the repository folder (use the real version number):
 
 ```bat
-start /wait "" dist\installer\DraftIqE7-Setup-0.12.1.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=build\release\install.log
+start /wait "" dist\installer\DraftIqE7-Setup-0.12.2.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=build\release\install.log
 echo %errorlevel%
 start /wait "" "%LOCALAPPDATA%\Programs\DraftIqE7\DraftIqE7.exe" --self-check "%TEMP%\draftiq-check.txt"
 type "%TEMP%\draftiq-check.txt"

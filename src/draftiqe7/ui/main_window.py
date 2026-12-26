@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from draftiqe7 import edition
 from draftiqe7.access.checking import Access, State
 from draftiqe7.app_update.service import AppUpdate
 from draftiqe7.branding import ICON, PRODUCT
@@ -48,8 +49,11 @@ from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.own_pictures import OwnPictureStore
 from draftiqe7.portraits import FOLDER as PORTRAIT_FOLDER
 from draftiqe7.portraits import PortraitStore
+from draftiqe7.report.file import Category
+from draftiqe7.report.shown import Shown
 from draftiqe7.roster import Readiness
 from draftiqe7.stats import TOP, Measure, Scope, StatsBook, StatsStore
+from draftiqe7.tester.questions import Answers
 from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
 from draftiqe7.ui.arena_page import ArenaPage
@@ -76,6 +80,8 @@ from draftiqe7.ui.pictures import HeroPictures
 from draftiqe7.ui.profile_stats import ProfileStatsPage
 from draftiqe7.ui.renewal import restore, state_of
 from draftiqe7.ui.report_dialog import ReportDialog
+from draftiqe7.ui.report_dialog import title as report_words
+from draftiqe7.ui.report_drafts import for_report
 from draftiqe7.ui.roster_page import RosterPage
 from draftiqe7.ui.saving import save, save_quietly
 from draftiqe7.ui.settings_page import ProfileLine, SettingsPage, StatusLine
@@ -129,6 +135,7 @@ class MainWindow(QMainWindow):
         self._repo = ProfileRepository(connection)
         self.settings = AppSettings(connection)
         self._connection = connection
+        self.shown = Shown(directory)  # what the app had suggested in the last drafts
         self._shown_profile: int | None = None
 
         apply_theme(QApplication.instance())
@@ -158,9 +165,11 @@ class MainWindow(QMainWindow):
         self.start_button = Button("", objectName="primary")
         self.start_button.clicked.connect(self._start_match)
         self.report_button = Button(icon("report"), "", objectName="tool")
-        self.report_button.clicked.connect(self.open_report)
-        self.report_button.setToolTip("Report a Bug")
-        self.report_button.setAccessibleName("Report a Bug")
+        self.report_button.clicked.connect(lambda: self.open_report())
+        self.testing = directory is not None and edition.is_tester()  # testers are asked, too
+        report_title = report_words()
+        self.report_button.setToolTip(report_title)
+        self.report_button.setAccessibleName(report_title)
         self.report_button.setVisible(directory is not None)
         self._access = Access(directory) if directory is not None else None
         # A click here leaves the keys where they were, for example in a name being typed.
@@ -187,7 +196,7 @@ class MainWindow(QMainWindow):
         choices.addStretch()
 
         self.crash_notice = Notice(
-            "The app did not close normally last time. You can use Report a Bug to "
+            f"The app did not close normally last time. You can use {report_title} to "
             "save the details.", "warning")
         self.crash_notice.setVisible(previous_session_crashed)
 
@@ -215,11 +224,11 @@ class MainWindow(QMainWindow):
                                lambda: self.arena_page)
         self.match.left.connect(self._leave_match)
         report = Button(icon("report"), "", objectName="tool")  # with the match in its picture
-        report.setToolTip("Report a Bug")
-        report.setAccessibleName("Report a Bug")
+        report.setToolTip(report_title)
+        report.setAccessibleName(report_title)
         report.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         report.setVisible(directory is not None)
-        report.clicked.connect(self.open_report)
+        report.clicked.connect(lambda: self.open_report())
         self.match.bar.addWidget(report)
         self.settings_page: SettingsPage | None = None
         self.home: HomePage | None = None
@@ -300,7 +309,8 @@ class MainWindow(QMainWindow):
         if self.stats_book is not None:
             self.add_page("Statistics", self._stats_page, holder=self.meta)
         self.add_page("Library", self._library_page, holder=self.meta)
-        self.meta.set_apart("Library")  # it opens from a hero, or for the review
+        if not self.testing:  # testers are asked something there
+            self.meta.set_apart("Library")  # it opens from a hero, or for the review
         self.add_page("Home", self._home_page, place=0)
         if self.updates is not None:
             self.settings_page = self.add_page("Settings", SettingsPage, renew=lambda page: None)
@@ -330,8 +340,12 @@ class MainWindow(QMainWindow):
         settings.add_line("Movement", display.movement)
         report = settings.add_button_line(
             "report", "Something wrong, or an idea?",
-            "You read the report before you pass it on.", "Report a Bug")
-        report.clicked.connect(self.open_report)
+            "You read the report before you pass it on.", report_words())
+        report.clicked.connect(lambda: self.open_report())
+        if self.testing:
+            settings.add_button_line(
+                "question", "Questions for you", "Short ones about heroes. Skip any you like.",
+                "Answer some").clicked.connect(lambda: self._go(Go.REVIEW))
 
         settings.add_section(
             "Updates", self.updates_section,
@@ -340,8 +354,9 @@ class MainWindow(QMainWindow):
         settings.add_section(
             "Nicknames", NicknameSection(lambda: self.draft_page.edit_nicknames()),
             "Your own names for heroes.")
-        settings.add_section("Check entries", self._review_section(),
-                             "Counters and synergies that wait for your word.")
+        if not self.testing:
+            settings.add_section("Check entries", self._review_section(),
+                                 "Counters and synergies that wait for your word.")
         self.care.add_sections()
         if self._access and self._access.check().state != State.NOT_SET_UP:
             self.access_button = Button(icon("lock"), "Access key")
@@ -517,7 +532,9 @@ class MainWindow(QMainWindow):
     def _draft_page(self) -> DraftPage:
         page = DraftPage(
             self._repo, DraftRepository(self._connection), self.catalog, self.pictures, self.art,
-            book=self.book, stats=self.stats_book, settings=self.settings)
+            book=self.book, stats=self.stats_book, settings=self.settings, shown=self.shown)
+        if self._directory is not None:
+            page.report = lambda number: self.open_report(draft=number)
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
@@ -616,12 +633,21 @@ class MainWindow(QMainWindow):
 
     def _library_page(self) -> LibraryPage:
         page = LibraryPage(self._repo, self.catalog, self.pictures, self.art, self.book,
-                           self._book_problem, self.settings.get, self.settings.set)
+                           self._book_problem, self.settings.get, self.settings.set,
+                           answers=Answers(self._directory) if self.testing else None)
+        if page.questions is not None:
+            page.questions.save_wanted.connect(self._save_answers)
+            page.questions.ask_wanted.connect(
+                lambda: self.open_report(category=Category.QUESTION))
         page.kept.connect(self.toast.say)
         page.book_changed.connect(self._take_book)
         page.views.currentChanged.connect(lambda _: self._fit_header())
         self.library_page = page
         return page
+
+    def _save_answers(self, text: str, keys: list[str]) -> None:
+        if self.open_report(answers=text):
+            self.library_page.questions.saved(keys)
 
     def _take_book(self, book) -> None:
         """The owner has decided about an entry."""
@@ -714,6 +740,7 @@ class MainWindow(QMainWindow):
         if self.app_update is not None:
             self.app_update.start()
         self._ahead.start()
+        self.draft_page.tidy_shown()
 
     def _get_ready(self) -> None:
         """Read the skills for the first advice, a little at a time. Whoever is quicker waits
@@ -850,26 +877,31 @@ class MainWindow(QMainWindow):
         painter.end()
         return picture
 
-    def report_dialog(self) -> ReportDialog:
+    def report_dialog(self, answers: str = "", category: Category = Category.BUG,
+                      draft: int | None = None) -> ReportDialog:
+        """`draft`: the number of an earlier one it is about."""
         picture = self.screenshot()
         try:
             names = [profile.name for profile in self._repo.list()]
         except sqlite3.Error:
             names = [self.profiles.itemText(i) for i in range(self.profiles.count())]
-        report = Report(
-            self._directory, self.catalog, names, self._previous_session_crashed,
-            draft=self.draft_page.report_text(),
-        )
-        return ReportDialog(report, picture, self)
+        report = Report(self._directory, self.catalog, names, self._previous_session_crashed)
+        return ReportDialog(report, picture, *for_report(self, draft), answers, category, draft,
+                            QApplication.activeModalWidget() or self)
 
-    def open_report(self) -> None:
+    def open_report(self, answers: str = "", category: Category = Category.BUG,
+                    draft: int | None = None) -> bool:
+        """Whether a file was saved."""
         try:
-            self.report_dialog().exec()
+            dialog = self.report_dialog(answers, category, draft)
+            dialog.exec()
+            return dialog.saved is not None
         except Exception as error:  # never show unfiltered details instead
             logging.getLogger(LOGGER_NAME).error("The report could not be made", exc_info=True)
             QMessageBox.warning(
                 self, self.windowTitle(), f"The report could not be made ({type(error).__name__})."
             )
+            return False
 
     # Profiles
 
@@ -930,6 +962,7 @@ class MainWindow(QMainWindow):
         if self.profiles.count() > 1:
             self._repo.delete(self.current_profile_id())
             self._reload_profiles(None)
+            self.draft_page.tidy_shown()
 
     def _ask_name(self, title: str, current: str, action) -> None:
         name, accepted = QInputDialog.getText(self, title, "Profile name:", text=current)
@@ -999,7 +1032,7 @@ class MainWindow(QMainWindow):
             first = self.home._first()
             self.start_button.setText(self.match.words(first) if first else "Start draft")
         quiet = shown is self.import_page or getattr(shown, "gold", False) or (
-            shown is self.library_page and self.library_page.views.currentIndex() == 2)
+            shown is self.library_page and self.library_page.views.currentIndex() >= 2)
         if quiet is (self.start_button.objectName() == "primary"):
             self.start_button.setObjectName("" if quiet else "primary")
             self.start_button.update()
@@ -1021,6 +1054,7 @@ class MainWindow(QMainWindow):
         self.meta_page.finish()
         self.heroes_page.finish()
         self.draft_page.thinking.finish()
+        self.shown.close()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self.settings.set(GEOMETRY, geometry))

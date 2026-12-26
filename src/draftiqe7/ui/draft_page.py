@@ -3,6 +3,7 @@
 import json
 import logging
 import sqlite3
+from collections.abc import Callable
 from dataclasses import replace
 from enum import Enum
 
@@ -52,7 +53,6 @@ from draftiqe7.draft.choices import (
     next_target,
 )
 from draftiqe7.draft.outcome import KEY, answers_in, fitting, usable
-from draftiqe7.draft.report import describe
 from draftiqe7.draft.rules import FIRST, RulesError, load_rules
 from draftiqe7.draft.state import Action, Draft, DraftError, IllegalAction, Kind, Severity, Side
 from draftiqe7.draft.unlisted import name_without_data, unlisted_id
@@ -60,6 +60,7 @@ from draftiqe7.draft.warfare import NOTHING_READ, RuleList, Shown
 from draftiqe7.knowledge.book import KnowledgeBook
 from draftiqe7.models.hero import HeroCatalog
 from draftiqe7.models.rta_stats import TOP
+from draftiqe7.report.shown import TOKEN, Shown, new_token, token_in
 from draftiqe7.roster import Playstyle
 from draftiqe7.stats.book import Age, Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
@@ -111,6 +112,7 @@ _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if the player chose
 LEAGUE_ONLY = "league"  # chosen by hand; without a choice the app takes what counts matches
 FOLDED = "advice_folded"
+KEEP_AFTER = 1500  # milliseconds without anything new, then what was suggested is written
 MET_FIRST = 20  # how many of the heroes met most lead the opponent's list
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
 MOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick,
@@ -239,9 +241,16 @@ class DraftPage(QWidget):
         book: KnowledgeBook | None = None,
         stats: StatsBook | None = None,
         settings: AppSettings | None = None,
+        shown: Shown | None = None,
     ) -> None:
         super().__init__(parent)
         self._catalog = catalog
+        self.shown = shown or Shown(None)  # what was suggested, for a report about a draft
+        self.token: str | None = new_token()  # of this draft there; None in practice
+        # Makes a report about an earlier draft, given its number; set by the main window.
+        self.report: Callable[[int], None] | None = None
+        self._keep_shown = QTimer(self, singleShot=True, interval=KEEP_AFTER)
+        self._keep_shown.timeout.connect(self.shown.keep)
         self._nicknames: dict[str, str] = {}  # the player's own, folded, with hero IDs
         self._coach = Coach(catalog, book, stats)
         self._stats, self._settings = stats, settings
@@ -961,6 +970,8 @@ class DraftPage(QWidget):
         self._read_preferences()
         self._reset_filters()
         self._former = self._former_names(running)
+        self.token = token_in(running.record) if running else None
+        self.token = self.token or new_token()
         self.draft = self._open(running)
         self._first_known = False
         self._show_result(running.result if running else None, running.note if running else "")
@@ -987,6 +998,7 @@ class DraftPage(QWidget):
                 self._former[hero] = self._heroes[hero].name
         names = {a.hero: self._former[a.hero] for a in draft.actions if a.hero in self._former}
         return (draft.to_dict() | ({"names": names} if names else {})
+                | ({TOKEN: self.token} if self.token else {})
                 | ({KEY: list(self.went)} if self.went else {}))
 
     def _open(self, running: StoredDraft | None) -> Draft:
@@ -1102,6 +1114,9 @@ class DraftPage(QWidget):
     def _show_advice(self) -> None:
         situation = self._situation()
         self._advice = self._coach.advise(situation)
+        if self._before is None:  # what is said while correcting was not said in the match
+            self.shown.first(self.token, situation, self._advice, self._name)
+            self._keep_shown.start()
         self.thinking.about(self._coach, situation, self._advice)
         self._put_advice()
 
@@ -1109,6 +1124,9 @@ class DraftPage(QWidget):
         """The same list, thought through to the end of the draft."""
         if not self._ask.isActive():
             self._advice = advice
+            if self._before is None:
+                self.shown.thought(advice)
+                self._keep_shown.start()
             self._put_advice()
 
     def _reads_reasons(self) -> bool:
@@ -1544,6 +1562,7 @@ class DraftPage(QWidget):
     def _begin_anew(self) -> None:
         self._forget_corrections()
         self._before, self._feedback, self.went = None, (), ()
+        self.token = new_token()
         self._first_known = False
         self._reset_filters()
         self._change(self._new_draft())
@@ -1590,7 +1609,17 @@ class DraftPage(QWidget):
     def history_dialog(self) -> DraftHistory:
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
                             self._heroes.get, self._pictures,
-                            free=lambda: not self.draft.actions)
+                            free=lambda: not self.draft.actions, report=self.report,
+                            deleted=self.tidy_shown)
+
+    def tidy_shown(self) -> None:
+        """What was suggested in a draft goes with it."""
+        try:
+            tokens = set(filter(None, map(token_in, self._drafts.records())))
+        except sqlite3.Error:
+            log.warning("Could not tell which drafts are still there", exc_info=True)
+            return
+        self.shown.sweep(tokens | ({self.token} if self.token else set()))
 
     def show_reopened(self) -> None:
         """An ended draft that was taken back from the history to correct it."""
@@ -1602,18 +1631,6 @@ class DraftPage(QWidget):
             self._keep()
             self.refresh()
         self.search.setFocus()
-
-    def report_text(self) -> str:
-        """The draft on the screen for a problem report, or else the last one."""
-        draft = self.draft
-        try:
-            if not draft.actions and self._profile_id is not None:
-                for stored in self._drafts.history(self._profile_id)[:1]:
-                    draft = Draft.read(stored.record, self._known_rules)
-            said = "Practice draft, invented opponent.\n" if self.practice.on else ""
-            return said + describe(draft, self._name) if draft.actions else ""
-        except (sqlite3.Error, ValueError) as error:
-            return f"The last draft could not be read ({type(error).__name__}).\n"
 
     # Showing it
 
