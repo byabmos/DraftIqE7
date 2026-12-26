@@ -25,6 +25,7 @@ In place:
 - [usual builds and speeds](docs/statistics.md) of heroes in your league, from the publisher's Hero
   Analysis, a few heroes each day;
 - the Arena with the defenders at their places and advice for Auto ([how](docs/arena.md));
+- the engine of the [gear optimizer](docs/gear.md), not yet in the app (`tools/gear_plan.py`);
 - a validated [hero data format](docs/hero_data_format.md) with skills,
   awakenings, sources and portraits, and the data's version, date and credit
   shown on the roster screen

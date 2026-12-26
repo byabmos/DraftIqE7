@@ -21,7 +21,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | 0.13 | All skills understood and used in every mode; the mathematics of a battle; learning from own drafts, Arena results and the own last matches; usual builds and how good the own gear is (F18, F57); RTA terms (F55) | After the tester version |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
 | Later: phones and web | Web page first, then Android and iOS, for the household only | Idea recorded, to be planned after 1.x |
-| Beside the versions | The gear optimizer (M16), begun on the owner's word on 2026-12-25; it joins a version when it is good | **Begun** |
+| Beside the versions | The gear optimizer (M16), begun on the owner's word on 2026-12-25; it joins a version when it is good | **Engine done** (2026-12-26, [how](docs/gear.md)): stats exact on the owner's real file, a plan for ten heroes in about 7 seconds. Page still to be built |
 | Later | Planner (v1.1), more analysis | [Release plan](docs/release_plan.md) |
 
 ## Status (reconciled 2026-12-24)
