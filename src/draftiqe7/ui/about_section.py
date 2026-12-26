@@ -20,6 +20,14 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.12.1", "to try, 2026-12-26", (
+        "Suggestions are thought through to the end of the draft, and checked for contradictions.",
+        "Whoever your team needs most is kept away from a skill that hits the front.",
+        "Skills count as in World Arena: maxed and after the third awakening, for every hero.",
+        "Who acts right after whom, how heroes begin, and who of theirs is usually faster.",
+        "Arena: the defenders at their places, and teams chosen for Auto.",
+        "The hero list shows every hero again when sorted and filtered.",
+    )),
     ("0.12.0", "to try, 2026-12-25", (
         "A calm new face: Home, Heroes, Meta and Settings, and larger text everywhere.",
         "A match takes the whole window. Leave keeps it, and Home leads back to it.",

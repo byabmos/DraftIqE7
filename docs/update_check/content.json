@@ -150,34 +150,45 @@
   },
   {
    "title": "Only for this version",
-   "intro": "What is new in 0.12, and what has to be right before friends get the tester version. Later versions get their own page here.",
+   "intro": "What is new in 0.12.1: mostly what you found wrong in 0.12. Later versions get their own page here.",
    "parts": [
     {
-     "title": "10. New in 0.12",
+     "title": "10. New in 0.12.1",
      "items": [
-      "Home: one gold button starts what you played last.",
-      "Heroes, Meta and Settings: you find everything you used before.",
       {
-       "check": "Meta: type a hero, and it shows who beats them, your own heroes first."
+       "check": "Leave it open for 5 minutes after the first start.",
+       "more": "It then reads the skills of your own heroes, maxed and awakened. **Settings, Updates** shows how many it has."
       },
-      "Startup guide: you understand each step without asking. It can be skipped and opened again.",
-      "Practice draft: the opponent moves by itself, and the draft is not saved.",
+      "The suggestions change once, a moment after they appear, and it does not get in your way.",
       {
-       "check": "**My Defense Team** suggests a defence, and yours stays until you take it."
+       "check": "With Eye of the Abyss Fumyr on the other side, Notos does not stand in front.",
+       "more": "The one in front is somebody you can spare."
       },
-      "News: the newest patch notes are there, with your changed heroes first.",
-      "Nicknames: a short name like FCC or LRK finds the right hero."
+      "The first pick says who answers it and is still open, for example Psyche.",
+      "The last two picks finish a team: somebody starts, somebody deals damage, somebody keeps it alive.",
+      "**Your start** says who moves first, you or they, and who acts right after whom.",
+      {
+       "check": "No two lines on the screen contradict each other."
+      },
+      {
+       "check": "Arena: tap a hero, then the place. The team fits a battle on Auto.",
+       "more": "Bait and first target are guesses: look whether the computer really does that."
+      },
+      "Heroes, Show as a list: sorted by Speed and only your own, no hero is missing."
      ]
     },
     {
-     "title": "11. Before friends get the tester version",
+     "title": "11. After five drafts",
      "items": [
-      "It was installed on a PC that never had DRAFTIQ, only with the instructions in the zip.",
-      "The startup guide opens by itself there.",
-      "A test report, a question and a wish arrive in your Discord channel.",
-      "The report shows everything before it is sent, and nothing private is in it.",
-      "The call guide shows the same screens and words as the app.",
-      "One friend tried it first."
+      {
+       "check": "Won and lost with the new version.",
+       "fill": [
+        "Won",
+        "Lost"
+       ]
+      },
+      "I would have played the suggested teams.",
+      "The places made sense every time."
      ]
     },
     {
