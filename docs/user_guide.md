@@ -61,7 +61,7 @@ key, or a tap on the lit part) goes on, **Back** (left arrow) goes back, **Skip 
 the lit part can be used, and **Do it for me** does it. It leads through your heroes, how you like to win, your league, a practice draft
 from the pre-bans to the plan, Arena, Meta, News, the questions and how to report. Too few Ready heroes? For the practice draft the app lends you some; your list stays as it is.
 It comes by itself once, and goes on where it was if you close the app. **Settings, Startup guide, Show me around** opens it again.
-After an update it shows once, in up to four steps, what is new; **What is new** beside it shows that again. The window
+On the [patch notes](#patch-notes) it has a second button, **Show me**, which leads to the new places. The window
 [Report a Bug](#12-report-a-bug) is called **Report or ask** there and takes questions and wishes too, and the Library asks short questions. More: [the tester version](tester.md).
 
 ### Why there may be no suggestions yet
@@ -362,6 +362,7 @@ No other program's file is read. More: [account import](account_import.md).
 | Whether everything is up to date | **Look now**; **More** opens the details |
 | Your last backup | **Save a backup**; **Restore** also opens the safety copies |
 | Startup guide | Going through it again; which edition this is |
+| What is new | The [patch notes](#patch-notes) of every version |
 | Movement | Like Windows, On or Off |
 | Something wrong, or an idea? | **Report a Bug** |
 
@@ -405,6 +406,13 @@ version signed by the owner, a strip appears above the four pages:
   and opens the app again. If a step fails, your version goes on working and the strip says why.
 - **Later** hides it until the next start. **Look now** in the settings brings it back.
 
+### Patch notes
+At the first start of a newer version the app shows once, over the whole window, what has changed: **New**, **Fixed** and **Better**.
+Whoever left out some versions sees the newest first and the others below it; tap one to fold it. **Let's go**, Enter or Esc closes them, the arrow
+keys scroll. They never cover a running draft: then they come the next time Home is in view without one. A new installation shows none.
+**Settings, What is new** opens the notes of every version since 0.9.0; the last line of **About** does, too.
+
+### If you name no folder
 Without a folder the app never asks. Until the owner has set up signing, the settings say so and
 nothing is looked for.
 

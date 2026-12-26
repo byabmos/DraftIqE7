@@ -14,13 +14,19 @@ It comes by itself **once**. If the app is closed in the middle, it goes on ther
 guide, Show me around** opens it again: where it was left, or from the start once it was finished. A new profile gets the short guide of the normal edition.
 
 If there is no hero data yet, which is so on every new PC, the tour first lets the tester collect it, goes on with what needs none, and waits
-with a count of how far it is. **At the first start of a newer version** it shows what is new: one to four steps, once. **What is new**, beside Show me around, shows them again.
+with a count of how far it is.
 
-Who has used the tester version 0.12.2, which had no tour yet, is told of it as "what is new" and not led through it.
+**At the first start of a newer version** the patch notes open, once, as in the normal edition. For testers they have a second button,
+**Show me**, which leads through the new places in one to four steps. A tour that was interrupted goes on after them. **Settings, What is new** opens them again.
+Who has used the tester version 0.12.2, which had no tour yet, is told of it by the patch notes and not led through it.
 
-The normal edition has neither.
+The normal edition has the patch notes, and neither the tour nor Show me.
 
 ### Keeping it up (for whoever makes a version)
+**The patch notes** stand in `src/draftiqe7/changes.py`: put the new version at the top, with its day, one sentence what it is about, and its lines
+under `new`, `fixed` and `better`, in a player's words, at most 110 characters each. Never rewrite an older version. About uses the same list.
+`tests/test_patch_notes.py` fails when the present version has no entry, when a line is too long, and when something stands twice.
+
 Everything the tour says stands in **one file**, `src/draftiqe7/ui/tour_steps.py`:
 - `PARTS`: the places that can be lit, by name. If a page is rebuilt, put the right widgets there.
 - `full`: the steps in their order. At most two short sentences each.

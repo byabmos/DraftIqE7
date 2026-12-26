@@ -48,7 +48,6 @@ GAPS = (
     "A hero and its Specialty Change version are treated as two heroes.",
     "Your gear is judged by the number of pieces and their enhancement only, not yet by how "
     "good it is for the hero.",
-    "The improved skill texts after the third awakening are not collected.",
 )
 NO_KEYS = "Access keys are not set up yet, so the app opens without one."
 
