@@ -16,9 +16,10 @@ from coach_world import (
     roster,
     suggested,
 )
-from draftiqe7.coach.ahead import USUAL, Ahead, Cancelled, Strength
+from draftiqe7.coach.ahead import Ahead, Cancelled
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.model import Basis, Situation
+from draftiqe7.coach.strength import USUAL, Strength
 from draftiqe7.draft.state import Action, Kind
 from draftiqe7.roster import Playstyle
 from stats_samples import sid

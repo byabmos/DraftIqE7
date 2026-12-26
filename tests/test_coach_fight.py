@@ -1,5 +1,6 @@
 """The plan for the fight, and what it reads from skill texts, with invented heroes."""
 
+import random
 from dataclasses import replace
 
 import pytest
@@ -222,7 +223,8 @@ def test_a_skill_that_hits_the_front_is_a_warning_and_the_opener_stands_elsewher
     plan = fight(world(texts, stats=fast))
     front = dict(plan.places)[Spot.FRONT]
     assert front.hero != sid(1)
-    assert plan.careful[0].hero == sid(8) and "stands in front: your" in plan.careful[0].text
+    # The place itself says whom it is about, so no second line repeats it.
+    assert front.text == "easiest to spare, Sample Hero 08 hits the front" and not plan.careful
 
 
 TAKES_AWAY = "Pierces the foremost enemy Hero with light, inflicting detain."
@@ -262,10 +264,14 @@ def test_no_hero_is_spared_as_the_opener_when_the_opponent_slows_everybody():
     assert "keeps everybody else slower" in slowed.start and "moves first:" not in slowed.start
 
 
-def test_a_skill_that_works_only_in_front_still_stands_there():
+def test_a_skill_that_works_only_in_front_is_no_reason_to_lose_the_one_the_team_rests_on():
     only = "At the start of battle, when the caster is in the front row, grants a stance."
+    assert dict(fight(world({1: f"{REVIVES} {only}"})).places)[Spot.FRONT].hero == sid(1)
+    # Whoever is taken from there has nothing of it.
     at = dict(fight(world({1: f"{REVIVES} {only}", 8: TAKES_AWAY})).places)
-    assert at[Spot.FRONT].hero == sid(1) and "works only in front" in at[Spot.FRONT].text
+    assert at[Spot.FRONT].hero != sid(1)
+    spared = dict(fight(world({1: REVIVES, 2: only, 8: TAKES_AWAY})).places)
+    assert spared[Spot.FRONT].hero == sid(2)
 
 
 def test_less_than_four_heroes_are_not_placed():
@@ -392,3 +398,31 @@ def test_a_team_that_lives_on_healing_is_told_that_it_fades():
     assert texts_of(ends.careful) == texts_of([careful])  # hero 4 attacks nobody
     ends = fight(world(heals | {4: PLAIN}, stats=theirs | {4: {"Attack": 2000}}))
     assert ends.careful == ()  # somebody who can end it in time
+
+
+# Whom a team can spare, by what was counted
+
+def test_who_the_four_would_miss_most_never_stands_where_the_foremost_is_taken(tmp_path):
+    """Many teams with other results each time: the figures decide beside the jobs."""
+    rng = random.Random(1)
+    for number in range(12):
+        gaps = {(n, enemy): (3_000, 0.5 + gap, gap) for n in (1, 2, 3, 4) for enemy in (6, 7, 9)
+                for gap in (rng.choice((-0.06, -0.02, 0.02, 0.06)),)}
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        plan = fight(world({8: TAKES_AWAY}), stats=matches(folder, enemies=both(gaps)),
+                     group="top")
+        worth = {n: sum(gap for (one, _), (_, _, gap) in gaps.items() if one == n)
+                 for n in (1, 2, 3, 4)}
+        front = dict(plan.places)[Spot.FRONT].hero
+        assert worth[int(front.split(":")[1])] < max(worth.values()) or len(set(worth.values())) == 1
+
+
+def test_whom_the_plan_names_for_later_is_not_given_away_in_front(tmp_path):
+    """The owner's match of 2026-12-25: "then skill 3 of" the very hero who stood in front."""
+    last = ("While the stance is maintained, changes the battlefield into the Sanctuary of Battle.")
+    texts = {1: last, 2: "Attacks all enemies, inflicting fear for 2 turns.", 8: TAKES_AWAY}
+    weak = {(1, enemy): (3_000, 0.40, -0.10) for enemy in (6, 7, 9)}  # by the figures it could go
+    plan = fight(world(texts), stats=matches(tmp_path, enemies=both(weak)), group="top")
+    assert any(point.hero == sid(1) and point.later for point in plan.careful)
+    assert dict(plan.places)[Spot.FRONT].hero != sid(1)

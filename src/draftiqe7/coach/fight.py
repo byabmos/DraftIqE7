@@ -27,8 +27,9 @@ from draftiqe7.coach.passives import (
     set_off,
     when_attacked,
 )
-from draftiqe7.coach.places import aims_in_front, place, sturdiness, takes_the_front_away
+from draftiqe7.coach.places import Needs, aims_in_front, place, sturdiness, takes_the_front_away
 from draftiqe7.coach.roles import Role, RoleReader, opening_move, shields_allies
+from draftiqe7.coach.strength import Strength
 from draftiqe7.coach.turns import First, Turns, opens, order
 from draftiqe7.coach.turns import told as who_first
 from draftiqe7.coach.warfare import Kind
@@ -61,10 +62,11 @@ def _fitted(*texts: str) -> str:
 
 class Fight:
     def __init__(self, enemies: Enemies, reader: RoleReader,
-                 interplay: Interplay | None = None) -> None:
+                 interplay: Interplay | None = None, strength: Strength | None = None) -> None:
         heroes = reader.heroes
         self._enemies, self._reader, self._name = enemies, reader, enemies.name
         self._interplay = interplay
+        self._strength = strength or Strength(enemies.seen, enemies.roles)
         self._mine = tuple(heroes[hero] for hero in enemies.mine if hero in heroes)
         self._theirs = tuple(heroes[hero] for hero in enemies.theirs if hero in heroes)
         self._threats = {threat.hero: threat for threat in enemies.threats()}
@@ -88,11 +90,11 @@ class Fight:
 
     def plan(self) -> FightPlan:
         places = self._any_order(place(self._mine, self._theirs, self._reader, self._interplay,
-                                       *self._starts(), self.field))
+                                       self._needs(), self.field))
         danger = self._danger()
         first = self._first(danger.hero if danger else "")
         leave = self._leave(first.hero if first else "")
-        careful = self._careful(next((p.hero for spot, p in places if spot is Spot.FRONT), ""))
+        careful = self._careful(next((p for spot, p in places if spot is Spot.FRONT), None))
         start, why = self._start()
         return FightPlan(places, danger, first, leave, start, careful[:MOST - len(leave)], why)
 
@@ -221,14 +223,15 @@ class Fight:
             return Point(hero, _fitted(
                 f"Skill {slot} of your {who} gets past the damage {self._name(carry.by)} shares.",
                 f"Only skill {slot} of your {who} gets past their damage sharing."), True,
-                carry.why)
+                carry.why, later=True)
         taker = next((one for one in self._mine if takes_the_front_away(one)), None)
         if taker:
             slot, _ = aims_in_front(taker)
             return Point(taker.id, _fitted(
                 f"Skill {slot} of {taker.name} on their front hero, who takes {share} of all "
                 "damage.",
-                f"First their front hero, with skill {slot} of {taker.name}."), True, carry.why)
+                f"First their front hero, with skill {slot} of {taker.name}."), True, carry.why,
+                later=True)
         return Point(carry.by, f"First their front hero, who takes {share} of the damage.", True,
                      carry.why)
 
@@ -302,16 +305,17 @@ class Fight:
 
     # What to be careful with
 
-    def _careful(self, in_front: str) -> tuple[Point, ...]:
+    def _careful(self, in_front: Point | None) -> tuple[Point, ...]:
         found = [(FADES, fades)] if (fades := self._healing_fades()) else []
         found += [(CHAIN, chain)] if (chain := self._their_chain()) else []
         found += [(OPENING, begins)] if (begins := self._their_opening()) else []
         found += [(SOONER, waits)] if (waits := self._own_order()) else []
         for hero in self._theirs:
-            if in_front and (aimed := aims_in_front(hero)):
+            # Whoever stands there because of it has it written on the place already.
+            if in_front and hero.name not in in_front.text and (aimed := aims_in_front(hero)):
                 found.append((10, Point(
                     hero.id, _fitted(f"Skill {aimed[0]} of {hero.name} hits whoever stands in "
-                                     f"front: your {self._name(in_front)}.",
+                                     f"front: your {self._name(in_front.hero)}.",
                                      f"Skill {aimed[0]} of {hero.name} hits whoever stands in "
                                      "front."), True, f"Skill {aimed[0]}: {aimed[1]}")))
             for reaction in set_off(hero, lambda fact, one=hero.id: self.field.happens(one, fact)):
@@ -336,6 +340,16 @@ class Fight:
                        + reaction.text.format(enemy="it", mine=name)[1:])
 
     # The start
+
+    def _needs(self) -> Needs:
+        """What the four lose without each of them, and whom this very plan counts on later."""
+        mine, theirs = [h.id for h in self._mine], [h.id for h in self._theirs]
+        whole = self._strength.value(mine, theirs)
+        starts, counted = self._starts()
+        later = [p.hero for p in (self._way_in(), self._own_order()) if p and p.later]
+        return Needs({hero: whole - self._strength.value([one for one in mine if one != hero],
+                                                         theirs) for hero in mine},
+                     starts, counted, frozenset(later) & set(mine))
 
     def _starts(self) -> tuple[str, bool]:
         """The one of mine who acts before the others and has something to open with, and whether
@@ -427,7 +441,7 @@ class Fight:
         return Point(by, _fitted(
             f"First {listed(names)}, then skill {slot} of {self._name(by)}.",
             f"Skill {slot} of {self._name(by)} last: it forbids buffs and debuffs."), True,
-            why[by, slot])
+            why[by, slot], later=True)
 
     def _healing_fades(self) -> Point | None:
         """Battle Frenzy matters to a team that wants to outlast: healing and more help of that

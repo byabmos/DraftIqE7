@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 
 from draftiqe7.coach import entered
-from draftiqe7.coach.ahead import CANDIDATES, Ahead, Strength, thought, worth_of
+from draftiqe7.coach.ahead import CANDIDATES, Ahead, thought, worth_of
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.builds import Builds
 from draftiqe7.coach.check import Checker
@@ -30,6 +30,7 @@ from draftiqe7.coach.ranking import Ranking
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
 from draftiqe7.coach.shape import SEEN, STYLE_NAMES, Roles, missing, weaknesses
+from draftiqe7.coach.strength import Strength
 from draftiqe7.coach.style import StyleReader
 from draftiqe7.coach.table import Table
 from draftiqe7.coach.warfare import WarfareEffects
@@ -169,8 +170,14 @@ class Coach:
             # Two heroes meant for one turn are no choice between them.
             _close(suggestions) and not (third and table.draft.turn().left > 1),
             self._entered(situation, table.their_style), table.their_style,
-            Fight(enemies, self._reader, self.roles.interplay).checked(checker)
+            Fight(enemies, self._reader, self.roles.interplay, self._strength(
+                situation.group)).checked(checker)
             if _fought(situation.draft) else None)
+
+    def _strength(self, group: str | None) -> Strength:
+        if group not in self._strengths:
+            self._strengths[group] = Strength(self._observations(group), self.roles)
+        return self._strengths[group]
 
     def think(self, situation: Situation, advice: Advice,
               cancelled: Callable[[], bool] = lambda: False) -> Advice:
@@ -183,9 +190,7 @@ class Coach:
                 not advice.suggestions or not seen.pairings):
             return advice
         table = self._table(situation)
-        if situation.group not in self._strengths:
-            self._strengths[situation.group] = Strength(seen, self.roles)
-        ahead = Ahead(table, seen, self.roles, self._strengths[situation.group], cancelled)
+        ahead = Ahead(table, seen, self.roles, self._strength(situation.group), cancelled)
         checker = Checker(seen, seen.name)
         if target.kind is Kind.FINAL_BAN:
             found = self._thought_bans(advice.suggestions, ahead, checker)

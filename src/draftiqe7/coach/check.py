@@ -62,7 +62,8 @@ class Checker:
         told: set[str] = set()
         careful = tuple(one for one in careful if not (one.text in told or told.add(one.text)))
         return replace(
-            plan, places=self._places(plan.places, field), danger=danger, first=first,
+            plan, places=self._places(plan.places, field, frozenset(
+                point.hero for point in (first, *careful) if point and point.later)), danger=danger, first=first,
             leave=leave, careful=careful, start=self._start(plan.start, leave, field, turns))
 
     def _kept(self, point: Point | None, part: str, field: Field) -> Point | None:
@@ -117,10 +118,19 @@ class Checker:
                    and guard.percent >= 50 and (guard.start or sooner)
                    for guard in field.guards(point.hero))
 
-    def _places(self, places: tuple[tuple[Spot, Point], ...], field: Field
-                ) -> tuple[tuple[Spot, Point], ...]:
-        """A place against the words of the hero's own skill is never shown as good."""
+    def _places(self, places: tuple[tuple[Spot, Point], ...], field: Field,
+                later: frozenset[str] = frozenset()) -> tuple[tuple[Spot, Point], ...]:
+        """A place against the words of the hero's own skill is never shown as good, and nobody
+        the plan counts on later stands where a skill takes the foremost away."""
         found = []
+        takes = next(filter(takes_the_front_away, field.theirs), None)
+        front = next((point for spot, point in places if spot is Spot.FRONT), None)
+        other = next((point for _, point in places if point.hero not in later), None)
+        if takes and front and other and front.hero in later:
+            self._note("somebody the plan counts on where a skill takes the foremost", "places")
+            swap = {front.hero: Point(other.hero, f"easiest to spare, {takes.name} hits the front",
+                                      True), other.hero: Point(front.hero, "")}
+            places = tuple((spot, swap.get(point.hero, point)) for spot, point in places)
         for spot, point in places:
             hero = field.heroes.get(point.hero)
             wrong = next((says for says in named_places(hero) if says.own and says.spot is spot
