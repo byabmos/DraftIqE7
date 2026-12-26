@@ -56,7 +56,9 @@ first target who is to be left alone or whom hits do not reach, a place against 
 hits whoever is to be left alone gets its price said. A first suggestion without a reason gives way to one close behind that has
 one. The log gets the rule that was broken and no name.
 
-**Words:** a warning is never dropped for lack of room, the praise is shortened instead (`evidence.warned`).
+**Words:** a warning is never dropped for lack of room, the praise is shortened instead (`evidence.warned`), and still names a hero or a job.
+**At my fourth and fifth pick** nobody comes first whom somebody already there clearly beats, if another is close (2 points).
+In the plan the order of my own skills comes before "Keep ... alive".
 **The front against a skill that takes the foremost:** there stands whoever the other three miss least, by the counted matches with
 and without him, his jobs, the opening, the chain and what the plan names for later. The only healer and whoever gives a buff
 to the front stay out. The check refuses a front hero whom the same plan needs later.
@@ -88,7 +90,8 @@ jobs of a team (damage, front line, help) the matches show no effect at all, so 
 ## Second exam (2026-12-26)
 The critic would play four of six new drafts, one by half and one not. Eight points were repaired after it, the figures are above.
 **Not reached:** in single steps another deal still changes the first hero without "close" (one of the 35 steps, three of the 30). The
-96 matches do not test the entered Speeds. Nobody has examined the repaired version a third time.
+96 matches do not test the entered Speeds. A third exam on the same day
+said yes and named four smaller points, repaired since.
 
 ## What it does not know, and does not decide by
 - Whether detain works on a hero "immune to debuffs which prevent movement"; whether Top or Bottom is hit after the front; whether

@@ -1,6 +1,7 @@
 """The second look at finished advice: nothing contradicts itself, the field or the matches."""
 
 import logging
+from dataclasses import replace
 from itertools import combinations
 
 from coach_world import MINE, READY, THEIRS, ask, drafted, matches
@@ -8,7 +9,7 @@ from draftiqe7.coach.check import Checker, reasoned
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.evidence import Observations
 from draftiqe7.coach.field import Field
-from draftiqe7.coach.model import Basis, FightPlan, Point, Reason, Spot, Suggestion
+from draftiqe7.coach.model import Basis, FightPlan, Outlook, Point, Reason, Spot, Suggestion
 from draftiqe7.coach.passives import attacks_all
 from draftiqe7.coach.turns import First, Turns
 from draftiqe7.logging_setup import LOGGER_NAME
@@ -22,6 +23,10 @@ FEEDS_ALL = "After being attacked, increases Combat Readiness of all allies by 1
 
 def checker(stats=None):
     return Checker(Observations(stats, "top" if stats else None, {}), lambda hero: hero)
+
+
+def thought_out(number, worth, headline="Sample words"):
+    return replace(card(number, 2), outlook=Outlook(sid(number), worth), headline=headline)
 
 
 def state(texts=None):
@@ -99,6 +104,28 @@ def test_the_first_suggestion_has_a_reason_if_anybody_near_it_has():
         sid(2), sid(1), sid(3)]
     ahead = card(1, 9, Basis.MET)
     assert checker().suggestions((ahead, proven))[0] is ahead  # not near it
+
+
+def test_the_first_one_is_not_beaten_by_somebody_there_if_another_is_as_good():
+    first, other, far = thought_out(1, 5.0), thought_out(2, 3.5), thought_out(3, 2.0)
+    beaten = {sid(1)}.__contains__
+    assert checker().suggestions((first, other, far), beaten, True)[0] is other
+    assert checker().suggestions((first, other, far), beaten)[0] is first  # an early pick
+    assert checker().suggestions((first, far), beaten, True)[0] is first  # not near it
+    # Neither does the rule about reasons put a beaten one there.
+    habit = replace(card(4, 3, Basis.MET), outlook=Outlook(sid(4), 3.0))
+    close = thought_out(1, 2.5)
+    assert checker().suggestions((habit, close), beaten, True)[0] is habit
+
+
+def test_the_first_card_never_says_loses_too_often():
+    loses = thought_out(1, 5.0, "Fits your playstyle, but loses too often")
+    other, far = thought_out(2, 3.5), thought_out(3, 1.0)
+    found = checker().suggestions((loses, other, far))
+    assert found[0] is other and found[1] is loses
+    alone = checker().suggestions((loses, far))
+    assert alone[0].hero == sid(1)
+    assert alone[0].headline == "Fits your playstyle, but wins under half"
 
 
 def test_every_card_says_something(tmp_path):

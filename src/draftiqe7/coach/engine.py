@@ -26,7 +26,7 @@ from draftiqe7.coach.model import (
     StyleGuess,
     Suggestion,
 )
-from draftiqe7.coach.picks import third_in_turn
+from draftiqe7.coach.picks import late_pick, third_in_turn
 from draftiqe7.coach.ranking import Ranking
 from draftiqe7.coach.review import review
 from draftiqe7.coach.roles import RoleReader
@@ -174,7 +174,10 @@ class Coach:
                 if mine or ahead:
                     suggestions, third, third_why = self._picks(table, seen)
                     if third is None:  # the order of two picks of one turn is meant so
-                        suggestions = checker.suggestions(suggestions)
+                        suggestions = checker.suggestions(suggestions, lambda hero: any(
+                            seen.beaten(hero, one) for one in table.picks[THEIRS]),
+                            late_pick(table))
+                    suggestions = checker.first_words(suggestions)
                 likely = enemies.replies()
             else:
                 title = "Whom to ban" if mine else "Whom they may ban"
@@ -238,11 +241,16 @@ class Coach:
             why = ranking.why_third(third, tuple(one for one in others if one != third))
         found = tuple(ahead.tell(ranking.shown(s)) for s in _shown(found))
         if not told.pair:
-            found = checker.suggestions(found)
+            found = checker.suggestions(found, ahead.beaten, late_pick(table))
+        elif third_in_turn(table) is None and ahead.beaten(found[0].hero) and (
+                not ahead.beaten(found[1].hero)):
+            found = (found[1], found[0], *found[2:])  # both are meant, in either order
+        found = checker.first_words(found)
         plan = replace(advice.plan, third=third, third_why=why) if advice.plan else None
         return replace(
             advice, suggestions=tuple(_with_builds(s, table) for s in found), plan=plan,
-            caution=self._caution(table, target, found), thought=True, close=told.close)
+            caution=self._caution(table, target, found), thought=True,
+            close=told.close or found[0].hero not in told.order[:1 + told.pair])
 
     @staticmethod
     def _kept(suggestion: Suggestion) -> float:

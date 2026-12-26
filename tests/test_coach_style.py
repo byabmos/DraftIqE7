@@ -196,7 +196,7 @@ def test_the_final_ban_takes_whom_the_style_can_least_live_with(tmp_path):
 
 
 def test_a_hero_of_the_style_who_loses_stays_behind_and_says_so(tmp_path):
-    coach = Coach(CATALOG, None, matches(tmp_path, enemies={(11, 2): (2_000, 0.45, -0.045)}))
+    coach = Coach(CATALOG, None, matches(tmp_path, enemies={(11, 2): (2_000, 0.475, -0.045)}))
     judged, _ = coach.about(Situation(drafted(THEIRS, picks=(2,)), EVERYBODY, group="top",
                                       playstyles=CONTROL), sid(11))
     assert judged.points(Basis.STYLE) == 0

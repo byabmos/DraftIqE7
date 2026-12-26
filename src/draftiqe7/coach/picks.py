@@ -11,6 +11,9 @@ from draftiqe7.coach.cover import OPEN_THREAT, Cover
 from draftiqe7.coach.evidence import (
     FIELD,
     MIN_BATTLES,
+    STRONG,
+    TOO_OFTEN,
+    UNDER_HALF,
     WEIGHT,
     Library,
     Observations,
@@ -63,6 +66,7 @@ NEVER_MET = -5  # what it costs that nothing at all is counted of a hero
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
 COMMON = 0.1  # picked in so many matches, a partner is one to plan with
 EVEN = 0.5  # won so often, a hero at least holds against another one
+LATE = 4  # from this pick of mine on most of their team is known
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -74,6 +78,13 @@ def third_in_turn(table: Table) -> int | None:
     place = len(table.picks[MINE]) + 1
     protected = table.draft.rules["protected_picks"].value or []
     return next((n for n in range(turn.left) if place + n in protected), None)
+
+
+def late_pick(table: Table) -> bool:
+    """Whether my fourth or fifth pick is due: most of their team is known by then."""
+    turn = table.draft.turn()
+    together = turn.left if turn is not None and turn.side is MINE else 1
+    return len(table.picks[MINE]) + together >= LATE
 
 
 class PickJudge:
@@ -231,20 +242,27 @@ class PickJudge:
                       fitted(*(f"{does} against {listed(map(name, said[:most]))}"
                                for most in (3, 2, 1))) if enemies else self._something(hero)))
         best = max(found, key=lambda entry: entry[0])[1]
-        if beaten := self.cover.beaten_by(hero):
-            return warned(best, f"weak to {name(beaten[0])}")
+        short = self.roles.short(hero, name)
+        if beaten := self.cover.beaten_by(hero) or [
+                enemy for enemy in self.theirs if self.seen.beaten(hero, enemy)]:
+            return warned(best, f"weak to {name(beaten[0])}", **short)
         # The hardest answer that is still open, where it wins clearly and not just seldom comes.
         for risk in judged.risks:
             if risk.brief.endswith("can still answer") and risk.points <= -2 and (
                     len(risk.heroes) == 1 and self.seen.strong(risk.heroes[0], hero)):
-                return warned(best, risk.brief, f"{name(risk.heroes[0])} is open")
+                return warned(best, risk.brief, f"{name(risk.heroes[0])} is open", **short)
         # A hero of the style whose results speak against it stays behind, and says so.
         behind = any(r.basis is Basis.STYLE and not r.points and r.plain for r in judged.reasons)
         if behind and sum(judged.points(basis) for basis in EVIDENCE) < 0:
             record = self.seen.record(hero)
-            return "Fits your playstyle, but " + ("loses too often" if (
+            return "Fits your playstyle, but " + (self._loses(hero) if (
                 record and record.effect < 0) else "not against this team")
         return best
+
+    def _loses(self, hero: str) -> str:
+        """That it wins less than the average hero, in words that fit the figure."""
+        won = self.seen.hero(hero).win.value
+        return TOO_OFTEN if won <= 1 - STRONG else UNDER_HALF if won < EVEN else "under average"
 
     def _something(self, hero: str) -> str:
         """For a hero for whom nothing clear speaks: the best that was counted all the same, or

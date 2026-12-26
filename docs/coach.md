@@ -215,7 +215,9 @@ are out of date or of a past season are not used.
 counts most. "Strong against …" needs a reviewed answer or 53% won; with less it "holds against" somebody. No card is
 without a word: where nothing clear speaks for a hero, it says the best that was counted all the same, or what the hero
 can be in a team. A warning (a hero of theirs or an open one who beats it) is never dropped: the praise in front of it gets
-shorter. Breaking a chain of theirs and standing up to a hero they have or nearly always take are said too. "You still need a
+shorter and still names a hero or the job ("Answers A, but B is open", "Your tank, but ..."). "Weak to" stands there for whoever
+is already there and clearly wins at least 53%, the same limit by which such a hero does not come first at my fourth and fifth
+pick if another is as good. A first card never says "loses too often". Breaking a chain of theirs and standing up to a hero they have or nearly always take are said too. "You still need a
 healer" a hero whose texts name healing or revival; for a barrier it says help. The points and
 everything else stay in the details.
 

@@ -5,7 +5,7 @@ the game and not counters. So they never support a suggestion alone; they only d
 between heroes for whom there is evidence.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from draftiqe7.coach.evidence import Library, Observations, listed
@@ -63,6 +63,11 @@ class Roles:
                         role, f"A reviewed entry says so: {item.entry.claim}"))
             self._known[hero] = tuple(found[role] for role in Role if role in found)
         return self._known[hero]
+
+    def short(self, hero: str, name: Callable[[str], str]) -> dict:
+        """What the shorter praise of a card may name: any hero, or the job of this one."""
+        return {"names": tuple(map(name, self._reader.heroes)),
+                "job": self.of(hero)[0].role if self.of(hero) else ""}
 
     @property
     def reader(self) -> RoleReader:
