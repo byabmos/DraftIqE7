@@ -71,7 +71,7 @@ hand out. `pyproject.toml` must say the same; a test checks it.
 Silent commands, from the repository folder (use the real version number):
 
 ```bat
-start /wait "" dist\installer\DraftIqE7-Setup-0.12.2.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=build\release\install.log
+start /wait "" dist\installer\DraftIqE7-Setup-0.12.3.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=build\release\install.log
 echo %errorlevel%
 start /wait "" "%LOCALAPPDATA%\Programs\DraftIqE7\DraftIqE7.exe" --self-check "%TEMP%\draftiq-check.txt"
 type "%TEMP%\draftiq-check.txt"

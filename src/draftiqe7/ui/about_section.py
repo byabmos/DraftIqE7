@@ -20,6 +20,10 @@ from draftiqe7.ui.theme import GAP
 
 # What changed in each version, newest first. Add to the top; never rewrite what was said.
 CHANGES = (
+    ("0.12.3", "to try, 2026-12-26", (
+        "The tester version shows the whole app in a tour over the window, with a practice draft.",
+        "After each update it shows in a few steps what is new.",
+    )),
     ("0.12.2", "to try, 2026-12-26", (
         "A report is one file with the whole draft: every suggestion and its reasons, places and "
         "the plan.",

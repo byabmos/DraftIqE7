@@ -1,13 +1,40 @@
 # The tester version
 
 State of 2026-12-26. One program and one version number for everybody. A small file, `tester_version.txt`, makes it the tester version:
-the startup guide opens by itself and says what testing means, "Report or ask" takes questions and wishes too, and the Library asks short
+a tour over the whole window opens by itself, once, and plays a practice draft with the tester; "Report or ask" takes questions and wishes too, and the Library asks short
 questions. The file holds one known line and **nothing secret**. The app sends nothing; reports come back as files.
+
+## The tour, and what is new
+**At the first start** the tour shows the real pages: everything is dark but the part it speaks of, with one or two short sentences beside
+it. The way: what the app is for, own heroes (tapped, or from the tester's own Fribbels file), how they like to win, their league, Home, a
+practice draft from the pre-bans to the plan for the battle, Arena, Meta, News, the questions, and how to report. What they set in it is
+really theirs. The practice draft is not saved. Who has fewer than five Ready heroes is lent 25 for the practice alone; their own list stays as it is.
+
+It comes by itself **once**. If the app is closed in the middle, it goes on there (in the practice draft: at its beginning). **Settings, Startup
+guide, Show me around** opens it again: where it was left, or from the start once it was finished. A new profile gets the short guide of the normal edition.
+
+If there is no hero data yet, which is so on every new PC, the tour first lets the tester collect it, goes on with what needs none, and waits
+with a count of how far it is. **At the first start of a newer version** it shows what is new: one to four steps, once. **What is new**, beside Show me around, shows them again.
+
+Who has used the tester version 0.12.2, which had no tour yet, is told of it as "what is new" and not led through it.
+
+The normal edition has neither.
+
+### Keeping it up (for whoever makes a version)
+Everything the tour says stands in **one file**, `src/draftiqe7/ui/tour_steps.py`:
+- `PARTS`: the places that can be lit, by name. If a page is rebuilt, put the right widgets there.
+- `full`: the steps in their order. At most two short sentences each.
+- `NEWS`: **every version needs an entry**: one to four steps over the new places, or `()` for "nothing to show". An entry for a version still to
+  come may stand there already; it is shown from that version on. Leave the older entries;
+  somebody who skipped a version sees the newest four steps of all they missed.
+
+`tests/test_tour.py` fails when the present version has no entry in `NEWS`, and when a part is not on its page any more: it goes through every
+step of the tour and of every entry in `NEWS`, in several window sizes. If an older entry shows a place that is gone, take out that step.
 
 ## Giving it out (owner)
 1. On the Windows PC, in a Command Prompt in the project folder: `build_windows.bat`, then `build_installer.bat`, then `build_tester.bat`.
 2. The ZIP is in `dist\tester`: `DraftIqE7-Tester-<version>.zip`. It holds a readme, the installer and the small file. Nothing else can get in.
-3. **Try it once yourself**, on a PC or Windows user that never had the app: unpack, install, and see that Settings says "Edition: Tester version" beside the startup guide.
+3. **Try it once yourself**, on a PC or Windows user that never had the app: unpack, install, and see that the tour begins, and Settings says "Edition: Tester version" beside the startup guide.
 4. Give the ZIP to the testers, as a file or on a USB stick. Not to a public place: it is for the household and friends.
 5. If access keys are in use, each tester needs a key ([access_keys.md](access_keys.md)). The ZIP holds none.
 

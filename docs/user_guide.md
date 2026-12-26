@@ -55,10 +55,14 @@ To go through it again: **Settings, Startup guide, Show me around**. After **Ski
 opens where you left it, and Home reminds you once that it is not finished. If you used the app before there was a guide, one line says once that
 it exists; nothing opens by itself.
 
-The **tester version** shows **TEST VERSION** in the guide, and its last step also says that it
-is a test version, how to make a report, a question or a wish (**Report or ask**, the same
-window as [Report a Bug](#12-report-a-bug)) and what to watch for. It opens the guide once by
-itself, and its Library asks short questions. More: [the tester version](tester.md).
+In the **tester version** a tour takes the guide's place at the first start. It lies over the whole window: the real
+page is dark but for the part it speaks of, and one or two short sentences stand beside it. **Next** (or the right arrow
+key, or a tap on the lit part) goes on, **Back** (left arrow) goes back, **Skip the tour** (Esc) asks once and leaves. Where there is something to do,
+the lit part can be used, and **Do it for me** does it. It leads through your heroes, how you like to win, your league, a practice draft
+from the pre-bans to the plan, Arena, Meta, News, the questions and how to report. Too few Ready heroes? For the practice draft the app lends you some; your list stays as it is.
+It comes by itself once, and goes on where it was if you close the app. **Settings, Startup guide, Show me around** opens it again.
+After an update it shows once, in up to four steps, what is new; **What is new** beside it shows that again. The window
+[Report a Bug](#12-report-a-bug) is called **Report or ask** there and takes questions and wishes too, and the Library asks short questions. More: [the tester version](tester.md).
 
 ### Why there may be no suggestions yet
 

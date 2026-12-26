@@ -435,7 +435,8 @@ class MainWindow(QMainWindow):
         used = QApplication.focusWidget()
         if used is not None and used.objectName() == "switch" and not used.isDown():
             shown.setFocus()  # Qt gave the keys to the switch only because it comes first
-        reveal(shown)
+        if self.care is None or not self.care.touring:  # the tour lies above it
+            reveal(shown)
         self._tidy.start()
         self._fit_header()
 
@@ -466,7 +467,7 @@ class MainWindow(QMainWindow):
         page.play.connect(self.play)
         page.heroes_wanted.connect(lambda: self.show_page(self.heroes_page))
         page.updates_wanted.connect(self.show_updates)
-        page.guide_wanted.connect(lambda: self.care._open_again())
+        page.guide_wanted.connect(lambda: self.care.continue_guide())
         page.history_wanted.connect(self._open_history)
         self.home = page
         return page
@@ -1000,6 +1001,14 @@ class MainWindow(QMainWindow):
         self._fit_header()
         if hasattr(self, "_tidy"):
             self._tidy.start()
+            if self.care is not None:
+                self.care.tour.fit()
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        """During the tour Tab stays with what is lit."""
+        if self.care is not None and self.care.touring:
+            return self.care.tour.move_focus(forward)
+        return super().focusNextPrevChild(forward)
 
     def _fit_least_width(self) -> None:
         """As narrow as NARROWEST, unless large text makes a screen need more."""

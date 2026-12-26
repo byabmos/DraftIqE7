@@ -35,8 +35,8 @@ it there: it turns on the parts for testers.
 --------------
  a) Open DRAFTIQ from the Start menu.
  b) If it asks for an access key, paste the one you were given.
- c) A guide opens by itself: your heroes, how you like to win, your league,
-    and a draft for practice. You can skip it. It is in Settings again.
+ c) A tour opens by itself and shows you the whole app, with a draft for
+    practice. You can skip it. It is in Settings again: "Show me around".
  d) The first time, the app collects the heroes and their pictures from the
     internet. This takes a while. You can go on meanwhile.
 

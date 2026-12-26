@@ -412,7 +412,7 @@ def test_about_says_version_sources_privacy_and_gaps(start):
     window.settings_page.show_section("About")
     QApplication.processEvents()
     text = {title: block.text.text() for title, block in window.care.about.blocks.items()}
-    assert "0.12.2" in text["Version"] and "developed by Abmos" in text["Version"]
+    assert "0.12.3" in text["Version"] and "developed by Abmos" in text["Version"]
     assert "Version 0.9.0" in text["What changed"]
     assert "Test data: Made for tests." in text["Sources and credits"]
     assert "Smilegate" in text["Sources and credits"]

@@ -1,4 +1,5 @@
-"""Puts the first start, backup, own pictures, signed files and About into the main window.
+"""Puts the first start, the testers' tour, backup, own pictures, signed files and About into
+the main window.
 
 Kept apart from the main window, which only makes one `Care` and places its strip.
 """
@@ -9,7 +10,7 @@ from datetime import date
 
 from PySide6.QtCore import QObject
 
-from draftiqe7 import edition
+from draftiqe7 import __version__, edition
 from draftiqe7.db.drafts import DraftRepository
 from draftiqe7.stats.rank import Settings
 from draftiqe7.ui.about_section import AboutSection
@@ -27,6 +28,8 @@ from draftiqe7.ui.files_section import (
 )
 from draftiqe7.ui.saving import save_quietly
 from draftiqe7.ui.settings_page import Line
+from draftiqe7.ui import tour_steps
+from draftiqe7.ui.tour import Tour
 from draftiqe7.ui.welcome import (
     CHECK,
     DONE,
@@ -47,17 +50,28 @@ log = logging.getLogger("draftiqe7")
 
 LAST_PROFILE = "last_profile_id"  # as the main window names it
 LAST_BACKUP = "last_backup"  # the day of the last backup saved here
-TESTER_GREETED = "tester_guide_shown"  # the guide has opened by itself in the tester version
+GREETED = "tester_guide_shown"  # written by 0.12.2, the tester version without a tour
+TOUR = "tour"  # of the tester version: OPEN, LEFT or DONE; absent before it was ever shown
+TOUR_STEP = "tour_step"  # where it goes on
+TOUR_LATE = "tour_without_heroes"  # "1": it began before there was hero data
+NEWS_SEEN = "news_seen"  # the version whose "What is new" has been shown
 
 
 class _GuideLine(Line):
-    def __init__(self, show) -> None:
+    def __init__(self, show, show_news=None) -> None:
+        """`show_news`: only in the tester version, and only if there is something to show."""
         self.button = Button("Show me around")
         self.button.setAccessibleName("Show me around: open the startup guide")
         self.button.clicked.connect(show)
+        self.news_button = Button("What is new")
+        self.news_button.setAccessibleName("What is new in this version")
+        self.news_button.setVisible(show_news is not None)
+        if show_news is not None:
+            self.news_button.clicked.connect(show_news)
         super().__init__("question", "Startup guide",
                          "Your heroes, how you like to win, your league and a practice draft. "
-                         f"Edition: {edition.name()}.", (self.button,))
+                         f"Edition: {edition.name()}.", (self.button, self.news_button)
+                         if show_news is not None else (self.button,))
 
 
 class _BackupLine(Line):
@@ -114,7 +128,16 @@ class Care(QObject):
         window.updates.changed.connect(self._updates_changed)
         window.updates.progress.connect(self.start.show_progress)
 
-        self.first = _GuideLine(self._open_again)
+        self._ground = tour_steps.Ground(window)
+        self.tour = Tour(window, self._ground, tour_steps.find)
+        self.tour.moved.connect(self._tour_moved)
+        self.tour.left.connect(lambda: self._tour_over(LEFT))
+        self.tour.finished.connect(lambda: self._tour_over(DONE))
+        self._showing_news = False
+        self.start.tap_button.clicked.connect(lambda: self._way_chosen(tour_steps.FACES))
+        window.updates.progress.connect(self._ground.progress)
+        self.first = _GuideLine(self._open_again, self.show_news if (
+            edition.is_tester() and tour_steps.news(None, __version__)) else None)
         self.backup = BackupSection(window._connection, directory, self.prepare)
         self.backup.restored.connect(self._reload)
         self.pictures = PicturesSection(directory, lambda: window.catalog)
@@ -143,14 +166,13 @@ class Care(QObject):
         return self.start.isVisibleTo(self._window)
 
     def offer_first_steps(self) -> None:
-        """At a start: on a fresh installation, and while it was not left."""
+        """At a start: on a fresh installation, and while it was not left. The tester version
+        shows its tour instead, once, and what is new at the first start of a later one."""
         window = self._window
         try:
-            # A tester who used the app before is told once, too, that this is a test version.
-            greet = edition.is_tester() and window.settings.get(TESTER_GREETED) is None
-            if greet:
-                window.settings.set(TESTER_GREETED, "1")
-            if greet or is_open(window.settings, window._repo, self._drafts):
+            if edition.is_tester():
+                self._offer_tour()
+            elif is_open(window.settings, window._repo, self._drafts):
                 self.start_first(step_of(window.settings.get(STEP)))
             elif (window.settings.get(MENTIONED) is None
                   and not is_fresh(window._repo, self._drafts)):
@@ -161,6 +183,13 @@ class Care(QObject):
             log.warning("Could not tell whether to show the startup guide", exc_info=True)
 
     def _open_again(self) -> None:
+        """From Settings: the tour in the tester version, else the guide."""
+        if edition.is_tester():
+            self.start_tour(again=True)
+        else:
+            self.continue_guide()
+
+    def continue_guide(self) -> None:
         """Where it was left; from the beginning once it has been gone through."""
         try:
             step = step_of(self._settings.get(STEP))
@@ -175,6 +204,70 @@ class Care(QObject):
         self.start.start(step)
         self._window.stack.setCurrentWidget(self.start)
         self.start.show_step(self.start.step)  # once more, now that it can take the focus
+
+    # The tour of the tester version
+
+    @property
+    def touring(self) -> bool:
+        return self.tour.running
+
+    def _offer_tour(self) -> None:
+        settings = self._window.settings
+        state, seen = settings.get(TOUR), settings.get(NEWS_SEEN) or ""
+        if state is None and settings.get(GREETED) and not is_open(
+                settings, self._window._repo, self._drafts):
+            # Somebody who knows the app from 0.12.2 is told of the tour, not led through it.
+            state, seen = LEFT, "0.12.2"
+            settings.set(TOUR, LEFT)
+            settings.set(NEWS_SEEN, seen)
+        if state not in (LEFT, DONE):
+            self.start_tour()
+        elif steps := tour_steps.news(seen, __version__):
+            self._begin_news(steps)
+        else:
+            settings.set(NEWS_SEEN, __version__)
+
+    def start_tour(self, again: bool = False) -> None:
+        """Where it was interrupted or left; from the beginning once it has been finished."""
+        settings, ground = self._settings, self._ground
+        step, late = "", not self._window.catalog.heroes
+        try:
+            if settings.get(TOUR) != DONE:
+                step = settings.get(TOUR_STEP) or ""
+                late = late or bool(step) and settings.get(TOUR_LATE) == "1"
+        except sqlite3.Error:
+            log.warning("Could not tell where the tour was left", exc_info=True)
+        for key, value in ((TOUR, OPEN), (TOUR_LATE, "1" if late else "0"),
+                           (NEWS_SEEN, __version__),  # the tour shows what is new, too
+                           (SETTING, LEFT), (MENTIONED, "1")):  # it takes the guide's place
+            save_quietly(lambda k=key, v=value: settings.set(k, v))
+        self.guide.hide()
+        ground.late, ground.way = late, ""
+        self._showing_news = False
+        self.tour.begin(tour_steps.full(late), step)
+
+    def show_news(self) -> None:
+        """What this version brought, once more."""
+        self._begin_news(tour_steps.news(None, __version__))
+
+    def _begin_news(self, steps) -> None:
+        self._showing_news = True
+        self.tour.begin(steps)
+
+    def _tour_moved(self, key: str) -> None:
+        if not self._showing_news:
+            save_quietly(lambda: self._settings.set(TOUR_STEP, key))
+
+    def _tour_over(self, state: str) -> None:
+        if self._showing_news:
+            save_quietly(lambda: self._settings.set(NEWS_SEEN, __version__))
+        else:
+            save_quietly(lambda: self._settings.set(TOUR, state))
+        self._ground.show(self._window.home)
+
+    def _way_chosen(self, way: str) -> None:
+        if self.touring:
+            self._ground.way = way
 
     def _leave(self) -> None:
         """Back to the pages, which read what was chosen."""
@@ -206,6 +299,9 @@ class Care(QObject):
             self.leave_first_steps()
 
     def _choose_file(self) -> None:
+        if self.touring:
+            self._way_chosen(tour_steps.FILE)
+            return
         window = self._window
         self._leave()
         window.show_page(window.import_page)
@@ -218,7 +314,9 @@ class Care(QObject):
             self.start.refresh()
 
     def catalog_changed(self) -> None:
-        if self.starting:
+        if self.touring:
+            self.tour.again()
+        elif self.starting:
             self.start.catalog_changed()
 
     # Backup and restore

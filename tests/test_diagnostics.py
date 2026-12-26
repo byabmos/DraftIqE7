@@ -66,7 +66,7 @@ def test_planted_private_details_are_not_in_the_file(tmp_path):
 def test_a_report_holds_versions_and_steps(tmp_path):
     files = saved(planted(tmp_path), tmp_path / "r.zip", "clicked Ready")
     assert "clicked Ready" in files["report.txt"]
-    for wanted in ("App version: 0.12.2", "Edition: Normal", "System: ", "Database format: 5",
+    for wanted in ("App version: 0.12.3", "Edition: Normal", "System: ", "Database format: 5",
                    "Hero data: sample sample-3, format 5"):
         assert wanted in files["about.txt"]
 

@@ -4,8 +4,8 @@
 
 Release criteria 15 and 19: the program and the installer hold no hero data, pictures or
 statistics from others, no database or log, nothing of the key maker, no private key, no
-sample heroes, tests or secrets. The only data and pictures allowed are the ones in
-src/draftiqe7, unchanged. It also looks at the Python modules packed inside the program
+sample heroes, tests or secrets, and nothing of anybody's game account. The only data and
+pictures allowed are the ones in src/draftiqe7, unchanged. It also looks at the Python modules packed inside the program
 file, which needs PyInstaller: run it with the Python that built the program.
 build_windows.bat and build_installer.bat stop if it fails.
 """
@@ -36,6 +36,9 @@ PRIVATE_KEY = re.compile(
 SECRETS = re.compile(
     rb"ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60}|AKIA[0-9A-Z]{16}"
     rb"|sk-ant-[A-Za-z0-9_-]{20}|xox[abp]-\d{8,}-")
+# Fields that only the save file of the Fribbels Optimizer has: somebody's own gear.
+ACCOUNT = re.compile(rb"\\?\"(equippedById|equippedByName|ingameEquippedId|ingameId|reforgedStats"
+                     rb"|augmentedStats)\\?\"\s*:")
 SAMPLES = re.compile(rb"\"sample:[\w]+\"|Sample Hero \d")
 TEST_FILE = re.compile(r"^(test_\w*|conftest|hero_datasets|stats_samples|coach_world)\.pyc?$")
 TEST_MODULES = re.compile(r"^(tests?|test_\w+|conftest|hero_datasets|stats_samples|coach_world"
@@ -90,6 +93,8 @@ def judge(relative: str, content: bytes, own: dict[str, str]) -> list[str]:
     if name.startswith((".env", "credentials")) or SECRETS.search(content):
         found.append("a secret")
     binary = bool(BINARIES.search(name))
+    if ACCOUNT.search(content):
+        found.append("somebody's own heroes and gear")
     if MAKER.search(place.encode()) or not binary and MAKER.search(content):
         found.append("the key maker")
     if TEST_FILE.match(path.name):
@@ -113,6 +118,8 @@ def judge_module(name: str, code: bytes) -> list[str]:
             found.append("signing or a private key")
         if SAMPLES.search(code):
             found.append("sample heroes")
+        if ACCOUNT.search(code):
+            found.append("somebody's own heroes and gear")
     return [f"module {name}: {what}" for what in found]
 
 
