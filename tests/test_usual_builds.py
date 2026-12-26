@@ -377,8 +377,8 @@ def test_the_start_names_who_is_usually_faster(world_of):
     draft = drafted(MINE, "gold", picks=PICKS, final=FINAL)
     roster = {sid(n): RosterEntry(sid(n), READY, speed=speeds.get(n)) for n in range(1, 41)}
     plan = ask(Coach(world(), None, book), draft, roster).fight
-    assert plan.start == ("Of your four, Sample Hero 02 moves first. Sample Hero 06 (9 of 10) is "
-                          "usually faster than your Sample Hero 02.")
+    assert plan.start == "They probably move first: Sample Hero 06 before your Sample Hero 02."
+    assert "9 of 10 are faster" in plan.start_why
     assert "Gold, counted 1,000 times" in plan.start_why
     assert fight(world(), stats=book, speeds=speeds).start == (  # without a league: as before
         "Of your four, Sample Hero 02 moves first.")

@@ -6,6 +6,7 @@ from dataclasses import replace
 from draftiqe7.coach import entered
 from draftiqe7.coach.bans import BanJudge
 from draftiqe7.coach.builds import Builds
+from draftiqe7.coach.check import Checker
 from draftiqe7.coach.cover import Cover
 from draftiqe7.coach.enemies import Enemies
 from draftiqe7.coach.evidence import Library, Observations
@@ -116,6 +117,7 @@ class Coach:
         enemies = Enemies(table, self.library, seen, roles)
         bans = BanJudge(table, self.library, seen, roles)
         target = situation.target or next_target(situation.draft)
+        checker = Checker(seen, seen.name)
         ahead, suggestions, likely, nothing = False, (), (), None
         third, third_why = None, ""
         if target is None:
@@ -136,6 +138,8 @@ class Coach:
                          else "Their last pick")
                 if mine or ahead:
                     suggestions, third, third_why = self._picks(table, seen)
+                    if third is None:  # the order of two picks of one turn is meant so
+                        suggestions = checker.suggestions(suggestions)
                 likely = enemies.replies()
             else:
                 title = "Whom to ban" if mine else "Whom they may ban"
@@ -156,7 +160,7 @@ class Coach:
             # Two heroes meant for one turn are no choice between them.
             _close(suggestions) and not (third and table.draft.turn().left > 1),
             self._entered(situation, table.their_style), table.their_style,
-            Fight(enemies, self._reader, self.roles.interplay).plan()
+            Fight(enemies, self._reader, self.roles.interplay).checked(checker)
             if _fought(situation.draft) else None)
 
     def about(self, situation: Situation, hero: str) -> tuple[Suggestion, str]:

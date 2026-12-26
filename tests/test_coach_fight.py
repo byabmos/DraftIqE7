@@ -187,7 +187,8 @@ def test_without_a_skill_the_place_is_a_habit_and_says_so():
     assert at[Spot.FRONT].hero == sid(3) and at[Spot.BACK].hero == sid(2)
     assert not at[Spot.FRONT].sure and "many put" in at[Spot.FRONT].text
     assert "protects nobody by itself" in at[Spot.FRONT].why
-    assert at[Spot.TOP].text == at[Spot.BOTTOM].text == ""
+    # That the rest makes no difference is said once.
+    assert at[Spot.TOP].text == "any order is fine here" and at[Spot.BOTTOM].text == ""
 
 
 def test_a_skill_that_works_only_in_front_beats_every_habit():

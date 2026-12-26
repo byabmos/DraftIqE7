@@ -52,7 +52,7 @@ class Roles:
         self._reader, self._library = reader, library
         self._known: dict[str, tuple[RoleFinding, ...]] = {}
         self.interplay = Interplay(reader.heroes, self.set)
-        self._meanings, self._read = known_meanings(reader.effects), {}
+        self._meanings, self._read = known_meanings(getattr(reader, "effects", ())), {}
 
     def of(self, hero: str) -> tuple[RoleFinding, ...]:
         if hero not in self._known:

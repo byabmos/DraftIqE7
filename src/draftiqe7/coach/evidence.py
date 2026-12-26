@@ -32,6 +32,10 @@ CLEARER = 1.5
 # What a clear result counts, by the part of its gap (in points of win rate) that lies
 # beyond the 95% range. Smaller ones are shown and count nothing, however many matches.
 STEPS = ((6.0, 6), (3.0, 4), (1.0, 2))
+STRONG = 0.53  # won so often, a hero is called strong against another one
+MANY_BATTLES = 500  # with fewer a result counts at most the middle step
+# A hero's own results: one point for so much win rate beyond chance, and how many at most.
+OWN_STEP, MOST_OWN = 1.5, 4
 MOST_OBSERVED = 8  # points all observations can add, and take away
 FIELD = 20  # how many of the most picked heroes count as those one is likely to meet
 WIDEST = 60  # letters of a headline
@@ -189,13 +193,16 @@ class Observations:
                 (pair, self.effect(pair) if self.clear(pair) else 0.0) for pair in pairs)
         return self._field[hero]
 
-    def pair(self, hero: str, other: str) -> PairStats | None:
+    def pair(self, hero: str, other: str, clear: bool = True) -> PairStats | None:
+        """The same for two of one team."""
         found = self._stats.pair(hero, other, self.scope) if self.pairings else None
+        if not clear:
+            return found if found and found.win.sample >= MIN_BATTLES else None
         return found if self.clear(found) else None
 
     def went(self, pair: PairStats | None) -> float | None:
         """How the matches of two clearly went, above or below 0; None if they say nothing."""
-        return self.effect(pair) if self.clear(pair) else None
+        return self.weighty(pair) if self.clear(pair) else None
 
     def has_matchup(self, hero: str, enemy: str) -> bool:
         return self.pairings and self._stats.matchup(hero, enemy, self.scope) is not None
@@ -230,6 +237,27 @@ class Observations:
         lost = self.average is not None and pair.win.value < self.average
         return 0.0 if (size > 0) == lost else size
 
+    def weighty(self, pair: PairStats) -> float:
+        """The same for the sum of a suggestion. A pair that falls short of what both win falls
+        short, also if it still wins: the hero's own results count beside it (`record`)."""
+        size = beyond_chance(pair)
+        lost = self.average is not None and pair.win.value < self.average
+        return 0.0 if size > 0 and lost else size
+
+    def points(self, pair: PairStats) -> int:
+        """What it counts: worse than expected but still mostly won only half, and what rests on
+        a few hundred matches never the highest step."""
+        size = steps(self.weighty(pair))
+        if size < 0 and not self.effect(pair):
+            return -(-size // 2)
+        most = STEPS[1][1] if pair.win.sample < MANY_BATTLES else STEPS[0][1]
+        return max(-most, min(most, size))
+
+    def strong(self, hero: str, enemy: str) -> bool | None:
+        """Whether it wins clearly more often than not against this enemy. None: not counted."""
+        found = self.matchup(hero, enemy, clear=False)
+        return found.win.value >= STRONG if found else None
+
     def loses(self, hero: str, enemy: str) -> PairStats | None:
         """The counted matchup, if even the good end of its range is below the average."""
         found = self.matchup(hero, enemy, clear=False)
@@ -245,13 +273,13 @@ class Observations:
 
     def reason(self, pair: PairStats, text: str) -> Reason:
         """A clear result with what it counts."""
-        effect = self.effect(pair)
+        effect = self.weighty(pair)
         more = "more" if pair.gap > 0 else "less"
         return Reason(
             Basis.OBSERVED,
             f"{text} won {pair.win.value:.0%} of {pair.win.sample:,} matches, "
             f"{abs(pair.gap) * 100:.1f} points {more} than both heroes' own results let expect.",
-            steps(effect), (pair.other,), sample=pair.win.sample, day=pair.win.date,
+            self.points(pair), (pair.other,), sample=pair.win.sample, day=pair.win.date,
             source=self.players, effect=effect,
             brief=f"{text.removesuffix(' it').removesuffix(' the team')}: {pair.win.value:.0%} won "
             f"({pair.gap * 100:+.1f})")
@@ -260,8 +288,10 @@ class Observations:
         """Its results in the group beside the group's own average, which is not 50% in
         every league.
 
-        They say who plays the hero as much as what it can do. So they count at most as much
-        as the smallest clear result, and only if the matches behind them were counted.
+        A result between two heroes is counted beside what both win anyway, so what the hero
+        itself wins has to count too: else a weak hero who loses less than usual comes before a
+        strong one. They also say who plays the hero, so there is a limit, and they count only
+        if the matches behind them were counted.
         """
         if hero not in self._records:
             self._records[hero] = self._record(hero)
@@ -280,11 +310,10 @@ class Observations:
             gap = found.win.value - average
             left = max(0.0, abs(gap) - (high - low) / 2) * 100
             effect = left if gap > 0 else -left
-        most = STEPS[-1][1]
         return Reason(
             Basis.OBSERVED, f"Overall it won {found.win.value:.0%} {of} among "
             f"{self.players.lower()}. The average hero there wins {average:.0%}.",
-            max(-most, min(most, steps(effect))), effect=effect, overall=True,
+            max(-MOST_OWN, min(MOST_OWN, round(effect / OWN_STEP))), effect=effect, overall=True,
             brief=f"Overall {found.win.value:.0%} won", plain="Wins often in general",
             sample=found.win.sample, day=found.win.date, source=self.players)
 

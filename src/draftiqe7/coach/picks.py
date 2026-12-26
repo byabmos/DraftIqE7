@@ -53,6 +53,7 @@ THEIR_STYLE = (4, 0.25, 1)
 # of this opponent.
 OUTRUN = (-2, 1)
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
+EVEN = 0.5  # won so often, a hero at least holds against another one
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -205,11 +206,14 @@ class PickJudge:
         hero, name = judged.hero, self.name
         enemies = sorted((enemy for enemy in self.theirs if self.cover.answer(hero, enemy) > 1),
                          key=lambda enemy: enemy not in self.fixed)
+        # Whoever wins every second match is not strong against anybody.
+        strong = [enemy for enemy in enemies if self.seen.strong(hero, enemy) is not False]
+        does, said = ("Strong", strong) if strong else ("Holds", enemies)
         found = [(r.points + OPEN * (in_time and r.basis is Basis.FACT), r.plain)
                  for r in judged.reasons if r.plain and r.points > 0]
         found.append((sum(r.points for r in judged.reasons if set(r.heroes) & set(enemies)),
-                      fitted(*(f"Strong against {listed(map(name, enemies[:most]))}"
-                               for most in (3, 2, 1))) if enemies else "Ready and still free"))
+                      fitted(*(f"{does} against {listed(map(name, said[:most]))}"
+                               for most in (3, 2, 1))) if enemies else self._something(hero)))
         best = max(found, key=lambda entry: entry[0])[1]
         if not (beaten := self.cover.beaten_by(hero)):
             # A hero of the style whose results speak against it stays behind, and says so.
@@ -218,6 +222,21 @@ class PickJudge:
             return "Fits your playstyle, but loses too often" if behind and sum(
                 judged.points(basis) for basis in EVIDENCE) < 0 else best
         return fitted(f"{best}, but weak to {name(beaten[0])}", f"{best}, but risky", best)
+
+    def _something(self, hero: str) -> str:
+        """For a hero for whom nothing clear speaks: the best that was counted all the same, or
+        what it can do in a team. A card without a word helps nobody."""
+        seen, found = self.seen, []
+        for enemy in self.theirs:
+            if (pair := seen.matchup(hero, enemy, clear=False)) and pair.win.value >= EVEN:
+                found.append((pair.gap, f"Holds against {self.name(enemy)}"))
+        for ally in self.mine:
+            if (pair := seen.pair(hero, ally, clear=False)) and pair.win.value >= EVEN:
+                found.append((pair.gap, f"Holds its own beside {self.name(ally)}"))
+        if (good := max(found, default=None)) and good[0] > 0:
+            return fitted(good[1], "Holds against one of theirs")
+        roles = self.roles.of(hero)
+        return f"Brings {roles[0].role}" if roles else "Ready and still free"
 
     # Reviewed knowledge
 

@@ -325,7 +325,8 @@ class BanJudge:
                     f"{'answers' if len(item.entry.heroes) == 1 else 'answer'} it.",
                     -tempered(item, seen, hero)[0] if not risks else 0, item.entry.heroes))
         clear = [(seen.matchup(hero, enemy), f"Against {your} {name(enemy)} it",
-                  self._strong_against([enemy], whose)) for enemy in facing]
+                  self._strong_against([enemy], whose) if seen.strong(hero, enemy) is not False
+                  else f"Holds against {whose} {name(enemy)}") for enemy in facing]
         clear += [(seen.pair(hero, ally), f"With {name(ally)} the team",
                    f"Works well with {their} {name(ally)}") for ally in team if ally != hero]
         overall = seen.record(hero)
