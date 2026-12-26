@@ -81,15 +81,35 @@ class Strength:
     def _drawn(value: float, sample: int, towards: float = 0.0, usual: int = USUAL) -> float:
         return (value * sample + towards * usual) / (sample + usual)
 
+    def _wins(self, hero: str) -> float | None:
+        found, average = self._seen.hero(hero), self._seen.average
+        counted = found and found.win and found.win.sample and average is not None
+        return 100 * (found.win.value - average) if counted else None
+
     def own(self, hero: str) -> float:
-        """What it wins beyond the average hero."""
+        """What it brings to any team, beyond the average hero.
+
+        A hero who is only brought where it fits wins by the fitting as well, and that is added
+        for each pair. Counted here too, it would count twice, so it is taken off. For heroes
+        brought into every kind of draft it is about nothing."""
         if hero not in self._own:
-            found, average = self._seen.hero(hero), self._seen.average
-            counted = found and found.win and found.win.sample and average is not None
-            self._own[hero] = self._drawn(
-                100 * (found.win.value - average), found.win.sample, UNKNOWN
-                ) if counted else UNKNOWN
+            wins = self._wins(hero)
+            self._own[hero] = UNKNOWN if wins is None else self._drawn(
+                wins, self._seen.hero(hero).win.sample, UNKNOWN) - self._fitting(hero)
         return self._own[hero]
+
+    def _fitting(self, hero: str) -> float:
+        """How much better than anywhere it did in the drafts it was brought into: what it gained
+        against five enemies and beside four partners, less what those are worth themselves."""
+        found = 0.0
+        for pairs, others, sign in ((self._seen.matchups(hero), 5, -1),
+                                    (self._seen.with_others(hero), 4, 1)):
+            counted = [(pair, wins) for pair in pairs
+                       if (wins := self._wins(pair.other)) is not None]
+            every = sum(pair.win.sample for pair, _ in counted)
+            found += others * sum((100 * pair.gap + sign * wins) * pair.win.sample
+                                  for pair, wins in counted) / (every + USUAL)
+        return max(0.0, found)  # nobody is brought where it does not fit: less is an accident
 
     def gap(self, hero: str, enemy: str) -> float:
         """What `hero` wins against this enemy beyond what both usually win."""

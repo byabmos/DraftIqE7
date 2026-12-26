@@ -50,6 +50,16 @@ def test_a_result_counts_by_how_many_matches_stand_behind_it(tmp_path):
     assert found.value([sid(4)], [sid(2)]) == -found.value([sid(2)], [sid(4)])
 
 
+def test_who_is_only_brought_where_it_fits_is_not_counted_twice(tmp_path):
+    """Hero 9 wins 60%, but only beside heroes and against enemies that suit it: its pairs say so
+    already. Hero 10 wins as much against everybody."""
+    fits = {(9, n): (4_000, 0.62, 0.02) for n in range(1, 6)}
+    coach = Coach(CATALOG, None, matches(tmp_path, winners=(9, 10), partners=fits))
+    found = strength(coach)
+    assert found.own(sid(9)) < found.own(sid(10)) - 5
+    assert found.pair(sid(9), sid(1)) > 1.5
+
+
 def test_what_the_skills_say_fills_in_where_nobody_counted(tmp_path):
     texts = {6: "All Heroes cannot revive.", 1: "Revives all dead allies.",
              2: "Revives all dead allies."}

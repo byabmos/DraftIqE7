@@ -225,6 +225,10 @@ class Observations:
                 if pair.gap > 0 and self.clear(pair))
         return self._partners[hero]
 
+    def with_others(self, hero: str) -> tuple[PairStats, ...]:
+        """The same for all partners, however it went beside them."""
+        return self._stats.partners(hero, self.scope) if self.pairings else ()
+
     def matchups(self, hero: str) -> tuple[PairStats, ...]:
         """All published ones, clear or not."""
         return self._stats.matchups(hero, self.scope) if self.pairings else ()
