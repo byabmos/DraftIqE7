@@ -248,5 +248,12 @@ session the `work/…` branches are gone: build what is not merged from the assi
   exit 0, no old file left, 115 of 115 files, self-check passed, real database unchanged. The updated app then opened a copy of the newest data (26 drafts): format 4 became 5, its own safety
   copy made, all tables the same but the app's settings. Safety copy in `build\safety_before_0.12\`; the test installation is removed. Not run there: the test suite, `test_display`; the question
   "Repair or Uninstall" not seen by eye.
+- **2026-12-26** 0.12.1 (`0dbb0dd`) handed to the owner in `build\0.12.1 to try\` with the update check as a PDF (SHA-256 of the installer begins 0bd07183). Linux: 3,322 passed, 2 skipped, 1 failed:
+  `test_statistics_follow_the_league_if_the_player_says_so` looked at pick 2, where the thought-out list may hold a counter back for the protected third pick; it depended on which list was there first. Looked
+  into before correcting the test: in 35 steps of real drafts the first hero left the list 8 times, each time clearly weaker by the look ahead.
+  On the owner's Windows 11: self-check and package check passed; a test installer went over 0.12.0 (exit 0, no old file left, 116 of 116 files, self-check passed, real database unchanged); a copy of the
+  newest data opened with all 32 drafts, only the app's settings changed. 413 tests of the new parts run there: 412 passed; `test_it_can_be_stopped_and_keeps_its_time` failed twice with 0.49 s against its 0.4 s
+  (the limit for a slow PC is 1.5 s). **Found there and repaired:** the list of all hero pages (4.4 MB) was larger than the app took, so no awakened skill arrived; after it, 113 pages came in 8 minutes. The
+  build before it (`c39df2d`) must not be given to anybody. Not done there: the whole suite, a draft by hand, the screens by eye, all 394 pages to the end. Safety copy in `build\safety_before_0.12.1\`.
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).

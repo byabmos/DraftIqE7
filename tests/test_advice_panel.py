@@ -247,7 +247,8 @@ def test_statistics_follow_the_league_if_the_player_says_so(screen, tmp_path):
     stats = matches(tmp_path, enemies={(20, 2): (2_000, 0.55, 0.08)})
     one = screen(entries=(), stats=stats)
     page = one.show()
-    begin(page, drafted(THEIRS, picks=(2,)))
+    # My third place, where it cannot be banned: before that, the thought-out list waits with it.
+    begin(page, drafted(THEIRS, picks=(2, 3, 4, 21, 22)))
     assert evident(page.advice) == [sid(20)]  # by themselves
     page._choose_group(None)  # the league's alone
     assert not page.advice.suggestions
