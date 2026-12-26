@@ -151,7 +151,7 @@ class Checker:
         if not fed or "also hits" in start:
             return start
         self._note("an opening against a warning of the same plan", "start")
-        return f"{start} It also hits {self._name(fed[0])}: that is its price."
+        return f"{start} It also hits {self._name(fed[0])}, see above."
 
     # The heroes suggested
 

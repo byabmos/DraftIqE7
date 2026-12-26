@@ -190,7 +190,7 @@ def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
                 + sum(says.worth for says in said if at[says.spot].id == says.hero))
 
     if carried is not None:  # what it means to stand there is known more exactly than "depends"
-        said = [replace(says, text=f"takes {carried.percent:.0f}% of the damage for the team")
+        said = [replace(says, text=f"takes {carried.percent:.0f}% of the damage")
                 if says.hero == carried.by and says.spot is Spot.FRONT and not says.own else says
                 for says in said]
     best = max(permutations(mine), key=worth)

@@ -54,7 +54,7 @@ one. The log gets the rule that was broken and no name.
 | 40 simulated drafts, chosen by matchups and judged by teammates, against the most picked | +2.8 ± 1.2 points | +3.2 ± 1.5 |
 | Chosen by teammates, judged by matchups | +1.8 ± 1.4 | +4.1 ± 1.4 |
 | 200 random drafts, 1,000 picks | – | No contradiction, no empty list, no card without a word |
-| Time here for a pick: first list / thinking | 40 ms | 35 ms / 90 ms in the middle, 375 ms at most |
+| Time here for a pick: first list / thinking | 16 ms | 20 ms / 90 ms on average, 375 ms at most |
 
 **What that does not show.** The 96 matches are one player's, played before these rules; nobody has yet played after the
 thought-out list. That taking off the "fitting" helps was seen on the same matches (0.734 without it), within chance. For the

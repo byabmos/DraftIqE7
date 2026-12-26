@@ -47,7 +47,7 @@ RULED = 1.5  # points of a clear result that one point of such a loss weighs
 ARRIVES = 0.5  # what part of a hit has to reach a hero, so that it is a first target
 EVEN = 0.51  # and so often it "holds well"
 SHIELD = 50  # percent of the damage somebody carries, from which the way past it comes first
-ANY_ORDER = "any order is fine here"
+ANY_ORDER = "any order is fine"
 FRAIL, SOFT = 1 / 3, 1 / 2  # places of Health and Defense among all heroes
 
 _MAY = {  # these two can be resisted, so nobody promises them
@@ -360,10 +360,8 @@ class Fight:
             if move and turns.first is First.UNKNOWN and said.endswith("moves first."):
                 found = [f"{said[:-1]}: skill {move[0]} {_MAY.get(move[1], move[1])}."]
             elif move and not begun(opening(fastest, soul)):
-                found.append(f"Begin with {fastest.name}: skill {move[0]} "
-                             f"{_MAY.get(move[1], move[1])}.")
-            found.append(begun(opening(fastest, soul)).replace(
-                "It begins", f"{fastest.name} begins"))
+                found.append(f"Begin with skill {move[0]}: it {_MAY.get(move[1], move[1])}.")
+            found.append(begun(opening(fastest, soul)).replace("It begins", "Begin"))
         why = " ".join((*(f"Your {self._name(hero)} has {speed} Speed." for hero in turns.mine[:1]
                           if (speed := self._speed(hero))),
                         *(f"{self._name(one.enemy)}: {one.often} are faster. {one.why}"

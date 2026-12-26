@@ -77,7 +77,7 @@ def test_an_opening_against_a_warning_of_the_same_plan_says_its_price():
     texts = {2: "Attacks all enemies, dispelling two buffs from all enemies.", 6: FEEDS_ALL}
     plan = fight(world(texts), speeds={1: 200, 2: 270, 3: 210, 4: 180}.items())
     assert [point.hero for point in plan.leave] == [sid(6)]
-    assert plan.start.endswith("It also hits Sample Hero 06: that is its price.")
+    assert plan.start.endswith("It also hits Sample Hero 06, see above.")
 
 
 def test_what_was_changed_is_written_down_without_names(caplog):
@@ -127,7 +127,7 @@ def test_no_plan_of_these_heroes_advises_what_it_warns_of():
             mine = catalog.heroes[1]
             feeds = [n for n, text in texts.items() if n > 5 and text == FEEDS_ALL]
             if feeds and attacks_all(mine) and "Begin with" in plan.start:
-                assert "that is its price" in plan.start
+                assert "see above" in plan.start
             if NO_COUNTER in (texts.get(2), texts.get(3)):
                 assert not any("counterattack" in point.text and "cannot" not in point.text
                                for point in (*plan.leave, *plan.careful))
