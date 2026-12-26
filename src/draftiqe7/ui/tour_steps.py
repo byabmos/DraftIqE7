@@ -10,7 +10,8 @@ import logging
 import sqlite3
 from collections.abc import Callable
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QWidget
 
 from draftiqe7 import edition
 from draftiqe7.draft.state import Kind, Side
@@ -106,6 +107,12 @@ class Ground:
     def settings(self, line: str) -> None:
         self.show(self.window.settings_page)
         self.window.settings_page.show_section(line)
+
+    def choose_file(self) -> None:
+        page = self.window.import_page
+        if page.views.currentWidget() is page._result:  # of an earlier file
+            page.views.setCurrentWidget(page._start)
+        self.show(page)
 
     def go_by_faces(self) -> None:
         self.way = FACES
@@ -211,6 +218,11 @@ class Ground:
             return ""
         return window.updates.of(window.hero_channel).problem or ""
 
+    def later(self, step: Step) -> bool:
+        """It will exist once the heroes are here. So the count does not grow in the middle."""
+        return self.late and not self.heroes and (
+            step.key in ("way", "no heroes", "arena", "meta") or step in DRAFT)
+
     def more(self, step: Step) -> str:
         """How far the first collection is, while there are no heroes."""
         if not self.coming or step.key not in ("wait", "styles", "league"):
@@ -221,6 +233,13 @@ class Ground:
         return f"That did not work: {problem}" if problem else ""
 
 
+def _import_parts(page) -> tuple:
+    """Where the file is chosen, with the sentences around the button; then what it holds."""
+    column = page.choose_button.parentWidget()
+    return (page.choose_button, page.content, page.problem,
+            *column.findChildren(QLabel, options=Qt.FindChildOption.FindDirectChildrenOnly))
+
+
 # The parts that can be lit, by name. Each gives the widgets that make one lit area; those
 # not in view are left out.
 PARTS: dict[str, Callable[[Ground], tuple]] = {
@@ -228,9 +247,7 @@ PARTS: dict[str, Callable[[Ground], tuple]] = {
     "way file": lambda g: (g.start.file_card,),
     "way faces": lambda g: (g.start.tap_card,),
     "faces": lambda g: (g.start._tap,),
-    "import": lambda g: (g.window.import_page.content, g.window.import_page.choose_button,
-                         g.window.import_page.problem, g.window.import_page.done_button,
-                         g.window.import_page.outcome_changes),
+    "import": lambda g: _import_parts(g.window.import_page),
     "own heroes": lambda g: (g.window.heroes_page.wall,),
     "add heroes": lambda g: (g.window.heroes_page.update_button, g.window.heroes_page.add_button),
     "styles": lambda g: (g.start.styles,),
@@ -319,9 +336,9 @@ HEROES = (
     Step("file", "Your own Fribbels file",
          "Tap Choose file and take the save file of your optimizer. Look at what the app found, "
          "then tap Yes, take them.",
-         ("import",), lambda g: g.show(g.window.import_page), when=lambda g: g.way == FILE,
-         done=lambda g: bool(g.roster()) and not g.window.import_page.checking,
-         do_it=lambda g: g.go_by_faces(), do_words="Tap them instead", begin="way"),
+         ("import",), lambda g: g.choose_file(), when=lambda g: g.way == FILE,
+         done=lambda g: g.window.import_page.views.currentWidget() is g.window.import_page._result,
+         onward=True, do_it=lambda g: g.go_by_faces(), do_words="Tap them instead", begin="way"),
     Step("faces", "Tap the heroes you have geared",
          "Tap at least five; a gold frame means the hero is yours. To find one, type a part of "
          "the name.",

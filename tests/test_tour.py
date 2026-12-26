@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+import account_files
 import coach_world as world
 from draftiqe7 import __version__, edition
 from draftiqe7.db.database import open_database
@@ -178,7 +179,7 @@ def test_a_walk_through_every_step_finds_every_part(open_window, way, size):
     assert window.settings.get(care.TOUR) == care.DONE
 
 
-def test_the_file_way_shows_the_real_import_page(open_window):
+def test_the_file_way_shows_the_real_import_page(open_window, tmp_path):
     window = open_window()
     window.care.offer_first_steps()
     guide = go_to(window, "way")
@@ -189,6 +190,18 @@ def test_the_file_way_shows_the_real_import_page(open_window):
     assert window.shown_page() is window.import_page and not window.care.guide.isVisible()
     assert guide.words.next_button.isHidden()  # nothing has been read yet
     assert guide.words.do_button.text() == "Tap them instead"
+    data = account_files.account()
+    data["heroes"][0]["name"] = "Sample Hero 01"  # as this hero data writes it
+    window.import_page.open(account_files.write(tmp_path, data))
+    until(lambda: window.import_page.checking and window.import_page.import_button.isVisible())
+    until(lambda: guide.holes[0].contains(QRect(window.import_page.import_button.mapTo(
+        window, QPoint(0, 0)), window.import_page.import_button.size())))
+    window.import_page.import_button.click()
+    until(lambda: guide.step.key == "own heroes")
+    settle(guide)
+    check_step(window)
+    guide.back()
+    assert guide.step.key == "file"
     guide.words.do_button.click()
     assert guide.step.key == "faces" and window.care.starting
     guide.words.back_button.click()
@@ -311,6 +324,7 @@ def test_without_hero_data_it_begins_with_what_needs_none(open_window, monkeypat
     check_step(window)
     guide.words.do_button.click()
     assert asked and guide.step.key == "styles"
+    assert guide.words.count.text().endswith(f"of {len(full(True)) - 3}")  # the later ones, too
     window.updates.progress.emit("Getting heroes", 3, 9)
     guide.look()
     assert "3 of 9" in guide.words.more.text()

@@ -531,7 +531,8 @@ class Tour(QWidget):
             state = ("", "Leave the tour?", "It is in Settings, Startup guide, whenever you want "
                      "it.", "", "Go on", "Leave", "", 0.0, False)
         else:
-            exist = [one for one in self.steps if one is step or self._exists(one)]
+            exist = [one for one in self.steps if one is step or self._exists(one)
+                     or getattr(self.ground, "later", lambda _one: False)(one)]
             at, last = exist.index(step), exist[-1] is step
             text = self._told(step.text) if ready or not step.waiting else step.waiting
             more = getattr(self.ground, "more", lambda _step: "")(step)
