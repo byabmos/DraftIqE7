@@ -43,3 +43,10 @@ whether the app drafts like people do, not like the best. The counted matches of
 
 **Exam 4 of the rebuilt advice (not released): not yet.** With the owner's usual pre-bans it gave Successor Taeyou (36% won) or Zio (42%) in about
 half of 48 drafts. It counted what is often brought together, not what wins. Being repaired with the tests that had become weaker.
+
+**Second correction (2026-12-26, evening): the cause given in H27 was mostly wrong.** The counted matches were cut at random into two halves; the
+app chose on one and was judged on the other, which it had never seen (48 drafts, the owner's heroes and pre-bans). The advice of 0.12.2 kept its
+edge there: 53.4% in the counted matchups, the rebuilt one 52.1%, the five most popular heroes 52.4%. So it was not fooled by chance, and starting
+from what players bring made the matchups worse; it made pairs of the own team better (+1.6 against +0.9). Two lost matches do not show which
+advice is better. What stays true: the plan for Boss Arunka was wrong, and the team was not explained as one. The test cannot see that specialists
+play some heroes, nor how a fight is really played. Next: the strength of the old choice with the pairs, guards and rules of the new one.
