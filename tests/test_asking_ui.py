@@ -1,5 +1,8 @@
 """The "Why?" of a draft, the questions after it, and those from My drafts, on the screen."""
 
+import sys
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtTest import QTest
@@ -7,15 +10,17 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 import coach_world as world
 from draftiqe7 import edition
-from draftiqe7.asking.told import told_in
+from draftiqe7.asking.told import Reply, told_in, with_told
 from draftiqe7.db.database import open_database
 from draftiqe7.draft.state import Kind, Side
+from draftiqe7.report.file import load
 from draftiqe7.roster import Readiness
 from draftiqe7.ui.asking import AskDialog
 from draftiqe7.ui.draft_page import DraftPage
 from draftiqe7.ui.live_view import Stage
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.match import Mode
+from draftiqe7.ui.report_dialog import ReportDialog
 
 
 @pytest.fixture
@@ -287,3 +292,99 @@ def test_the_card_fits(open_window, size):
             assert card.rect().contains(QRect(button.mapTo(card, QPoint(0, 0)), button.size()))
         card.skip_button.click()
         QTest.qWait(10)
+
+
+def finish(window, result, own=(1,)):
+    page = go(window, own=own)
+    page._set_result(result)
+    while page.live.card.ask is not None:
+        page.live.card.words.setText("because")
+        page.live.card.next_button.click()
+    page.end_draft()
+    return page
+
+
+def made(dialog):
+    for _ in range(300):
+        QTest.qWait(20)
+        if dialog.file is not None:
+            return dialog.file
+    raise AssertionError("The file was not written down")
+
+
+def test_one_file_with_all_drafts_and_answers(open_window, tmp_path, monkeypatch):
+    window = open_window()
+    home = window.home
+    window.show_page(home)
+    home.refresh()
+    assert not home.send_button.isVisibleTo(home)
+    page = finish(window, "lost")
+    finish(window, "won", own=())
+    window.library_page.questions.card.buttons["Longer"].click()
+    home.refresh()
+    assert home.send_button.text() == "Send my drafts and answers (2)"
+    files = []
+
+    def exec_(dialog):
+        assert dialog.pages.currentIndex() == 2  # it is being written down
+        files.append(made(dialog))
+        assert dialog.pages.currentIndex() == 1 and not dialog.back_button.isVisibleTo(dialog)
+        for part in files[-1].parts:
+            assert dialog.previews[part.name].toPlainText() == part.text
+        if len(files) == 2:
+            dialog.take_out("heroes.txt")
+            dialog.save_to(tmp_path / "all.zip")
+
+    monkeypatch.setattr(ReportDialog, "exec", exec_)
+    home.send_button.click()
+    assert home.send_button.isVisibleTo(home)  # closed without saving: still to be handed on
+    home.send_button.click()
+    assert not home.send_button.isVisibleTo(home)
+    found = load(tmp_path / "all.zip")
+    assert found.names == ("report.txt", "about.txt", "draft.txt", "log.txt", "answers.json") or (
+        found.names == ("report.txt", "about.txt", "draft.txt", "answers.json"))
+    text = {part.name: part.text for part in found.parts}
+    assert "2 drafts" in text["report.txt"] and "because" in text["report.txt"]
+    assert text["draft.txt"].count("=== The draft of") == 2
+    assert "As it stood on the screen." in text["draft.txt"]
+    assert "Worked out again" not in text["draft.txt"]
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import collect_reports
+    who, drafts, _ = collect_reports.read(tmp_path / "all.zip")
+    assert who["years"] == "Longer" and [draft.result for draft in drafts] == ["won", "lost"]
+    # Something said later brings the draft back, and only that one.
+    stored = page._drafts.history(page._profile_id)[0]
+    assert told_in(stored.record).filed
+    page._drafts.rewrite(page._profile_id, stored.id, with_told(
+        stored.record, told_in(stored.record).with_reply("ban", Reply("same"))))
+    home.refresh()
+    assert home.send_button.text().endswith("(1)")
+
+
+def test_home_reminds_once_after_three_drafts_with_answers(open_window):
+    window = open_window()
+    for _ in range(2):
+        finish(window, "lost")
+    window.show_page(window.home)
+    window.home.refresh()
+    assert window.home.reminder.what != "file"
+    window.play(Mode.WORLD_ARENA)
+    finish(window, "won")
+    window.show_page(window.home)
+    window.home.refresh()
+    assert window.home.reminder.what == "file"
+    window.home._put("home_left_file", "1")
+    assert window.home.reminder.what != "file"
+
+
+def test_the_report_sign_leads_to_the_file_with_everything(open_window, monkeypatch):
+    window = open_window()
+    assert not window.report_dialog().more_button.isVisibleTo(window)
+    finish(window, "lost")
+    dialog = window.report_dialog()
+    assert not dialog.more_button.isHidden()
+    asked = []
+    monkeypatch.setattr(window, "save_everything", lambda: asked.append(True))
+    monkeypatch.setattr(ReportDialog, "exec", lambda one: one.more_button.click())
+    window.open_report()
+    assert asked == [True]

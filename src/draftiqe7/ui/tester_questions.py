@@ -1,106 +1,59 @@
-"""The Library in the tester version: one short question at a time, always to be skipped.
+"""The Library in the tester version: many short questions in groups, one at a time.
 
-The answers stay on this PC. The tester reads them and saves them as a file to hand on.
+The answers stay on this PC until the player saves them as a file, together with the drafts.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (
-    QButtonGroup,
-    QFrame,
-    QLabel,
-    QPlainTextEdit,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 
+from draftiqe7.asking.told import Reply
 from draftiqe7.knowledge.book import KnowledgeBook
-from draftiqe7.models.hero import HeroCatalog
-from draftiqe7.tester.questions import LONGEST, Answers, How, Question, questions
+from draftiqe7.models.hero import Hero, HeroCatalog
+from draftiqe7.stats import StatsBook
+from draftiqe7.tester.questions import Answers, Group, Question, questions
+from draftiqe7.ui.asking import Faces, QuestionCard
 from draftiqe7.ui.controls import Button, Empty, FadeLabel
 from draftiqe7.ui.library_parts import counted, row_of, wrapped
-from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.pictures import HeroPictures
-from draftiqe7.ui.welcome import scrolled
 
-_FACE = 96
-
-
-class _Face(QWidget):
-    """A hero the question is about, with the name below."""
-
-    def __init__(self, name: str, picture) -> None:
-        super().__init__()
-        face = QLabel(alignment=Qt.AlignmentFlag.AlignHCenter)
-        face.setPixmap(picture)
-        said = QLabel(name, alignment=Qt.AlignmentFlag.AlignHCenter)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        layout.addWidget(face)
-        layout.addWidget(said)
-        self.setMinimumWidth(_FACE + 24)
+EVERYTHING = "All groups"
 
 
 class QuestionsView(QWidget):
-    save_wanted = Signal(str, object)  # the text to look at, and the keys of its answers
-    ask_wanted = Signal()  # the tester has a question or a tip of their own
+    file_wanted = Signal()  # everything as one file, to hand on
+    ask_wanted = Signal()  # the player has a question or a tip of their own
 
-    def __init__(self, answers: Answers, pictures: HeroPictures) -> None:
+    def __init__(self, answers: Answers, pictures: HeroPictures,
+                 stats: Callable[[], StatsBook | None] = lambda: None) -> None:
         super().__init__()
         self.setAccessibleName("Questions for you")
-        self._answers, self._pictures = answers, pictures
+        self._answers, self._stats = answers, stats
         self._all: list[Question] = []
-        self._heroes: dict = {}
+        self._heroes: dict[str, Hero] = {}
         self._gone_by: list[str] = []  # in this visit, for the way back
-        self.question: Question | None = None
-        self.choice = ""
 
         self.progress = FadeLabel(14)
         self.progress.setMinimumHeight(28)
-        self.guide = wrapped("You have played for long: what do you know? Your answers are "
-                             "opinions and change nothing in the app by themselves. Skip what "
-                             "you are not sure of.", "muted")
-        self.faces = QVBoxLayout()
-        self._holder: QWidget | None = None
-        self.text = wrapped(name="sectionTitle")
-        self._choices = QVBoxLayout()
-        self._row: QWidget | None = None
-        self.buttons: dict[str, Button] = {}
-        self.words = QPlainTextEdit()
-        self.words.setTabChangesFocus(True)
-        self.words.setMinimumHeight(64)
-        self.words.setMaximumHeight(110)
-        self.words.textChanged.connect(self._allow)
-        self.next_button = Button("Next question")
-        self.next_button.clicked.connect(self._next)
-        self.skip_button = Button("Skip")
-        self.skip_button.clicked.connect(self._skip)
+        self.guide = wrapped("You know the game, and the app lacks what you know. Your answers "
+                             "are opinions and change nothing by themselves. Skip what you like.",
+                             "muted")
+        self.groups = QComboBox()
+        self.groups.setAccessibleName("What the questions are about")
+        self.groups.currentIndexChanged.connect(lambda _: self._show())
+        self.card = QuestionCard(Faces(pictures, self._heroes.get, self._name, lambda: {
+            hero.name: hero.id for hero in self._heroes.values()}), "", large=True)
+        self.card.answered.connect(self._answered)
+        self.words = self.card.words
         self.back_button = Button("Back")
         self.back_button.setToolTip("Back to the question before")
         self.back_button.clicked.connect(self._back)
-        self.panel = QFrame(objectName="panel")
-        inside = QVBoxLayout(self.panel)
-        inside.setContentsMargins(20, 18, 20, 18)
-        inside.setSpacing(14)
-        inside.addLayout(self.faces)
-        inside.addWidget(self.text)
-        inside.addLayout(self._choices)
-        inside.addWidget(self.words)
-        inside.addWidget(row_of(self.next_button, self.skip_button, self.back_button))
-        body = QWidget()
-        column = QVBoxLayout(body)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.addWidget(self.panel)
-        column.addStretch(1)
-        self.area = scrolled(body)
-
         self.empty = Empty("done")
         self.again_button = Button()
         self.again_button.clicked.connect(self._ask_again)
-        self.save_button = Button("", objectName="primary")
-        self.save_button.clicked.connect(self._save)
+        self.save_button = Button("Send my drafts and answers", objectName="primary")
+        self.save_button.clicked.connect(self.file_wanted)
         self.ask_button = Button("Ask or tell something yourself")
         self.ask_button.clicked.connect(self.ask_wanted)
         layout = QVBoxLayout(self)
@@ -108,148 +61,106 @@ class QuestionsView(QWidget):
         layout.setSpacing(10)
         layout.addWidget(self.progress)
         layout.addWidget(self.guide)
-        layout.addWidget(self.area, 1)
+        layout.addWidget(row_of(self.groups))
+        layout.addWidget(self.card, 1)
         layout.addWidget(self.empty, 1)
-        layout.addWidget(row_of(self.again_button, self.save_button, self.ask_button))
+        layout.addWidget(row_of(self.back_button, self.again_button, self.save_button,
+                                self.ask_button))
+
+    def _name(self, hero: str) -> str:
+        return self._heroes[hero].name if hero in self._heroes else hero
 
     # What is asked
 
     def set_data(self, catalog: HeroCatalog, book: KnowledgeBook, mine: Iterable[str],
                  nicknamed: Iterable[str]) -> None:
-        """New heroes, entries or an own roster. A question being answered stays."""
-        self._heroes = {hero.id: hero for hero in catalog.heroes}
-        self._all = questions(catalog, book, mine, nicknamed)
-        if self.question not in self._all or not self.unsaved:
-            self._show_next()
-        else:
-            self._count()
+        """New heroes, entries, statistics or an own roster. A question being answered stays."""
+        self._heroes.clear()
+        self._heroes.update({hero.id: hero for hero in catalog.heroes})
+        self._all = questions(catalog, book, mine, nicknamed, self._stats())
+        self._show()
 
     @property
     def unsaved(self) -> bool:
-        """Something was chosen or typed for the question on the screen."""
-        return self.question is not None and bool(
-            self.choice or self.words.toPlainText().strip())
+        """Something was typed for the question on the screen."""
+        return self.card.ask is not None and bool(self.words.text().strip())
 
-    def _show_next(self) -> None:
-        self._show(next((one for one in self._all if one.id not in self._answers.given), None))
+    @property
+    def group(self) -> Group | None:
+        return self.groups.currentData()
 
-    def _show(self, question: Question | None) -> None:
-        before, self.question, self.choice = self.question, question, ""
-        self._count()
-        if question is None:
-            self.empty.say("No more questions", "Thank you! New ones may come with an update.")
-            return
-        if question is before and self.buttons and not self.words.toPlainText():
-            return
-        self._holder = self._swap(self.faces, self._holder, row_of(*(
-            _Face(self._heroes[hero].name, self._pictures.icon(self._heroes[hero]).pixmap(
-                QSize(_FACE, _FACE))) for hero in question.heroes if hero in self._heroes)))
-        self._holder.setVisible(bool(question.heroes))
-        self.text.setText(question.text)
-        self.buttons = {}
-        if question.how is How.CHOICE:
-            group = QButtonGroup(self)
-            for choice in question.choices:
-                button = Button(choice)
-                button.setCheckable(True)
-                button.setMinimumHeight(44)
-                button.clicked.connect(lambda _=False, c=choice: self.choose(c))
-                group.addButton(button)
-                self.buttons[choice] = button
-        self._row = self._swap(self._choices, self._row, row_of(*self.buttons.values(), gap=10))
-        self._row.setVisible(bool(self.buttons))
-        self.words.setPlainText("")
-        self.words.setPlaceholderText(question.hint)
-        self.words.setAccessibleName(question.hint or "Your answer")
-        self.words.setVisible(bool(question.hint))
-        # Where there is nothing to say beside it, a tap is the whole answer.
-        self.next_button.setVisible(bool(question.hint))
-        self._allow()
-        reveal(self.panel, slide=4)
+    def open_questions(self, group: Group | None = None) -> list[Question]:
+        return [one for one in self._all if one.id not in self._answers.given
+                and group in (None, one.group)]
 
-    @staticmethod
-    def _swap(layout: QVBoxLayout, old: QWidget | None, new: QWidget) -> QWidget:
-        if old is not None:
-            layout.removeWidget(old)
-            old.hide()
-            old.deleteLater()
-        layout.addWidget(new)
-        return new
-
-    def _count(self) -> None:
+    def _show(self) -> None:
+        """Fills the groups with their counts, and the card with what is open."""
+        left, chosen = self.open_questions(), self.group
+        self.groups.blockSignals(True)
+        self.groups.clear()
+        self.groups.addItem(f"{EVERYTHING} ({len(left)})", None)
+        for group in Group:
+            many = sum(one.group is group for one in left)
+            if many or group is chosen:
+                self.groups.addItem(f"{group.value} ({many})", group)
+        self.groups.setCurrentIndex(max(0, self.groups.findData(chosen)))
+        self.groups.blockSignals(False)
+        self.card.show_asks([one.ask for one in left if chosen in (None, one.group)])
         given = self._answers.given
-        left = sum(one.id not in given for one in self._all)
-        answered = sum(not one.skipped for one in given.values())
-        self.progress.setText(f"{counted(left, 'question')} left · {answered} answered")
-        for widget in (self.area, self.guide):
-            widget.setVisible(self.question is not None)
-        self.empty.setVisible(self.question is None)
-        many = len(self._answers.unsaved)
-        self.save_button.setVisible(bool(many))
-        self.save_button.setText(f"Save my answers ({many})")
+        self.progress.setText(f"{counted(len(left), 'question')} left · "
+                              f"{sum(not one.skipped for one in given.values())} answered")
+        done = not self.card.asks
+        self.card.setVisible(not done)
+        self.empty.setVisible(done)
+        self.empty.say(*(("No more questions here", "Choose another group above.") if left else
+                         ("No more questions", "Thank you! New ones come with new heroes.")))
+        self.save_button.setVisible(bool(self._answers.unsaved))
         self.again_button.setText(f"Ask the skipped ones again ({self._answers.skipped})")
-        self.again_button.setVisible(self.question is None and bool(self._answers.skipped))
+        self.again_button.setVisible(done and bool(self._answers.skipped))
         self.back_button.setVisible(bool(self._gone_by))
 
     # Answering
 
-    def choose(self, choice: str) -> None:
-        self.choice = choice
-        for name, button in self.buttons.items():
-            button.setChecked(name == choice)
-            button.setText(f"✓ {name}" if name == choice else name)
-        self._allow()
-        if not self.question.hint:
-            self._next()
-
-    def _allow(self) -> None:
-        if self.question is not None:
-            self.next_button.setEnabled(bool(
-                self.choice if self.question.how is How.CHOICE
-                else self.words.toPlainText().strip()))
-
-    def _went_by(self) -> None:
-        self._gone_by.append(self.question.id)
-        self.words.setPlainText("")
-        self._show_next()
-        first = next(iter(self.buttons.values()), self.words)
-        (first if self.question is not None else self.ask_button).setFocus()
-
-    def _next(self) -> None:
-        self._answers.give(self.question, self.choice, self.words.toPlainText()[:LONGEST])
-        self._went_by()
-
-    def _skip(self) -> None:
-        self._answers.skip(self.question)
-        self._went_by()
+    def _answered(self, key: str, reply: Reply) -> None:
+        ask = next((one.ask for one in self._all if one.id == key), None)
+        if ask is None:
+            return
+        if reply.skipped:
+            self._answers.skip(ask)
+        else:
+            self._answers.give(ask, self._name(reply.hero) if reply.hero else reply.choice,
+                               reply.words)
+        if key not in self._gone_by:
+            self._gone_by.append(key)
+        self._show()
 
     def _back(self) -> None:
         """The one before is asked anew, unless it is in a file already."""
         while self._gone_by:
             key = self._gone_by.pop()
             answer = self._answers.given.get(key)
-            question = next((one for one in self._all if one.id == key), None)
-            if question is None or answer is None or answer.saved:
+            if answer is None or answer.saved or not any(one.id == key for one in self._all):
                 continue
             self._answers.take_back(key)
-            self._show(question)
-            if answer.choice in self.buttons and question.hint:
-                self.choose(answer.choice)
-            self.words.setPlainText(answer.words)
+            self.groups.setCurrentIndex(0)
+            self._show()
+            self.card.show_asks([next(one.ask for one in self._all if one.id == key),
+                                 *(ask for ask in self.card.asks if ask.id != key)], first=True)
+            self.words.setText(answer.words)
             return
-        self._count()
+        self._show()
 
     def _ask_again(self) -> None:
         self._answers.ask_skipped_again()
         self._gone_by = []
-        self._show_next()
+        self._show()
 
-    # Saving
+    # In a file
 
-    def _save(self) -> None:
-        self.save_wanted.emit(self._answers.text(), list(self._answers.unsaved))
+    @property
+    def answers(self) -> Answers:
+        return self._answers
 
     def saved(self, keys: Iterable[str]) -> None:
-        """They are in a file now."""
         self._answers.mark_saved(keys)
-        self._count()
+        self._show()

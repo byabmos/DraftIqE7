@@ -26,7 +26,7 @@ from draftiqe7.ui.motion import reveal
 from draftiqe7.ui.theme import LARGE_TEXT, is_large
 from draftiqe7.ui.welcome import scrolled
 
-_FACE, _SMALL = 44, 30
+_FACE, _SMALL, _LARGE = 44, 30, 96
 _ROUND = (10, 6, 10, 8)  # the room inside the small window of "Why?"
 
 
@@ -47,6 +47,22 @@ class Faces:
         return made
 
 
+    def portrait(self, hero: str) -> QWidget:
+        """Only to look at, with the name below."""
+        holder, found = QWidget(), self._heroes(hero)
+        layout = QVBoxLayout(holder)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        face, said = QLabel(), QLabel(self.name(hero))
+        if found is not None:
+            face.setPixmap(self._pictures.icon(found).pixmap(QSize(_LARGE, _LARGE)))
+        for part in (face, said):
+            part.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            layout.addWidget(part)
+        holder.setMinimumWidth(_LARGE + 24)
+        return holder
+
+
 class QuestionCard(QFrame):
     """Shows one `Ask` after another and says what was answered. It keeps nothing itself."""
 
@@ -54,9 +70,13 @@ class QuestionCard(QFrame):
     enough = Signal()
     finished = Signal()  # there are no more
 
-    def __init__(self, faces: Faces, last: str = "Enough for today") -> None:
+    def __init__(self, faces: Faces, last: str = "Enough for today", large: bool = False
+                 ) -> None:
+        """`last`: the button that ends it, if there is one. `large`: with room to show the
+        heroes a question is about."""
         super().__init__(objectName="panel")
-        self.setAccessibleName("A question about this draft")
+        self.setAccessibleName("A question about this draft" if last else "A question for you")
+        self._large = large
         self._faces = faces
         self.asks: list[Ask] = []
         self.ask: Ask | None = None
@@ -98,19 +118,23 @@ class QuestionCard(QFrame):
         layout.setSpacing(6)
         layout.addWidget(self.count)
         layout.addWidget(scrolled(body), 1)
-        layout.addWidget(row_of(self.skip_button, self.enough_button, self.again_button))
+        layout.addWidget(row_of(self.skip_button, *([self.enough_button] if last else []),
+                                self.again_button))
         for button in (self.next_button, self.skip_button, self.enough_button,
                        self.again_button):
             button.setAutoDefault(False)
 
     # Showing
 
-    def show_asks(self, asks: list[Ask]) -> None:
-        """Those that are still open. The one on the screen stays if it is among them."""
+    def show_asks(self, asks: list[Ask], first: bool = False) -> None:
+        """Those that are still open. The one on the screen stays if it is among them, unless
+        the first of these is wanted."""
         self.asks = asks
-        if self._reply is not None:
+        if self._reply is not None and not first:
             return  # words are being added to an earlier one
-        wanted = next((one for one in asks if self.ask and one.id == self.ask.id),
+        if first:
+            self._before = None
+        wanted = asks[0] if first and asks else next((one for one in asks if self.ask and one.id == self.ask.id),
                       asks[0] if asks else None)
         if wanted != self.ask or wanted is None:
             self._show(wanted)
@@ -119,6 +143,7 @@ class QuestionCard(QFrame):
     def _say_count(self) -> None:
         many = len(self.asks)
         self.count.setText("ONE MORE QUESTION" if many == 1 else f"{many} SHORT QUESTIONS")
+        self.count.setVisible(not self._large)  # there the page itself counts them
 
     def _show(self, ask: Ask | None, reply: Reply | None = None) -> None:
         self.ask, self._reply, self._moving = ask, reply, None
@@ -145,6 +170,8 @@ class QuestionCard(QFrame):
             parts.append(wrapped("Whom?", "muted"))
             parts.append(row_of(*(self._hero(hero, Reply(choice, hero)) for hero in whom)))
         else:
+            if self._large and ask.faces:
+                parts.append(row_of(*(self._faces.portrait(hero) for hero in ask.faces)))
             if ask.places:
                 parts.append(wrapped("If not: tap two heroes to change their places.", "muted"))
                 parts.append(self._places_row())
