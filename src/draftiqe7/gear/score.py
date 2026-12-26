@@ -7,6 +7,7 @@ hero. It compares builds of the same hero. It says nothing about winning.
 
 from collections.abc import Iterable, Mapping, Sequence
 from math import exp, inf, log
+from operator import add
 
 from draftiqe7.account.model import GearPiece
 from draftiqe7.calc.formulas import DEFENSE_DIVISOR, MOST_CRITICAL_DAMAGE
@@ -66,7 +67,13 @@ class Scorer:
         for place, value in enumerate(VALUES[:3]):
             body[place] = (self.hits * needs.damage.get(value, 0.0)
                            + help_ * needs.help.get(value, 0.0))
-        self.damage_from, self.help_from = needs.damage, needs.help
+        self.damage_from, self.help_from = (
+            tuple((VALUES.index(value), share) for value, share in grown.items())
+            for grown in (needs.damage, needs.help))
+        self.counted = tuple(aim for aim in (
+            Aim.SPEED, Aim.RESISTANCE, Aim.EFFECTIVENESS, Aim.SURVIVAL, Aim.DAMAGE, Aim.HELP)
+            if aim is Aim.SPEED or (shares.get(aim, 0) and (aim is not Aim.DAMAGE or needs.damage)
+                                    and (aim is not Aim.HELP or needs.help)))
         survival = shares.get(Aim.SURVIVAL, 0.0)
         body[HEALTH] += survival
         self.weights = (*body, survival, SPEED_COUNTS * (
@@ -106,7 +113,7 @@ class Scorer:
 
     def stats(self, total: Row) -> tuple[float, ...]:
         """The final stats of a sum, with its sets."""
-        return tuple(a + b for a, b in zip(total[:8], self.bonus(total[SETS_AT]), strict=False))
+        return tuple(map(add, total[:SETS_AT], self.bonus(total[SETS_AT])))
 
     # Judging
 
@@ -160,15 +167,17 @@ class Scorer:
                 continue  # a missed wish can only lower it further
             if strict:
                 value -= self.missed((a0 + a, h0 + h, d0 + d, s0 + s, c0 + c, k0 + k, e0 + e,
-                                      r0 + r, code))
+                                      r0 + r, code), enough=value - best)
                 if value <= best + SAME:
                     continue
             best, chosen = value, place
         return best, chosen
 
-    def missed(self, total: Row, once: float = MISSED, far: float = FAR) -> float:
+    def missed(self, total: Row, once: float = MISSED, far: float = FAR,
+               enough: float = inf) -> float:
         """How far a build is from the wishes, and from what nobody may take away. 0: all met.
-        Each one missed costs `once`, and `far` more the further it is."""
+        Each one missed costs `once`, and `far` more the further it is. Stops counting from
+        `enough` on."""
         stats, found = self.stats(total), 0.0
         if sets := self.bonus(total[SETS_AT])[9]:
             found += once + far * sets
@@ -179,33 +188,35 @@ class Scorer:
             # The game shows whole numbers, so 150.7 is still 150.
             if (over := stats[place] - number - 1) >= -ALMOST:
                 found += once + far * (over + 1) / size
-        if self.floors:
-            aims = self.aims(total)
-            for aim, floor in self.floors.items():
-                if (short := floor - aims[aim]) > 0:
-                    found += once + far * short
+        for aim, floor in self.floors.items():
+            if found >= enough:
+                break
+            if (short := floor - self.aim(aim, stats, total)) > 0:
+                found += once + far * short
+        return found
+
+    def aim(self, aim: Aim, stats: tuple[float, ...], total: Row) -> float:
+        """One aim by itself, as a logarithm."""
+        if aim is Aim.SPEED:
+            return log(stats[SPEED])
+        if aim is Aim.SURVIVAL:
+            return log(stats[HEALTH] * (1 + stats[DEFENSE] / DEFENSE_DIVISOR))
+        if aim is Aim.EFFECTIVENESS:
+            return log(1 + stats[EFFECT] / 100)
+        if aim is Aim.RESISTANCE:
+            return log(1 + stats[RESIST] / 100)
+        if aim is Aim.HELP:
+            return sum(share * log(stats[place]) for place, share in self.help_from)
+        found = log(self._strike(stats[CHANCE], stats[CRITICAL])
+                    ) + self.bonus(total[SETS_AT])[8] / self.hits
+        for place, share in self.damage_from:
+            found += share * log(stats[place])
         return found
 
     def aims(self, total: Row) -> dict[Aim, float]:
-        """Each aim that counts by itself, as a logarithm."""
+        """Each aim that counts, the quickest to work out first."""
         stats = self.stats(total)
-        found = {Aim.SPEED: log(stats[SPEED])}
-        shares = self.way.shares
-        if Aim.SURVIVAL in shares:
-            found[Aim.SURVIVAL] = log(stats[HEALTH]) + log(1 + stats[DEFENSE] / DEFENSE_DIVISOR)
-        if self.hits:
-            found[Aim.DAMAGE] = (sum(share * log(stats[VALUES.index(value)])
-                                     for value, share in self.damage_from.items())
-                                 + log(self._strike(stats[CHANCE], stats[CRITICAL]))
-                                 + self.bonus(total[SETS_AT])[8] / self.hits)
-        if Aim.HELP in shares and self.help_from:
-            found[Aim.HELP] = sum(share * log(stats[VALUES.index(value)])
-                                  for value, share in self.help_from.items())
-        if Aim.EFFECTIVENESS in shares:
-            found[Aim.EFFECTIVENESS] = log(1 + stats[EFFECT] / 100)
-        if Aim.RESISTANCE in shares:
-            found[Aim.RESISTANCE] = log(1 + stats[RESIST] / 100)
-        return found
+        return {aim: self.aim(aim, stats, total) for aim in self.counted}
 
     def changes(self, total: Row) -> dict[Aim, float]:
         """By how much each aim changes against now, as a share: 0.05 is 5% more."""
