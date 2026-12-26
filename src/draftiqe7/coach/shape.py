@@ -64,6 +64,10 @@ class Roles:
             self._known[hero] = tuple(found[role] for role in Role if role in found)
         return self._known[hero]
 
+    @property
+    def reader(self) -> RoleReader:
+        return self._reader
+
     def hero(self, hero: str) -> Hero | None:
         """Its facts, or None if the hero data does not have it."""
         return self._reader.heroes.get(hero)

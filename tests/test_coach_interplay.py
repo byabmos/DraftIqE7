@@ -43,7 +43,7 @@ def test_a_pick_that_forbids_what_an_enemy_lives_from_counts_for_it():
     coach = Coach(world({1: REVIVES, 2: NO_REVIVAL}))
     [reason] = skills(about(coach, 2, (1,)).reasons)
     assert reason.points == 2 and "cannot revive anybody" in reason.text
-    assert reason.plain == "Its skills hold Sample Hero 01 back"
+    assert reason.plain == "With it, Sample Hero 01 cannot revive anybody"
 
 
 def test_two_of_one_team_whose_skills_work_together_whoever_comes_first():
@@ -116,5 +116,5 @@ def test_what_an_ally_waits_for_is_a_reason_for_ban_protection():
     situation = Situation(drafted(MINE, picks=(11, 12, 13)), EVERYBODY)
     ranking = Ranking(coach._table(situation), coach.library, coach._observations(None),
                       coach.roles, coach._names)
-    assert "The skills of Sample Hero 11 work with it" in ranking._why_third(sid(2), (sid(3),))
-    assert "work with it" not in ranking._why_third(sid(3), (sid(2),))
+    assert "The skills of Sample Hero 11 work with it" in ranking.why_third(sid(2), (sid(3),))
+    assert "work with it" not in ranking.why_third(sid(3), (sid(2),))

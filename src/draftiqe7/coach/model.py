@@ -52,6 +52,20 @@ class Reason:
 
 
 @dataclass(frozen=True)
+class Outlook:
+    """What a pick is worth once the draft is thought through to its end (coach/ahead.py)."""
+
+    hero: str
+    worth: float  # points of win rate my four are then better than theirs; only to compare
+    answer: str = ""  # who can probably still answer it, or nobody
+    cost: float = 0.0  # what that answer costs, in points of win rate
+    lost: str = ""  # whom the opponent then probably bans
+    four: tuple[str, ...] = ()  # who is left of my team
+    beside: tuple[str, ...] = ()  # whom I would take in the same turn
+    settled: bool = False  # the opponent has no pick left
+
+
+@dataclass(frozen=True)
 class Suggestion:
     """One hero, for a pick or a ban, with everything that was considered."""
 
@@ -64,6 +78,7 @@ class Suggestion:
     headline: str = ""  # the one reason to show in a match, at most about 60 characters
     general: bool = False  # nothing on record for this very draft; ranked by overall results
     built: str = ""  # how others usually build the hero, and whose figures; empty: unknown
+    outlook: Outlook | None = None  # None: not thought through yet
 
     def points(self, basis: Basis) -> int:
         return sum(r.points for r in (*self.reasons, *self.risks) if r.basis is basis)
@@ -291,3 +306,4 @@ class Advice:
     entered: Mapping[str, str] = field(default_factory=dict)  # each hero in the draft: why, briefly
     their_style: StyleGuess | None = None
     fight: FightPlan | None = None  # once both final bans are made
+    thought: bool = False  # the suggestions are thought through to the end of the draft

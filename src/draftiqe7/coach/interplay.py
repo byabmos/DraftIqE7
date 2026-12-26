@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from draftiqe7.coach.board import Does
-from draftiqe7.coach.field import Field, Lasts, Rule
+from draftiqe7.coach.field import Field, Lasts, Rule, held_free, past_sharing, takes_front
 from draftiqe7.coach.model import Basis, Reason
 from draftiqe7.coach.pairs import Chain, Chains, Kind
 from draftiqe7.coach.passives import (
@@ -141,9 +141,9 @@ class Interplay:
             if reaction.needs is not None and self._doing(reaction.needs, doer) and (
                     field is None or field.able(doer, reaction.needs, owner)):
                 name = self._heroes[doer].name
-                return Link(reaction.text.format(enemy=self._heroes[owner].name, mine=name),
-                            reaction.why, 2 if reaction.weight >= FORBIDS else 1,
-                            f"Its skills hold {name} back" if reaction.weight >= FORBIDS
+                said = reaction.text.format(enemy=self._heroes[owner].name, mine=name)
+                return Link(said, reaction.why, 2 if reaction.weight >= FORBIDS else 1,
+                            f"With it, {said.split(' while ')[0]}" if reaction.weight >= FORBIDS
                             else f"Its skills punish {name}", owner)
         return None
 
@@ -173,13 +173,39 @@ class Interplay:
                 # What an enemy can resist, nearly every team has somebody for: no argument.
                 if hero not in (one, by) or one == by or loss.rule.lands:
                     continue
-                if loss.rule.lasts is not Lasts.LATER and (
-                        loss.rule.rule is not Rule.SPEED or field.own[one] == field.own[by]):
+                across = field.own[one] != field.own[by]
+                if loss.rule.lasts is not Lasts.LATER and not (across and (
+                        loss.rule.rule in (Rule.SPEED, Rule.SOUL) or not loss.rule.whole)):
                     continue  # said there already
-                name = field.heroes[one].name
                 found.append((Link(
                     f"{loss.text}.", loss.rule.why, loss.points,
-                    f"Its skills hold {name} back" if loss.points > 1 else "", by), one, by))
+                    f"With it, {loss.short}" if loss.short else "", by), one, by))
+        return (*found, *Interplay._ways_past(field, hero))
+
+    @staticmethod
+    def _ways_past(field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+        """What one team relies on and the other one gets around: damage that is shared, and
+        whoever cannot be held by what the opponent begins with."""
+        found = []
+        for one in field.heroes.values():
+            for other in field.heroes.values():
+                if field.own[one.id] == field.own[other.id] or hero not in (one.id, other.id):
+                    continue
+                if (carry := field.carry_of(other.id)) and (slot := past_sharing(one)):
+                    found.append((Link(
+                        f"Skill {slot} of {one.name} gets past the damage sharing of {other.name}.",
+                        carry.why, AT_ONCE, f"Skill {slot} gets past the sharing of {other.name}",
+                        one.id), other.id, one.id))
+                elif carry and carry.front and (taken := takes_front(one)):
+                    found.append((Link(
+                        f"Skill {taken} of {one.name} takes out whoever carries the damage for "
+                        f"{other.name}.", carry.why, AT_ONCE,
+                        f"Skill {taken} takes out who protects their team", one.id),
+                        other.id, one.id))
+                if what := held_free(one, other):
+                    found.append((Link(
+                        f"{one.name} is immune to what {other.name} does to a whole team: {what}.",
+                        "", 1, f"{other.name} cannot {what} it", one.id), other.id, one.id))
         return tuple(found)
 
     def beside(self, one: str, other: str, team: Iterable[str] = (),

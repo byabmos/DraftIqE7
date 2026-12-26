@@ -124,6 +124,7 @@ class Loss:
     rule: Standing
     text: str  # as it is said, with the names in it
     points: int  # 2: it never works here; 1: only for a while, or in part
+    short: str = ""  # the same without whose rule it is
 
 
 # What a battlefield or a buff does, where the hero data only gives its name. In our own words, from
@@ -309,6 +310,11 @@ def lives_on_debuffs(hero: Hero) -> int:
                 and fact.who is Who.ENEMIES and fact.slot > 1 and fact.when is When.USE), default=0)
 
 
+def lives_on_soul(hero: Hero) -> bool:
+    """Whether a skill needs Soul beyond a Soulburn, which nearly everybody has."""
+    return has(hero, What.GAIN, What.SPEND, thing="Soul")
+
+
 def _gives_readiness(hero: Hero) -> bool:
     return pushes(hero) and any(fact.what is What.PUSH and fact.who in OTHERS_OF_MINE
                                 and fact.slot > 1 for fact in facts(hero))
@@ -325,9 +331,11 @@ _RESTS: tuple[tuple[Rule, object, str], ...] = (
     (Rule.READINESS, _gives_readiness, "{hero} gives no Combat Readiness"),
     (Rule.SPIRIT, gains("Fighting Spirit"), "{hero} gains no Fighting Spirit"),
     (Rule.FOCUS, gains("Focus"), "{hero} gains no Focus"),
+    (Rule.SOUL, lives_on_soul, "{hero} gets no Soul for its skills"),
 )
 _LESS_OF = {Rule.READINESS: "{hero} gives less Combat Readiness",
-            Rule.HEALING: "{hero} heals less"}
+            Rule.HEALING: "{hero} heals less", Rule.SPIRIT: "{hero} gains less Fighting Spirit",
+            Rule.FOCUS: "{hero} gains less Focus", Rule.SOUL: "{hero} gets less out of Soul"}
 _SOONER = "Skill {slot} of {hero} works only before skill {last} of {by}"
 
 
@@ -436,10 +444,10 @@ class Field:
             taken = self.over(hero, rule, Lasts.STANDS)
             if taken and taken.by != hero and taken.whole:
                 found.append(Loss(hero, taken, f"{said.format(hero=name)} while {by(taken)} is "
-                                  "there", 2))
+                                  "there", 2, said.format(hero=name)))
             elif taken and taken.by != hero and rule in _LESS_OF:
                 found.append(Loss(hero, taken, f"{_LESS_OF[rule].format(hero=name)} while "
-                                  f"{by(taken)} is there", 1))
+                                  f"{by(taken)} is there", 1, _LESS_OF[rule].format(hero=name)))
         if heals_somebody(known) and (taken := self.over(hero, Rule.HEALING, Lasts.STANDS)):
             found.append(Loss(hero, taken, f"{_LESS_OF[Rule.HEALING].format(hero=name)} while "
                               f"{by(taken)} is there", 1))
@@ -458,6 +466,10 @@ class Field:
                  if (carry := self._read(hero)[1])]
         return tuple(sorted(found, key=lambda carry: -carry.percent))
 
+    def carry_of(self, hero: str) -> Carry | None:
+        """What this hero does for the others of its team."""
+        return self._read(self.heroes[hero])[1]
+
     def shielded(self, hero: str) -> Carry | None:
         """Who takes most of what is aimed at this hero, if it is somebody else for sure or, for
         whoever stands in front, probably."""
@@ -472,6 +484,25 @@ class Field:
         """Who of a team hits past damage sharing, and with which skill."""
         return tuple((hero.id, slot) for hero in (self.mine if own else self.theirs)
                      if (slot := past_sharing(hero)))
+
+
+def takes_front(hero: Hero) -> int:
+    """The skill that gets rid of the foremost enemy without killing it, or 0."""
+    return next((fact.slot for fact in facts(hero) if fact.who is Who.FRONT_ENEMY
+                 and fact.what is What.DEBUFF), 0)
+
+
+# Only what the word itself says is counted as preventing movement; for the rest nobody knows.
+_PREVENTS = {"Immobilize": "debuffs which prevent movement"}
+
+
+def held_free(hero: Hero, enemy: Hero) -> str:
+    """The debuff an enemy puts on a whole team that this hero is immune to by its own words."""
+    immune = {fact.thing for fact in facts(hero) if fact.what is What.IMMUNE
+              and fact.when is When.ALWAYS and fact.who is Who.SELF and not fact.if_}
+    return next((fact.thing.casefold() for fact in facts(enemy) if immune
+                 and fact.what is What.DEBUFF and fact.who is Who.ENEMIES and (
+                     fact.thing in immune or _PREVENTS.get(fact.thing) in immune)), "")
 
 
 def heals_or_cleanses(hero: Hero) -> bool:

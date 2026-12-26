@@ -184,6 +184,13 @@ class Observations:
         found = self._met[key]
         return found if not clear or self.clear(found) else None
 
+    def any_matchup(self, hero: str, enemy: str) -> PairStats | None:
+        """Also with a handful of matches, for whoever weighs them by their number."""
+        return self._stats.matchup(hero, enemy, self.scope) if self.pairings else None
+
+    def any_pair(self, hero: str, other: str) -> PairStats | None:
+        return self._stats.pair(hero, other, self.scope) if self.pairings else None
+
     def field(self, hero: str) -> tuple[tuple[PairStats, float], ...]:
         """How it did against the heroes one is likely to meet, and what of it is clear."""
         if hero not in self._field:

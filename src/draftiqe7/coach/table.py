@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from draftiqe7.coach.builds import Builds
 from draftiqe7.coach.model import Basis, Reason, Situation, StyleGuess
 from draftiqe7.coach.warfare import DERIVED, WarfareEffects
+from draftiqe7.draft.rules import FIRST
 from draftiqe7.draft.state import Action, Draft, Kind, Severity, Side
 from draftiqe7.roster import eligible_hero_ids
 
@@ -57,6 +58,18 @@ class Table:
         return self.places[Side.MINE] > 0 and not any(
             problem.rule == "pick_order"
             for problem in self.draft.check(Action(Kind.PICK, Side.MINE, "any")))
+
+    def open_places(self) -> tuple[Side, ...]:
+        """Who picks from here on, one entry for each pick that is still to come."""
+        draft, done = self.draft, {side: len(self.picks[side]) for side in Side}
+        places = []
+        for who in draft.rules.order:
+            side = draft.first if who == FIRST else draft.first.other
+            if done[side]:
+                done[side] -= 1
+            else:
+                places.append(side)
+        return tuple(places) if any(self.places.values()) else ()
 
     def free(self, side: Side, hero: str) -> bool:
         """Whether this side could still pick the hero, now or at a later turn."""

@@ -52,6 +52,7 @@ THEIR_STYLE = (4, 0.25, 1)
 # need no first turn. As little as one step of an observed result, since nobody knows the gear
 # of this opponent.
 OUTRUN = (-2, 1)
+NEVER_MET = -3  # what it costs that nothing at all is counted of a hero
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
 EVEN = 0.5  # won so often, a hero at least holds against another one
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
@@ -92,6 +93,8 @@ class PickJudge:
         risks = once(risks + worse, self.seen)
         if (record := self.seen.record(hero)) and record.points:
             (reasons if record.points > 0 else risks).append(record)
+        if unknown := self._never_met(hero):
+            risks.append(unknown)
         loses = sum(r.points for r in (*reasons, *risks) if r.basis in EVIDENCE) < 0
         risks += self._exposed(hero)
         for habit in (self._seldom_opened(hero), self._often_banned(hero)):
@@ -211,6 +214,11 @@ class PickJudge:
         does, said = ("Strong", strong) if strong else ("Holds", enemies)
         found = [(r.points + OPEN * (in_time and r.basis is Basis.FACT), r.plain)
                  for r in judged.reasons if r.plain and r.points > 0]
+        # What a skill does to somebody says more than that it was won: where the matches agree,
+        # it is the reason for them, and so it is said in their place.
+        found += [(sum(o.points for o in judged.reasons if o.basis is Basis.OBSERVED
+                       and set(o.heroes) == set(r.heroes)) + 0.5, r.plain)
+                  for r in judged.reasons if r.basis is Basis.SKILLS and r.plain and not r.points]
         found.append((sum(r.points for r in judged.reasons if set(r.heroes) & set(enemies)),
                       fitted(*(f"{does} against {listed(map(name, said[:most]))}"
                                for most in (3, 2, 1))) if enemies else self._something(hero)))
@@ -236,7 +244,7 @@ class PickJudge:
         if (good := max(found, default=None)) and good[0] > 0:
             return fitted(good[1], "Holds against one of theirs")
         roles = self.roles.of(hero)
-        return f"Brings {roles[0].role}" if roles else "Ready and still free"
+        return f"Can be your {roles[0].role}" if roles else "Ready and still free"
 
     # Reviewed knowledge
 
@@ -354,6 +362,16 @@ class PickJudge:
                 points=-2, effect=0.0, brief=f"{name(worst.other)} can still answer"))
         found.sort(key=lambda reason: reason.points)
         return [found[0], *(replace(r, points=0) for r in found[1:2])] if found else []
+
+    def _never_met(self, hero: str) -> Reason | None:
+        """Where thousands of others are counted and this one is not, hardly anybody brings it.
+        How good it is stays unknown, and so it comes behind those of whom it is known."""
+        if not self.seen.pairings or self.seen.record(hero):
+            return None
+        return Reason(
+            Basis.MET, f"Hardly anybody among {self.seen.players.lower()} brings it, so how well it "
+            "does is not known.", NEVER_MET, source=self.seen.players, day=self.seen.origin.until,
+            brief="Hardly anybody brings it")
 
     def _seldom_opened(self, hero: str) -> Reason | None:
         """A hero taken late as an answer looks good in every figure, but not as an opening."""
