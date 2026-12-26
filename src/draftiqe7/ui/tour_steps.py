@@ -193,6 +193,18 @@ class Ground:
         updates = self.window.updates
         return updates is not None and updates.running is not None
 
+    @property
+    def coming(self) -> bool:
+        """The heroes are not here yet, or the statistics, which the suggestions rest on, are
+        still being fetched after them."""
+        updates = self.window.updates
+        return not self.heroes or updates is not None and any(
+            job is not None and job.channel is self.window.stats_channel
+            for job in (updates._job, *updates._jobs))
+
+    def suggests(self) -> bool:
+        return bool(self.page.live.board.options)
+
     def problem(self) -> str:
         window = self.window
         if window.updates is None or self.collecting:
@@ -201,7 +213,7 @@ class Ground:
 
     def more(self, step: Step) -> str:
         """How far the first collection is, while there are no heroes."""
-        if self.heroes or step.key not in ("wait", "styles", "league"):
+        if not self.coming or step.key not in ("wait", "styles", "league"):
             return ""
         if self.collecting:
             return self._progress or "Getting the heroes."
@@ -229,7 +241,8 @@ PARTS: dict[str, Callable[[Ground], tuple]] = {
     "choices": lambda g: (g.page.search, g.page._filter_row, g.page.live.board, g.page.finding,
                           g.page.live.reasons),
     "words of the step": lambda g: (g.page.live.band,),
-    "best choice": lambda g: (g.page.live.board.cards[0],),
+    "best choice": lambda g: (g.page.live.board.cards[0] if g.suggests()
+                              else g.page.live.nothing,),
     "teams": lambda g: (*g.page.live.teams.values(),),
     "undo": lambda g: (g.page.live.undo_button,),
     "plan": lambda g: ((g.page.live.fight,) if g.page.live.fight.isVisible()
@@ -284,8 +297,8 @@ COLLECT = Step(
 WAIT = Step(
     "wait", "The heroes are on their way",
     "The tour goes on by itself when they are here. You can also close the app and go on later.",
-    go=lambda g: g.show(g.window.home), when=lambda g: g.late and not g.heroes,
-    done=lambda g: bool(g.heroes), onward=True,
+    go=lambda g: g.show(g.window.home), when=lambda g: g.late and g.coming,
+    done=lambda g: not g.coming, onward=True,
     do_it=lambda g: g.window.updates_section.collect(), do_words="Collect hero data",
     may_do=lambda g: not g.collecting)
 
@@ -358,8 +371,11 @@ DRAFT = (
               ("words of the step", "choices"), lambda g: g.my(Kind.PRE_BAN) or g.has(Kind.PRE_BAN),
               done=lambda g: g.has(Kind.PRE_BAN), do_it=Ground.take, onward=True),
     _practice("reasons", "Why this hero?",
-              "Your turn to pick. The large picture is the best choice; the words on it say why, "
-              "and the ? tells you more.",
+              lambda g: (
+                  "Your turn to pick. The large picture is the best choice; the words on it say "
+                  "why, and the ? tells you more." if g.suggests() else
+                  "Your turn to pick. The app suggests only what it can explain; when it cannot, "
+                  "it says here what is missing."),
               ("best choice",), lambda g: g.my(Kind.PICK)),
     _practice("pick", "Your first pick",
               "Tap whom you take. In a match, always enter the hero you really took in the game.",
