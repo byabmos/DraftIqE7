@@ -1161,7 +1161,8 @@ class LiveView(QWidget):
         margins = self._layout.contentsMargins()
         top = self.why_button.geometry().bottom() + 5
         width = self.width() - margins.left() - margins.right()
-        ask, most = why(self._page.draft, way, self._page._name), self.band.geometry().bottom() - top
+        ask = why(self._page.draft, way, self._page._name)
+        most = self.band.geometry().bottom() - top
         self.why_panel.move(margins.left(), top)
         self.why_panel.open(ask, width, most)
         if top + self.why_panel.height() > self.band.geometry().top() + 4:

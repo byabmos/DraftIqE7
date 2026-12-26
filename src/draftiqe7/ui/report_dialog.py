@@ -66,8 +66,8 @@ HAND_ON = "Send this file to whoever gave you DRAFTIQ."
 NOTHING_SENT = "The app sends nothing. It makes one file, and you hand it on."
 HEROES_INSIDE = ("Your own heroes are in this file: how far each is geared, and its Speed. "
                  "It helps to find mistakes. Take them out under My heroes if you like.")
-NOTES_INSIDE = ("Your own heroes and your notes about the drafts are in this file. Read it, and take "
-                "out what you like.")
+NOTES_INSIDE = ("Your own heroes and your notes about the drafts are in this file. Read it, and "
+                "take out what you like.")
 CATEGORIES = {
     Category.BUG: ("Something is wrong", "What did you do, and what happened?"),
     Category.QUESTION: ("A question", "What would you like to know?"),
@@ -140,7 +140,8 @@ class ReportDialog(QDialog):
     def __init__(self, report: Report, screenshot: QPixmap | None = None,
                  cases: list[Case] | None = None, heroes: str = "", data: str = "",
                  category: Category = Category.BUG, wanted: int | None = None,
-                 bundle: Callable[[], ReportFile] | None = None, more: bool = False, parent: QWidget | None = None) -> None:
+                 bundle: Callable[[], ReportFile] | None = None, more: bool = False,
+                 parent: QWidget | None = None) -> None:
         """`cases`: the drafts that can be added. `data`: how old the app's data is. `wanted`:
         the number of the stored draft it is about. `bundle`: makes the file with all drafts
         and answers, and then nothing is written here. `more`: offers to make that one."""

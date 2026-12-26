@@ -897,6 +897,7 @@ class MainWindow(QMainWindow):
         painter = QPainter(picture)
         folder = [self.app_panel.named] if self.app_update is not None else []
         for private in (self.profiles, self.profile_line.name, self.draft_page.note,
+                        self.draft_page.live.card.words,
                         *self.library_page.private(), *self.heroes_page.private(), *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))

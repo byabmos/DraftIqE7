@@ -10,7 +10,6 @@ from draftiqe7 import edition
 from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
 from draftiqe7.roster import Readiness
-from draftiqe7.report.file import load
 from draftiqe7.tester.questions import Group
 from draftiqe7.ui import welcome
 from draftiqe7.ui.main_window import MainWindow

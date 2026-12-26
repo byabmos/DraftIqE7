@@ -134,8 +134,8 @@ class QuestionCard(QFrame):
             return  # words are being added to an earlier one
         if first:
             self._before = None
-        wanted = asks[0] if first and asks else next((one for one in asks if self.ask and one.id == self.ask.id),
-                      asks[0] if asks else None)
+        same = [] if first else [one for one in asks if self.ask and one.id == self.ask.id]
+        wanted = next(iter([*same, *asks]), None)
         if wanted != self.ask or wanted is None:
             self._show(wanted)
         self._say_count()

@@ -230,10 +230,11 @@ def questions(catalog: HeroCatalog, book: KnowledgeBook, mine: Iterable[str] = (
     # One of every kind for the first hero, then for the next: never five of a kind in a row.
     turns = [one for turn in zip_longest(*(row[n % len(row):] + row[:n % len(row)]
                                            for n, row in enumerate(each))) for one in turn if one]
-    names = [_make(Group.NICKNAMES, f"nickname/{hero}", f"What do players call {heroes[hero].name}?",
-                   ("Only by the name", DONT_KNOW), "Every nickname you know", (hero,))
+    names = [_make(Group.NICKNAMES, f"nickname/{hero}",
+                   f"What do players call {heroes[hero].name}?", ("Only by the name", DONT_KNOW), "Every nickname you know", (hero,))
              for hero in often if hero not in nicknamed]
-    others = [one for turn in zip_longest(known, turns, ABOUT_THE_APP, names) for one in turn if one]
+    others = [one for turn in zip_longest(known, turns, ABOUT_THE_APP, names)
+              for one in turn if one]
     found, rules = [*ABOUT_YOU], _rules(heroes)
     found += rules  # nobody but a player can settle these
     unique = {one.id: one for one in reversed([*found, *others])}
