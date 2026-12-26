@@ -64,6 +64,10 @@ lost dealt at random none of 4,000 tries came that far.
 thought-out list. That taking off the "fitting" helps was seen on the same matches (0.734 without it), within chance. For the
 jobs of a team (damage, front line, help) the matches show no effect at all, so they count little here.
 
+## Second exam (2026-12-26): not good enough yet
+The critic would play four of six new drafts, one by half and one not. Before the owner gets it: the front against a skill that takes the foremost, a first suggestion that does not
+depend on chance, and warnings that are never dropped. Then five smaller ones. Being repaired.
+
 ## What it does not know, and does not decide by
 - Whether detain works on a hero "immune to debuffs which prevent movement"; whether Top or Bottom is hit after the front; whether
   a hero can give the foremost ally's buff to itself. Where it matters, the choice is one that is right in both cases.
