@@ -444,6 +444,57 @@ def test_note_being_typed_survives_closing_the_window(start):
     assert start().draft_page.note.text() == "too slow"
 
 
+def test_a_finished_draft_is_not_lost_when_every_step_is_taken_back(page):
+    """The owner's match of 2026-12-26, 15:14: gone from My drafts after Undo to the start."""
+    said = []
+    page.kept.connect(said.append)
+    type_heroes(page, *range(1, 15), 6, 5)
+    page.results["won"].click()
+    page.note.setText("close")
+    page.note.editingFinished.emit()
+    while page.draft.actions:
+        page.undo()
+    (kept,) = page.history_dialog().entries
+    assert (kept.result, kept.note) == ("won", "close")
+    assert len(json.loads(kept.record)["actions"]) == 16
+    assert said == ["The finished draft stays in My drafts"]
+    type_heroes(page, 21, 22)  # the next match is another draft
+    assert len(page.history_dialog().entries) == 1
+    assert page.token not in kept.record
+
+
+def test_a_finished_draft_with_steps_taken_back_is_ended_whole(page, answers):
+    type_heroes(page, *range(1, 15), 6, 5)
+    for _ in range(6):
+        page.undo()
+    page.end_draft()  # nothing to ask: it had been finished
+    (kept,) = page.history_dialog().entries
+    assert len(json.loads(kept.record)["actions"]) == 16 and not page.draft.actions
+
+
+def test_a_finished_draft_survives_a_restart_and_then_undo(start):
+    window = start()
+    type_heroes(window.draft_page, *range(1, 15), 6, 5)
+    window.close()
+    page = start().draft_page
+    while page.draft.actions:
+        page.undo()
+    assert len(page.history_dialog().entries) == 1
+
+
+def test_a_corrected_ban_and_an_unfinished_draft_leave_nothing_behind(page):
+    type_heroes(page, *range(1, 15), 6, 5)
+    page.undo()
+    type_heroes(page, 8)  # another ban than first entered: a correction
+    assert page.draft.finished and not page.history_dialog().entries
+    page.end_draft()
+    assert len(page.history_dialog().entries) == 1
+    type_heroes(page, 1, 2, 3, 4, 5)
+    while page.draft.actions:
+        page.undo()
+    assert len(page.history_dialog().entries) == 1
+
+
 def test_undoing_everything_clears_the_result(page):
     type_heroes(page, *range(1, 15), 6, 5)
     page.results["won"].click()
