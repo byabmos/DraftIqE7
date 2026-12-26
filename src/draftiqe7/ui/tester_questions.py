@@ -87,7 +87,8 @@ class QuestionsView(QWidget):
 
     @property
     def group(self) -> Group | None:
-        return self.groups.currentData()
+        chosen = self.groups.currentData()  # Qt gives a plain text back
+        return Group(chosen) if chosen else None
 
     def open_questions(self, group: Group | None = None) -> list[Question]:
         return [one for one in self._all if one.id not in self._answers.given

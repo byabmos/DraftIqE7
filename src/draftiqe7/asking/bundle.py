@@ -99,7 +99,9 @@ def in_text(data: dict) -> str:
     def named(heroes: Iterable[str]) -> str:
         return ", ".join(names.get(hero, hero) for hero in heroes) or "nobody"
 
-    lines = [f"{len(data['drafts'])} drafts and {len(data['library'])} answers from the Library."]
+    many, more = len(data["drafts"]), len(data["library"])
+    lines = [f"{many} draft{'s' * (many != 1)} and {more} answer{'s' * (more != 1)} from the "
+             "Library."]
     if data["years"] or data["league"]:
         lines.append(f"Has played for: {data['years'] or 'not said'}. "
                      f"Reaches in World Arena: {data['league'] or 'not said'}.")

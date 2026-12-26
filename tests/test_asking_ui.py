@@ -363,6 +363,8 @@ def test_one_file_with_all_drafts_and_answers(open_window, tmp_path, monkeypatch
 
 def test_home_reminds_once_after_three_drafts_with_answers(open_window):
     window = open_window()
+    for strip in window._said:  # Home never reminds while the window itself says something
+        strip.hide()
     for _ in range(2):
         finish(window, "lost")
     window.show_page(window.home)

@@ -18,10 +18,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from draftiqe7.report.file import ReportError, load  # noqa: E402
+from draftiqe7.report.file import ANSWERS, ReportError, load  # noqa: E402
 
 TITLES = {"report.txt": "THE TEXT", "about.txt": "PC, VERSION AND DATA", "draft.txt": "DRAFT",
           "heroes.txt": "OWN HEROES", "log.txt": "NOTES OF THE APP", "crash.txt": "CRASHES"}
+ANSWERS_SAID = ("It also holds its drafts and answers for the computer: put the files of all "
+                "testers in one folder and use tools/collect_reports.py.")
 
 
 def harmless(text: str) -> str:
@@ -49,6 +51,8 @@ def main(arguments: list[str]) -> int:
         if part is not None and asked.only in (None, name.removesuffix(".txt")):
             print(f"{'=' * 8} {title} {'=' * 8}\n{harmless(part.text).rstrip()}\n")
     picture = next((one for one in report.parts if one.text is None), None)
+    if any(one.name == ANSWERS for one in report.parts):
+        print(ANSWERS_SAID)
     if picture is not None:
         print(f"Picture: {picture.name}, {len(picture.content) // 1024} KB")
     if asked.picture is not None:

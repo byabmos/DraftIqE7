@@ -61,8 +61,12 @@ draft come a few short questions. Skip any you like. That is what helps most.
 
 The app itself sends nothing. What is not in the file stays on your PC.
 
-A few questions wait for you too: Meta, Library, "Questions for you".
-You can skip each one. "Save my answers" makes a file as well.
+Many short questions wait for you too: Meta, Library, "Questions for you".
+You can skip each one.
+
+After a few drafts: "Send my drafts and answers" on Home makes one file with
+all your drafts, what you said about them, and your answers. Read it, save it,
+and send it to whoever gave you DRAFTIQ. That is the best help of all.
 
 If "Report or ask" is not there: Settings, Advanced, Edition, "Choose the
 small file", and take tester_version.txt from the folder of step 1. Then

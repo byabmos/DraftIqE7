@@ -567,7 +567,8 @@ class HomePage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(16)
         column.addLayout(self._top)
-        for part in (self.reminder, self.news, self.last, self.send_button, self.elsewhere):
+        self._handing_on = row_of(self.send_button)
+        for part in (self.reminder, self.news, self.last, self._handing_on, self.elsewhere):
             column.addWidget(part)
         column.addStretch(1)
         body = QWidget()
@@ -817,6 +818,7 @@ class HomePage(QWidget):
         self._handed = look(self._window) if self._window._asking(switch.is_on) else None
         found = self._handed
         self.send_button.setVisible(bool(found))
+        self._handing_on.setVisible(bool(found))
         if found:
             many = len(found.played)
             self.send_button.setText("Send my drafts and answers" + (f" ({many})" if many else ""))

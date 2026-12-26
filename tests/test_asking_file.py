@@ -58,7 +58,7 @@ def test_text_and_data_say_the_same():
         "beats/a/b": Answer("Is A good against B?", "Yes", "first turn"),
         "you-years": Answer("How long?", "Longer")})
     text = in_text(found)
-    for wanted in ("1 drafts and 1 answers", "Has played for: Longer", "World Arena, League not",
+    for wanted in ("1 draft and 1 answer from", "Has played for: Longer", "World Arena, League not",
                    "Lost", "Sample Hero 08, my own way. Suggested: Sample Hero 24",
                    "Sample Hero 08 answers their Sample Hero 03. always",
                    "Was one of the suggestions nonsense? Sample Hero 24", "How it went: Unlucky",
@@ -105,7 +105,7 @@ def test_all_testers_together(tmp_path, capsys):
     text = capsys.readouterr().out
     for wanted in ("2 testers, 3 drafts. 1 other reports, 1 files refused.",
                    "0123abcd (Longer, Champion): 2 drafts",
-                   "picks 6 of 12 (50%)", "every pick as suggested: 1 of 1 (100%)",
+                   "picks 8 of 12 (67%)", "every pick as suggested: 1 of 1 (100%)",
                    "with three or more own ways: 0 of 2 (0%)", "2  I know mine better",
                    "1  answers one of theirs", "1  Sample Hero 24", "1  Sample Hero 33",
                    "2  Sample Hero 24, passed over for Sample Hero 08",

@@ -102,7 +102,7 @@ def test_the_texts_say_what_the_app_says():
     assert max(map(len, README.splitlines())) <= 80
     for words in ("Extract All", "Windows protected your PC", "unknown publisher", "More info",
                   "Run anyway", MARKER, "Report or ask", "Next: read it", "Take this out",
-                  "Save the file", "Show the file", "Uninstall", "Save my answers",
+                  "Save the file", "Show the file", "Uninstall", "Send my drafts and answers",
                   "Questions for you", "Choose the small file", "The app itself sends nothing"):
         assert words in " ".join(README.split()), words
     assert HAND_ON.removeprefix("Send this file to ").rstrip(".") in README
