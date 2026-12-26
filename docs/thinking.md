@@ -1,5 +1,11 @@
 # How the app thinks a draft through (H17, H19)
 
+> **Not good enough (2026-12-26).** The owner lost the first two real matches with it, taking its first suggestion ten times out of ten. It
+> rated those teams +28 and +43 points better, which no draft is: the highest of many uncertain figures is mostly one that is wrong upwards.
+> A test that had been missing shows it: of 330 real picks of strong players the hero taken is among its first five in 25%, among the five
+> most popular open heroes in 31%. It is being rebuilt: strong players' picks and the player's own heroes first, and away from them only for
+> something sure. The figure of 0.738 below holds for teams that people drafted, not for teams the app chooses.
+
 Begun on 2026-12-25, after the owner lost matches with the app's own first suggestions: "I don't know if you are
 thinking deep enough or there's a system to let the thinking happen." There is one now, in four steps. No step may
 conclude past the one before it. What each reason counts in the first list is in [coach.md](coach.md).
