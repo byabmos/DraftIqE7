@@ -4,8 +4,8 @@
 
 Release criteria 15 and 19: the program and the installer hold no hero data, pictures or
 statistics from others, no database or log, nothing of the key maker, no private key, no
-sample heroes, tests or secrets, and nothing of anybody's game account. The only data and pictures allowed are the ones in
-src/draftiqe7, unchanged. It also looks at the Python modules packed inside the program
+sample heroes, tests or secrets, and nothing of anybody's game account. The only data and
+pictures allowed are the ones in src/draftiqe7, unchanged. It also looks at the Python modules packed inside the program
 file, which needs PyInstaller: run it with the Python that built the program.
 build_windows.bat and build_installer.bat stop if it fails.
 """

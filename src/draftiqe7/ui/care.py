@@ -1,4 +1,5 @@
-"""Puts the first start, the testers' tour, backup, own pictures, signed files and About into the main window.
+"""Puts the first start, the testers' tour, backup, own pictures, signed files and About into
+the main window.
 
 Kept apart from the main window, which only makes one `Care` and places its strip.
 """

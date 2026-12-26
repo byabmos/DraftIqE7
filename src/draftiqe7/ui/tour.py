@@ -65,7 +65,7 @@ class Step:
     go: Callable | None = None  # brings the place into view
     when: Callable | None = None  # False: this step does not exist now
     ready: Callable | None = None  # False: not yet, for example while the opponent chooses
-    waiting: str = ""  # what is said meanwhile
+    waiting: str | Callable = ""  # what is said meanwhile
     done: Callable | None = None  # something is to be done here, and whether it has been
     do_it: Callable | None = None  # does it for the player
     do_words: str | Callable = "Do it for me"
@@ -534,7 +534,7 @@ class Tour(QWidget):
             exist = [one for one in self.steps if one is step or self._exists(one)
                      or getattr(self.ground, "later", lambda _one: False)(one)]
             at, last = exist.index(step), exist[-1] is step
-            text = self._told(step.text) if ready or not step.waiting else step.waiting
+            text = self._told(step.text if ready or not step.waiting else step.waiting)
             more = getattr(self.ground, "more", lambda _step: "")(step)
             go_on = step.done is None or done
             offered = (step.do_it is not None and ready and not done

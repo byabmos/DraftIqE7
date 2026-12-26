@@ -293,8 +293,9 @@ def _practice(key: str, title: str, text: str, parts: tuple[str, ...], ready, **
         g.played(key)
 
     return Step(key, title, text, parts, go, when=lambda g: g.heroes >= 20, ready=ready,
-                waiting="The opponent is choosing.", begin=PRACTICE,
-                back=lambda g: g.play_back(key), **more)
+                waiting=lambda g: ("The opponent is choosing." if g.practice.waiting
+                                   else "One moment."),
+                begin=PRACTICE, back=lambda g: g.play_back(key), **more)
 
 
 WELCOME = Step(
