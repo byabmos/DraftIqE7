@@ -31,7 +31,7 @@ _NO_NAME = frozenset({
 _NOT_MOVING = "not those which prevent movement"
 _NOUNS = frozenset({"bleeding", "burning", "poisoning", "silence", "provoke", "restrict", "seal",
                     "bind", "burn", "poison", "curse", "bleed", "bomb", "stun", "target",
-                    "revive", "counterattack"})  # verbs in form, but names of effects as well
+                    "revive", "counterattack", "reflect"})  # verbs in form, but names of effects as well
 
 
 class Verbs(Cursor):
@@ -170,10 +170,11 @@ class Verbs(Cursor):
     def _do_ignore(self) -> None:
         things = []
         while found := self.take(
-                "effect resistance", "damage sharing effects", "damage sharing", "damage share",
+                "effect resistance", "damage sharing effects", "damage sharing effect", "damage sharing",
+                "damage share",
                 "damage reduction effects", "damage reduction", "elemental disadvantage"):
             things.append({"damage share": "damage sharing", "effect resistance":
-                           "Effect Resistance"}.get(found, found.removesuffix(" effects")))
+                           "Effect Resistance"}.get(found, found.removesuffix("s").removesuffix(" effect")))
             if not (self.at("and") and self.word(1) in ("damage", "effect")):
                 break
             self.i += 1
@@ -192,7 +193,7 @@ class Verbs(Cursor):
         one = self.add(What.HEAL, who=Who.SELF, grows="damage dealt")
         if self.words[self.i - 1] == "allies":
             one.who = Who.ALLIES
-        self.modifiers([one], ())
+        self.modifiers([one], ("to",))
 
     def _do_detonate(self) -> None:
         self.take("any", "all")
@@ -262,6 +263,8 @@ class Verbs(Cursor):
         things = []
         while True:
             things += self._boon()
+            if self.at("( greater )"):
+                self._bracket(things)
             if self.at("and") and self.form(1) in ("s", "ing") and self.word(1) not in _NOUNS:
                 break
             start = self.i
@@ -289,7 +292,7 @@ class Verbs(Cursor):
         try:
             self._boon()
             found = self.i >= self.end or self.word() in (
-                "to", "for", "and", ",", "(", "once", "when", "before", "of")
+                "to", "for", "and", ",", "(", "once", "when", "before", "of", "proportional")
             person_first = self.words[start] in ("the", "all") and self.words[
                 start + 1:start + 2] and self.words[start + 1] in (
                 "caster", "caster's", "allies", "enemies", "target")
@@ -309,9 +312,13 @@ class Verbs(Cursor):
             return self.drafts[count:]
         self.take("a a", "a", "an", "the")
         if value := self.percent():
-            if self.take("damage reduction"):
+            if self.take("damage reduction", "additional damage reduction"):
                 return [self.add(What.LESS_DAMAGE, amount=value, percent=True, helps=True)]
-            if self.take("damage sharing from the damage received by the ally",
+            if self.take("damage share from the damage received by the ally in the back row"):
+                return [self.add(What.DAMAGE_SHARE, amount=value, percent=True, helps=True,
+                                 who=Who.BACK_ALLY)]
+            if self.take("damage share from the damage received by the ally",
+                         "damage sharing from the damage received by the ally",
                          "damage sharing"):
                 return [self.add(What.DAMAGE_SHARE, amount=value, percent=True, helps=True,
                                  who=Who.OTHER_ALLIES)]
@@ -391,7 +398,8 @@ class Verbs(Cursor):
         self.last = things
         self.modifiers(things, ("on", "to"))
         start = self.i  # "two bleeding effects for 2 turns and decreased Attack for 1 turn"
-        if self.take("and") and self.form() == "ed":
+        if self.take("and") and (self.form() == "ed" or self.form() in (None, "") and (
+                self.word() in DEBUFF_NAMES or self.at("a random debuff"))):
             return self._do_inflict()
         self.i = start
 
@@ -410,7 +418,8 @@ class Verbs(Cursor):
         if self.at("damage on the attacker"):
             self.i += 1
             return self.add(What.EXTRA_DAMAGE, helps=False)
-        if self.word().isdigit() or self.at("additional damage"):
+        if self.word().isdigit() and self.word(1) not in DEBUFF_NAMES or (
+                self.at("additional damage")):
             value = self.number()
             if self.take("soul removal"):
                 return self.add(What.TAKE, thing="Soul", amount=value, helps=False)
@@ -628,6 +637,9 @@ class Verbs(Cursor):
             one.if_ = _NOT_MOVING
 
     def _do_reset(self) -> None:
+        if self.take("this skill's cooldown"):
+            return self.modifiers([self.add(What.COOLDOWN_RESET, helps=True, who=Who.SELF,
+                                            thing="this skill")])
         whose = self.whose()
         self.take("the", "all")
         self.need("skill cooldowns", "skill cooldown", "cooldowns", "cooldown")
@@ -658,6 +670,10 @@ class Verbs(Cursor):
             self.take("the")
         if (value := self.percent()) is not None:
             one.amount, one.percent = value, True
+            if self.take("of the caster's max health"):  # its own, as what follows shows
+                one.who = Who.SELF
+                self.meet((Who.SELF, ""))
+                return self.modifiers([one])
         if self.take("focus"):
             one.what, one.thing, one.who = What.GAIN, "Focus", Who.SELF
             return self.modifiers([one], ())

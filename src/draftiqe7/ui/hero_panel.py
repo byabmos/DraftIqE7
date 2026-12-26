@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from draftiqe7.models.hero import Hero, HeroCatalog, Skill
+from draftiqe7.models.hero import AWAKENED, Hero, HeroCatalog, Skill
 from draftiqe7.ui.art import Artwork, cutout, element_colour, fade
 from draftiqe7.ui.controls import Button, NavBar, rounded
 from draftiqe7.ui.icons import icon
@@ -130,6 +130,9 @@ class Description:
             f"<p style='margin:0'>{_muted(turns)}</p>",
             f"<p style='margin:4px 0'>{_html(skill.description)}</p>",
         ]
+        if skill.form == AWAKENED:
+            rows.insert(1, f"<p style='margin:0; color:{COLOURS['accent']}'>The third awakening "
+                           "improves this skill</p>")
         if skill.soulburn:
             rows.append(f"<p style='margin:4px 0'><b>Soulburn:</b> {_html(skill.soulburn)}</p>")
         if skill.effects is None:
@@ -137,6 +140,10 @@ class Description:
         else:
             effects = ", ".join(escape(self._effects[e].name) for e in skill.effects)
         rows.append(f"<p style='margin:4px 0'><b>Effects:</b> {effects or 'None listed'}</p>")
+        for caption, text in (("Before the third awakening", skill.maxed),
+                              ("Before enhancements", skill.basic)):
+            if text:
+                rows.append(f"<p style='margin:4px 0'>{_muted(f'{caption}: {_html(text)}')}</p>")
         if skill.enhancements is None:
             steps = UNKNOWN
         else:
@@ -160,13 +167,20 @@ class Description:
                 for item in catalog.exclusive_equipment if item.hero == hero.id
             ]
         awakenings = hero.awakenings and [
-            f"{item.rank}: {_html(item.effect)}" for item in hero.awakenings]
+            f"{item.rank}: {_html(self._improved(item.effect))}" for item in hero.awakenings]
         imprints = hero.imprints and [_html(text) for text in hero.imprints]
         return "".join((
             _title("Stats at level 60, fully awakened"), stats,
             _title("Exclusive equipment"), _items(equipment),
             _title("Imprints"), _items(imprints), _title("Awakenings"), _items(awakenings),
         ))
+
+    def _improved(self, effect: str | None) -> str | None:
+        """Which skill the third awakening improves, where that is known."""
+        slot = next((skill.slot for skill in self._hero.skills or ()
+                     if skill.form == AWAKENED), None)
+        return effect.replace("Improves a skill", f"Improves skill {slot}") if (
+            effect and slot) else effect
 
     def about(self) -> str:
         hero, catalog = self._hero, self._catalog

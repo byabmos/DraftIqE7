@@ -42,7 +42,9 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the end of (?:someone's|a) turn", When.ANY_TURN_END),
     (r"(?:when|after|after being|when being) attacked(?: by (?:a hero|an enemy(?: inflicted with"
      r" [a-z ]+)?))?|at the moment (?:of being|the caster is) attacked", When.ATTACKED),
-    (r"(?:when|after) suffering an attack that targets all allies", When.ATTACKED_WITH_ALL),
+    # "all enemies" is said from the attacker's side.
+    (r"(?:when|after) suffering an attack that targets all (?:allies|enemies)",
+     When.ATTACKED_WITH_ALL),
     (r"(?:when|after) suffering a critical hit|(?:when|at the moment) the caster suffers a "
      r"critical hit", When.CRIT_SUFFERED),
     (r"(?:upon receiving|when the caster receives) lethal damage", When.LETHAL),
@@ -59,9 +61,10 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"(?:when|after|every time) (?:using this skill|this skill is used)", When.USE),
     (rf"(?:when|after|every time|at the moment) {_ALLY} is attacked"
      r"(?: by (?:a single attack|a dual attack|an enemy who has a buff|an enemy "
-     r"inflicted with [a-z ]+))?|after every attack suffered by an ally",
+     r"inflicted with [a-z ]+))?|after every attack suffered by an ally(?: except "
+     r"for the caster)?",
      When.ALLY_ATTACKED),
-    (rf"(?:when|after) {_ALLY} suffers an attack that targets all allies",
+    (rf"(?:when|after) {_ALLY} suffers an attack that targets all (?:allies|enemies)",
      When.ATTACKED_WITH_ALL),
     (rf"(?:when|after) {_ALLY} suffers a critical hit", When.ALLY_CRIT_SUFFERED),
     (rf"(?:when|after) {_ALLY} suffers a counterattack", When.ALLY_COUNTERED),
@@ -99,7 +102,7 @@ _TRIGGERS: tuple[tuple[str, When], ...] = (
     (r"at the start of every turn", When.TURN_START),
     (r"when an enemy dies", When.ENEMY_DIES),
     # Rare ones, which keep their words
-    (r"when focus is at \d+ after attacking or being attacked|"
+    (r"after attacking or being attacked|when focus is at \d+ after attacking or being attacked|"
      r"after attacking (?:[a-z]+|\d+) times|when a mission is complete|"
      r"at the end of every \d+ ally turns|at the moment of every [a-z]+ attack suffered|"
      r"when an ally's health decreases|when a dual attack is triggered|"
@@ -155,7 +158,7 @@ _STATES = tuple(map(re.compile, (
     r"when it is (?:not )?the caster's turn",
     r"when used on the caster's turn",
     r"when (?:used|activated|triggered) (?:against|as|by) [a-z§0-9' ]+",
-    r"when (?:§\d+|this skill|the skill) is (?:not )?(?:on cooldown|available according to "
+    r"(?:when|if) (?:§\d+|this skill|the skill) is (?:not )?(?:on cooldown|available according to "
     r"cooldown count|unavailable due to cooldown count)",
     r"when (?:the )?§\d+ is triggered by §\d+",
     r"if it was not triggered by a dual attack(?: and the caster (?:has a buff|is granted "
@@ -177,10 +180,14 @@ _STATES = tuple(map(re.compile, (
     r"when dispelling the target's buff",
     r"when using this skill",
     r"when the enemy is not a hero",
+    r"when the enemy is not an elite or boss monster(?: and the caster is granted [a-z ]+)?",
     r"during battle",
+    r"on the next attack",
+    r"for allies that are not dead",
     r"with fewer enemies|as enemies become fewer|with a critical hit|with (?:the )?caster's lost "
     r"health",
-    r"per (?:critical hit|target|[a-z]+ debuff inflicted|attacked ally|ally attacked)|per every "
+    r"per (?:critical hit|target|surviving ally|[a-z]+ (?:debuff|effect) inflicted(?: on the target)?|"
+    r"attacked ally|ally attacked)|per every "
     r"[a-z]+ effect inflicted(?: on the enemy)?",
     r"when a buff is dispelled",
     r"if the target was [a-z]+",
@@ -222,6 +229,8 @@ _DOES = frozenset({
 
 
 def _about(text: str) -> Who | None:
+    if text == "for allies that are not dead":
+        return Who.ALLIES
     if text.startswith(("for ", "per ")):
         return None  # that is how often, not whom
     return next((who for pattern, who in _ABOUT if pattern.search(text)), None)

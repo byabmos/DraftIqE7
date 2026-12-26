@@ -6,6 +6,7 @@ that is down never costs anything that is known.
 
 import hashlib
 import json
+import logging
 import shutil
 from collections.abc import Callable
 from datetime import datetime
@@ -16,6 +17,7 @@ from draftiqe7.ingest import images
 from draftiqe7.ingest.collect import collect, plain, refuse_losses
 from draftiqe7.ingest.fetch import Fetcher, FetchError
 from draftiqe7.ingest.patches import texts_current_to
+from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.models.hero import (
     APPROVED_SOURCES,
     INSTALLED_FILE,
@@ -32,7 +34,7 @@ from draftiqe7.models.hero import (
     stage_hero_data,
 )
 from draftiqe7.portraits import FOLDER as PICTURES
-from draftiqe7.updates.changes import compare, digest, keep_history
+from draftiqe7.updates.changes import compare, digest, keep_forms, keep_history, same_but_texts
 from draftiqe7.updates.channel import (
     REFUSED,
     UNREACHABLE,
@@ -49,6 +51,8 @@ SPACE = 400 * 1024 * 1024  # free disk space the first collection needs on the w
 ROUND = 13
 
 Collect = Callable[..., tuple[dict, object]]
+
+log = logging.getLogger(LOGGER_NAME)
 
 
 def _dataset(path: Path) -> dict:
@@ -142,9 +146,39 @@ class HeroChannel:
                 "The official hero list has changed its format, so it was not used") from error
         installed = _dataset(self._directory / INSTALLED_FILE) if current.heroes else {}
         keep_history(dataset, installed)
+        keep_forms(dataset, installed)
         self._pictures(task, dataset, current)
+        return self._lay_ready(task, dataset, installed, current, held,
+                               report.failed_sources, fetch.ahead)
+
+    def find_texts(self, task: Task) -> Found:
+        """The data in use with the skill texts of the hero pages read since. From the files
+        that are here: nobody is asked. If anything but skill texts would change with that, for
+        example because the data came from a pack, it waits for the next check."""
+        current = self._current()
+        installed = _dataset(self._directory / INSTALLED_FILE) if current.heroes else {}
+        fetch = Fetcher(self._directory / "import_cache", offline=True, stop=task.check)
+        task.say("Taking in the skill texts")
+        try:
+            dataset, _ = self._collect(fetch, current.updated, lambda text: task.check(),
+                                       use_earlier=True)
+        except (FetchError, KeyError, ValueError, TypeError, AttributeError, IndexError):
+            log.info("The files of the last check are not here, so skill texts wait for the next")
+            return Found(False, current.data_version)
+        keep_history(dataset, installed)
+        keep_forms(dataset, installed)
+        pictures = {hero["id"]: hero for hero in installed.get("heroes", [])}
+        for hero in dataset["heroes"]:
+            hero |= {name: pictures[hero["id"]][name] for name in ("portrait", "icon")
+                     if name in pictures.get(hero["id"], {})}
+        if not installed or not same_but_texts(installed, dataset):
+            return Found(False, current.data_version)
+        return self._lay_ready(task, dataset, installed, current, None, {}, None)
+
+    def _lay_ready(self, task: Task, dataset: dict, installed: dict, current: HeroCatalog,
+                   held: str | None, problems: dict[str, str], ahead) -> Found:
+        """Check what was joined, and stage it if it says anything new."""
         facts = digest(dataset)
-        problems, ahead = report.failed_sources, fetch.ahead
         if installed and facts == digest(installed):
             return Found(False, current.data_version, facts, problems=problems, ahead=ahead)
         if facts == held:

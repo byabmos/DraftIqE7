@@ -19,6 +19,7 @@ In place:
   name search, element and class filters, and whether each hero can be recommended
 - [account import](docs/account_import.md): heroes, gear, speeds and readiness from the
   Fribbels Optimizer's save file, with one question and undo
+- skill texts as in World Arena: maxed and after the third awakening, collected slowly on each PC;
 - [every skill read as facts](docs/skills.md) (`tools/skill_coverage.py` counts what is understood)
   and used by the advice; what is not understood is said;
 - [usual builds and speeds](docs/statistics.md) of heroes in your league, from the publisher's Hero

@@ -1,4 +1,4 @@
-# Hero data format (version 4)
+# Hero data format (version 5)
 
 One UTF-8 JSON file holding **hero facts only**. Statistics, draft rules and
 strategy are separate layers and do not belong in it.
@@ -22,7 +22,7 @@ Fields marked * are required. Unknown fields are refused.
 
 | Field | Meaning |
 |---|---|
-| `schema_version`* | `4`; files of version 3 still open |
+| `schema_version`* | `5`; files of versions 3 and 4 still open. Version 5 only added `form`, `maxed` and `basic` of a skill |
 | `dataset_kind`* | `sample` or `verified` |
 | `data_version`* | Release label, shown in the app and in problem reports |
 | `updated`* | Date of the data, `YYYY-MM-DD` |
@@ -44,7 +44,7 @@ heroes need no change to the app.
 | `element`*, `hero_class`* | A listed value, or `null` for unknown |
 | `source`* | ID of the source of this entry |
 | `version_of` | ID of the original hero, for an alternate version |
-| `skills` | List of `slot`*, `name`* (or `null`), `description`, `cooldown` (turns, `0` for none), `soulburn`, `source` (if not that of the other skills), `passive`, `enhancements` (text per level), `effects` (IDs). Missing or `null` means unknown; `[]` means none |
+| `skills` | List of `slot`*, `name`* (or `null`), `description`, `cooldown` (turns, `0` for none), `soulburn`, `source` (if not that of the other skills), `passive`, `enhancements` (text per level), `effects` (IDs), `form`, `maxed`, `basic` (see below). Missing or `null` means unknown; `[]` means none |
 | `stats` | Object of stat name and number |
 | `imprints` | List of texts |
 | `awakenings` | List of `rank`*, `effect`. Same rule |
@@ -54,6 +54,12 @@ heroes need no change to the app.
 | `provenance` | Object of field name and source ID |
 | `notes` | Disagreements between sources and other limits |
 | `portrait`, `icon` | `file`* and `sha256`* |
+
+**Forms of a skill.** `form` says what `description`, `cooldown` and `soulburn` are: `awakened`, with all
+enhancements and improved by the third awakening, or `maxed`, with all enhancements, for a skill that awakening does
+not improve. Without `form` the text is of an unknown mix and the cooldown the one before enhancements. `maxed` is the text
+of an awakened skill before that awakening, `basic` the one before all enhancements; each only where it differs. So with `form`
+nothing from `enhancements` may be added to a number.
 
 ## Validation
 One error refuses the whole file. Besides types and required fields: no repeated

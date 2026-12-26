@@ -34,6 +34,7 @@ from draftiqe7.updates.trial import RUNNING, Trial
 
 AUTOMATIC = "updates_automatic"  # the setting; on unless it says "0"
 CHECK, BACK, PACK, RESUME, TIDY, TEST = "check", "back", "pack", "resume", "tidy", "test"
+TEXTS = "texts"  # taking in the skill texts of the hero pages
 START_AFTER = 4000  # milliseconds: opening the app comes first
 LOOK = 60_000  # how often the schedule is looked at; short, so that a sleeping PC catches up
 WAITING = 3000  # how often to see whether the draft has ended
@@ -211,6 +212,18 @@ class Updates(QObject):
         self._by_hand("A data pack was imported by hand")
         self._add(_Job(PACK, self.heroes, BY_HAND, pack))
 
+    @property
+    def reads_texts(self) -> bool:
+        """Whether hero pages are read now: only where updates may come, there are heroes, and
+        the player has not gone back to an earlier version."""
+        return self.automatic and self.heroes is not None and not (
+            self.heroes.needs_consent() or self.of(self.heroes).gone_back)
+
+    def take_texts(self) -> None:
+        """Hero pages were read. Not while the player has gone back to an earlier version."""
+        if self.heroes is not None and not self.of(self.heroes).gone_back:
+            self._add(_Job(TEXTS, self.heroes, BY_APP))
+
     def try_broken(self) -> None:
         self._add(_Job(TEST, self.heroes, BY_HAND))
 
@@ -325,6 +338,8 @@ class Updates(QObject):
                 result = channel.resume(task)
             elif job.kind == TIDY:
                 result = channel.tidy(task)
+            elif job.kind == TEXTS:
+                result = channel.find_texts(task)
             else:
                 result = try_broken(channel, self._directory, task)
             mail.put(("done", result))
@@ -364,6 +379,10 @@ class Updates(QObject):
     def _finished(self, job: _Job, how: str, result) -> None:
         if job.kind == TIDY or how == "stopped":
             return  # nothing depends on it; it is done again after the next update
+        if job.kind == TEXTS and (how == "failed" or not result.ready):
+            if how == "failed":  # the next check takes them in as well
+                log.warning("The skill texts were not taken in: %s", result)
+            return
         if job.kind == TEST:
             self._tested(job, result)
         elif how == "failed":
@@ -483,7 +502,8 @@ class Updates(QObject):
                            else "The newest version is in use again")
         else:
             many = len(changes.new)
-            self.said.emit("Game data updated" + (f": {many} new" if many else ""))
+            self.said.emit("Skill texts updated" if job.kind == TEXTS else
+                           "Game data updated" + (f": {many} new" if many else ""))
 
     def _judge(self, job: _Job, found: Found, touched: list[str]) -> None:
         """What an installed release means for the trial."""

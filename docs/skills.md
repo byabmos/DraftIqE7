@@ -28,18 +28,24 @@ A `Fact` is one thing a skill does, always with the sentence it comes from.
 
 Each hero is read when first asked for and kept (`reader.facts`). All 394 take about 0.3 seconds here.
 
-## How much is understood (2026-12-25, hero data of 394 heroes)
+## How much is understood (2026-12-25, 394 heroes, texts of the hero pages)
 `python tools/skill_coverage.py DATA_FOLDER`, with `--unread` for the list and `--hero NAME` for one hero.
+
+| | Older texts | Texts as in World Arena, same rules as before | With the rules added for them |
+|---|---|---|---|
+| Skill texts read whole | 1,144 of 1,182 | 1,075 | 1,151 |
+| In part, not at all | 37, 1 | 92, 15 | 30, 1 |
+| Sentences read | 98.2% | 95.7% | 98.8% (2,599 of 2,631) |
+| Heroes read whole | 360 of 394 | 296 | 365 |
+
+The passives, counted with the older texts:
 
 | | Number |
 |---|---|
-| Skill texts | 1,182: 1,144 read whole, 37 in part, 1 not at all |
-| Sentences | 2,651, of them 2,602 read (98.2%) |
-| Heroes read whole | 360 of 394 |
 | Heroes with a marked passive | 209; the passive is read whole at 201 |
 | Heroes whose passive or place counts in the advice | 118 of those 209, before 86. The others only raise their own stats or wait for their own turn, so nobody sets them off |
 
-**Not understood**, 49 sentences: what only one hero has (missions, divinity, bullets, cloning, a changed battlefield), what the text itself leaves out ("chance value
+**Not understood**, 32 sentences: what only one hero has (missions, divinity, bullets, cloning, a changed battlefield), what the text itself leaves out ("chance value
 unknown", half sentences of the source), and sentences that can be meant in two ways, such as a buff that may be needed for the second half of a sentence as well.
 The hero's details say it under Skills, "What the app understands of it".
 
@@ -51,7 +57,7 @@ The hero's details say it under Skills, "What the app understands of it".
   found wrong was repaired as a rule, not for one hero, and is in the tests with invented sentences.
 
 ## Limits
-- Soulburn texts, artifacts, Exclusive Equipment and awakenings are not read yet.
+- Soulburn texts, artifacts and Exclusive Equipment are not read yet.
 - The strength of an attack is in no text. The data has no multipliers, so nothing here can calculate damage.
 - Words such as "the enemy" in a passive can mean one or all. Where the text does not say, the fact says one.
 - New wording in a later patch is unread at first. The tool shows it.
@@ -61,9 +67,16 @@ The hero's details say it under Skills, "What the app understands of it".
 29 skills in slot 2 or 3 had cooldown 0 and were not marked as passive. Looked up one by one: **16 use a resource** (5 Focus, 75 to 100 Fighting Spirit, 60 Mana ...), eight simply lack their cooldown of 4 turns, the others are passives. 22 of the 29 rest on two sources, 7 on one;
 several figures are old. They belong into the reviewed knowledge, apart from the hero data, each with its sources. A skill without a known cost or cooldown is never taken as ready at the start.
 
-## A bigger gap: the awakened form of the skills (found on 2026-12-25)
-The third awakening improves one skill of nearly every hero, and heroes in World Arena are awakened. None of our sources holds the improved text (docs/data_sources.md has said so since 2026-12-23), so the facts are those of the form before it: by other pages, for example, a skill of
-Faithless Lidica and one of Tori give an extra turn that our texts do not name. While the advice hardly used skills this mattered little; now it does. A source is being looked for. Until then a fact that is read is mostly right, but what is **not** there may still exist in the game.
+## The awakened form of the skills
+Everybody in World Arena is fully awakened with all skills enhanced (owner, 2026-12-25). Until then our texts were a mix, and none had the
+third awakening, which improves exactly one skill of every hero. Now the reader gets the last form from the hero pages
+([data sources](data_sources.md#skill-texts-as-in-world-arena-hero-pages)); a hero whose page is not here yet keeps the older text. `Skill.form` tells which it is.
 
-**Found the same day:** gacha.gg has every hero with all three forms (maxed, before upgrades, after the third awakening). `ingest/heropages.py` reads a page; the maxed and awakened form becomes the one the advice reads, since everybody in World Arena is fully awakened with maxed skills (owner, 2026-12-25).
-Our older texts are mixed: many carry all upgrades already, some do not. So nothing may be added to their numbers.
+- **What changed in the advice:** 56 heroes have other roles by their texts, nearly all of them more: 16 more support, 14 more control or debuff, 8 more
+  open for the team. Four are no damage dealers any more, since their damage grows with Health or they were reworked.
+- **What the pages write differently** has rules of its own (in `reader._REWRITTEN` and the tables): "30.0%", "an attack that targets all
+  enemies" for an attack on the own team, "damage reduction" and "damage share", a target described behind the effect, a skill that "changes to" another.
+- **A follow-up skill whose trigger was not read** says so now ("by something the app does not understand"). Before, it counted as part of using the skill, which was a wrong fact.
+- **Which skills are passive** the pages do not say, but for three heroes. They name turns for active skills only, so a skill in place 2 or 3 without turns is told by
+  its words; what is left are the skills that cost Focus, Fighting Spirit or Mana.
+- **Checked:** the improved skills of 24 heroes drawn by chance, fact by fact, and every sentence that a new rule reads (46 heroes). One wrong fact was found and repaired.
