@@ -45,6 +45,7 @@ CHANGES = (
             "A tester version with a tour over the whole app and a practice draft.",
         ),
         fixed=(
+            "A finished draft stays in My drafts, even if you tap Undo back to the start.",
             "No more false warning when the first heroes arrive while a guide is open.",
         )),
     Patch(
