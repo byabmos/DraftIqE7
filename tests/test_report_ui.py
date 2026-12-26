@@ -290,7 +290,7 @@ def test_show_the_file_selects_it_on_windows(monkeypatch, tmp_path):
     assert started[0].endswith(f'explorer.exe" /select,"{path}"') and not opened
     monkeypatch.setattr(sys, "platform", "linux")
     report_dialog.show_file(path)
-    assert opened[0].toLocalFile() == str(tmp_path)
+    assert Path(opened[0].toLocalFile()) == tmp_path
 
 
 def test_a_chosen_picture_loses_everything_but_what_is_seen(tmp_path):
