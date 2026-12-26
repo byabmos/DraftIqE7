@@ -27,7 +27,9 @@ SITEMAP = "https://www.gacha.gg/sitemap.xml"
 FOLDER = "skill_pages"  # in the import cache
 PAUSE = 4  # seconds between two pages
 AGAIN = timedelta(days=60)
-MAX_BYTES = 4 * 1024 * 1024  # of a page, unpacked; they have about 0.4 MB
+# Unpacked. A hero page has about 0.5 MB, the list of all addresses 4.4 MB (2026-12-26), and it
+# grows with every game the site takes up.
+MAX_BYTES = 16 * 1024 * 1024
 MAX_KEPT = 256 * 1024
 SCHEMA_VERSION = 1
 REFUSALS = (401, 403, 429, 503)

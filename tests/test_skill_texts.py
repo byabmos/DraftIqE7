@@ -1,8 +1,11 @@
 """Skill texts as in World Arena: reading, joining and collecting them. Everything is invented,
 and nothing uses the network."""
 
+import gzip
+import io
 from dataclasses import replace
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -453,3 +456,19 @@ def test_what_is_set_off_by_something_unread_says_so():
     found, unread = read("After juggling some frogs, activates Sample Wave and removes all frogs."
                          "\nSample Wave: Attacks all enemies.")
     assert unread and found[-1].when is When.OTHER and "does not understand" in found[-1].if_
+
+
+def test_the_list_of_all_addresses_may_be_as_large_as_it_really_is(monkeypatch):
+    """The first start on the owner's PC, 2026-12-26: 4.4 MB were more than the app took."""
+    class Answer(io.BytesIO):
+        headers = {"Content-Encoding": "gzip"}
+
+    def served(size):
+        body = gzip.compress(b"<loc>" + b" " * size + b"</loc>")
+        opener = SimpleNamespace(open=lambda *_, **__: Answer(body))
+        monkeypatch.setattr(skillpages.urllib.request, "build_opener", lambda *_: opener)
+        return skillpages.download(skillpages.SITEMAP)
+
+    assert len(served(9_000_000)) > 9_000_000  # twice of today
+    with pytest.raises(FetchError, match="Too large"):
+        served(skillpages.MAX_BYTES)
