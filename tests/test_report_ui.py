@@ -4,6 +4,7 @@ Invented heroes only."""
 import logging
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
