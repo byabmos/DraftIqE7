@@ -16,13 +16,16 @@ guide, Show me around** opens it again: where it was left, or from the start onc
 If there is no hero data yet, which is so on every new PC, the tour first lets the tester collect it, goes on with what needs none, and waits
 with a count of how far it is. **At the first start of a newer version** it shows what is new: one to four steps, once. **What is new**, beside Show me around, shows them again.
 
+Who has used the tester version 0.12.2, which had no tour yet, is told of it as "what is new" and not led through it.
+
 The normal edition has neither.
 
 ### Keeping it up (for whoever makes a version)
 Everything the tour says stands in **one file**, `src/draftiqe7/ui/tour_steps.py`:
 - `PARTS`: the places that can be lit, by name. If a page is rebuilt, put the right widgets there.
 - `full`: the steps in their order. At most two short sentences each.
-- `NEWS`: **every version needs an entry**: one to four steps over the new places, or `()` for "nothing to show". Leave the older entries;
+- `NEWS`: **every version needs an entry**: one to four steps over the new places, or `()` for "nothing to show". An entry for a version still to
+  come may stand there already; it is shown from that version on. Leave the older entries;
   somebody who skipped a version sees the newest four steps of all they missed.
 
 `tests/test_tour.py` fails when the present version has no entry in `NEWS`, and when a part is not on its page any more: it goes through every

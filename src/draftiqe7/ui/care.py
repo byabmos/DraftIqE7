@@ -49,6 +49,7 @@ log = logging.getLogger("draftiqe7")
 
 LAST_PROFILE = "last_profile_id"  # as the main window names it
 LAST_BACKUP = "last_backup"  # the day of the last backup saved here
+GREETED = "tester_guide_shown"  # written by 0.12.2, the tester version without a tour
 TOUR = "tour"  # of the tester version: OPEN, LEFT or DONE; absent before it was ever shown
 TOUR_STEP = "tour_step"  # where it goes on
 TOUR_LATE = "tour_without_heroes"  # "1": it began before there was hero data
@@ -211,10 +212,16 @@ class Care(QObject):
 
     def _offer_tour(self) -> None:
         settings = self._window.settings
-        state = settings.get(TOUR)
+        state, seen = settings.get(TOUR), settings.get(NEWS_SEEN) or ""
+        if state is None and settings.get(GREETED) and not is_open(
+                settings, self._window._repo, self._drafts):
+            # Somebody who knows the app from 0.12.2 is told of the tour, not led through it.
+            state, seen = LEFT, "0.12.2"
+            settings.set(TOUR, LEFT)
+            settings.set(NEWS_SEEN, seen)
         if state not in (LEFT, DONE):
             self.start_tour()
-        elif steps := tour_steps.news(settings.get(NEWS_SEEN) or "", __version__):
+        elif steps := tour_steps.news(seen, __version__):
             self._begin_news(steps)
         else:
             settings.set(NEWS_SEEN, __version__)

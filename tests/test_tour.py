@@ -297,6 +297,30 @@ def test_what_is_new_comes_once_after_an_update(open_window, monkeypatch):
     assert [step.key for step in guide.steps] == ["9.2.0 0", "9.2.0 1"]
 
 
+def test_who_knows_the_tester_version_without_a_tour_is_told_of_it(open_window, monkeypatch):
+    monkeypatch.setattr(care, "__version__", "0.12.3")
+    window = open_window(heroes=8)
+    window.settings.set("tester_guide_shown", "1")
+    window.settings.set("first_steps", "left")
+    window.care.offer_first_steps()
+    guide = window.care.tour
+    assert [step.key for step in guide.steps] == ["0.12.3 tour"]
+    guide.next()
+    window.care.offer_first_steps()
+    assert not guide.running
+    window.care.first.button.click()
+    assert guide.step.key == "welcome"
+
+
+def test_who_was_still_in_the_guide_of_that_version_gets_the_tour(open_window):
+    window = open_window()
+    window.settings.set("tester_guide_shown", "1")
+    window.settings.set("first_steps", "open")
+    window.settings.set("first_start_step", "heroes")
+    window.care.offer_first_steps()
+    assert window.care.tour.step.key == "welcome"
+
+
 def test_who_has_just_had_the_whole_tour_is_not_told_what_is_new(open_window):
     window = open_window()
     window.care.offer_first_steps()

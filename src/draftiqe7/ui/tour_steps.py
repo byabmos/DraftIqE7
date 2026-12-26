@@ -472,19 +472,17 @@ def full(late: bool) -> tuple[Step, ...]:
 # first start of a newer version, and again from Settings.
 MOST_NEWS = 4
 NEWS: dict[str, tuple[Step, ...]] = {
+    "0.12.3": (
+        Step("0.12.3 tour", "New: a tour of the whole app",
+             "It shows every page and plays a practice draft with you. Show me around starts it, "
+             "whenever you want.",
+             ("guide line",), lambda g: g.settings("Startup guide")),
+    ),
     "0.12.2": (
         Step("0.12.2 report", "New: a report holds the whole draft",
              "Tap this sign when a suggestion was strange. The file now holds every step of the "
              "draft and what the app suggested.",
              ("report",), lambda g: g.show(g.window.home)),
-        Step("0.12.2 questions", "New: questions for you",
-             "You know the game, so the app has short questions for you. Your answers go into a "
-             "file, like a report.",
-             ("questions",), lambda g: g.library("questions"),
-             when=lambda g: g.window.library_page.questions is not None),
-        Step("0.12.2 tour", "New: a tour of the app",
-             "It shows every page and plays a practice draft with you. Show me around starts it.",
-             ("guide line",), lambda g: g.settings("Startup guide")),
     ),
 }
 
