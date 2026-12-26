@@ -40,7 +40,8 @@ def test_what_the_field_forbids_is_not_warned_of():
 
 
 def test_no_line_praises_who_wins_every_second_match(tmp_path):
-    check = checker(matches(tmp_path, enemies={(6, 1): (900, 0.5, 0.04), (7, 1): (900, 0.56, 0.04)}))
+    check = checker(matches(tmp_path, enemies={
+        (6, 1): (900, 0.5, 0.04), (7, 1): (900, 0.56, 0.04)}))
     for hero, stays in ((6, False), (7, True)):
         line = Point(sid(hero), f"Sample Hero {hero:02} does well against your Sample Hero 01.")
         plan = check.plan(FightPlan(danger=line), state(), Turns(First.UNKNOWN))

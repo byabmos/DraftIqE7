@@ -19,6 +19,8 @@ from draftiqe7.coach.field import (
 )
 from draftiqe7.coach.model import Spot
 from draftiqe7.coach.passives import set_off, strikes_back
+from draftiqe7.coach.places import missed
+from draftiqe7.coach.roles import RoleReader
 from draftiqe7.models.hero import Effect
 from draftiqe7.roster import RosterEntry
 from draftiqe7.skills.model import Who
@@ -30,8 +32,8 @@ LIMIT = ("At the start of battle, Speed of all Heroes except for the caster is l
 NO_COUNTER = "All Heroes except for the caster cannot counterattack."
 STRIKES = "When attacked, has a 30% chance to counterattack."
 HELPS_BACK = ("After an ally except for the caster is attacked, counterattacks.")
-SANCTUARY = ("Grants a stance to the caster for 3 turns. While the stance is maintained, changes the "
-             "battlefield into the Sanctuary of Battle. Begins the first battle with a full skill "
+SANCTUARY = ("Grants a stance to the caster for 3 turns. While the stance is maintained, changes "
+             "the battlefield into the Sanctuary of Battle. Begins the first battle with a full skill "
              "cooldown count.")
 FEAR = "Attacks all enemies, inflicting fear for 2 turns."
 OFFERS = "At the start of battle, grants offering to the foremost ally."
@@ -138,11 +140,13 @@ def test_no_worth_for_being_fast_where_one_hero_keeps_everybody_slower():
     plan = fight(world({2: push, 9: LIMIT}, stats={2: {"Speed": 130}}), speeds=speeds)
     assert plan.danger.hero == sid(9)
     assert plan.danger.text == "Sample Hero 02 cannot move first while Sample Hero 09 is there."
-    # Without a job of its own the fast one may stand in front of a skill that takes the foremost.
-    revives = {1: "Revives a dead ally with 50% Health.", 3: "Revives a dead ally."}
-    at = dict(fight(world({2: push, 9: LIMIT, 8: TAKES_AWAY} | revives), speeds=speeds).places)
-    free = dict(fight(world({2: push, 8: TAKES_AWAY} | revives), speeds=speeds).places)
-    assert free[Spot.FRONT].hero != sid(2) and at[Spot.FRONT].hero in {sid(2), sid(4)}
+    # So being the opener is no job here, whom a skill that takes the foremost may not cost.
+    catalog = world({2: push, 9: LIMIT, 8: TAKES_AWAY}, stats={2: {"Speed": 130}})
+    mine, reader = catalog.heroes[:4], RoleReader(catalog)
+    state = Field(mine, catalog.heroes[7:9])
+    assert missed(mine, reader, field=state.without(sid(9)))[sid(2)] == 1.0
+    assert missed(mine, reader, field=state)[sid(2)] < 1.0
+    assert fight(world({2: push}), speeds=speeds).start.startswith("Of your four, Sample Hero 02")
 
 
 def test_skills_of_mine_that_end_each_other_are_named_in_the_order_to_use_them():

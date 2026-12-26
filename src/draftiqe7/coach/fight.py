@@ -214,21 +214,21 @@ class Fight:
                       if one.front and one.percent >= SHIELD), None)
         if carry is None:
             return None
+        share = f"{carry.percent:.0f}%"
         if past := self.field.past_sharing():
             hero, slot = past[0]
+            who = self._name(hero)
             return Point(hero, _fitted(
-                f"Skill {slot} of your {self._name(hero)} gets past the damage {self._name(carry.by)} "
-                "shares.", f"Only skill {slot} of your {self._name(hero)} gets past their damage "
-                "sharing."), True, carry.why)
+                f"Skill {slot} of your {who} gets past the damage {self._name(carry.by)} shares.",
+                f"Only skill {slot} of your {who} gets past their damage sharing."), True, carry.why)
         taker = next((one for one in self._mine if takes_the_front_away(one)), None)
         if taker:
             slot, _ = aims_in_front(taker)
             return Point(taker.id, _fitted(
-                f"Skill {slot} of {taker.name} on their front hero, who takes {carry.percent:.0f}% of "
-                "all damage.", f"First their front hero, with skill {slot} of {taker.name}."), True,
-                carry.why)
-        return Point(carry.by, f"First their front hero, who takes {carry.percent:.0f}% of the damage.",
-                     True, carry.why)
+                f"Skill {slot} of {taker.name} on their front hero, who takes {share} of all damage.",
+                f"First their front hero, with skill {slot} of {taker.name}."), True, carry.why)
+        return Point(carry.by, f"First their front hero, who takes {share} of the damage.", True,
+                     carry.why)
 
     def _first(self, danger: str) -> Point | None:
         """Who falls quickly or has somebody of mine against it, as far as hitting it does
@@ -360,7 +360,8 @@ class Fight:
             elif move and not begun(opening(fastest, soul)):
                 found.append(f"Begin with {fastest.name}: skill {move[0]} "
                              f"{_MAY.get(move[1], move[1])}.")
-            found.append(begun(opening(fastest, soul)).replace("It begins", f"{fastest.name} begins"))
+            found.append(begun(opening(fastest, soul)).replace(
+                "It begins", f"{fastest.name} begins"))
         why = " ".join((*(f"Your {self._name(hero)} has {speed} Speed." for hero in turns.mine[:1]
                           if (speed := self._speed(hero))),
                         *(f"{self._name(one.enemy)}: {one.often} are faster. {one.why}"
@@ -425,7 +426,8 @@ class Fight:
         (by, slot), names = max(found.items(), key=lambda entry: len(entry[1]))
         return Point(by, _fitted(
             f"First {listed(names)}, then skill {slot} of {self._name(by)}.",
-            f"Skill {slot} of {self._name(by)} last: it forbids buffs and debuffs."), True, why[by, slot])
+            f"Skill {slot} of {self._name(by)} last: it forbids buffs and debuffs."), True,
+            why[by, slot])
 
     def _healing_fades(self) -> Point | None:
         """Battle Frenzy matters to a team that wants to outlast: healing and more help of that
