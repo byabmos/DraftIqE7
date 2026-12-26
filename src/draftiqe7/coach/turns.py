@@ -18,7 +18,7 @@ from draftiqe7.coach.field import Field
 from draftiqe7.coach.roles import opening_move
 from draftiqe7.models.hero import Hero
 from draftiqe7.skills.model import Fact, What, When, Who
-from draftiqe7.skills.reader import facts, reading
+from draftiqe7.skills.reader import facts
 
 PROBABLY = 0.75  # from here on it is said that one side moves first; below 1 - this the other
 
@@ -101,12 +101,13 @@ def _limited(field: Field, by: str, percent: float, start: Mapping[str, float]) 
 _STOP = {"Stun": "stuns", "Sleep": "puts to sleep", "Silence": "silences", "Fear": "frightens",
          "Provoke": "provokes", "Immobilize": "immobilizes", "Freeze": "freezes",
          "Detain": "takes out", "Seal": "seals", "Redirected Provoke": "provokes"}
+_BLOCK = {"Cannot Buff": "blocks the buffs of", "Block": "blocks the buffs of"}
 
 
 def _does(fact: Fact) -> tuple[int, str]:
     """How much one effect matters to whoever suffers it, and its word."""
     if fact.what is What.DEBUFF:
-        return (9, _STOP[fact.thing]) if fact.thing in _STOP else (0, "")
+        return (9, _STOP[fact.thing]) if fact.thing in _STOP else (6, _BLOCK.get(fact.thing, ""))
     if fact.what is What.STRIP:
         return 7, "strips"
     if fact.what is What.COOLDOWN_UP:
@@ -126,22 +127,18 @@ def effect_of(hero: Hero, slot: int, whose: str = "your") -> str:
         if fact.slot != slot or fact.when is not When.USE or not fact.who.hostile or fact.skill:
             continue
         weight, word = _does(fact)
-        if not weight:
+        if not word:
             continue
         words[word] = max(weight, words.get(word, 0))
         if fact.who in (Who.ENEMIES, Who.FRONT_ENEMY):
             reach = fact.who
-    for unread in reading(hero).unread:
-        if unread.slot == slot and unread.quote.startswith("Attacks all enemies"):
-            words["hits"], reach = 2, Who.ENEMIES
-            if "unable to be buffed" in unread.quote:
-                words["blocks the buffs of"] = 6
     chosen = sorted(words, key=lambda word: -words[word])[:2]
     if not chosen:
         return ""
     if len(chosen) > 1 and "hits" in chosen:
         chosen.remove("hits")  # it goes without saying beside something worse
-    said = " and ".join(sorted(chosen, key=lambda word: word != "strips"))
+    # A word that ends in "of" has to come last.
+    said = " and ".join(sorted(chosen, key=lambda word: (word.endswith(" of"), word != "strips")))
     all_of, one_of = ("your whole team", "one of yours") if whose == "your" else (
         "all of them", "one of them")
     front = "your front hero" if whose == "your" else "the hero in front"

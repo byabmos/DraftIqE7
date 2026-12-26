@@ -146,12 +146,9 @@ _NOTHING = re.compile(r"nullif\w+ (?:all )?(?:the )?damage|neutralizes all the d
                       r"negates damage", re.IGNORECASE)
 _HIDDEN = re.compile(r"\bcannot be (?:targeted|selected)\b", re.IGNORECASE)
 _NOT_ITSELF = re.compile(r"allies except", re.IGNORECASE)
-# The same said by a debuff on the whole other team, by its name in the facts, and in sentences no
-# rule reads yet.
+# The same said by a debuff on the whole other team, by its name in the facts.
 _TAKEN = {"Cannot Buff": Rule.BUFFS, "Block": Rule.BUFFS, "Cannot Counterattack": Rule.COUNTER,
           "Bind": Rule.COUNTER, "Restrict": Rule.READINESS, "Unhealable": Rule.HEALING}
-_SAID = ((re.compile(r"\bunable to be buffed\b"), Rule.BUFFS),
-         (re.compile(r"\bunable to counterattack\b"), Rule.COUNTER))
 _FORBIDDEN = {"counterattack": Rule.COUNTER, "revive": Rule.REVIVAL,
               "be granted Immortality": Rule.IMMORTALITY}
 _LOWERED = {"Combat Readiness increases": (Rule.READINESS,), "Health recovered": (Rule.HEALING,),
@@ -219,10 +216,6 @@ def rules_of(hero: Hero, meanings: Mapping[str, str] = MEANINGS) -> tuple[Standi
                 add(Rule.BUFFS, Who.EVERYBODY, Lasts.LATER, unread.slot, quote)
                 if "debuffs" in meaning:
                     add(Rule.DEBUFFS, Who.EVERYBODY, Lasts.LATER, unread.slot, quote)
-        elif "all enemies" in unread.quote.casefold():
-            for words, rule in _SAID:
-                if words.search(unread.quote):
-                    add(rule, Who.ENEMIES, Lasts.LATER, unread.slot, unread.quote, lands=True)
     return tuple(sorted(found.values(), key=lambda one: _STRENGTH[one.lasts]))
 
 
@@ -282,7 +275,6 @@ def guards_of(hero: Hero, meanings: Mapping[str, str] = MEANINGS) -> tuple[Guard
 
 _WIDE = (Who.ALLIES, Who.OTHER_ALLIES)
 _ASKED = re.compile(r"\b(?:is|has|had) (?:already )?(?:granted |in )?(?:a |an )?([a-z' ]+)")
-_GRANTS = re.compile(r"\bgrant(?:s|ing) ([a-z' ]+) to all (?:other )?allies\b")
 _NAMED = {"immortality": "immortal", "deify": "deified", "rage": "enraged"}
 
 
@@ -300,9 +292,6 @@ def lives_on_buffs(hero: Hero) -> tuple[int, str]:
         if fact.who is Who.SELF and plainly(name) in _NAMED and any(
                 re.search(rf"\b{word}\b", asked) for word in (name, _NAMED[plainly(name)])):
             return fact.slot, fact.thing
-    for unread in reading(hero).unread:
-        if unread.slot > 1 and (match := _GRANTS.search(unread.quote)):
-            return unread.slot, match[1]
     return 0, ""
 
 
