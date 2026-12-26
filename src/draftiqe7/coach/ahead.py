@@ -1,54 +1,50 @@
 """Thinking a draft through to its end, for the few heroes that come into question.
 
-Each of them is entered in thought, and the draft is played on some dozens of times: the opponent
-mostly takes what is good and often picked, I take what adds most, and each side bans. What is
+Each of them is entered in thought, and the draft is played on many times (plays.py): the opponent
+mostly takes what is often picked and good, I take what adds most, and each side bans. What is
 left, four against four, is what the pick is worth, on average over what may happen and no promise.
-The same chances are dealt to every candidate, always the same ones, so two of them differ by
-what they are and not by luck, and the same draft always gets the same answer.
+All meet the same chances. The best few are played on until the first is clearly ahead or it has
+to be called close. Of two picks in one turn a hero counts with the best partner still to be had.
 
-A team is judged by what was counted: what each hero wins, how pairs of one team and heroes of both
-teams did beside that, all in points of win rate and each drawn towards nothing where few matches
-stand behind it. Where hardly any do, it is drawn towards what the skills say of the two
-instead (coach/interplay.py). So counted matches come before skills, and skills before habit.
+A team is judged by what was counted (strength.py), with my own Speeds in it (pace.py).
 docs/thinking.md says how that was checked.
 """
 
-import math
 import time
-from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
+from statistics import stdev
 
 from draftiqe7.coach.evidence import MIN_BATTLES, STRONG, Observations, fitted, listed
 from draftiqe7.coach.field import heals_or_cleanses
 from draftiqe7.coach.model import Basis, Outlook, Reason, Suggestion
-from draftiqe7.coach.places import missed, takes_the_front_away
+from draftiqe7.coach.pace import Pace
+from draftiqe7.coach.places import Needs, missed, takes_the_front_away
+from draftiqe7.coach.plays import Plays, Tally
 from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.coach.shape import Roles
-from draftiqe7.coach.strength import LACKING, Strength
+from draftiqe7.coach.strength import Strength
 from draftiqe7.coach.table import Table
-from draftiqe7.coach.turns import order
 from draftiqe7.draft.state import Side
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 CANDIDATES = 12  # who is thought through
-PLAYS = 32  # how often a draft is played on for each of them
-LATER = 24  # of my own free heroes, among whom my later picks are taken
 CHOICE = 40  # of the most picked heroes, who the opponent is taken to choose from
-# How much better a pick has to be to be taken e times as often, in points of win rate. Measured on
-# 890 picks and 192 bans of 96 real matches: people pick what they know far more than what is best
-# just now, and ban what hurts only a little more than what is always banned.
-WILFUL = 15.0
-MINE_WILFUL = 1.5  # my own later picks follow the advice more closely
-BANS = 12.0  # the same for whom they ban
-RARE = 0.05  # added to how often a hero is banned, so that nobody is ever safe
-START = 2.0  # what a team whose plan rests on the first turn loses if it does not get it
-FRONT = 1.0  # and what it loses if a skill takes the foremost, whom nobody can be spared
+PARTNERS = 2  # with how many of the best partners each of them is tried, for two picks in one turn
+PLAYS, MOST_PLAYS = 32, 384  # how often a draft is played on for each, and for the best few
+FINAL = 4  # how many of the best those are
+CLEARLY = 2.5  # how many times its own uncertainty a lead has to be, so that it is no luck
+CLOSE = 2.0  # points of win rate: nearer than this two heroes are equal as far as anybody knows
+FRONT = 1.0  # what the four lose if a skill takes the foremost, whom nobody can be spared
 BUDGET = 1.2  # seconds; on a slow PC the last ones are then not thought through
 TELLING = 2.0  # points of win rate an answer has to cost before it is named
 ADDS = 1.0  # points of win rate beside the present picks, from which a hero is no general choice
-COMES = 0.12  # and in what part of the plays it has to come
+COMES = 0.2  # and in what part of the plays it has to come
+NEARLY_ALWAYS = 0.6  # who is picked so often where nobody bans him has to be reckoned with
+# Who is the very first pick in fewer of its picks than this practically never opens a draft, and
+# what that costs then: the answer to it is free, and its figures come from later picks.
+NEVER_OPENS, OPENED_ANYWAY = 0.003, 5.0
 
 
 class Cancelled(Exception):
@@ -56,26 +52,28 @@ class Cancelled(Exception):
 
 
 @dataclass
-class _Play:
-    """A draft as it may go on. The gains are what each free hero would add right now."""
+class _Entry:
+    """One way to use this turn: a hero, and whom I take right after it."""
 
-    mine: list[str]
-    theirs: list[str]
-    gains: dict[str, float]  # of my free heroes, for me
-    against: dict[str, float]  # of those the opponent may take, for them
+    heroes: tuple[str, ...]  # in the order to enter them
+    extra: float  # what the library and the player add, and what it costs to open with it
+    tally: Tally
+    state: object = None  # the draft with them in it
+    front: float = 0.0
 
-    def copy(self) -> "_Play":
-        return _Play(self.mine[:], self.theirs[:], dict(self.gains), dict(self.against))
+    @property
+    def worth(self) -> float:
+        return self.tally.mean + self.extra - self.front
 
 
 @dataclass(frozen=True)
-class _End:
-    """One finished draft after the bans."""
+class Thought:
+    """What came of it."""
 
-    worth: float
-    lost: str  # whom they most probably ban
-    four: tuple[str, ...]
-    theirs: tuple[str, ...]
+    outlooks: Mapping[str, Outlook]
+    order: tuple[str, ...]  # the heroes, the best first; two of one turn as they are entered
+    close: bool = False  # the first is no better than another one, as far as anybody can tell
+    pair: bool = False  # the first two are meant for this turn
 
 
 class Ahead:
@@ -85,214 +83,228 @@ class Ahead:
         self._table, self._seen, self._roles = table, seen, roles
         self._strength = strength or Strength(seen, roles)
         self._cancelled, self._until = cancelled, time.perf_counter() + budget
-        self._sides = table.open_places()
+        self._sides = list(table.open_places())
         protected = table.draft.rules["protected_picks"].value or []
         self._safe = [place - 1 for place in protected]
-
-    # The start of a play
-
-    @cached_property
-    def _root(self) -> _Play:
-        table, strength = self._table, self._strength
-        mine, theirs = list(table.picks[MINE]), list(table.picks[THEIRS])
-        play = _Play([], [], {hero: strength.own(hero) for hero in table.candidates()},
-                     {hero: strength.own(hero) for hero in self._popular})
-        for hero in mine:
-            self._take(play, MINE, hero)
-        for hero in theirs:
-            self._take(play, THEIRS, hero)
-        return play
+        roster = table.situation.roster
+        self.pace = Pace(self._strength, roles, table.builds, {
+            hero: entry.speed for hero, entry in roster.items()})
 
     @cached_property
-    def _popular(self) -> dict[str, float]:
-        """Whom the opponent may still take, with how readily: the share of matches in which a
-        hero is picked where nobody has pre-banned it."""
-        found = {}
-        for hero in self._seen.popular(2 * CHOICE):
-            if len(found) == CHOICE:
-                break
-            if not self._table.free(THEIRS, hero):
-                continue
-            stats = self._seen.hero(hero)
-            open_in = max(0.05, 1.0 - (stats.preban.value if stats.preban else 0.0))
-            found[hero] = WILFUL * math.log(max(1e-3, min(1.0, stats.pick.value / open_in)))
-        return found
+    def _popular(self) -> list[str]:
+        """Whom the opponent may still take."""
+        return [hero for hero in self._seen.popular(2 * CHOICE)
+                if self._table.free(THEIRS, hero)][:CHOICE]
 
-    def _take(self, play: _Play, side: Side, hero: str) -> None:
-        """Enter a hero, and what that changes for everybody still free."""
-        strength = self._strength
-        play.gains.pop(hero, None)
-        play.against.pop(hero, None)
-        if side is MINE:
-            play.mine.append(hero)
-            for one in play.gains:
-                play.gains[one] += strength.pair(one, hero)
-            for one in play.against:
-                play.against[one] += strength.gap(one, hero)
-        else:
-            play.theirs.append(hero)
-            for one in play.gains:
-                play.gains[one] += strength.gap(one, hero)
-            for one in play.against:
-                play.against[one] += strength.pair(one, hero)
+    @cached_property
+    def _plays(self) -> Plays:
+        return Plays(self._strength, self.pace, self._seen, self._table.candidates(),
+                     self._popular, self._safe)
 
-    # How it may go on
-
-    def _best(self, play: _Play, last: bool) -> str:
-        """My next one: whoever adds most, at the last place beside what the team still lacks."""
-        gains, meets = play.gains, self._strength.meets
-        if not last:
-            return max(gains, key=lambda hero: (gains[hero], hero))
-        met = 0
-        for hero in play.mine:
-            met |= meets(hero)
-        return max(gains, key=lambda hero: (gains[hero] - LACKING[met | meets(hero)], hero))
-
-    def _rest(self, play: _Play, sides: Sequence[Side], number: int) -> _Play:
-        """Both sides fill their teams. `number`: which of the plays it is, for its chances."""
-        left, chance = sum(side is MINE for side in sides), self._strength.chance
-        for side in sides:
-            if side is MINE:
-                left -= 1
-                if play.gains:
-                    self._take(play, MINE, self._best(play, not left) if not left else max(
-                        play.gains, key=lambda one: (
-                            play.gains[one] + MINE_WILFUL * chance(number, one), one)))
-            elif play.against:
-                self._take(play, THEIRS, max(play.against, key=lambda one: (
-                    play.against[one] + self._popular[one] + WILFUL * chance(number, one), one)))
-        return play
-
-    def _ends(self, play: _Play) -> _End:
-        """The two bans: mine is the best one, theirs what hurts and what is often banned."""
-        strength, mine, theirs = self._strength, play.mine, play.theirs
-        whole = strength.value(mine, theirs)
-        loss = {hero: strength.own(hero) + sum(strength.gap(hero, enemy) for enemy in theirs)
-                + sum(strength.pair(hero, one) for one in mine if one != hero) for hero in mine}
-        gain = {enemy: strength.own(enemy) + sum(strength.gap(enemy, hero) for hero in mine)
-                + sum(strength.pair(enemy, one) for one in theirs if one != enemy)
-                for enemy in theirs}
-        may_lose = [hero for place, hero in enumerate(mine) if place not in self._safe] or mine
-        may_ban = [enemy for place, enemy in enumerate(theirs) if place not in self._safe] or theirs
-        weights = {hero: (self._banned(hero) + RARE) * math.exp(loss[hero] / BANS)
-                   for hero in may_lose}
-        every = sum(weights.values())
-
-        def after(enemy: str) -> float:
-            """What my ban is worth, whatever they ban."""
-            return sum(weights[hero] / every * (
-                whole - loss[hero] + gain[enemy] + strength.gap(hero, enemy))
-                for hero in may_lose) if may_lose else whole + gain[enemy]
-
-        ban = max(may_ban, key=lambda enemy: (after(enemy), enemy), default="")
-        worth = after(ban) if ban else whole
-        lost = max(may_lose, key=lambda hero: (weights[hero], hero), default="")
-        four = tuple(hero for hero in mine if hero != lost)
-        # Who is left may lack a job: weighed by how probably that ban is made.
-        worth -= sum(weights[hero] / every * (strength.lacks([
-            one for one in mine if one != hero]) - strength.lacks(mine)) for hero in may_lose)
-        return _End(worth, lost, four, tuple(one for one in theirs if one != ban))
-
-    def _banned(self, hero: str) -> float:
-        stats = self._seen.hero(hero)
-        return stats.ban.value if stats and stats.ban and stats.ban.sample else 0.2
-
-    def _start(self, end: _End) -> float:
-        """What the four lose because their plan needs a first turn they will not get, or because
-        a skill takes whoever stands in front and nobody can be spared."""
-        state = self._roles.field(end.four, end.theirs)
-        openers = [hero for hero in end.four if Role.OPENER in self._roles.set(hero)]
-        cost = 0.0
-        if openers:
-            roster = self._table.situation.roster
-            turns = order(state, {hero: roster[hero].speed if hero in roster else None
-                                  for hero in end.four}, self._table.builds)
-            if turns.limited and not state.own[turns.limited]:
-                cost += START * min(1.0, len(openers) / 2)
-            elif turns.odds is not None:
-                cost += START * (1 - turns.odds) * min(1.0, len(openers) / 2)
-        if len(state.mine) == 4 and any(map(takes_the_front_away, state.theirs)):
-            cost += FRONT * min(missed(state.mine, self._roles.reader, self._roles.interplay,
-                                       field=state).values())
-        return cost
-
-    # What is asked
-
-    def outlook(self, hero: str, then: str = "") -> Outlook:
-        """What this pick is worth once everything has happened. `then`: whom I take right after
-        it, if that is settled."""
-        if self._cancelled():
-            raise Cancelled
-        play = self._root.copy()
-        self._take(play, MINE, hero)
-        if len(play.gains) > LATER:  # those far behind would not be taken later either
-            play.gains = {one: play.gains[one] for one in sorted(
-                play.gains, key=play.gains.get, reverse=True)[:LATER] + [then] * (
-                    then in play.gains)}
-        sides = list(self._sides)
-        if MINE in sides:
-            sides.remove(MINE)
-        while sides and sides[0] is MINE:  # the second pick of the same turn
-            if not play.gains:
-                break
-            self._take(play, MINE, then if then in play.gains else self._best(
-                play, MINE not in sides[1:]))
-            sides.pop(0)
-        beside, fixed = play.mine[len(self._table.picks[MINE]) + 1:], len(play.theirs)
-        ends, met = [], Counter()
-        for number in range(PLAYS if sides else 1):
-            if self._cancelled():
-                raise Cancelled
-            after = self._rest(play.copy(), sides, number)
-            met.update(after.theirs[fixed:])
-            ends.append(self._ends(after))
-        worth = sum(end.worth for end in ends) / len(ends)
-        lost = four = None
-        if MINE not in sides:  # my five are known, so one can say what is left of them
-            lost = Counter(end.lost for end in ends).most_common(1)[0][0]
-            end = next(end for end in ends if end.lost == lost)
-            four, worth = end.four, worth - self._start(end)
-        answer, cost = "", 0.0
-        for enemy, often in sorted(met.items()):
-            loses = -self._strength.gap(hero, enemy)
-            if loses >= TELLING and often >= COMES * len(ends) and often * loses > cost:
-                answer, cost = enemy, often * loses
-        return Outlook(hero, round(worth, 2), answer, round(cost / len(ends), 1), lost or "",
-                       four or (), tuple(beside), THEIRS not in sides)
-
-    def think(self, found: Iterable[Suggestion]) -> dict[str, Outlook]:
-        """Each of them thought through, the first ones first, as long as there is time."""
-        done = {}
-        for one in found:
-            if done and time.perf_counter() > self._until:
-                break
-            done[one.hero] = self.outlook(one.hero)
-        return done
+    @cached_property
+    def _root(self):
+        return self._plays.start(self._table.picks[MINE], self._table.picks[THEIRS])
 
     def quick(self) -> Mapping[str, float]:
         """What everybody free would add at this moment, to find who is worth thinking about."""
-        return self._root.gains
+        return dict(zip(self._plays.own, self._root.gains, strict=True))
+
+    # What is tried
+
+    @cached_property
+    def _together(self) -> bool:
+        """Whether this turn has two picks of mine."""
+        return self._sides[:2] == [MINE, MINE]
+
+    @cached_property
+    def _protects(self) -> bool:
+        """Whether one of these two, but not both, gets Ban Protection."""
+        place = len(self._table.picks[MINE])
+        return self._together and (place in self._safe) != (place + 1 in self._safe)
+
+    def _entries(self, candidates: Sequence[str], extra: Mapping[str, float]) -> list[_Entry]:
+        if not self._together:
+            return [self._entry((hero,), extra) for hero in candidates]
+        # Everybody with the best partners there are, whether or not these are candidates.
+        quick, pace = self.quick(), self.pace
+        adds = {hero: quick[hero] + extra.get(hero, 0.0) for hero in quick}
+        found = dict.fromkeys(
+            tuple(sorted((hero, partner))) for hero in candidates for partner in sorted(
+                (one for one in adds if one != hero),
+                key=lambda one: (-adds[one] - pace.pair(hero, one), one))[:PARTNERS])
+        # In which order they are entered matters only for Ban Protection. First the one the
+        # opponent would rather ban in the safe place; for the best few both are tried.
+        return [self._entry(self._ordered(pair), extra) for pair in found]
+
+    def _ordered(self, pair: tuple[str, str]) -> tuple[str, str]:
+        quick = self.quick()
+        first, second = sorted(pair, key=lambda hero: (-quick[hero], hero))
+        if self._protects and len(self._table.picks[MINE]) not in self._safe:
+            return second, first
+        return first, second
+
+    def _entry(self, heroes: tuple[str, ...], extra: Mapping[str, float]) -> _Entry:
+        state = self._root.copy()
+        for hero in heroes:
+            self._plays.take(state, MINE, hero)
+        return _Entry(heroes, sum(extra.get(hero, 0.0) for hero in heroes) - self._opens(
+            heroes[0]), Tally(), state)
+
+    def _opens(self, hero: str) -> float:
+        if self._table.picks[MINE] or self._table.picks[THEIRS]:
+            return 0.0
+        stats = self._seen.hero(hero)
+        if stats is None or stats.first is None or not stats.pick.value or not stats.pick.sample:
+            return 0.0
+        return OPENED_ANYWAY * (stats.first.value / stats.pick.value < NEVER_OPENS)
+
+    def _play(self, entry: _Entry, first: int, last: int) -> None:
+        """Play this one on, from one number of play to another."""
+        plays, tally = self._plays, entry.tally
+        sides = self._sides[len(entry.heroes):] if self._sides[:1] == [MINE] else (
+            self._without_mine(len(entry.heroes)))
+        already = len(self._table.picks[THEIRS])
+        for number in range(first, last if sides else min(last, 1)):
+            state = plays.on(entry.state.copy(), sides, number)
+            worth, lost, _ = plays.end(state)
+            tally.worth.append(worth)
+            for enemy in state.theirs[already:]:
+                tally.met[enemy] = tally.met.get(enemy, 0) + 1
+            tally.lost[lost] = tally.lost.get(lost, 0) + 1
+
+    def _without_mine(self, picks: int) -> list[Side]:
+        """While the opponent still picks: his picks come, and mine is the one thought about."""
+        sides = list(self._sides)
+        for _ in range(picks):
+            if MINE in sides:
+                sides.remove(MINE)
+        return sides
+
+    # Thinking
+
+    def think(self, candidates: Sequence[str], extra: Mapping[str, float] | None = None
+              ) -> Thought:
+        """The candidates, the best guess first, each played on. `extra`: what counts for a hero
+        beside the matches, a point as a point of win rate. Stops when the time is up."""
+        extra = extra or {}
+        entries: list[_Entry] = []
+        for entry in self._entries(candidates, extra):
+            if entries and time.perf_counter() > self._until:
+                break
+            self._pause()
+            self._play(entry, 0, PLAYS)
+            entry.front = self._front(entry)
+            entries.append(entry)
+        best = sorted(entries, key=self._rank)[:FINAL]
+        if self._protects:  # and the other way round
+            for entry in list(best):
+                turned = self._entry(entry.heroes[::-1], extra)
+                self._pause()
+                self._play(turned, 0, PLAYS)
+                turned.front = entry.front
+                best.append(turned)
+            entries += best[FINAL:]
+            best = sorted(best, key=self._rank)[:FINAL]
+        done = PLAYS
+        while (len(best) > 1 and self._sides[1:] and done < MOST_PLAYS
+               and time.perf_counter() < self._until and not self._settled(best)):
+            for entry in best:
+                self._pause()
+                self._play(entry, done, done + PLAYS)
+            done += PLAYS
+        return self._thought(entries, best)
+
+    def _pause(self) -> None:
+        if self._cancelled():
+            raise Cancelled
+
+    @staticmethod
+    def _settled(best: list[_Entry]) -> bool:
+        """Whether the first is ahead of each other one by more than luck can explain."""
+        first = max(best, key=lambda entry: entry.worth)
+        for other in best:
+            if other is first:
+                continue
+            apart = [a - b for a, b in zip(first.tally.worth, other.tally.worth, strict=True)]
+            # Two mirrored plays are one: what is left of the luck is in their average.
+            halves = [(a + b) / 2 for a, b in zip(apart[::2], apart[1::2], strict=False)]
+            if len(halves) < 2:
+                continue
+            if first.worth - other.worth < CLEARLY * stdev(halves) / len(halves) ** 0.5:
+                return False
+        return True
+
+    def _rank(self, entry: _Entry) -> tuple:
+        return -entry.worth, entry.heroes
+
+    def risky(self, hero: str) -> str:
+        """The enemy who clearly beats this hero and is there, or will nearly surely come."""
+        seen, table = self._seen, self._table
+        found = [enemy for enemy in table.picks[THEIRS] if self._beaten(hero, enemy)]
+        if table.places[THEIRS]:
+            found += [enemy for enemy in self._popular[:CHOICE // 2]
+                      if seen.opened(enemy) >= NEARLY_ALWAYS and self._beaten(hero, enemy)]
+        return found[0] if found else ""
+
+    def _beaten(self, hero: str, enemy: str) -> bool:
+        pair = self._seen.matchup(hero, enemy)
+        return pair is not None and pair.gap < 0 and pair.win.value <= 1 - STRONG
+
+    def _thought(self, entries: list[_Entry], best: list[_Entry]) -> Thought:
+        """Of those as good as the first, whoever nobody clearly beats comes first."""
+        lead = max(entry.worth for entry in best)
+        near = [entry for entry in best if entry.worth > lead - CLOSE]
+        first = min(near, key=lambda entry: (
+            sum(bool(self.risky(hero)) for hero in entry.heroes), *self._rank(entry)))
+        of: dict[str, _Entry] = {}
+        for entry in [first, *sorted(entries, key=self._rank)]:
+            for hero in entry.heroes:
+                of.setdefault(hero, entry)
+        rest = [hero for entry in sorted(entries, key=self._rank) for hero in entry.heroes]
+        order = tuple(dict.fromkeys((*first.heroes, *rest)))
+        others = [entry for entry in best if set(entry.heroes) != set(first.heroes)]
+        return Thought({hero: self._outlook(hero, of[hero]) for hero in order}, order, any(
+            first.worth - entry.worth < CLOSE for entry in others), len(first.heroes) > 1)
+
+    def _outlook(self, hero: str, entry: _Entry) -> Outlook:
+        tally, every = entry.tally, len(entry.tally.worth)
+        answer, cost = "", 0.0
+        for enemy, often in sorted(tally.met.items()):
+            loses = -self._strength.gap(hero, enemy)
+            if loses >= TELLING and often >= COMES * every and often * loses > cost:
+                answer, cost = enemy, often * loses
+        mine = (*self._table.picks[MINE], *entry.heroes)
+        whole = len(mine) == self._table.draft.rules.team_size
+        lost = max(sorted(tally.lost), key=tally.lost.get) if whole else ""
+        return Outlook(hero, round(entry.worth, 2), answer, round(cost / every, 1), lost,
+                       tuple(one for one in mine if one != lost) if whole else (),
+                       tuple(one for one in entry.heroes if one != hero), entry.heroes)
+
+    def _front(self, entry: _Entry) -> float:
+        """What the four lose because a skill takes whoever stands in front and nobody can be
+        spared. Only where one of theirs who is there does so."""
+        mine = (*self._table.picks[MINE], *entry.heroes)
+        state = self._roles.field(mine, self._table.picks[THEIRS])
+        if len(state.mine) < 4 or not any(map(takes_the_front_away, state.theirs)):
+            return 0.0
+        theirs = [hero.id for hero in state.theirs]
+        whole = self._strength.value(mine, theirs)
+        losses = {hero: whole - self._strength.value([one for one in mine if one != hero], theirs)
+                  for hero in mine}
+        return FRONT * min(missed(state.mine, self._roles.reader, self._roles.interplay,
+                                  Needs(losses), state).values())
 
     def bans(self) -> dict[str, float]:
         """For the final ban: what my team is worth against theirs without each of them."""
-        strength, table = self._strength, self._table
+        table, plays = self._table, self._plays
         mine, theirs = table.draft.lineup(MINE), table.draft.lineup(THEIRS)
         if not mine or not theirs:
             return {}
         safe = table.draft.protected(MINE)
         gone = len(mine) < len(table.picks[MINE])  # their ban is already known
-        lost = [hero for hero in mine if hero not in safe]
-        weights = {hero: (self._banned(hero) + RARE) * math.exp((
-            strength.value(mine, theirs) - strength.value([one for one in mine if one != hero],
-                                                          theirs)) / BANS) for hero in lost}
-        every = sum(weights.values())
-        found = {}
-        for enemy in theirs:
-            rest = [one for one in theirs if one != enemy]
-            found[enemy] = strength.value(mine, rest) if gone or not every else sum(
-                weights[hero] / every * strength.value([one for one in mine if one != hero], rest)
-                for hero in lost)
-        return found
+        weights = {} if gone else plays.their_ban(mine, theirs, safe)
+        return {enemy: plays.after_bans(mine, [one for one in theirs if one != enemy], weights)
+                for enemy in theirs}
 
     # In words
 
@@ -341,7 +353,7 @@ class Ahead:
         good, bad = self.reasons(one.outlook)
         known = {reason.brief for reason in one.risks}
         # What many small results add up to is something on record for this draft as well.
-        adds = self._root.gains.get(one.hero, 0.0) - self._strength.own(one.hero)
+        adds = self.quick().get(one.hero, 0.0) - self.pace.own(one.hero)
         return replace(one, reasons=(*one.reasons, *good), headline=self.headline(one, one.outlook),
                        risks=(*(r for r in bad if r.brief not in known), *one.risks),
                        general=one.general and adds < ADDS)
@@ -378,19 +390,3 @@ class Ahead:
         answer = name(outlook.answer)
         return fitted(f"{base}, but {answer} can still answer", f"{base}, but {answer} is open",
                       base)
-
-
-def thought(found: Sequence[Suggestion], outlooks: Mapping[str, Outlook],
-            keeps: frozenset[Basis]) -> tuple[Suggestion, ...]:
-    """The suggestions in the order that thinking them through gives. What only the player or the
-    library can know (`keeps`) counts on top of it, a point as a point of win rate. Those there
-    was no time for follow as they were."""
-    told = [replace(one, outlook=outlooks[one.hero]) for one in found if one.hero in outlooks]
-    told.sort(key=lambda one: (-round(worth_of(one, keeps), 1), -one.total, one.hero))
-    return (*told, *(one for one in found if one.hero not in outlooks))
-
-
-def worth_of(one: Suggestion, keeps: frozenset[Basis]) -> float:
-    """What the order of a list that was thought through goes by."""
-    return (one.outlook.worth if one.outlook else 0.0) + sum(
-        one.points(basis) for basis in keeps)

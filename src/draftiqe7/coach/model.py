@@ -62,7 +62,7 @@ class Outlook:
     lost: str = ""  # whom the opponent then probably bans
     four: tuple[str, ...] = ()  # who is left of my team
     beside: tuple[str, ...] = ()  # whom I would take in the same turn
-    settled: bool = False  # the opponent has no pick left
+    turn: tuple[str, ...] = ()  # the heroes of this turn in the order to enter them
 
 
 @dataclass(frozen=True)
