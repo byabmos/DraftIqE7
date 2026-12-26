@@ -116,6 +116,14 @@ def test_the_last_pick_is_judged_as_part_of_a_whole_team(tmp_path):
     assert told and told[0].startswith("If they ban ")
 
 
+def test_a_card_names_the_enemy_it_is_weak_to(tmp_path):
+    coach = Coach(CATALOG, None, matches(tmp_path, winners=(11,), enemies=both({
+        (11, 21): (4_000, 0.40, -0.10), (11, 22): (4_000, 0.60, 0.10)})))
+    advice = thought(coach, drafted(MINE, picks=(1, 21, 22)))
+    card = next(s for s in advice.suggestions if s.hero == sid(11))
+    assert card.headline == "Strong against Sample Hero 22, but weak to Sample Hero 21"
+
+
 def test_what_the_library_and_the_player_say_stays(tmp_path):
     book = library(reviewed("counter-a", (14,), (2,), confidence="high"))
     coach = Coach(CATALOG, book, matches(tmp_path))

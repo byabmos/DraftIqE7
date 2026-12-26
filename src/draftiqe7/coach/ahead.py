@@ -494,8 +494,9 @@ class Ahead:
         """The one reason on the card. What was good about it stays; an answer that is still open
         and probable is named beside it."""
         name, base = self._seen.name, one.headline
-        if not any(reason.plain == base and reason.points > 0 and not reason.overall
-                   for reason in one.reasons):
+        if ", but " not in base and not any(
+                reason.plain == base and reason.points > 0 and not reason.overall
+                for reason in one.reasons):
             base = self._best_fact(one.hero) or base
         if not outlook.answer or ", but " in base:
             return base
