@@ -3,16 +3,19 @@
 Three things stay apart: what the texts say (a `Need`, with its sentence), what they leave open
 (`Needs.unknown`), and the ways to build a hero (`Way`). There is no one right build, so nothing
 here says so. The first way is always how the player has built the hero: that is the reference
-for everything the facts cannot decide. The other ways follow its roles, and how much each aim
-counts in them is a choice of this app, not a rule of the game.
+for everything the facts cannot decide. The other ways follow its roles and what players of the
+league usually wear. How much each aim counts in them is a choice of this app, not a rule of the
+game. Everybody is taken as fully awakened with all skills enhanced, as in World Arena.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum, StrEnum
 
+from draftiqe7.coach.builds import Usual
 from draftiqe7.coach.roles import RoleReader
 from draftiqe7.gear.heroes import GearHero
+from draftiqe7.gear.sets import SETS
 from draftiqe7.gear.stats import VALUES, Value, piece_adds, set_adds
 from draftiqe7.knowledge.entries import Role
 from draftiqe7.models.hero import Hero
@@ -57,6 +60,7 @@ class Way:
     shares: Mapping[Aim, float]
     why: str
     now: bool = False  # as the player has built it
+    sets: tuple[str, ...] = ()  # those the way is about, as the import calls them
 
 
 @dataclass(frozen=True)
@@ -70,6 +74,8 @@ class Needs:
     help: Mapping[Value, float] = field(default_factory=dict)
     critical: Critical = Critical.COUNTS
     chance_of_its_own: float = 0.0  # Critical Hit Chance a passive skill always gives
+    usual: str = ""  # what players of the league usually wear, counted by others
+    usual_from: str = ""
 
     def way(self, name: str | None = None) -> Way | None:
         if name is None:
@@ -106,6 +112,7 @@ ROLL: Mapping[Value, float] = {
     Value.CRITICAL_CHANCE: 5, Value.CRITICAL_DAMAGE: 7, Value.EFFECTIVENESS: 8,
     Value.RESISTANCE: 8}
 PIECES = 6
+TILT = 0.1  # how much more an aim counts for each two pieces of a set that serves it
 _LEAST = {Aim.SPEED: 0.15, Aim.SURVIVAL: 0.10}  # nobody can do without either
 
 
@@ -284,8 +291,60 @@ def _whole(shares: Mapping[Aim, float]) -> dict[Aim, float]:
     return {aim: share / sum(kept.values()) for aim, share in kept.items()}
 
 
-def needs_of(hero: GearHero, roles: RoleReader) -> Needs:
+def _served(name: str) -> Aim | None:
+    """The aim that the stats of a set are for."""
+    bonus = SETS[name]
+    if bonus.speed:
+        return Aim.SPEED
+    if bonus.attack or bonus.critical_chance or bonus.critical_damage or bonus.damage:
+        return Aim.DAMAGE
+    if bonus.health or bonus.defense:
+        return Aim.SURVIVAL
+    if bonus.effectiveness:
+        return Aim.EFFECTIVENESS
+    return Aim.RESISTANCE if bonus.resistance else None
+
+
+def _usual_ways(usual: Usual, start: Way | None) -> list[Way]:
+    """A way for each build that is common. The publisher counts sets, not what they are worn
+    for, so the shares are those of the first way, tilted towards what the sets give."""
+    if start is None:
+        return []
+    ways = []
+    for build in usual.builds:
+        names = tuple(name.removesuffix(" Set").lower() for name in build.sets)
+        if not set(names) <= SETS.keys():
+            continue
+        shares = dict(start.shares)
+        for name in names:
+            if aim := _served(name):
+                shares[aim] = shares.get(aim, 0.0) + TILT * SETS[name].pieces / 2
+        ways.append(Way("usual: " + " + ".join(build.sets), _whole(shares),
+                        f"{build.share:.0%} of those counted wear it ({usual.of})", sets=names))
+    return ways
+
+
+def _against(usual: Usual, needs: Needs) -> list[str]:
+    """Where what is usually worn does not fit what the skills say. Then something is missing
+    here, such as the artifact, and nothing is ruled out."""
+    said = []
+    for need in needs.no_use:
+        if need.why.startswith("For skill"):
+            continue  # of use for the others
+        if need.values == (Value.CRITICAL_CHANCE,):
+            continue  # Critical Hit Damage counts all the same
+        names = ("hit",) if need.aim is Aim.EFFECTIVENESS else ("critical", "destruction")
+        share = sum(build.share for build in usual.builds
+                    if any(SETS[name].title in build.sets for name in names))
+        if share:
+            titles = " or ".join(SETS[name].title for name in names)
+            said.append(f"why {share:.0%} wear the {titles}, though: {need.why}")
+    return said
+
+
+def needs_of(hero: GearHero, roles: RoleReader, usual: Usual | None = None) -> Needs:
     """Everything known about what this hero gains from gear."""
+    usual = usual or Usual(hero.hero.id)
     found = reading(hero.hero)
     read = _Read(hero.hero, found)
     damage, helps = read.damage(), read.helps()
@@ -300,8 +359,11 @@ def needs_of(hero: GearHero, roles: RoleReader) -> Needs:
     if own:
         read.needs.append(Need(Aim.DAMAGE, (Value.CRITICAL_CHANCE,), f"A skill always gives "
                                f"{own:g}% of its own, so {100 - own:g}% on the stats is enough"))
-    needs = Needs(tuple(read.needs), tuple(read.no_use), tuple(read.unknown), (), damage, helps,
-                  critical, own)
+    needs = Needs(tuple(read.needs), tuple(read.no_use), (), (), damage, helps, critical, own,
+                  usual.text, usual.origin)
+    read.unknown.extend(_against(usual, needs))
+    if any("Hit Set" in build.sets for build in usual.builds):
+        effective = True
     ways = [way] if (way := _as_now(hero, needs, effective)) else []
     for role in roles.of(hero.hero.id):
         shares = dict(_WAYS[role.role])
@@ -312,4 +374,5 @@ def needs_of(hero: GearHero, roles: RoleReader) -> Needs:
         if not effective:
             shares.pop(Aim.EFFECTIVENESS, None)
         ways.append(Way(role.role.value, _whole(shares), role.why))
-    return replace(needs, ways=tuple(ways))
+    ways += _usual_ways(usual, ways[0] if ways else None)
+    return replace(needs, unknown=tuple(read.unknown), ways=tuple(ways))

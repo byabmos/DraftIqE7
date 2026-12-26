@@ -85,6 +85,8 @@ class Scorer:
         """The sets a build must have: those wished, or those of now that do more than stats."""
         if wish.sets is not None:
             return tuple(name for name in wish.sets if name in SETS)
+        if self.way.sets:
+            return self.way.sets
         return tuple(bonus.name for bonus, times in complete(
             piece.gear_set for piece in hero.worn) if bonus.besides
             for _ in range(times))
