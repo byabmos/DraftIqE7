@@ -130,16 +130,18 @@ def _fight(advice: Advice, name: Name) -> list[str]:
     return lines
 
 
-def story(draft: Draft, name: Name, shown: Mapping[Key, str], coach: Coach,
-          today: Situation, remark: str = "",
+def story(draft: Draft, name: Name, shown: Mapping[Key, str], coach: Coach | None,
+          today: Situation | None, remark: str = "",
           cancelled: Callable[[], bool] = lambda: False) -> str:
     """All of it as text. `shown`: what stood on the screen, by the state of the draft. It
     thinks for some seconds on a slow PC, so it runs beside the screen; `coach.ahead.Cancelled`
-    is raised when nobody waits any more."""
+    is raised when nobody waits any more. Without a coach nothing is worked out again."""
 
     def look(before: Draft) -> list[str]:
         if (kept := shown.get(key(before))) is not None:
             return [" As it stood on the screen.", kept]
+        if coach is None:
+            return [" What stood on the screen was not kept."]
         situation = replace(today, draft=before, target=None)
         advice = coach.advise(situation)
         thought = coach.think(situation, advice, cancelled)
@@ -148,9 +150,10 @@ def story(draft: Draft, name: Name, shown: Mapping[Key, str], coach: Coach,
                 Look(advice, name, thought if thought is not advice else None).text]
 
     said = [remark, describe(draft, name).rstrip(), "", "What the app suggested at each own step"]
-    styles = ", ".join(sorted(style.value for style in today.playstyles)) or "none chosen"
-    said.append(f"Playstyle now: {styles}. Statistics now: {today.group or 'none'}. Built heroes "
-                f"are suggested: {'yes' if today.include_built else 'no'}.")
+    if today is not None:
+        styles = ", ".join(sorted(style.value for style in today.playstyles)) or "none chosen"
+        said.append(f"Playstyle now: {styles}. Statistics now: {today.group or 'none'}. Built "
+                    f"heroes are suggested: {'yes' if today.include_built else 'no'}.")
     for place, action in enumerate(draft.actions):
         if action.side is Side.MINE:
             said += ["", _step(place, action, name),

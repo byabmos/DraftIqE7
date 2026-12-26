@@ -43,6 +43,10 @@ it there: it turns on the parts for testers.
 You tap what happens in the game. The app suggests, you decide. It does not
 touch the game.
 
+DON'T TRUST A SUGGESTION? The suggestions are not good enough yet. Go your
+own way, and tell us why: a small "Why?" stands at the top, and after the
+draft come a few short questions. Skip any you like. That is what helps most.
+
 
 4. TELL US SOMETHING
 --------------------
@@ -57,8 +61,12 @@ touch the game.
 
 The app itself sends nothing. What is not in the file stays on your PC.
 
-A few questions wait for you too: Meta, Library, "Questions for you".
-You can skip each one. "Save my answers" makes a file as well.
+Many short questions wait for you too: Meta, Library, "Questions for you".
+You can skip each one.
+
+After a few drafts: "Send my drafts and answers" on Home makes one file with
+all your drafts, what you said about them, and your answers. Read it, save it,
+and send it to whoever gave you DRAFTIQ. That is the best help of all.
 
 If "Report or ask" is not there: Settings, Advanced, Edition, "Choose the
 small file", and take tester_version.txt from the folder of step 1. Then

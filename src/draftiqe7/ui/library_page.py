@@ -38,6 +38,7 @@ from draftiqe7.knowledge.filters import Filters, Ready, split
 from draftiqe7.knowledge.nicknames import common
 from draftiqe7.models.hero import Hero, HeroCatalog
 from draftiqe7.roster import RosterEntry, is_eligible
+from draftiqe7.stats import StatsBook
 from draftiqe7.tester.questions import Answers
 from draftiqe7.ui.art import ArtLoader
 from draftiqe7.ui.cards import HeroGrid, HeroTile, Spotlight
@@ -244,6 +245,7 @@ class LibraryPage(QWidget):
         remember: Callable[[str, str], object] = lambda name, value: None,
         parent=None,
         answers: Answers | None = None,
+        stats: Callable[[], StatsBook | None] = lambda: None,
     ) -> None:
         """recall and remember read and write one setting, as AppSettings.get and set do.
         With `answers`, in the tester version, questions stand in the place of the review."""
@@ -279,7 +281,8 @@ class LibraryPage(QWidget):
                        "review": self.review}
         self.questions: QuestionsView | None = None
         if answers is not None:
-            self.questions = self._views["questions"] = QuestionsView(answers, pictures)
+            self.questions = self._views["questions"] = QuestionsView(
+                answers, pictures, stats)
         for name, view in self._views.items():
             self.views.addWidget(view if name == "heroes" else centred(view))
         self.credit = wrapped("", "muted")
@@ -430,10 +433,10 @@ class LibraryPage(QWidget):
             self.hero_id, self.opened = None, False
         self._load_filters()
         self.review.start(book)
-        self._renew_questions()
+        self.renew_questions()
         self._show_book()
 
-    def _renew_questions(self) -> None:
+    def renew_questions(self) -> None:
         if self.questions is not None:
             named = frozenset(hero for heroes in common().values() for hero in heroes)
             self.questions.set_data(self._catalog, self.book, self._roster, named)
@@ -479,7 +482,7 @@ class LibraryPage(QWidget):
         self._profile_id, self._include_built = profile_id, profile.include_built
         self._load_filters()
         self.review.set_roster(self._roster)
-        self._renew_questions()
+        self.renew_questions()
         self._show_heroes()
         self._show_hero()
 
@@ -492,7 +495,7 @@ class LibraryPage(QWidget):
         except sqlite3.Error:
             log.warning("Could not reread the roster", exc_info=True)
         self.review.set_roster(self._roster)
-        self._renew_questions()
+        self.renew_questions()
         self._show_hero()
 
     def _state(self, hero_id: str) -> tuple[str, bool]:

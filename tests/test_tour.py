@@ -331,7 +331,8 @@ def test_only_the_lit_part_can_be_used(open_window):
     QTest.mouseClick(guide, Qt.MouseButton.LeftButton, pos=corner)
     assert guide.step.key == "home"  # the dark does nothing
     QTest.mouseClick(guide, Qt.MouseButton.LeftButton, pos=hole.center())
-    assert guide.step.key == "who first"
+    assert guide.step.key == "own way"  # nothing is lit there
+    guide.next()
     settle(guide)
     first = window.childAt(guide.holes[0].center())
     assert window.draft_page.live.start.isAncestorOf(first)  # the light lets the tap through

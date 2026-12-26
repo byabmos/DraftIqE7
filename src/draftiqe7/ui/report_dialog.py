@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -38,6 +39,7 @@ from draftiqe7.diagnostics import Report
 from draftiqe7.logging_setup import LOGGER_NAME
 from draftiqe7.report.file import (
     ABOUT,
+    ANSWERS,
     DRAFT,
     HEROES,
     LOG,
@@ -64,13 +66,15 @@ HAND_ON = "Send this file to whoever gave you DRAFTIQ."
 NOTHING_SENT = "The app sends nothing. It makes one file, and you hand it on."
 HEROES_INSIDE = ("Your own heroes are in this file: how far each is geared, and its Speed. "
                  "It helps to find mistakes. Take them out under My heroes if you like.")
+NOTES_INSIDE = ("Your own heroes and your notes about the drafts are in this file. Read it, and "
+                "take out what you like.")
 CATEGORIES = {
     Category.BUG: ("Something is wrong", "What did you do, and what happened?"),
     Category.QUESTION: ("A question", "What would you like to know?"),
     Category.WISH: ("A wish", "What should the app do?"),
 }
 NAMES = {REPORT: "Your text", ABOUT: "This PC", DRAFT: "Draft", HEROES: "My heroes",
-         LOG: "Notes of the app", **dict.fromkeys(PICTURES, "Picture")}
+         LOG: "Notes of the app", ANSWERS: "For the computer", **dict.fromkeys(PICTURES, "Picture")}
 
 
 def title() -> str:
@@ -105,23 +109,24 @@ class _Shown(QLabel):
 
 
 class _Writer:
-    """Writes the text of one draft beside the screen: it thinks each own step through."""
+    """Does the slow part beside the screen: one draft thinks each own step through."""
 
-    def __init__(self, case: Case) -> None:
-        self.text: str | None = None
+    def __init__(self, work: Callable[[Callable[[], bool]], object]) -> None:
+        self.made: object = None
+        self.failed = ""  # the kind of error, if it did not work
         self._stopped = threading.Event()
-        self._thread = threading.Thread(target=self._run, args=(case,), name="draft for a "
-                                        "report", daemon=True)
+        self._thread = threading.Thread(target=self._run, args=(work,), name="for a report",
+                                        daemon=True)
         self._thread.start()
 
-    def _run(self, case: Case) -> None:
+    def _run(self, work) -> None:
         try:
-            self.text = case.write(self._stopped.is_set)
+            self.made = work(self._stopped.is_set)
         except Cancelled:
             pass
         except Exception as error:  # the report is needed most when something is broken
-            log.exception("A draft could not be written for a report")
-            self.text = f"This draft could not be written ({type(error).__name__}).\n"
+            log.exception("A part of a report could not be written")
+            self.failed = type(error).__name__
 
     def stop(self) -> None:
         self._stopped.set()
@@ -134,17 +139,19 @@ class _Writer:
 class ReportDialog(QDialog):
     def __init__(self, report: Report, screenshot: QPixmap | None = None,
                  cases: list[Case] | None = None, heroes: str = "", data: str = "",
-                 answers: str = "", category: Category = Category.BUG,
-                 wanted: int | None = None, parent: QWidget | None = None) -> None:
-        """`cases`: the drafts that can be added. `data`: how old the app's data is. `answers`:
-        a finished text from the questions in the Library, shown at once. `wanted`: the number
-        of the stored draft it is about."""
+                 category: Category = Category.BUG, wanted: int | None = None,
+                 bundle: Callable[[], ReportFile] | None = None, more: bool = False,
+                 parent: QWidget | None = None) -> None:
+        """`cases`: the drafts that can be added. `data`: how old the app's data is. `wanted`:
+        the number of the stored draft it is about. `bundle`: makes the file with all drafts
+        and answers, and then nothing is written here. `more`: offers to make that one."""
         super().__init__(parent)
         self.setWindowTitle(title())
         self._report, self._screenshot = report, screenshot
         self._cases, self._heroes, self._data = cases or [], heroes, data
-        self._answers, self._wanted = answers, wanted
-        self.category = Category.ANSWERS if answers else category
+        self._bundle, self._wanted, self._more = bundle, wanted, more
+        self.everything = False  # the player rather wants the file with all drafts and answers
+        self.category = Category.DRAFTS if bundle else category
         self._picture: Part | None = None
         self._written: dict[int, str] = {}  # texts of drafts, by their place in the list
         self._writer: _Writer | None = None
@@ -165,8 +172,11 @@ class ReportDialog(QDialog):
             self.setStyleSheet(LARGE_TEXT)
         self.resize(max(min(around.width() - 40, 980), 420),
                     max(min(around.height() - 40, 900), 460))
-        if answers:
-            self._show(self._composed())
+        if bundle:
+            self.pages.addWidget(wrapped("Writing down your drafts and answers…", "lineTitle"))
+            self.pages.setCurrentIndex(2)
+            self._writer = _Writer(lambda _stopped: bundle())
+            self._look.start()
         else:
             self._choose(self.category)
             self.written.setFocus()
@@ -231,6 +241,11 @@ class ReportDialog(QDialog):
         inside.addWidget(QLabel("A PICTURE, IF YOU LIKE", objectName="caption"))
         inside.addWidget(row_of(self.shot_button, self.file_button, self.no_picture))
         inside.addWidget(self.picture_words)
+
+        self.more_button = Button("Send my drafts and answers instead", objectName="link")
+        self.more_button.setVisible(self._more)
+        self.more_button.clicked.connect(self._want_everything)
+        inside.addWidget(self.more_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         close = Button("Close")
         close.clicked.connect(self.reject)
@@ -315,7 +330,7 @@ class ReportDialog(QDialog):
         if place < 0 or place in self._written:
             self._show(self._composed())
             return
-        self._writer = _Writer(self._cases[place])
+        self._writer = _Writer(self._cases[place].write)
         self.pages.widget(0).setEnabled(False)
         self._allow()
         self._look.start()
@@ -324,8 +339,17 @@ class ReportDialog(QDialog):
         if self._writer is None or not self._writer.done:
             return
         self._look.stop()
-        self._written[self.draft.currentIndex() - 1] = self._writer.text or ""
-        self._writer = None
+        made, failed, self._writer = self._writer.made, self._writer.failed, None
+        if self._bundle:
+            if made is None:
+                QMessageBox.warning(self, title(), "The drafts could not be written down "
+                                    f"({failed}).")
+                self.reject()
+            else:
+                self._show(made)
+            return
+        self._written[self.draft.currentIndex() - 1] = made or (
+            f"This draft could not be written ({failed}).\n")
         self.pages.widget(0).setEnabled(True)
         self._allow()
         self._show(self._composed())
@@ -361,8 +385,6 @@ class ReportDialog(QDialog):
         return page
 
     def _composed(self) -> ReportFile:
-        if self._answers:
-            return compose(self.category, self._answers, private=self._report.clean)
         on = {name: box.isChecked() for name, box in self.parts.items()}
         report = self._report
         return compose(
@@ -422,6 +444,10 @@ class ReportDialog(QDialog):
             self._use_picture(None)
         self._show(self.file.without(name))
 
+    def _want_everything(self) -> None:
+        self.everything = True
+        QDialog.reject(self)
+
     def _show_state(self) -> None:
         done = self.saved is not None
         self.heading.setText("Saved" if done else "This is all that is in the file")
@@ -429,13 +455,13 @@ class ReportDialog(QDialog):
         if done and edition.is_tester():
             self.notice.say(HAND_ON, "info")
         elif not done and HEROES in self.file.names:
-            self.notice.say(HEROES_INSIDE, "info")
+            self.notice.say(NOTES_INSIDE if self._bundle else HEROES_INSIDE, "info")
         else:
             self.notice.hide()
         for button in self.out_buttons.values():
             button.setVisible(not done)
-        self.back_button.setVisible(not done and not self._answers)
-        self.close_button.setVisible(done or bool(self._answers))
+        self.back_button.setVisible(not done and not self._bundle)
+        self.close_button.setVisible(done or bool(self._bundle))
         self.folder_button.setVisible(done)
         self.save_button.setVisible(not done)
 

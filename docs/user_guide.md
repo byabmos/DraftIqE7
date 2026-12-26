@@ -365,6 +365,7 @@ No other program's file is read. More: [account import](account_import.md).
 | What is new | The [patch notes](#patch-notes) of every version |
 | Movement | Like Windows, On or Off |
 | Something wrong, or an idea? | **Report a Bug** |
+| Ask me after a draft | **On**: the app asks why you went your own way, and what decided the battle. Off at first, on in the tester version |
 
 **Advanced** holds what is seldom needed. Tap a line to open it.
 
@@ -531,6 +532,12 @@ chose one. Your note about a draft is not in it.
 Names of the PC, its user and your profiles, e-mail addresses, keys and long numbers are replaced,
 but not everything can be recognised, and **nothing in a picture is**: look at it before you pass the
 file on.
+
+**Go your own way.** The suggestions are not good enough yet. With **Settings, Ask me after a draft** the app
+asks for your reasons: a small **Why?** after a pick or ban that was not suggested first, and a few short questions
+after **Won** or **Lost**. Everything can be skipped, **Enough for today** ends it, and **My drafts, Questions** brings it back.
+**Send my drafts and answers** on Home makes one file of all drafts since the last one. Answers change nothing in the
+advice by themselves.
 
 What was suggested is kept for your last 20 drafts, in the folder `shown` of your data, and goes when
 you delete the draft. It is not part of a backup. For other drafts the app works it out again with

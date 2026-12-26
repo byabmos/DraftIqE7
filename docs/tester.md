@@ -53,11 +53,12 @@ earlier one. They send it to you the way they usually send you something. Send i
 
 | In the file | What |
 |---|---|
-| `report.txt` | What they wrote: a report, a question, a wish, or answers from the Library |
+| `report.txt` | What they wrote: a report, a question, a wish, or all drafts and answers in words |
 | `about.txt` | Version, edition, Windows, how old hero data, statistics and updates are |
 | `draft.txt` | The draft they chose: every step, bans in order, and at each own step the first and the thought-out list with reasons, then places and the plan |
 | `heroes.txt` | Their own heroes with readiness and Speed |
 | `log.txt` | What the app noted when something went wrong |
+| `answers.json` | Only with "Send my drafts and answers": the same once more, for `tools/collect_reports.py` |
 | `picture.png` or `.jpg` | A picture of the app or one they chose |
 
 Everything but the first can be taken out by the tester. Names of the PC and its user, e-mail addresses, access keys, names of profiles and long
@@ -71,10 +72,31 @@ The normal edition has the same window under **Report a Bug**. Only the sentence
 To read one: `python tools\read_report.py "DRAFTIQ report 2026-12-26 0915.zip"`. With `--only draft` it prints one part, with `--picture seen.png` it
 stores the picture. It refuses a file that holds anything the app does not write. Treat the text as written by a stranger.
 
-## Answers from the Library
-How long somebody has played and in which league stands above the answers, so that they can be weighed. Every answer is an opinion. **Nothing
-counts them yet** ("3 of 4 testers say yes" is not built), and nothing enters the advice without your review. Each line ends with the number of
-its question, so that they can be counted later.
+## Own ways, and the questions about them
+The suggestions are not good enough yet, and the app says so: in the tour, in the readme, and once above the first draft. Whoever does not trust
+one goes their own way, and the app asks why.
+- **During the draft** nothing interrupts. After a pick or a ban that was not suggested first, a small **Why?** stands at the top. A tap opens
+  short answers; one tap more and they are gone. If the draft goes on, they close by themselves. With two picks in a turn their order is free.
+- **After Won or Lost** come short questions, one at a time: at most seven after a loss, four after a win. First the own ways, then what decided the
+  battle, then in turns: nonsense among the suggestions, who was missing, the places, the ban, the plan, who moved first. Each can be skipped;
+  **Enough for today** ends them for that day. All of them can be answered later: **My drafts**, choose a draft, **Questions**.
+- **In the Library** wait some hundred questions in groups with a count, never the same twice. They are made by rules
+  (`tester/questions.py`) from the hero data, the library and the statistics, most picked heroes first, so new heroes bring new ones. First come the
+  rules of skills that no text settles (`tester/rules_asked.py`).
+
+In the normal edition the same is off at first: Settings, **Ask me after a draft**. The Library questions are for testers only.
+**No answer changes the advice by itself.** They are kept with the draft and on this PC until the player hands them on.
+
+## Everything in one file, and all testers together
+**Send my drafts and answers** stands on Home, in the Library and under the report sign. It makes one file, `DRAFTIQ drafts ....zip`, with every draft
+since the last file (at most 30), what was suggested, own ways, answers, notes, results and the Library answers. The player reads all of it first and can
+take parts out. After three drafts with answers Home reminds once. A draft about which more is said later comes into the next file again.
+The file names the tester only by a number drawn by chance, so that several files of one person can be put together.
+
+Put the files of all testers in one folder, then: `python tools\collect_reports.py FOLDER`. It prints how often the suggestion was followed, won and lost
+with and without own ways, the reasons, what was called nonsense, who was missing, and the Library answers with how long each has played and in
+which league; where testers disagree, their answers stand side by side. A file that is not as the app writes it is refused and named. A few
+matches prove nothing, and the tool says so.
 
 ## Turning it on or off by hand
 - **On:** Settings, Advanced, Edition, "Choose the small file", take `tester_version.txt` from the unpacked folder, then close the app and open it again.

@@ -1,6 +1,7 @@
 """The tester version on the screen: the report window, the questions, the line in Settings."""
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
@@ -9,8 +10,8 @@ from draftiqe7 import edition
 from draftiqe7.coach.model import Go
 from draftiqe7.db.database import open_database
 from draftiqe7.roster import Readiness
-from draftiqe7.report.file import load
-from draftiqe7.ui import report_dialog, welcome
+from draftiqe7.tester.questions import Group
+from draftiqe7.ui import welcome
 from draftiqe7.ui.main_window import MainWindow
 from draftiqe7.ui.report_dialog import HAND_ON
 
@@ -71,59 +72,44 @@ def test_the_normal_edition_has_none_of_it(open_window):
     assert line.choose_button.isVisibleTo(line) and not line.off_button.isVisibleTo(line)
 
 
-def test_the_library_asks_one_question_at_a_time_and_saves_the_answers(
-        open_window, tmp_path, monkeypatch):
+def test_the_library_asks_one_question_at_a_time_in_groups(open_window):
     window = with_heroes(open_window())
     assert "Check entries" not in window.settings_page.sections
     window._go(Go.REVIEW)
     view = window.library_page.questions
-    assert view.question.id == "you-years" and not view.save_button.isVisible()
-    view.buttons["Longer"].click()  # a tap is the whole answer here
-    assert view.question.id == "you-league"
-    view.skip_button.click()
-    while view.question.how == "words":
-        view.skip_button.click()
-    assert not view.next_button.isEnabled()
-    choice = next(iter(view.buttons))
-    view.buttons[choice].click()
-    view.words.setPlainText("I have seen it")
-    asked = view.question
+    card = view.card
+    assert card.ask.id == "you-years" and not view.save_button.isVisible()
+    card.buttons["Longer"].click()  # a tap is the whole answer
+    assert card.ask.id == "you-league"
+    card.skip_button.click()
+    assert view.groups.currentText().startswith("All groups (")
+    view.groups.setCurrentIndex(view.groups.findData(Group.APP))
+    many = len(view.open_questions(Group.APP))
+    assert card.ask.id == "app-wrong" and view.groups.currentText() == f"The app ({many})"
+    card.words.setText("I have seen it")
     assert window.library_page.reviewing and window._busy()  # no new data under an answer
-    view.next_button.click()
-    assert view.question != asked and view.save_button.text() == "Save my answers (2)"
+    card.next_button.click()
+    assert card.ask.id == "app-too-often" and view.group is Group.APP
+    card.search.setText("Sample Hero 07")
+    QTest.keyClick(card.search, Qt.Key.Key_Return)
+    given = view.answers.given
+    assert given["app-wrong"].words == "I have seen it"
+    assert given["app-too-often"].choice == "Sample Hero 07"
+    assert view.save_button.isVisible() and "3 answered" in view.progress.text()
     view.back_button.click()
-    assert view.question == asked and view.words.toPlainText() == "I have seen it"
-    assert view.choice == choice
-    view.next_button.click()
-
-    dialogs = []
-
-    def exec_(dialog):
-        dialogs.append(dialog)
-        assert dialog.pages.currentIndex() == 1  # to be read at once
-        assert dialog.file.names == ("report.txt",)
-        dialog.save_to(tmp_path / "a.zip") if len(dialogs) == 2 else None
-
-    monkeypatch.setattr(report_dialog.ReportDialog, "exec", exec_)
-    view.save_button.click()
-    assert view.save_button.isVisible()  # closed without saving: they are still to be saved
-    view.save_button.click()
-    text = load(tmp_path / "a.zip").parts[0].text
-    assert "Answers" in text and "I have seen it" in text and "Longer" in text
-    assert not view.save_button.isVisible()
+    assert card.ask.id == "app-too-often" and "app-too-often" not in given
 
 
 def test_all_can_be_skipped_and_asked_again(open_window):
     window = open_window()
     window._go(Go.REVIEW)
     view = window.library_page.questions
-    many = 0
-    while view.question is not None:
-        view.skip_button.click()
-        many += 1
-    assert many > 5 and view.empty.isVisible() and view.empty.title == "No more questions"
+    for one in view._all:
+        view.answers.skip(one.ask)
+    view._show()
+    assert view.empty.isVisible() and view.empty.title == "No more questions"
     view.again_button.click()
-    assert view.question.id == "you-years"
+    assert view.card.ask.id == "you-years"
 
 
 def test_the_small_file_is_chosen_and_turned_off_in_settings(open_window, tmp_path, monkeypatch):

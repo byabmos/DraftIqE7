@@ -72,6 +72,12 @@ class DraftRepository:
             "ORDER BY id DESC", (profile_id,))
         return [StoredDraft(*row) for row in rows]
 
+    def rewrite(self, profile_id: int, draft_id: int, record: str) -> None:
+        """What was said about an ended draft is part of its record. Its steps stay."""
+        with self._db:
+            self._db.execute("UPDATE drafts SET record = ? WHERE profile_id = ? AND id = ? "
+                             "AND ended = 1", (record, profile_id, draft_id))
+
     def records(self) -> list[str]:
         """Of all profiles: to see which files beside the database still have a draft."""
         return [record for record, in self._db.execute("SELECT record FROM drafts")]

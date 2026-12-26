@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from draftiqe7.coach.evidence import listed
 from draftiqe7.coach.shape import STYLE_NAMES
+from draftiqe7.asking import switch
 from draftiqe7.db.arena import ArenaRepository
 from draftiqe7.db.drafts import LOST, WON, DraftRepository, StoredDraft
 from draftiqe7.db.mock_battles import standing
@@ -42,6 +43,7 @@ from draftiqe7.ui import icons
 from draftiqe7.ui.art import ArtLoader, cutout, fade, soft_edges
 from draftiqe7.ui.cards import sized, write
 from draftiqe7.ui.controls import Button, colour, hexagon, kept, paint_focus
+from draftiqe7.ui.everything import look
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.library_parts import row_of, wrapped
 from draftiqe7.ui.match import LINES, NAMES, Mode
@@ -457,6 +459,10 @@ class Seen:
     history: tuple[StoredDraft, ...]
 
 
+LEFT_FILE = "home_left_file"  # the one reminder about the file with everything was seen
+ENOUGH_SAID = 3  # drafts with answers
+
+
 class HomePage(QWidget):
     """`window` is the main window, for what it holds; see ui/main_window.py."""
 
@@ -549,6 +555,10 @@ class HomePage(QWidget):
         self._rows = QVBoxLayout()
         self._rows.setSpacing(0)
         last.addLayout(self._rows)
+        self.send_button = Button(icon("report"), "", objectName="link")
+        self.send_button.setToolTip("Makes one file. You read it first; the app sends nothing")
+        self.send_button.clicked.connect(window.save_everything)
+        self.send_button.hide()
         self.elsewhere = wrapped(name="muted")  # the results of Arena and Mock Battle
 
         self._column = QWidget()
@@ -557,7 +567,8 @@ class HomePage(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(16)
         column.addLayout(self._top)
-        for part in (self.reminder, self.news, self.last, self.elsewhere):
+        self._handing_on = row_of(self.send_button)
+        for part in (self.reminder, self.news, self.last, self._handing_on, self.elsewhere):
             column.addWidget(part)
         column.addStretch(1)
         body = QWidget()
@@ -692,6 +703,7 @@ class HomePage(QWidget):
             " + ".join((styles[0], f"{len(styles) - 1} more")) if len(styles) > 2 else
             ", ".join(styles) or "Which playstyle?")
         self.style_button.setAccessibleName(f"Playstyle: {', '.join(styles) or 'none chosen'}")
+        self._offer_file()
         self._remind()
         self._show_last()
         self._show_elsewhere()
@@ -720,7 +732,7 @@ class HomePage(QWidget):
         """The first of these that holds. None while the window itself says something."""
         for one in (() if self._window.speaking else (
                 self._result_missing, self._nobody_ready, self._not_updated,
-                self._guide_unfinished)):
+                self._guide_unfinished, self._much_was_said)):
             if one():
                 return
         self.reminder.hide()
@@ -756,6 +768,9 @@ class HomePage(QWidget):
         page = self._window.draft_page
         page.practice.stop(follow=False)
         page._set_result(result)
+        if page.questions():  # they stand there, one at a time, and can be skipped
+            self.play.emit(Mode.MOCK_BATTLE if page.draft.mock else Mode.WORLD_ARENA)
+            return
         page.end_draft()
         self.refresh()
 
@@ -796,6 +811,29 @@ class HomePage(QWidget):
         self.reminder.show_this("guide", "The startup guide is not finished", "",
                                 (("Go on", self.guide_wanted.emit),),
                                 lambda: self._put(LEFT_GUIDE, "1"))
+        return True
+
+    def _offer_file(self) -> None:
+        """The way to one file with all drafts and answers, while there is something new."""
+        self._handed = look(self._window) if self._window._asking(switch.is_on) else None
+        found = self._handed
+        self.send_button.setVisible(bool(found))
+        self._handing_on.setVisible(bool(found))
+        if found:
+            many = len(found.played)
+            self.send_button.setText("Send my drafts and answers" + (f" ({many})" if many else ""))
+            self.send_button.setAccessibleName(self.send_button.text())
+
+    def _much_was_said(self) -> bool:
+        """Once, when there are answers about three drafts that nobody else has seen."""
+        found = self._handed
+        if not found or found.answered < ENOUGH_SAID or self._put_away(LEFT_FILE):
+            return False
+        self.reminder.show_this(
+            "file", f"You have said something about {found.answered} drafts",
+            "Make one file of it and hand it on. The app sends nothing.",
+            (("Send my drafts and answers", self._window.save_everything),),
+            lambda: self._put(LEFT_FILE, "1"))
         return True
 
     def _put_away(self, key: str) -> str | None:

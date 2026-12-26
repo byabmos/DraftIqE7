@@ -37,6 +37,9 @@ from PySide6.QtWidgets import (
 )
 
 from draftiqe7 import nicknames
+from draftiqe7.asking.after import Ask, chosen, every
+from draftiqe7.asking.told import KEY as TOLD
+from draftiqe7.asking.told import MOST_LINES, MOST_SUGGESTED, Reply, Told, Way, told_in, with_told
 from draftiqe7.catalog import ANY, MIDDLE, HeroIndex, fold
 from draftiqe7.coach.engine import Coach
 from draftiqe7.coach.feedback import Feedback, from_text, to_text
@@ -66,6 +69,7 @@ from draftiqe7.stats.book import Age, Measure, Scope, StatsBook, group_name
 from draftiqe7.stats.rank import RankChoice, load_rank, save_rank
 from draftiqe7.ui.advice_panel import AdvicePanel, Form
 from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.asking import AskDialog, Faces
 from draftiqe7.ui.cards import (
     HeroCard,
     HeroGrid,
@@ -78,6 +82,7 @@ from draftiqe7.ui.cards import (
 )
 from draftiqe7.ui.controls import Button, Empty, FadeLabel, NoticeArea, colour, paint_halo
 from draftiqe7.ui.draft_history import DraftHistory
+from draftiqe7.ui.fight_view import lines_of_plan
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.live_view import LiveView
 from draftiqe7.ui.motion import SLOW, Blend
@@ -112,6 +117,7 @@ _POINTS = "ordinaryPoints"
 STATISTICS_OF = "advice_statistics:{}"  # per profile: whose statistics, if the player chose
 LEAGUE_ONLY = "league"  # chosen by hand; without a choice the app takes what counts matches
 FOLDED = "advice_folded"
+LONGEST_LINE = 300  # of the plan, as it is kept for the questions
 KEEP_AFTER = 1500  # milliseconds without anything new, then what was suggested is written
 MET_FIRST = 20  # how many of the heroes met most lead the opponent's list
 ARROWS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right)
@@ -250,6 +256,11 @@ class DraftPage(QWidget):
         self._whole: tuple[str, str | None, str, str] | None = None  # as stored when it was done
         # Makes a report about an earlier draft, given its number; set by the main window.
         self.report: Callable[[int], None] | None = None
+        # What stood there at each own step, and what was answered about this draft.
+        self.told = Told()
+        self.asks: Callable[[], bool] = lambda: False  # whether to ask; the main window says
+        self.asks_later: Callable[[], bool] = lambda: False  # from My drafts, on any day
+        self.stop_asking: Callable[[], None] = lambda: None  # "Enough for today"
         self._keep_shown = QTimer(self, singleShot=True, interval=KEEP_AFTER)
         self._keep_shown.timeout.connect(self.shown.keep)
         self._nicknames: dict[str, str] = {}  # the player's own, folded, with hero IDs
@@ -656,6 +667,60 @@ class DraftPage(QWidget):
             self.search.setFocus()
         self._arm(self._pressed_at)
 
+    # Own ways, and the questions about them
+
+    def _note_way(self, target: Target, hero: str) -> None:
+        """What stood there when this step was taken, if anything did. Asks nothing."""
+        advice = self._advice
+        if (self.practice.on or self._before is not None or target.side is not Side.MINE
+                or target.kind is Kind.PRE_BAN or advice is None or self._ask.isActive()
+                or advice.ahead or advice.target != target or not advice.suggestions):
+            return
+        shown = self.live.shown_heroes if self._live_on else [
+            one.hero for one in advice.suggestions]
+        turn = self.draft.turn()
+        left = turn.left if target.kind is Kind.PICK and turn and turn.side is Side.MINE else 1
+        self.told = self.told.with_way(Way(
+            len(self.draft.actions), target.kind, hero, tuple(shown[:MOST_SUGGESTED]),
+            max(1, min(left, 5))))
+
+    @property
+    def last_way(self) -> Way | None:
+        """An own way in the newest own steps that nobody has given a reason for. It goes when
+        the next own step is taken."""
+        if not self.asks() or self.practice.on or self._before is not None:
+            return None
+        told = self.told.of(self.draft)
+        mine = [step for step, action in enumerate(self.draft.actions)
+                if action.side is Side.MINE]
+        way = told.ways.get(mine[-1]) if mine else None
+        return way if way and way.own and f"why/{way.step}" not in told.replies else None
+
+    def reply(self, question: str, reply: Reply) -> None:
+        """Kept with the draft at once. It changes nothing in the advice."""
+        self.told = self.told.of(self.draft).with_reply(question, reply)
+        self._keep()
+
+    def questions(self) -> list[Ask]:
+        """What to ask about the draft on the screen, now that it is over."""
+        if self.practice.on or self._before is not None or not self.asks():
+            return []
+        return chosen(self.draft, self.told.of(self.draft), self._result(), self._name,
+                      int(self.token or "0", 16) % 97)
+
+    def _note_plan(self) -> None:
+        """What the plan said, for the questions about it: the first one that was shown."""
+        fight = self._advice.fight if self._advice else None
+        if (fight is None or self.practice.on or self._before is not None
+                or self.told.places or self.told.lines or not self.draft.finished):
+            return
+        self.told = replace(self.told, places=tuple(
+            (spot.value, point.hero) for spot, point in fight.places),
+            lines=tuple(f"{line.caption}: {line.text}"[:LONGEST_LINE]
+                        for line in lines_of_plan(fight))[:MOST_LINES])
+        if self.told.places or self.told.lines:
+            self._keep()
+
     def answer_after(self, answer: str) -> None:
         """How it went, in one tap; a second one takes it back."""
         chosen = {*self.went} ^ {answer}
@@ -968,6 +1033,7 @@ class DraftPage(QWidget):
         self._before = _before_reopening(running.record) if running is not None else None
         self._feedback = from_text(running.feedback) if running else ()
         self.went = answers_in(running.record) if running else ()
+        self.told = told_in(running.record) if running else Told()
         self._read_preferences()
         self._reset_filters()
         self._former = self._former_names(running)
@@ -1003,7 +1069,8 @@ class DraftPage(QWidget):
         names = {a.hero: self._former[a.hero] for a in draft.actions if a.hero in self._former}
         return (draft.to_dict() | ({"names": names} if names else {})
                 | ({TOKEN: self.token} if self.token else {})
-                | ({KEY: list(self.went)} if self.went else {}))
+                | ({KEY: list(self.went)} if self.went else {})
+                | ({TOLD: told.to_dict()} if (told := self.told.of(draft)) else {}))
 
     def _open(self, running: StoredDraft | None) -> Draft:
         if running is not None:
@@ -1140,6 +1207,7 @@ class DraftPage(QWidget):
         return (self.live.board if self._live_on else self.panel).underMouse()
 
     def _put_advice(self) -> None:
+        self._note_plan()
         self._show_reasons()
         if self._live_on:
             self.live.show_advice(self._advice)
@@ -1344,7 +1412,7 @@ class DraftPage(QWidget):
 
         if not save(self, store):
             return False
-        self._whole, self._feedback, self.went = None, (), ()
+        self._whole, self._feedback, self.went, self.told = None, (), (), Told()
         self.token = new_token()
         self._forget_corrections()
         self._show_result(None, "")
@@ -1368,8 +1436,12 @@ class DraftPage(QWidget):
             return False
         if target.place is not None:
             return self._correct(lambda: self.draft.correct(target.place, hero_id))
-        return self._attempt(
-            lambda: self.draft.add(Action(target.kind, target.side, hero_id)))
+        before = self.told
+        self._note_way(target, hero_id)
+        if self._attempt(lambda: self.draft.add(Action(target.kind, target.side, hero_id))):
+            return True
+        self.told = before
+        return False
 
     def enter_unlisted(self) -> None:
         """A hero the data does not have, by the name typed."""
@@ -1598,7 +1670,7 @@ class DraftPage(QWidget):
 
     def _begin_anew(self) -> None:
         self._forget_corrections()
-        self._before, self._feedback, self.went = None, (), ()
+        self._before, self._feedback, self.went, self.told = None, (), (), Told()
         self._whole = None
         self.token = new_token()
         self._first_known = False
@@ -1648,7 +1720,34 @@ class DraftPage(QWidget):
         return DraftHistory(self._drafts, self._profile_id, self._known_rules, self._name, self,
                             self._heroes.get, self._pictures,
                             free=lambda: not self.draft.actions, report=self.report,
-                            deleted=self.tidy_shown)
+                            deleted=self.tidy_shown,
+                            ask=self.ask_about if self.asks_later() else None)
+
+    def ask_about(self, stored: StoredDraft, parent: QWidget) -> None:
+        """All questions about an ended draft that have no answer yet."""
+        try:
+            draft = Draft.read(stored.record, self._known_rules)
+        except ValueError:
+            return
+        told = [told_in(stored.record).of(draft)]
+
+        def keep(question: str, reply: Reply) -> None:
+            told[0] = told[0].with_reply(question, reply)
+            save(parent, lambda: self._drafts.rewrite(
+                self._profile_id, stored.id, with_told(stored.record, told[0])))
+
+        asks = [ask for key, ask in every(draft, told[0], stored.result, self._name).items()
+                if key not in told[0].replies or told[0].replies[key].skipped]
+        if not asks:
+            QMessageBox.information(parent, "Questions", "You have answered everything about "
+                                    "this draft. Thank you!")
+            return
+        faces = Faces(self._pictures, self._heroes.get, self._name,
+                      lambda: {hero.name: hero.id for hero in self._heroes.values()})
+        dialog = AskDialog(faces, f"The draft of {stored.started}. Your answers stay on this PC "
+                           "until you hand them on.", asks, keep, parent)
+        dialog.exec()
+        dialog.deleteLater()
 
     def tidy_shown(self) -> None:
         """What was suggested in a draft goes with it."""

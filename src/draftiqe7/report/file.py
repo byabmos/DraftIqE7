@@ -24,7 +24,8 @@ from draftiqe7.models.hero import write_safely
 
 REPORT, ABOUT, DRAFT, HEROES, LOG = (
     "report.txt", "about.txt", "draft.txt", "heroes.txt", "log.txt")
-TEXTS = (REPORT, ABOUT, DRAFT, HEROES, LOG)
+ANSWERS = "answers.json"  # what tools/collect_reports.py reads; report.txt says the same
+TEXTS = (REPORT, ABOUT, DRAFT, HEROES, LOG, ANSWERS)
 PICTURES = {"picture.png": b"\x89PNG\r\n\x1a\n", "picture.jpg": b"\xff\xd8\xff"}
 # What reports up to 0.12.1 held; the names in common mean the same.
 _FORMER = {"crash.txt": b"", "screenshot.png": PICTURES["picture.png"]}
@@ -46,11 +47,11 @@ class Category(StrEnum):
     BUG = "report"
     QUESTION = "question"
     WISH = "wish"
-    ANSWERS = "answers"
+    DRAFTS = "drafts"
 
 
 HEADS = {Category.BUG: "Something is wrong", Category.QUESTION: "Question",
-         Category.WISH: "Wish", Category.ANSWERS: "Answers"}
+         Category.WISH: "Wish", Category.DRAFTS: "Drafts and answers"}
 
 
 class ReportError(ValueError):
@@ -65,7 +66,7 @@ class Part:
     @property
     def text(self) -> str | None:
         """None for a picture."""
-        return self.content.decode("utf-8") if self.name.endswith(".txt") else None
+        return self.content.decode("utf-8") if self.name.endswith((".txt", ".json")) else None
 
 
 @dataclass(frozen=True)
@@ -100,13 +101,17 @@ def _cut(text: str) -> bytes:
 
 def compose(category: Category, written: str, *, private: Callable[[str], str],
             about: str = "", draft: str = "", heroes: str = "", log: str = "",
-            picture: Part | None = None, now: datetime | None = None) -> ReportFile:
-    """Put it together from the parts the player has left in."""
+            picture: Part | None = None, now: datetime | None = None, answers: str = "",
+            most: int = MOST_WRITTEN) -> ReportFile:
+    """Put it together from the parts the player has left in. `answers`: a cleaned text already,
+    which another cleaning could make unreadable."""
     head = (f"{PRODUCT} {__version__}, {edition.name()}\n{HEADS[category]}, "
             f"{now or datetime.now():%Y-%m-%d %H:%M}\n\n")
-    said = written.strip()[:MOST_WRITTEN] or "(nothing written)"
+    said = written.strip()[:most] or "(nothing written)"
     texts = ((REPORT, head + said), (ABOUT, about), (DRAFT, draft), (HEROES, heroes), (LOG, log))
     parts = [Part(name, _cut(clean(text, private))) for name, text in texts if text.strip()]
+    if answers:
+        parts.append(Part(ANSWERS, answers.encode("utf-8")))
     return ReportFile((*parts, *([picture] if picture is not None else [])))
 
 

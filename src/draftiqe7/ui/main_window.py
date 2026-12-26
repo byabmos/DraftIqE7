@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 from draftiqe7 import edition
 from draftiqe7.access.checking import Access, State
 from draftiqe7.app_update.service import AppUpdate
+from draftiqe7.asking import switch
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
 from draftiqe7.db.arena import ArenaRepository
@@ -58,15 +59,18 @@ from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
 from draftiqe7.ui.arena_page import ArenaPage
 from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.asking_line import TITLE as ASKING_TITLE
+from draftiqe7.ui.asking_line import AskingLine
 from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.display_section import DisplaySection, apply_display, load_display
 from draftiqe7.ui.draft_page import DraftPage
+from draftiqe7.ui.everything import look
 from draftiqe7.ui.icons import icon
 from draftiqe7.ui.gear_repair import RepairStrip
 from draftiqe7.ui.halves import Halves
 from draftiqe7.ui.heroes_page import HeroesPage
-from draftiqe7.ui.home_page import HomePage
+from draftiqe7.ui.home_page import LEFT_FILE, HomePage
 from draftiqe7.ui.import_page import ImportPage
 from draftiqe7.ui.library_page import LibraryPage
 from draftiqe7.ui.library_parts import row_of
@@ -343,6 +347,8 @@ class MainWindow(QMainWindow):
             "report", "Something wrong, or an idea?",
             "You read the report before you pass it on.", report_words())
         report.clicked.connect(lambda: self.open_report())
+        self.asking_line = AskingLine(self.settings, self._ask_changed)
+        settings.add_line(ASKING_TITLE, self.asking_line)
         if self.testing:
             settings.add_button_line(
                 "question", "Questions for you", "Short ones about heroes. Skip any you like.",
@@ -541,6 +547,12 @@ class MainWindow(QMainWindow):
             book=self.book, stats=self.stats_book, settings=self.settings, shown=self.shown)
         if self._directory is not None:
             page.report = lambda number: self.open_report(draft=number)
+        page.asks = lambda: self._asking(switch.asks_today)
+        page.asks_later = lambda: self._asking(switch.is_on)
+        page.stop_asking = lambda: save_quietly(lambda: switch.enough(self.settings))
+        page.live.hear = lambda: self._asking(
+            lambda settings: switch.is_on(settings) and not settings.get(switch.SAID))
+        page.live.heard = lambda: save_quietly(lambda: self.settings.set(switch.SAID, "1"))
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
@@ -548,6 +560,17 @@ class MainWindow(QMainWindow):
         if self.updates is not None:  # then the channels are there
             page.warfare_rules = self.warfare_channel.current
         return page
+
+    def _ask_changed(self) -> None:
+        self.draft_page.live.refresh()
+        self.home.refresh()
+
+    def _asking(self, question: Callable[[AppSettings], bool]) -> bool:
+        """Whether to ask the player for reasons. What cannot be read asks nothing."""
+        try:
+            return question(self.settings)
+        except sqlite3.Error:
+            return False
 
     def _mock_page(self) -> MockPage:
         page = MockPage(DraftRepository(self._connection), self.settings, self.catalog,
@@ -640,9 +663,10 @@ class MainWindow(QMainWindow):
     def _library_page(self) -> LibraryPage:
         page = LibraryPage(self._repo, self.catalog, self.pictures, self.art, self.book,
                            self._book_problem, self.settings.get, self.settings.set,
-                           answers=Answers(self._directory) if self.testing else None)
+                           answers=Answers(self._directory) if self.testing else None,
+                           stats=lambda: self.stats_book)
         if page.questions is not None:
-            page.questions.save_wanted.connect(self._save_answers)
+            page.questions.file_wanted.connect(self.save_everything)
             page.questions.ask_wanted.connect(
                 lambda: self.open_report(category=Category.QUESTION))
         page.kept.connect(self.toast.say)
@@ -650,10 +674,6 @@ class MainWindow(QMainWindow):
         page.views.currentChanged.connect(lambda _: self._fit_header())
         self.library_page = page
         return page
-
-    def _save_answers(self, text: str, keys: list[str]) -> None:
-        if self.open_report(answers=text):
-            self.library_page.questions.saved(keys)
 
     def _take_book(self, book) -> None:
         """The owner has decided about an entry."""
@@ -767,6 +787,7 @@ class MainWindow(QMainWindow):
         elif channel is self.stats_channel:
             self.stats_page.refresh()
             self.meta_page.refresh()
+            self.library_page.renew_questions()  # with the heroes that are picked now
             self.draft_page.use_statistics(self.stats_book)
         elif channel is self.builds_channel:
             self.draft_page.use_statistics(self.stats_book)
@@ -876,6 +897,7 @@ class MainWindow(QMainWindow):
         painter = QPainter(picture)
         folder = [self.app_panel.named] if self.app_update is not None else []
         for private in (self.profiles, self.profile_line.name, self.draft_page.note,
+                        self.draft_page.live.card.words,
                         *self.library_page.private(), *self.heroes_page.private(), *folder):
             if private.isVisibleTo(self):
                 corner = private.mapTo(self, QPoint(0, 0))
@@ -883,24 +905,43 @@ class MainWindow(QMainWindow):
         painter.end()
         return picture
 
-    def report_dialog(self, answers: str = "", category: Category = Category.BUG,
-                      draft: int | None = None) -> ReportDialog:
-        """`draft`: the number of an earlier one it is about."""
-        picture = self.screenshot()
+    def _about_the_app(self) -> Report:
         try:
             names = [profile.name for profile in self._repo.list()]
         except sqlite3.Error:
             names = [self.profiles.itemText(i) for i in range(self.profiles.count())]
-        report = Report(self._directory, self.catalog, names, self._previous_session_crashed)
-        return ReportDialog(report, picture, *for_report(self, draft), answers, category, draft,
-                            QApplication.activeModalWidget() or self)
+        return Report(self._directory, self.catalog, names, self._previous_session_crashed)
 
-    def open_report(self, answers: str = "", category: Category = Category.BUG,
-                    draft: int | None = None) -> bool:
+    def report_dialog(self, category: Category = Category.BUG,
+                      draft: int | None = None) -> ReportDialog:
+        """`draft`: the number of an earlier one it is about."""
+        picture = self.screenshot()
+        return ReportDialog(
+            self._about_the_app(), picture, *for_report(self, draft), category, draft,
+            more=self._asking(switch.is_on) and draft is None and bool(look(self)),
+            parent=QApplication.activeModalWidget() or self)
+
+    def save_everything(self) -> None:
+        """One file with every draft since the last one, and all answers."""
+        found = look(self)
+        if not found:
+            self.toast.say("There is nothing new to hand on")
+            return
+        report = self._about_the_app()
+        dialog = ReportDialog(report, bundle=found.writer(report), parent=self)
+        dialog.exec()
+        if dialog.saved is not None:
+            save(self, found.put_away)
+            save_quietly(lambda: self.settings.set(LEFT_FILE, ""))  # it may remind again
+            self.home.refresh()
+
+    def open_report(self, category: Category = Category.BUG, draft: int | None = None) -> bool:
         """Whether a file was saved."""
         try:
-            dialog = self.report_dialog(answers, category, draft)
+            dialog = self.report_dialog(category, draft)
             dialog.exec()
+            if dialog.everything:
+                self.save_everything()
             return dialog.saved is not None
         except Exception as error:  # never show unfiltered details instead
             logging.getLogger(LOGGER_NAME).error("The report could not be made", exc_info=True)
