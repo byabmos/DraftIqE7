@@ -11,6 +11,10 @@ where nothing at all is reviewed and no matches were counted is nobody suggested
 
 ## Who may be suggested
 
+**There are two lists.** The first appears at once and is described here. The second thinks its best heroes through
+to the end of the draft and takes its place within a moment: [thinking.md](thinking.md), where the state of the
+fight, the order of turns and the last check are explained too.
+
 One check comes first, in `coach/table.py`, before anything is counted: owned, ready, available
 (`roster.eligible_hero_ids`; Built only if switched on), and allowed by the rules engine
 (`Draft.check`). While the opponent picks, the coach looks ahead. Those suggestions are eligible and
@@ -22,7 +26,7 @@ still free, are labelled "Ahead", and cannot be entered.
 |---|---|---|
 | Reviewed knowledge | 6, 4 or 1 by the confidence of the entry. 1 if its ground is uncertain, it is to be checked again, or a partner is still missing. The same against a hero | Yes |
 | Observed statistics | 2, 4 or 6 by the size of a clear result, for or against. At most 8 each way | Yes, labelled as observed |
-| A hero's own results in all matches | 2 for or against, if they are clearly above or below the average | No |
+| A hero's own results in all matches | 1 for each 1.5 points of win rate clearly above or below the average, at most 4. Up to 0.12 it was 2 at most: so a hero who wins 42% overall came first because he lost less than usual to one enemy | No |
 | Draft rule | 1 for a hero of a reviewed combination in the place with Ban Protection | No |
 | Hero data | 1 for something the team lacks; what the pick costs the whole team, see below; −1 for a weak element | No |
 | Playstyle | 3 for a chosen style the hero fits, 1 for a second one | No |
@@ -35,10 +39,12 @@ still free, are labelled "Ahead", and cannot be entered.
 - At equal sums reviewed knowledge comes first, then the larger observed effect, then fully ready
   before Built. How often a hero is picked decides only if all of that is equal.
 - Each enemy and each partner counts once, by the best entry about it.
-- The hardest counter that **could** still be picked costs 2 (an entry of high confidence, or one of
-  the 20 most picked heroes to whom it clearly loses by the largest step) or 1 (medium). More of them
-  cost nothing more, else the heroes the library knows best would always come last. Once the
-  opponent has all picks, none costs anything.
+- The hardest counter that **could** still be picked costs 2 (an entry of high confidence) or 1 (medium). A hero
+  of the 20 most picked to whom it clearly loses costs by how surely he comes: 3 if he is taken in 60% of the matches
+  in which nobody pre-bans him, 2 from 25%, else 1; twice that **before the opponent has anybody**, when all five answers
+  are still open. More of them cost nothing more, and once the opponent has all picks, none costs anything.
+- A partner who can still be banned counts by how often he is not; one with Ban Protection in full.
+- Of a hero whom hardly anybody brings nothing is counted. That costs 5, so he comes behind those of whom something is known.
 - An entry that names the statistics in use as a source is not counted twice: if both say the same
   about the same heroes, the larger counts in full and the other half.
 - "Can still be combined with" counts 1 for the very first pick of the draft and nothing later.
@@ -47,11 +53,11 @@ still free, are labelled "Ahead", and cannot be entered.
 own results let expect is half as large again as the 95% range. Hundreds of pairs are looked at
 together, so the usual range alone would let too much chance through. What counts is the part of
 the gap **beyond** the 95% range: 2 from 1 point of win rate, 4 from 3, 6 from 6. So a small gap
-stays small however many matches there are.
+stays small however many matches there are. With fewer than 500 matches a result never counts more than 4.
 
 **The result itself has to agree.** Better than expected but still lost more often than the group's
-average is no reason to pick a hero, and worse than expected but still mostly won is none to
-avoid one. A hero who clearly loses to an enemy loses 1 point, even if that was to be expected. If
+average is no reason to pick a hero. Worse than expected but still mostly won counts half against it, since what
+the hero itself wins is counted beside it. A hero who clearly loses to an enemy loses 1 point, even if that was to be expected. If
 the hero of a reviewed counter clearly loses to that enemy all the same, the entry counts 1.
 
 **For the whole team.** A pick is not an answer to one hero but what the team still needs. For each
@@ -100,7 +106,7 @@ these reasons are said, and "Often banned at the end" where it is true. Up to 0.
 decided nearly alone.
 The first suggestion is always the one to enter now, so in the second place the partner comes
 first. Being banned after a quarter of its picks counts 1, after 35% of them 2: for a hero in the
-turn with the third place, against it in any other.
+turn with the third place, against it in any other, and nothing for my last pick, after which nobody can be missed.
 
 **Skills and passives** (`coach/interplay.py`), for every pick and every final ban. What a skill does is
 read in one place, [skills.md](skills.md); nothing in the coach reads a text for it by itself:
@@ -113,7 +119,9 @@ read in one place, [skills.md](skills.md); nothing in the coach reads a text for
   Before a final ban it is said the other way round: "Without A, B starts slowly".
 
 Counted matches of two heroes hold all of this already. Where they are clear, the finding is only
-told; where they clearly say the opposite, it is left out. What any team would set off is left
+told, but in words it leads the card ("Skill 3 gets past the sharing of ..."), since it is the reason for them; where they
+clearly say the opposite, it is left out. What the state of the fight forbids is not counted at all: no counterattack is
+feared where one of my own heroes forbids them all. What any team would set off is left
 to the plan for the fight. All findings were compared with the texts of the 394 heroes (2026-12-25).
 
 **Before the picks** (`BanJudge._punishes`) the same counts for a pre-ban: whose passive would be set off by, or take something
@@ -152,8 +160,8 @@ and from three tenths of those counted), or the same against it. That is the ful
 their first pick; it shrinks with every pick they make.
 
 **Rarely opened.** Some heroes are taken late, as an answer, and look good in every figure for that
-reason. If less than 2% of a hero's picks were the very first pick of a match, it loses 6 points for
-that pick, under 5% it loses 3; for the second and third pick of the draft a third of that. Being
+reason. If less than 2% of a hero's picks were the very first pick of a match, it loses 4 points for
+that pick, under 5% it loses 2 (up to 0.12 it was 6 and 3, more than any danger); for the second and third pick of the draft a third of that. Being
 opened with often is never a reason.
 
 **Confidence** belongs to the whole suggestion. High needs an entry of high confidence and at most a
@@ -169,7 +177,9 @@ A **pre-ban** joins how often a hero is met with how badly my ready heroes stand
 | Which of my ready heroes does it counter, by reviewed entries? | At most 6 |
 | What part of my ready heroes counted with it does clearly worse? | 2 from a tenth, 4 from a quarter, 6 from half |
 | Against what part of them does it clearly win more often than not, expected or not? | 2 from half, 4 from three quarters; with the row above at most 8 |
-| How often is it picked or pre-banned? (only counted figures) | 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
+| How surely does it come if nobody bans it? (only counted figures) | 6 from 60%, 4 from 30%, 2 from 10%, 0 from 5%, −2 from 2%, else −4 |
+| Does it win against everybody? | From 4 points of win rate above the average on, 1 for each 1.5 points, at most 9 |
+| Does the other side pre-ban it anyway? | What speaks for the ban, times two thirds of the chance that they do, is taken off: two equal bans do the work of one |
 | Do I have an answer? | None in sight among 10 or more: 2. One: −2, several: −4, an uncertain one: −1. An approved counter who clearly loses to it is no answer |
 | Could I use it myself? | −4; −2 if the opponent picks first and may take it |
 | Does it break my playstyle? Of my ready heroes for it, how many does it beat clearly? | 2 from a tenth, 5 from a quarter, 8 from half; 1 more for each further chosen style it breaks |
@@ -178,14 +188,13 @@ So the playstyle leads: what breaks it counts more than anything else about a pr
 a style rests on are those with its roles; at least three are needed. For Standard it is
 each part of a balanced team by itself (damage, front line, help), and the worst counts.
 
-How often it is met never supports a pre-ban by itself. A hero the opponent has pre-banned too is
-judged like any other.
+How often it is met never supports a pre-ban by itself.
 
 For the **final ban** every hero who may be banned is compared, because a ban has to be made:
 what it does to my team, its combinations, and who of mine answers it. Whom the chosen style can
 least live with gets more: 3 if it clearly beats two or more of my heroes who carry the style, 1
 for one of them. A hero's overall result
-counts up to 2, since the whole team has to face it. One is always named, as long as there is
+counts up to 4, since the whole team has to face it. One is always named, as long as there is
 anything to know them by. `Advice.close` says that the first leads by less than 2 points.
 
 The coach warns if at least two, and two thirds, of the team's answers and combinations need one
@@ -203,7 +212,9 @@ are out of date or of a past season are not used.
 ## In a match
 
 `Suggestion.headline` is one reason in plain words, without figures, at most 60 letters: the one that
-counts most. "Strong against …" needs a reviewed or clearly observed answer, "You still need a
+counts most. "Strong against …" needs a reviewed answer or 53% won; with less it "holds against" somebody. No card is
+without a word: where nothing clear speaks for a hero, it says the best that was counted all the same, or what the hero
+can be in a team. "You still need a
 healer" a hero whose texts name healing or revival; for a barrier it says help. The points and
 everything else stay in the details.
 
@@ -252,12 +263,12 @@ of every fight, and `Point.why` quotes them. A part without proof is empty.
 
 | Part | How | Certain? |
 |---|---|---|
-| Places | The skills of 21 heroes name a place: works only in front, fails at the back, helps the foremost ally or the one in the back row, hits the foremost enemy. Else the sturdiest in front and the most fragile at the back. Nothing tells top from bottom, so nothing is said | Skill: yes. Else a weak habit, and it says so. **When a skill of the opponent takes the foremost hero** (Eye of the Abyss Fumyr, the only one today), whoever the team can spare best stands there, and the one it rests on not second either: what only it brings, a revival, the opening move, dealing damage, and allies whose skills wait for it. That counts up to 3, more than any habit, less than a skill that works only in front (10). Being sturdy is no help against a skill that takes somebody out (owner, 2026-12-25). That Top is hit second is assumed |
-| Danger | Who does clearly better against my four, reviewed or counted | No |
-| Go for first | Little base Health and Defense, somebody of mine who does well against it, healing or revival, the better element. At least two of these. Nobody whose skill punishes attacks or who survives the first deadly hit | No: a guess |
-| Leave alone at first | Counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
-| Start | Who of **my** four moves first, if all Speeds are known and one is more than 5.3% faster. How that one begins, if more than habit decides it. Then who of theirs is usually faster than that one, or can be, with how many of ten, or that all of theirs are usually slower; see below. And who acts right after whom: "If skill 3 of A lands, B acts right after" ([chains.md](chains.md)) | Yes, among mine. Theirs is what others do |
-| Careful | Who of theirs acts right after whom. What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
+| Places | The skills of 21 heroes name a place: works only in front, fails at the back, helps the foremost ally or the one in the back row, hits the foremost enemy. Else the sturdiest in front and the most fragile at the back. Nothing tells top from bottom, so it says once that any order is fine there | Skill: yes. Else a weak habit, and it says so. **When a skill of the opponent takes the foremost hero** (Eye of the Abyss Fumyr, the only one today), whoever the team can spare best stands there, and the one it rests on not second either: what only it brings, a revival, the opening move, dealing damage, allies whose skills wait for it, keeping others alive (a barrier heals nobody), and a rule of its own that ends with it. A job the state of the fight leaves nobody is none. That counts up to 3, more than any habit, less than a skill that works only in front (10). Being sturdy is no help against a skill that takes somebody out (owner, 2026-12-25), but counts for whoever carries the damage of the team there. That Top is hit second is assumed |
+| Danger | Who does clearly better against my four, reviewed or counted, and wins at least 53%; or whose rule takes from them what they are there for ("cannot move first while ... is there"). If nobody does, who "holds well", from 51% | A rule: yes. Else no |
+| Go for first | If one hero carries most of the damage of its team, the way past that comes first: a skill that ignores it, one that takes the carrier away, or the carrier. Else little base Health and Defense, somebody of mine who wins at least 53% against it, healing or revival, the better element: at least two of these, times the part of a hit that arrives. Nobody whose skill punishes attacks, who cannot be chosen, or who takes half the damage by the time I can act | The way past: yes. Else no: a guess |
+| Leave alone at first | The first hits do no damage, counterattacks, gains Combat Readiness or shorter cooldowns when attacked, or all my attackers have the weaker element | The skill is, the advice not |
+| Start | One of three answers, "You probably move first", "They probably move first" or "Open", then how the fastest of mine begins, and who acts right after whom: "If skill 3 of A lands, B acts right after" ([chains.md](chains.md)) | Among mine yes. Theirs is what others do |
+| Careful | **What they probably open with**, unless I move first. In which order my own skills have to come if one ends the other. Who of theirs acts right after whom. What my own heroes would set off or cannot do: Extra Turns, attacks on all, skills without an attack, Combat Readiness, counterattacks, revival; and Battle Frenzy for a team of healers without a damage dealer | Yes |
 
 **The habit of the places**, looked up in 192 real teams: the hero this puts in front stood there in
 33% and the one at the back in 33%, where chance gives 25%. Where a hero's own skill asks for a
