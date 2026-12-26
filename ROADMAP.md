@@ -17,7 +17,8 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 | 0.11.1 | Skills and passives count before every pick and final ban, and Ban Protection goes to the hero the team rests on ([G18 to G20](docs/execution/owner_feedback_0.10.md)) | **Used by the owner** since 2026-12-25; checked on Windows with a copy of their data and over 0.10.0. Research on how heroes are played: 109 of 394, not in the app yet |
 | 0.12 | Arena mode, [new, simpler look](docs/design/redesign.md) with the startup guide and a practice draft, news, the hour of the figures, nicknames ([plan](docs/execution/assignments/v012.md)) | **Built** (2026-12-25), version 0.12.0. **Handed to the owner** (2026-12-25), checked on Windows with a copy of their data and over 0.11.1 |
 | 0.12.1 | Arena by places and for Auto; every skill of every hero read; who is kept from the front; usual builds and speeds of the opponent; who moves after whom; skills maxed and awakened; suggestions thought through to the end, with a checker ([findings](docs/execution/owner_feedback_0.12.md)) | **Built** (2026-12-26), examined three times by a strict critic on the owner's own drafts: "Yes, this may go to the owner to try". **Handed over** on 2026-12-26, not yet tried by the owner |
-| 0.12.2 | One report for both versions with the whole draft and what was suggested; the tester version (guide, questions, wishes, one file, a zip to hand out: [how](docs/tester.md)) | **Built** (2026-12-26), Windows check next. The owner gets it first, then the testers |
+| 0.12.2 | One report with the whole draft: every suggestion with its reasons, places and the plan, also the day after | **Handed to the owner** (2026-12-26), checked on Windows over 0.12.1 and with a copy of their data |
+| 0.12.3 | The tester version (reports, questions and wishes as one file, a zip to hand out: [how](docs/tester.md)) with a full-screen tutorial at the first start and a short tour after each update | **Being built.** The rest of it is built and tested; the owner's yes comes before the testers |
 | 0.13 | All skills understood and used in every mode; the mathematics of a battle; learning from own drafts, Arena results and the own last matches; usual builds and how good the own gear is (F18, F57); RTA terms (F55) | After the tester version |
 | v1.0 | What testing shows put right, "who to gear next", final check of every requirement, 14-day update trial | After that |
 | Later: phones and web | Web page first, then Android and iOS, for the household only | Idea recorded, to be planned after 1.x |
@@ -27,7 +28,7 @@ Approved by the project owner on 2026-12-22. It extends `CLAUDE.md` and
 ## Status (reconciled 2026-12-24)
 
 Three kinds of evidence, kept apart:
-- **Tests**: 3,325 automated tests at 0.12.1. On Linux 3,322 passed, 2 were skipped and 1 failed; that test was corrected, not the app. On the owner's
+- **Tests**: 3,412 automated tests at 0.12.2. On Linux 3,410 passed and 2 were skipped. On the owner's
   Windows 11 PC 1,308 passed at 0.9.1; the display tests did not finish there and 0.9.2 was not repeated.
 - **Package**: built with an installer on the owner's Windows 11 PC, checked there and started
   with a copy of their data.

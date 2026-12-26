@@ -255,5 +255,11 @@ session the `work/…` branches are gone: build what is not merged from the assi
   newest data opened with all 32 drafts, only the app's settings changed. 413 tests of the new parts run there: 412 passed; `test_it_can_be_stopped_and_keeps_its_time` failed twice with 0.49 s against its 0.4 s
   (the limit for a slow PC is 1.5 s). **Found there and repaired:** the list of all hero pages (4.4 MB) was larger than the app took, so no awakened skill arrived; after it, 113 pages came in 8 minutes. The
   build before it (`c39df2d`) must not be given to anybody. Not done there: the whole suite, a draft by hand, the screens by eye, all 394 pages to the end. Safety copy in `build\safety_before_0.12.1\`.
+- **2026-12-26** 0.12.2 (`0e3fb5d`) handed to the owner in `build\0.12.2 to try\` (SHA-256 of the installer begins 31777ffc). Linux: 3,410 passed, 2 skipped. On the owner's Windows 11, with their app closed by them:
+  self-check and package check passed; a test installer went over 0.12.1 (exit 0, no old file left, 116 of 116 files, real database unchanged); a copy of the newest data opened in 2 s with all 32 drafts, only the app's
+  settings changed. 222 tests of reports, privacy and tester parts run there: 221 passed, one compared `/` with `\` and was corrected in the test. The program and the tester zip were searched for account data: none. The tester zip
+  made from this build is not to be handed out: the tutorial (H22) comes with 0.12.3. Not done there: the whole suite, a report made by hand, "Show the file" by eye, an installation from the zip. Safety copies in
+  `build\safety_before_0.12.2\`.
+- **2026-12-26** A board for the owner shows the agents' progress and the roadmap (private page on claude.ai, nothing of the repository's code in it).
 - **Next, once the owner has tried 0.10:** 0.11 by `docs/design/redesign.md`, usual builds (F18, F57), plan for the fight
   (F48), placing (F47), RTA terms and nicknames (F55, F56).
