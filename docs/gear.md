@@ -103,9 +103,10 @@ input gives the same plan. It begins with what everybody wears and takes only st
 | 3 heroes, 4 pieces | Any | 28 of 30 | 0.6% (the worst: 13%) |
 | 3 heroes, 4 pieces | At most 5 | 28 of 30 | 0.4% |
 
-For a whole account the best is not known. On the owner's file (871 pieces, 10 heroes) six longer searches from other beginnings found the same gain
-for one group of heroes, and 1.3% more of the gain for another.
-**Time:** 6 to 9 seconds of one core for that plan, 65 MB of memory; 4 heroes take 1 second, 20 heroes about half a minute.
+For a whole account the best is not known. On the owner's file (871 pieces, 10 heroes, tried with two groups of heroes) four longer
+searches each from other beginnings found nothing better; while this was built, such a search once found 1.3% more of the gain.
+**Time** on one core: 8 seconds for that plan (20 to 24 exchanges, 60 MB of memory), 5 to 6 seconds for 900 invented pieces and 10 heroes, 1 second for
+4 heroes, about 25 seconds for 20 heroes.
 
 ## Not known, and limits
 - Attack and Health of artifacts, and what artifacts do.
