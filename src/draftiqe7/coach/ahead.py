@@ -11,9 +11,10 @@ docs/thinking.md says how that was checked.
 """
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
+from itertools import combinations
 from statistics import stdev
 
 from draftiqe7.coach.evidence import MIN_BATTLES, STRONG, Observations, fitted, listed, warned
@@ -31,13 +32,16 @@ from draftiqe7.draft.state import Side
 MINE, THEIRS = Side.MINE, Side.THEIRS
 CANDIDATES = 12  # who is thought through
 CHOICE = 40  # of the most picked heroes, who the opponent is taken to choose from
-PARTNERS = 2  # with how many of the best partners each of them is tried, for two picks in one turn
-PLAYS, MOST_PLAYS = 32, 384  # how often a draft is played on for each, and for the best few
-FINAL = 4  # how many of the best those are
+TOGETHER = 14  # of whom all pairs are tried, for two picks in one turn
+# How often a draft is played on: at first a little for many, then more for the better ones, and in
+# the end as often as it takes for the best few.
+GLANCE, PLAYS, MOST_PLAYS = 8, 32, 256
+BETTER, FINAL = 18, 4  # how many of them those are
 CLEARLY = 2.5  # how many times its own uncertainty a lead has to be, so that it is no luck
 CLOSE = 2.0  # points of win rate: nearer than this two heroes are equal as far as anybody knows
 FRONT = 1.0  # what the four lose if a skill takes the foremost, whom nobody can be spared
-BUDGET = 1.2  # seconds; on a slow PC the last ones are then not thought through
+BUDGET = 1.0  # seconds; on a slow PC the last ones are then not thought through
+KEPT_BACK = 0.4  # of these, for looking at the better ones more closely
 TELLING = 2.0  # points of win rate an answer has to cost before it is named
 ADDS = 1.0  # points of win rate beside the present picks, from which a hero is no general choice
 COMES = 0.2  # and in what part of the plays it has to come
@@ -122,19 +126,22 @@ class Ahead:
         place = len(self._table.picks[MINE])
         return self._together and (place in self._safe) != (place + 1 in self._safe)
 
-    def _entries(self, candidates: Sequence[str], extra: Mapping[str, float]) -> list[_Entry]:
+    def _entries(self, candidates: Sequence[str], extra: Mapping[str, float]
+                 ) -> Iterator[tuple[str, ...]]:
+        """The ways to use this turn, the best guess first."""
         if not self._together:
-            return [self._entry((hero,), extra) for hero in candidates]
-        # Everybody with the best partners there are, whether or not these are candidates.
-        quick, pace = self.quick(), self.pace
+            yield from ((hero,) for hero in candidates)
+            return
+        # All pairs of the best: the nearest partner is seldom the best one, since the opponent
+        # answers both. In which order they are entered matters only for Ban Protection. First the
+        # one the opponent would rather ban in the safe place; for the best few both are tried.
+        quick = self.quick()
         adds = {hero: quick[hero] + extra.get(hero, 0.0) for hero in quick}
-        found = dict.fromkeys(
-            tuple(sorted((hero, partner))) for hero in candidates for partner in sorted(
-                (one for one in adds if one != hero),
-                key=lambda one: (-adds[one] - pace.pair(hero, one), one))[:PARTNERS])
-        # In which order they are entered matters only for Ban Protection. First the one the
-        # opponent would rather ban in the safe place; for the best few both are tried.
-        return [self._entry(self._ordered(pair, adds), extra) for pair in found]
+        more = sorted(adds, key=lambda hero: (-adds[hero], hero))
+        heroes = list(dict.fromkeys([*candidates, *more]))[:TOGETHER]
+        pairs = sorted(combinations(heroes, 2), key=lambda pair: (
+            -adds[pair[0]] - adds[pair[1]] - self.pace.pair(*pair), pair))
+        yield from (self._ordered(pair, adds) for pair in pairs)
 
     def _ordered(self, pair: tuple[str, str], adds: Mapping[str, float]) -> tuple[str, str]:
         first, second = sorted(pair, key=lambda hero: (-adds[hero], hero))
@@ -187,29 +194,40 @@ class Ahead:
         beside the matches, a point as a point of win rate. Stops when the time is up."""
         extra = extra or {}
         entries: list[_Entry] = []
-        for entry in self._entries(candidates, extra):
-            if entries and time.perf_counter() > self._until:
+        tried = list(self._entries(candidates, extra))
+        glance = GLANCE if len(tried) > BETTER else PLAYS
+        for heroes in tried:
+            if entries and time.perf_counter() > self._until - KEPT_BACK:
                 break
             self._pause()
-            self._play(entry, 0, PLAYS)
-            entry.front = self._front(entry)
+            entry = self._entry(heroes, extra)
+            self._play(entry, 0, glance)
             entries.append(entry)
-        best = sorted(entries, key=self._rank)[:FINAL]
+        best = sorted(entries, key=self._rank)[:BETTER]
+        for entry in best:
+            if glance < PLAYS and self._sides[len(entry.heroes):] and (
+                    time.perf_counter() < self._until):
+                self._pause()
+                self._play(entry, len(entry.tally.worth), PLAYS)
+            entry.front = self._front(entry)
+        best = sorted(best, key=self._rank)[:FINAL]
         if self._protects:  # and the other way round
             for entry in list(best):
+                if time.perf_counter() > self._until:
+                    break
                 turned = self._entry(entry.heroes[::-1], extra)
                 self._pause()
-                self._play(turned, 0, PLAYS)
+                self._play(turned, 0, max(len(one.tally.worth) for one in best))
                 turned.front = entry.front
                 best.append(turned)
             entries += best[FINAL:]
             best = sorted(best, key=self._rank)[:FINAL]
         done = PLAYS
-        while (len(best) > 1 and self._sides[1:] and done < MOST_PLAYS
+        while (len(best) > 1 and self._sides[len(best[0].heroes):] and done < MOST_PLAYS
                and time.perf_counter() < self._until and not self._settled(best)):
             for entry in best:
                 self._pause()
-                self._play(entry, done, done + PLAYS)
+                self._play(entry, len(entry.tally.worth), done + PLAYS)
             done += PLAYS
         return self._thought(entries, best)
 
@@ -224,7 +242,8 @@ class Ahead:
         for other in best:
             if other is first:
                 continue
-            apart = [a - b for a, b in zip(first.tally.worth, other.tally.worth, strict=True)]
+            apart = [a - b for a, b in zip(
+                first.tally.worth, other.tally.worth, strict=False)]
             # Two mirrored plays are one: what is left of the luck is in their average.
             halves = [(a + b) / 2 for a, b in zip(apart[::2], apart[1::2], strict=False)]
             if len(halves) < 2:

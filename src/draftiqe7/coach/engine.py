@@ -1,6 +1,7 @@
 """The coach: one question, one answer, always the same for the same situation."""
 
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 
 from draftiqe7.coach import entered
@@ -46,6 +47,7 @@ from draftiqe7.stats.book import Age, StatsBook
 SUGGESTIONS = 5
 REMEMBERED = 500  # steps whose reason is kept, so that it is worked out once
 THIN = 2  # with a smaller lead than this it is a close call
+OFTEN_MET = 110  # of whom it is worked out in quiet moments what they do to each other
 SLIGHT = 1.0  # the same for bans once they are thought through, in points of win rate
 BALANCED = 1  # what "Standard" adds at most to a hero who was thought through
 NOT_CONSIDERED = ("Support Heroes and heroes banned for the season. The app does not know them.")
@@ -66,8 +68,28 @@ class Coach:
         self.use_book(book or KnowledgeBook())
 
     def read_ahead(self, seconds: float) -> bool:
-        """Get ready for the first question while nothing else is going on. False when done."""
-        return self._reader.read_ahead(seconds)
+        """Get ready for the first question while nothing else is going on. False when done: the
+        texts of all heroes, then what the often picked ones do to each other."""
+        if self._reader.read_ahead(seconds):
+            return True
+        until = time.perf_counter() + seconds
+        while time.perf_counter() < until:
+            if self._ahead is None:
+                self._ahead = self._meetings()
+            if next(self._ahead, None) is None:
+                return False
+        return True
+
+    def _meetings(self) -> Iterator[int]:
+        """Works out one hero against and beside all others that are often met at a time."""
+        seen = self._observations(TOP)
+        strength = self._strength(TOP)
+        often = seen.popular(OFTEN_MET) if seen.pairings else ()
+        for number, one in enumerate(often, 1):
+            for other in often[:number]:
+                strength.gap(one, other)
+                strength.pair(one, other)
+            yield number
 
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""
@@ -87,6 +109,7 @@ class Coach:
         self._styles: dict[str | None, StyleReader] = {}
         self._told: dict[tuple, str] = {}
         self._strengths: dict[str | None, Strength] = {}
+        self._ahead: Iterator[int] | None = None
 
     def _observations(self, group: str | None) -> Observations:
         if group not in self._seen:
