@@ -1,5 +1,6 @@
 """The ZIP for the testers: only three files, checked, and texts that fit the app."""
 
+import marshal
 import shutil
 import sys
 import zipfile
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import account_files
 from draftiqe7 import __version__
 from draftiqe7.edition import MARKER, is_marker
 from draftiqe7.ui.report_dialog import HAND_ON
@@ -14,6 +16,7 @@ from draftiqe7.ui.report_dialog import HAND_ON
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
+import check_package  # noqa: E402
 import make_tester  # noqa: E402
 
 TEXTS = ROOT / "installer" / "tester"
@@ -50,6 +53,28 @@ def test_secrets_user_data_and_damaged_texts_are_refused(given, name, content):
     with pytest.raises(make_tester.Refused):
         make_tester.make(*given)
     assert not given[2].exists() or not list(given[2].iterdir())
+
+
+def test_nobodys_account_gets_into_the_package(given, tmp_path):
+    """The owner's own Fribbels file, whatever it is called and wherever it lies."""
+    content = account_files.write(tmp_path, account_files.account()).read_bytes()
+    for name in ("autosave.json", "_internal/draftiqe7/data.bin", "notes", "a.pyc"):
+        found = check_package.judge(name, content, {})
+        assert any("own heroes and gear" in one for one in found), name
+    inside = marshal.dumps(compile(f"KEPT = {content.decode()!r}", "x", "exec"))
+    assert check_package.judge_module("draftiqe7.kept", inside)
+    (given[1] / make_tester.README).write_bytes(b"Read me\r\n" + content[:15_000])
+    with pytest.raises(make_tester.Refused, match="own heroes and gear"):
+        make_tester.make(*given)
+
+
+def test_the_app_itself_holds_nobodys_account():
+    for path in sorted((ROOT / "src").rglob("*")):
+        if path.is_file() and path.suffix != ".pyc":
+            found = check_package.ACCOUNT.search(path.read_bytes())
+            assert found is None, path
+    # The tour lends heroes by how often others pick them, never from a list in the app.
+    assert "autosave" not in (ROOT / "src/draftiqe7/ui/tour_steps.py").read_text("utf-8")
 
 
 def test_a_missing_old_or_cut_installer_is_refused(given):

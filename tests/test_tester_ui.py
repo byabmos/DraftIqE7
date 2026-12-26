@@ -147,16 +147,17 @@ def test_the_small_file_is_chosen_and_turned_off_in_settings(open_window, tmp_pa
     assert not (tmp_path / edition.MARKER).exists()
 
 
-def test_the_guide_opens_once_by_itself_also_for_who_knows_the_app(open_window):
+def test_the_tour_opens_once_by_itself_also_for_who_knows_the_app(open_window):
     window = with_heroes(open_window(tester=False))
     window.care.offer_first_steps()
-    assert not window.care.starting
+    assert not window.care.starting and not window.care.touring
     window = open_window()
     window.care.offer_first_steps()
-    assert window.care.starting and "test version" in window.care.start.sentence.text()
-    window.care.leave_first_steps()
+    assert window.care.touring and window.care.tour.words.mark.text() == "TEST VERSION"
+    window.care.tour.ask_to_leave()
+    window.care.tour.words.back_button.click()
     window.care.offer_first_steps()
-    assert not window.care.starting
+    assert not window.care.starting and not window.care.touring
 
 
 def test_the_same_window_asks_to_hand_the_file_on(open_window, tmp_path):

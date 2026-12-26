@@ -233,7 +233,7 @@ def test_who_used_the_app_before_gets_one_quiet_line_once(start):
 def test_the_tester_version_says_what_it_is_and_promises_no_sending(start, monkeypatch):
     monkeypatch.setattr(edition, "_current", edition.Edition.TESTER)
     window = start()
-    window.care.offer_first_steps()
+    window.care.start_first()  # for a new profile; the tour comes at the first start
     flow = window.care.start
     assert shown(window) and flow.edition_mark.isVisible()
     flow.show_step(welcome.DONE)
