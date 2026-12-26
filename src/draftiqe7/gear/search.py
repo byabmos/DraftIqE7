@@ -25,7 +25,7 @@ Progress = Callable[[float, str], None]
 ROUNDS = 4  # how often everybody may share again two at a time
 UNLIMITED = 10_000
 STEPS, FEWEST, MOST_STEPS = 10_000, 60_000, 200_000  # of shaking, for each hero and in all
-SHAKEN = 3  # rounds with shaking
+SHAKEN, SMALL = 3, 200  # rounds with shaking: with many pieces, prices find what it would
 BACK = 0.3  # how often shaking tries to put back what is worn now
 HOT, COLD = 0.1, 0.0005
 TRIED = 6  # builds of one hero that are tried when others have to give a piece for it
@@ -310,7 +310,7 @@ class _Table:
         self.by_importance()
         for turn in range(ROUNDS):
             better = self.two_at_a_time()
-            if turn < SHAKEN:
+            if turn < (SHAKEN if len(self.pieces) < SMALL else 1):
                 better |= self.shake(seed=turn)
             for _ in range(len(self.keys)):  # then single pieces go round
                 self.check()

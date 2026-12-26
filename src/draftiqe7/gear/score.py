@@ -112,7 +112,7 @@ class Scorer:
             worn = [name for name in SETS for _ in range(worn_of(code, name))]
             adds, damage = set_adds(worn, self.base)
             missing = 0.0
-            for name in set(self.required):
+            for name in dict.fromkeys(self.required):  # in one order, on every run
                 need = SETS[name].pieces * self.required.count(name)
                 missing += max(0, need - worn_of(code, name)) / need
             found = self._bonuses[code] = (*adds, self.hits * log(1 + damage), missing)
