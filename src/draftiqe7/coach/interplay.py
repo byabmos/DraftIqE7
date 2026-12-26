@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 from draftiqe7.coach.board import Does
+from draftiqe7.coach.field import Field, Lasts, Rule, held_free, past_sharing, takes_front
 from draftiqe7.coach.model import Basis, Reason
 from draftiqe7.coach.pairs import Chain, Chains, Kind
 from draftiqe7.coach.passives import (
@@ -29,6 +30,8 @@ from draftiqe7.skills.reader import facts
 
 FORBIDS = 9  # the weight of a passive that takes something away altogether
 MOST = 3  # what all findings about one hero count together, each way
+# The rules that can keep a passive from doing what it says.
+STILLS = (Rule.COUNTER, Rule.REVIVAL, Rule.IMMORTALITY, Rule.READINESS, Rule.SPIRIT, Rule.FOCUS)
 
 
 @dataclass(frozen=True)
@@ -107,9 +110,11 @@ class Interplay:
     def __init__(self, heroes: Mapping[str, Hero],
                  roles: Callable[[str], frozenset[Role]]) -> None:
         self._heroes = heroes
-        self._reactions: dict[str, tuple[Reaction, ...]] = {}
+        self._reactions: dict[tuple[str, tuple[Rule, ...]], tuple[Reaction, ...]] = {}
         self._does: dict[tuple[Callable, str], bool] = {}
         self._chains = Chains(heroes, lambda hero: Role.DAMAGE in roles(hero))
+        self._lost: dict[tuple[str, str, bool], tuple[tuple[Link, str, str], ...]] = {}
+        self._openers = lambda hero: Role.OPENER in roles(hero)
         self._waits: dict[str, tuple[tuple[str, Callable[[str], bool], str, int], ...]] = {}
 
     def _doing(self, what: Callable[[Hero], object], hero: str) -> bool:
@@ -118,19 +123,29 @@ class Interplay:
             self._does[key] = bool(what(self._heroes[hero]))
         return self._does[key]
 
-    def reacts(self, owner: str, doer: str) -> Link | None:
-        """What `owner`, on the other side, gets out of what `doer` does. The strongest only."""
+    def _set_off(self, owner: str, field: Field | None) -> tuple[Reaction, ...]:
+        """What can be set off in this hero, as far as the rules of this fight leave it."""
+        held = () if field is None else tuple(
+            rule for rule in STILLS if rule in field.standing and field.forbidden(owner, rule))
+        key = owner, held
+        if key not in self._reactions:
+            self._reactions[key] = set_off(self._heroes[owner], (
+                lambda fact: field.happens(owner, fact)) if held else None)
+        return self._reactions[key]
+
+    def reacts(self, owner: str, doer: str, field: Field | None = None) -> Link | None:
+        """What `owner`, on the other side, gets out of what `doer` does. The strongest only.
+        `field`: the state of the fight, which can keep either of them from it."""
         if owner not in self._heroes or doer not in self._heroes:
             return None
-        if owner not in self._reactions:
-            self._reactions[owner] = set_off(self._heroes[owner])
-        for reaction in self._reactions[owner]:
+        for reaction in self._set_off(owner, field):
             # What any team sets off says nothing about this hero.
-            if reaction.needs is not None and self._doing(reaction.needs, doer):
+            if reaction.needs is not None and self._doing(reaction.needs, doer) and (
+                    field is None or field.able(doer, reaction.needs, owner)):
                 name = self._heroes[doer].name
-                return Link(reaction.text.format(enemy=self._heroes[owner].name, mine=name),
-                            reaction.why, 2 if reaction.weight >= FORBIDS else 1,
-                            f"Its skills hold {name} back" if reaction.weight >= FORBIDS
+                said = reaction.text.format(enemy=self._heroes[owner].name, mine=name)
+                return Link(said, reaction.why, 2 if reaction.weight >= FORBIDS else 1,
+                            f"With it, {said.split(' while ')[0]}" if reaction.weight >= FORBIDS
                             else f"Its skills punish {name}", owner)
         return None
 
@@ -139,10 +154,8 @@ class Interplay:
         held back by, and who they are. Of equally many the one that matters more."""
         if owner not in self._heroes:
             return None
-        if owner not in self._reactions:
-            self._reactions[owner] = set_off(self._heroes[owner])
         best = None
-        for reaction in self._reactions[owner]:
+        for reaction in self._set_off(owner, None):
             if reaction.needs is None:
                 continue
             hit = tuple(hero for hero in pool if hero in self._heroes
@@ -150,6 +163,68 @@ class Interplay:
             if hit and (best is None or len(hit) > len(best[1])):
                 best = reaction, hit
         return best
+
+    def lost(self, field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+        """What the rules of this fight take from this hero, and what its own rules take from
+        others, beyond what `reacts` and `beside` say: whose loss it is, and by whom."""
+        if hero not in field.own:
+            return ()
+        found = []
+        for other in field.heroes:
+            if other == hero:
+                continue
+            key = hero, other, field.own[hero] == field.own[other]
+            if key not in self._lost:  # asked for every hero in every step
+                self._lost[key] = self._losses(Field(
+                    (field.heroes[hero], field.heroes[other]) if key[2] else (field.heroes[hero],),
+                    () if key[2] else (field.heroes[other],), field.meanings, frozenset(filter(
+                        self._openers, (hero, other))), field.readers), hero)
+            found += self._lost[key]
+        return tuple(found)
+
+    def _losses(self, field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+        """The same for two heroes by themselves."""
+        found = []
+        for one in field.heroes:
+            for loss in field.losses(one):
+                by = loss.rule.by
+                # What an enemy can resist, nearly every team has somebody for: no argument.
+                if hero not in (one, by) or one == by or loss.rule.lands:
+                    continue
+                across = field.own[one] != field.own[by]
+                if loss.rule.lasts is not Lasts.LATER and not (across and (
+                        loss.rule.rule in (Rule.SPEED, Rule.SOUL) or not loss.rule.whole)):
+                    continue  # said there already
+                found.append((Link(
+                    f"{loss.text}.", loss.rule.why, loss.points,
+                    f"With it, {loss.short}" if loss.short else "", by), one, by))
+        return (*found, *self._ways_past(field, hero))
+
+    @staticmethod
+    def _ways_past(field: Field, hero: str) -> tuple[tuple[Link, str, str], ...]:
+        """What one team relies on and the other one gets around: damage that is shared, and
+        whoever cannot be held by what the opponent begins with."""
+        found = []
+        for one in field.heroes.values():
+            for other in field.heroes.values():
+                if field.own[one.id] == field.own[other.id] or hero not in (one.id, other.id):
+                    continue
+                if (carry := field.carry_of(other.id)) and (slot := past_sharing(one)):
+                    found.append((Link(
+                        f"Skill {slot} of {one.name} gets past the damage sharing of {other.name}.",
+                        carry.why, AT_ONCE, f"Skill {slot} gets past the sharing of {other.name}",
+                        one.id), other.id, one.id))
+                elif carry and carry.front and (taken := takes_front(one)):
+                    found.append((Link(
+                        f"Skill {taken} of {one.name} takes out whoever carries the damage for "
+                        f"{other.name}.", carry.why, AT_ONCE,
+                        f"Skill {taken} takes out who protects their team", one.id),
+                        other.id, one.id))
+                if what := held_free(one, other):
+                    found.append((Link(
+                        f"{one.name} is immune to what {other.name} does to a whole team: {what}.",
+                        "", 1, f"{other.name} cannot {what} it", one.id), other.id, one.id))
+        return tuple(found)
 
     def beside(self, one: str, other: str, team: Iterable[str] = (),
                enemies: Iterable[str] = ()) -> tuple[Link, ...]:

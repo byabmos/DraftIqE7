@@ -1020,6 +1020,7 @@ class MainWindow(QMainWindow):
         self.import_page.finish()
         self.meta_page.finish()
         self.heroes_page.finish()
+        self.draft_page.thinking.finish()
         self.art.finish()
         geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         save_quietly(lambda: self.settings.set(GEOMETRY, geometry))

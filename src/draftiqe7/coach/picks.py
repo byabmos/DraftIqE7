@@ -25,6 +25,7 @@ from draftiqe7.coach.evidence import (
 )
 from draftiqe7.coach.interplay import weighed
 from draftiqe7.coach.model import EVIDENCE, Basis, Reason, Suggestion
+from draftiqe7.coach.passives import has
 from draftiqe7.coach.plan import OPEN
 from draftiqe7.coach.roles import Role, opening_move
 from draftiqe7.coach.shape import WANTED, Roles, fitting, fitting_plainly, missing, said_plainly
@@ -32,6 +33,7 @@ from draftiqe7.coach.table import Table
 from draftiqe7.draft.state import Side
 from draftiqe7.knowledge.entries import Confidence, Kind
 from draftiqe7.roster import Playstyle
+from draftiqe7.skills.model import What, Who
 
 MINE, THEIRS = Side.MINE, Side.THEIRS
 # What the first and the second chosen style add that a hero fits. More than one step of an
@@ -39,7 +41,10 @@ MINE, THEIRS = Side.MINE, Side.THEIRS
 STYLE = (3, 1)
 # How rarely a hero is the very first pick, as a share of its own picks, and what that costs
 # for the first pick of the draft. A hero taken without regard to order would be at 10%.
-SELDOM_OPENED = ((0.02, -6), (0.05, -3))
+SELDOM_OPENED = ((0.02, -4), (0.05, -2))
+# What the worst answer that is still open costs, by how surely it comes; twice that before the
+# opponent has anybody.
+COMES = ((0.6, -3), (0.25, -2), (0.0, -1))
 # How often a hero is banned at the end after being picked, and what it is then worth to have
 # it in the protected place. In any other place it costs the same. One in five is banned.
 OFTEN_BANNED = ((0.35, 2), (0.25, 1))
@@ -52,7 +57,9 @@ THEIR_STYLE = (4, 0.25, 1)
 # need no first turn. As little as one step of an observed result, since nobody knows the gear
 # of this opponent.
 OUTRUN = (-2, 1)
+NEVER_MET = -5  # what it costs that nothing at all is counted of a hero
 HAVE_TO_HIT = {Role.DAMAGE, Role.BRUISER, Role.DEBUFFER, Role.CONTROL}
+EVEN = 0.5  # won so often, a hero at least holds against another one
 PLACES = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 
 
@@ -91,6 +98,8 @@ class PickJudge:
         risks = once(risks + worse, self.seen)
         if (record := self.seen.record(hero)) and record.points:
             (reasons if record.points > 0 else risks).append(record)
+        if unknown := self._never_met(hero):
+            risks.append(unknown)
         loses = sum(r.points for r in (*reasons, *risks) if r.basis in EVIDENCE) < 0
         risks += self._exposed(hero)
         for habit in (self._seldom_opened(hero), self._often_banned(hero)):
@@ -205,11 +214,19 @@ class PickJudge:
         hero, name = judged.hero, self.name
         enemies = sorted((enemy for enemy in self.theirs if self.cover.answer(hero, enemy) > 1),
                          key=lambda enemy: enemy not in self.fixed)
+        # Whoever wins every second match is not strong against anybody.
+        strong = [enemy for enemy in enemies if self.seen.strong(hero, enemy) is not False]
+        does, said = ("Strong", strong) if strong else ("Holds", enemies)
         found = [(r.points + OPEN * (in_time and r.basis is Basis.FACT), r.plain)
                  for r in judged.reasons if r.plain and r.points > 0]
+        # What a skill does to somebody says more than that it was won: where the matches agree,
+        # it is the reason for them, and so it is said in their place.
+        found += [(sum(o.points for o in judged.reasons if o.basis is Basis.OBSERVED
+                       and set(o.heroes) == set(r.heroes)) + 0.5, r.plain)
+                  for r in judged.reasons if r.basis is Basis.SKILLS and r.plain and not r.points]
         found.append((sum(r.points for r in judged.reasons if set(r.heroes) & set(enemies)),
-                      fitted(*(f"Strong against {listed(map(name, enemies[:most]))}"
-                               for most in (3, 2, 1))) if enemies else "Ready and still free"))
+                      fitted(*(f"{does} against {listed(map(name, said[:most]))}"
+                               for most in (3, 2, 1))) if enemies else self._something(hero)))
         best = max(found, key=lambda entry: entry[0])[1]
         if not (beaten := self.cover.beaten_by(hero)):
             # A hero of the style whose results speak against it stays behind, and says so.
@@ -218,6 +235,25 @@ class PickJudge:
             return "Fits your playstyle, but loses too often" if behind and sum(
                 judged.points(basis) for basis in EVIDENCE) < 0 else best
         return fitted(f"{best}, but weak to {name(beaten[0])}", f"{best}, but risky", best)
+
+    def _something(self, hero: str) -> str:
+        """For a hero for whom nothing clear speaks: the best that was counted all the same, or
+        what it can do in a team. A card without a word helps nobody."""
+        seen, found = self.seen, []
+        for enemy in self.theirs:
+            if (pair := seen.matchup(hero, enemy, clear=False)) and pair.win.value >= EVEN:
+                found.append((pair.gap, f"Holds against {self.name(enemy)}"))
+        for ally in self.mine:
+            if (pair := seen.pair(hero, ally, clear=False)) and pair.win.value >= EVEN:
+                found.append((pair.gap, f"Holds its own beside {self.name(ally)}"))
+        if (good := max(found, default=None)) and good[0] > 0:
+            return fitted(good[1], "Holds against one of theirs")
+        roles = self.roles.of(hero)
+        if roles:
+            return f"Can be your {roles[0].role}"
+        facts = self.roles.hero(hero)
+        return "Strengthens your whole team" if facts and has(
+            facts, What.BUFF, who=(Who.ALLIES,)) else "Ready and still free"
 
     # Reviewed knowledge
 
@@ -325,16 +361,32 @@ class PickJudge:
                 found.append(reviewed(
                     item, f"The opponent can still answer with {listed(map(name, heroes))}.",
                     -cost, heroes, brief=f"{listed(map(name, heroes))} can still answer"))
-        # Before the opponent has anybody, the whole field is weighed instead.
-        feared = [pair for pair in self.seen.feared(hero) if table.free(THEIRS, pair.other)
-                  ] if self.theirs else []
+        # The first pick is the most exposed of all: the opponent has all five answers left.
+        lost = self.seen.feared(hero) if self.theirs else self.seen.beaten_by(hero)
+        feared = [pair for pair in lost if table.free(THEIRS, pair.other)]
         if feared:
-            worst = min(feared, key=lambda pair: (beyond_chance(pair), pair.other))
+            # Whoever nearly always comes when nobody bans it weighs more than a rare answer.
+            worst = min(feared, key=lambda pair: (
+                beyond_chance(pair) * self.seen.opened(pair.other), pair.other))
+            comes = self.seen.opened(worst.other)
             found.append(replace(self.seen.reason(
-                worst, f"The opponent can still pick {name(worst.other)}. Against that hero it"),
-                points=-2, effect=0.0, brief=f"{name(worst.other)} can still answer"))
+                worst, f"The opponent can still pick {name(worst.other)}, who is taken in "
+                f"{comes:.0%} of the matches where nobody pre-bans it. Against that hero it"),
+                effect=0.0, points=next(cost for least, cost in COMES if comes >= least)
+                * (1 if self.theirs else 2),
+                brief=f"{name(worst.other)} can still answer"))
         found.sort(key=lambda reason: reason.points)
         return [found[0], *(replace(r, points=0) for r in found[1:2])] if found else []
+
+    def _never_met(self, hero: str) -> Reason | None:
+        """Where thousands of others are counted and this one is not, hardly anybody brings it.
+        How good it is stays unknown, and so it comes behind those of whom it is known."""
+        if not self.seen.pairings or self.seen.record(hero):
+            return None
+        return Reason(
+            Basis.MET, f"Hardly anybody among {self.seen.players.lower()} brings it, so how well "
+            "it does is not known.", NEVER_MET, source=self.seen.players,
+            day=self.seen.origin.until, brief="Hardly anybody brings it")
 
     def _seldom_opened(self, hero: str) -> Reason | None:
         """A hero taken late as an answer looks good in every figure, but not as an opening."""
@@ -362,6 +414,8 @@ class PickJudge:
         points = next((points for least, points in OFTEN_BANNED if stats.ban.value >= least), 0)
         if not points:
             return None
+        if self.table.places[MINE] == 1:
+            points = 0  # no later pick could make up for it, whoever it is
         text = (f"Banned at the end after {stats.ban.value:.0%} of {stats.ban.sample:,} picks "
                 f"among {self.seen.players.lower()}")
         return Reason(
@@ -396,10 +450,21 @@ class PickJudge:
         return better + ([named] if named else []), worse
 
     def _scaled(self, reason: Reason) -> Reason:
-        """An observed answer counts by what it adds to the team. Partners always count."""
-        share = self._shares.get(reason.heroes[0], 1.0) if reason.effect > 0 else 1.0
+        """An observed answer counts by what it adds to the team, and a partner by how probably
+        it is still there after the bans: with Ban Protection for sure."""
+        other = reason.heroes[0]
+        if other in self.mine:
+            share = 1.0 if other in self.table.draft.protected(MINE) else 1 - self._lost(other)
+        else:
+            share = self._shares.get(other, 1.0) if reason.effect > 0 else 1.0
+        points = math.ceil(abs(reason.points) * share)
         return reason if share == 1 else replace(
-            reason, points=math.ceil(reason.points * share), effect=reason.effect * share)
+            reason, points=points if reason.points > 0 else -points, effect=reason.effect * share)
+
+    def _lost(self, hero: str) -> float:
+        """How often the opponent bans this hero at the end."""
+        stats = self.seen.hero(hero)
+        return stats.ban.value if stats and stats.ban and stats.ban.sample else 0.0
 
     def _partners_ready(self, hero: str) -> list[Reason]:
         """For the very first pick, when there is nobody yet to fit or to answer."""
@@ -503,10 +568,18 @@ class PickJudge:
     def _skills(self, hero: str) -> tuple[list[Reason], list[Reason]]:
         """What its skills and passives do with those of both teams, for it and against it."""
         seen, both, found = self.seen, self.roles.interplay, []
+        field = self.roles.field((*self.mine, hero), self.theirs)
         for enemy in self.theirs:
             went = seen.went(seen.matchup(hero, enemy))
-            found += [(both.reacts(hero, enemy), 1, went, enemy),
-                      (both.reacts(enemy, hero), -1, went, enemy)]
+            found += [(both.reacts(hero, enemy, field), 1, went, enemy),
+                      (both.reacts(enemy, hero, field), -1, went, enemy)]
+        for link, loser, by in both.lost(field, hero):
+            other = by if loser == hero else loser
+            if field.own[other]:
+                found.append((link, -1, seen.went(seen.pair(hero, other)), other))
+            else:
+                found.append((link, -1 if loser == hero else 1,
+                              seen.went(seen.matchup(hero, other)), other))
         for ally in self.mine:
             if links := both.beside(hero, ally, self.mine, self.theirs):
                 went = seen.went(seen.pair(hero, ally))

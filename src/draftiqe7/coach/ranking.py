@@ -53,6 +53,11 @@ class Ranking:
 
     # The protected place
 
+    @property
+    def safe_now(self) -> bool:
+        """Whether this turn has the place with Ban Protection."""
+        return self._judge.safe_now
+
     def _after(self, hero: str, others: list[str]) -> "Ranking":
         """The others as the next pick of this turn, once this hero is entered."""
         draft = self._table.draft.add(Action(Kind.PICK, Side.MINE, hero))
@@ -72,7 +77,7 @@ class Ranking:
             return self.found, None, ""
         first, where = self.found[0], third_in_turn(self._table)
         if where is None or not self.found[1:]:
-            return self.found, first.hero, self._why_third(first.hero, ())
+            return self.found, first.hero, self.why_third(first.hero, ())
         beside_first = self._after(first.hero, [
             s.hero for s in self.found[1:PARTNERS]]).found[0]
         second = self._judged[beside_first.hero]
@@ -82,7 +87,7 @@ class Ranking:
             first.hero if s is second else second.hero))
         pair = [third, other] if where == 0 else [other, third]
         rest = [s for s in self.found if s is not first and s is not second]
-        return [*pair, *rest], third.hero, self._why_third(third.hero, (other.hero,))
+        return [*pair, *rest], third.hero, self.why_third(third.hero, (other.hero,))
 
     def _missed(self, s: Suggestion, other: str) -> float:
         """What the team loses with it, and a little how likely that is."""
@@ -124,7 +129,7 @@ class Ranking:
         stats = self._seen.hero(hero)
         return stats.ban.value if stats and stats.ban and stats.ban.sample else USUAL_BAN
 
-    def _why_third(self, hero: str, others: tuple[str, ...]) -> str:
+    def why_third(self, hero: str, others: tuple[str, ...]) -> str:
         said = [text for _, text in self._rests_on(hero, others)[:2]]
         if self._banned(hero) >= OFTEN_BANNED[-1][0]:
             said.append("Often banned at the end")

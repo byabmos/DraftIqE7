@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from draftiqe7.coach.evidence import Library, Observations, listed
+from draftiqe7.coach.field import Field, known_meanings
 from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.roles import Role, RoleFinding, RoleReader, reviewed_roles
 from draftiqe7.models.hero import Hero
@@ -51,6 +52,7 @@ class Roles:
         self._reader, self._library = reader, library
         self._known: dict[str, tuple[RoleFinding, ...]] = {}
         self.interplay = Interplay(reader.heroes, self.set)
+        self._meanings, self._read = known_meanings(getattr(reader, "effects", ())), {}
 
     def of(self, hero: str) -> tuple[RoleFinding, ...]:
         if hero not in self._known:
@@ -62,9 +64,22 @@ class Roles:
             self._known[hero] = tuple(found[role] for role in Role if role in found)
         return self._known[hero]
 
+    @property
+    def reader(self) -> RoleReader:
+        return self._reader
+
     def hero(self, hero: str) -> Hero | None:
         """Its facts, or None if the hero data does not have it."""
         return self._reader.heroes.get(hero)
+
+    def field(self, mine: Iterable[str], theirs: Iterable[str] = ()) -> Field:
+        """The state of the fight between these; whoever the data does not have is left out."""
+        def known(heroes: Iterable[str]) -> tuple[Hero, ...]:
+            return tuple(hero for one in heroes if (hero := self.hero(one)))
+
+        ours, others = known(mine), known(theirs)
+        return Field(ours, others, self._meanings, frozenset(
+            hero.id for hero in (*ours, *others) if Role.OPENER in self.set(hero.id)), self._read)
 
     def set(self, hero: str) -> frozenset[Role]:
         return frozenset(finding.role for finding in self.of(hero))

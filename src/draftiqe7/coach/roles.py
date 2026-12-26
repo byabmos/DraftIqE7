@@ -65,6 +65,7 @@ class RoleReader:
                                      if (value := _stat(hero, stat)) is not None)
                         for stat in ("Attack", "Health", "Defense", "Speed")}
         self.heroes = {hero.id: hero for hero in catalog.heroes}
+        self.effects = catalog.effects or ()  # what the data says a named buff does
         self._found: dict[str, tuple[RoleFinding, ...]] = {}
         self._ahead = iter(tuple(self.heroes))
 

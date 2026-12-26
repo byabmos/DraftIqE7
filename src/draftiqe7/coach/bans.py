@@ -7,6 +7,7 @@ from draftiqe7.coach.evidence import (
     MIN_BATTLES,
     MOST_OBSERVED,
     OFTEN,
+    OWN_STEP,
     STEPS,
     Library,
     Observations,
@@ -29,6 +30,12 @@ from draftiqe7.stats.book import Figure, PairStats
 
 MOST_REVIEWED = 6  # points a pre-ban can get for all the heroes it would protect
 WORTH = STEPS[-1][0]  # from this effect on a matchup is worth counting
+# From so many points of win rate above the average on, what a hero wins against everybody counts
+# for a pre-ban, one point for each step of it, up to a limit.
+FAR_ABOVE, MOST_ANYWAY = 4.0, 9
+# How far this opponent is taken to pre-ban like those who were counted. Nobody knows, so it is not
+# the whole of it, and a hero who beats everybody is not left open for sure.
+LIKE_THEM = 2 / 3
 MANY = 4  # of the player's heroes beaten, from which a headline no longer names one
 ENOUGH = 10  # matchups with the player's heroes, before their share says something
 PARTS = ((0.5, 6), (0.25, 4), (0.1, 2))  # part of them that do clearly worse, and its points
@@ -39,7 +46,7 @@ STYLE_ALSO = 1  # for each further chosen style that it breaks as well
 # At the end: how many of my heroes who carry the style it clearly beats, and what that adds.
 STYLE_CARRIERS = ((2, 3), (1, 1))
 # Share of matches in which a hero is picked or pre-banned, and what that adds.
-MET = ((0.3, 4), (0.1, 2), (0.05, 0), (0.02, -2), (0.0, -4))
+MET = ((0.6, 6), (0.3, 4), (0.1, 2), (0.05, 0), (0.02, -2), (0.0, -4))
 # Part of my ready heroes whom its passive would punish or hold back, where no counted matches say
 # how they do against it, and what that adds. Less than any clear result.
 SKILL_PARTS = ((0.5, 2), (0.25, 1))
@@ -67,7 +74,7 @@ class BanJudge:
         self._groups = [group for group in style_groups(styles, self.pool, roles)
                         if len(group[2]) >= STYLE_ENOUGH]
         self._carriers = style_groups(styles, table.draft.lineup(MINE), roles)
-        self._interplay = roles.interplay
+        self._interplay, self._roles = roles.interplay, roles
 
     # Before the picks
 
@@ -102,6 +109,7 @@ class BanJudge:
         beaten = [pair for pair in met if seen.clear(pair) and seen.effect(pair) >= WORTH]
         reasons = once(reasons + self._beaten(beaten, len(met)), seen)
         reasons += self._wins(met, sum(r.points for r in reasons if r.effect))
+        reasons += self._strong_anyway(hero)
         reasons += self._breaks_style(hit_before | {pair.other for pair in beaten})
         if reasons:
             (reasons if (habit := self._met(hero)) and habit.points >= 0 else risks).extend(
@@ -127,11 +135,37 @@ class BanJudge:
                 -4 if first else -2))
         if under := self.table.under_the_rule(hero):
             (reasons if under.points > 0 else risks).append(under)
+        if twice := self._banned_twice(hero, reasons):
+            risks.append(twice)
         unknown = ["Whether the opponent owns or wants it."]
         if not met and hero not in self.library.heroes:
             unknown.append("Whether you have an answer: nothing on record names one.")
         return Suggestion(hero, _sorted(reasons), tuple(risks) or (NO_WEAKNESS,), tuple(unknown),
                           not_reviewed=self._waiting(hero, pool), headline=_headline(reasons))
+
+    def _strong_anyway(self, hero: str) -> list[Reason]:
+        """What it wins against everybody: "worse than expected" says nothing of a hero from whom
+        so much is expected. Only for the few who stand far above the rest."""
+        record = self.seen.record(hero)
+        if record is None or record.effect < FAR_ABOVE:
+            return []
+        return [replace(record, points=min(MOST_ANYWAY, round(record.effect / OWN_STEP)),
+                        overall=False, plain="Wins against most heroes")]
+
+    def _banned_twice(self, hero: str, reasons: list[Reason]) -> Reason | None:
+        """A ban does nothing where the other side makes it as well. So what speaks for it counts
+        less, the more probably they do."""
+        often = self.seen.also_banned(hero)
+        points = round(LIKE_THEM * often * sum(r.points for r in reasons if r.points > 0))
+        if often < OFTEN or not points:
+            return None
+        found = self.seen.hero(hero)
+        return Reason(
+            Basis.MET, f"Pre-banned in {found.preban.value:.0%} of the matches of "
+            f"{self.seen.players.lower()}, so the other side probably bans it in about "
+            f"{often:.0%}, and yours would do nothing.", -points, sample=found.preban.sample,
+            day=found.preban.date, source=self.seen.players,
+            brief="Often banned by the other side too")
 
     def _punishes(self, hero: str, met: list[PairStats]) -> Reason | None:
         """Whose passive many of my ready heroes would set off. Counted matches hold that
@@ -231,7 +265,9 @@ class BanJudge:
         if found is None:
             return None
         wanted = found.pick.value + (found.preban.value if found.preban else 0.0)
-        points = next(points for least, points in MET if wanted >= least)
+        # What matters is how surely it comes if nobody bans it, not how often it is seen.
+        comes = max(self.seen.opened(hero), found.pick.value)
+        points = next(points for least, points in MET if comes >= least)
         counted = found.pick.sample is not None
         often = "Often" if points > 0 else "Seldom" if points < 0 else "Sometimes"
         return Reason(
@@ -325,7 +361,8 @@ class BanJudge:
                     f"{'answers' if len(item.entry.heroes) == 1 else 'answer'} it.",
                     -tempered(item, seen, hero)[0] if not risks else 0, item.entry.heroes))
         clear = [(seen.matchup(hero, enemy), f"Against {your} {name(enemy)} it",
-                  self._strong_against([enemy], whose)) for enemy in facing]
+                  self._strong_against([enemy], whose) if seen.strong(hero, enemy) is not False
+                  else f"Holds against {whose} {name(enemy)}") for enemy in facing]
         clear += [(seen.pair(hero, ally), f"With {name(ally)} the team",
                    f"Works well with {their} {name(ally)}") for ally in team if ally != hero]
         overall = seen.record(hero)
@@ -361,10 +398,16 @@ class BanJudge:
         """Why its skills and passives make it worth a ban, or no ban: what it does to those it
         faces and for its own team."""
         seen, both, found = self.seen, self._interplay, []
+        field = self._roles.field(facing, team)
         for enemy in facing:
             went = seen.went(seen.matchup(hero, enemy))
-            found += [(both.reacts(hero, enemy), 1, went, enemy),
-                      (both.reacts(enemy, hero), -1, went, enemy)]
+            found += [(both.reacts(hero, enemy, field), 1, went, enemy),
+                      (both.reacts(enemy, hero, field), -1, went, enemy)]
+        for link, loser, by in both.lost(field, hero):
+            other = by if loser == hero else loser
+            if other in facing:  # what it does to its own team is no reason to keep it
+                found.append((link, -1 if loser == hero else 1,
+                              seen.went(seen.matchup(hero, other)), other))
         for ally in team:
             if ally != hero and (links := both.beside(hero, ally, team, facing)):
                 went = seen.went(seen.pair(hero, ally))

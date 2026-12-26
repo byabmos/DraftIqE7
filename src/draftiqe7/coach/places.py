@@ -11,9 +11,10 @@ the one in front falls, the next is hit (owner, 2026-12-25).
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import permutations
 
+from draftiqe7.coach.field import Field, Rule, heals_or_cleanses
 from draftiqe7.coach.interplay import Interplay
 from draftiqe7.coach.model import Point, Spot
 from draftiqe7.coach.passives import revives
@@ -29,6 +30,8 @@ CERTAIN, WANTED, LIKED = 10.0, 1.0, 0.4  # against habits, which differ by about
 # foremost: more than any habit, less than a skill that works only at one place.
 SPARED = 3.0
 NEXT = 0.4  # the same for the second in line, who is hit only once the first has fallen
+CARRIES = 2.0  # what being sturdy is worth to whoever carries all the damage of the team
+SETTLES = 0.2  # and where it only decides between equals
 FRAGILE = 0.5  # below this place among all heroes a hero counts as fragile
 
 _ROW = re.compile(r"\bwhen (?:the caster is )?in the (front|back) row\b")
@@ -104,9 +107,12 @@ def takes_the_front_away(hero: Hero) -> str:
 
 
 def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | None = None,
-           starts: str = "") -> dict[str, float]:
+           starts: str = "", counted: bool = True, field: Field | None = None) -> dict[str, float]:
     """How much the team would miss each of its heroes, from 0 to 1: what only it brings, and
-    whose skills wait for it. A judgement of our own, the same as for Ban Protection."""
+    whose skills wait for it. A judgement of our own, the same as for Ban Protection.
+
+    `field`: the state of this fight. A job it does not leave a hero is none, and what a hero's
+    own rule keeps the opponent from ends when it is taken away."""
     roles = {hero.id: {found.role for found in reader.of(hero.id)} for hero in mine}
     found = {}
     for hero in mine:
@@ -114,11 +120,19 @@ def missed(mine: tuple[Hero, ...], reader: RoleReader, interplay: Interplay | No
         points = sum(
             2 for need in NEEDS if roles[hero.id] & set(need.roles)
             and not any(roles[other.id] & set(need.roles) for other in others))
-        points += sum(2 for does in (revives, opening_move)
-                      if does(hero) and not any(map(does, others)))
-        points += 3 * (hero.id == starts)  # gone before its turn, there is no start at all
-        # Who deals the damage is missed even beside a second one.
-        points += Role.DAMAGE in roles[hero.id] or Role.BRUISER in roles[hero.id]
+        # Keeping allies alive is a job of its own: a barrier heals nobody and frees nobody.
+        jobs = [heals_or_cleanses] + [does for does in (revives, opening_move) if (
+            field is None or not (field.limit if does is opening_move else field.forbidden(
+                hero.id, Rule.REVIVAL)))]
+        points += sum(2 for does in jobs if does(hero) and not any(map(does, others)))
+        # Gone before its turn, there is no start at all; one that comes second is half of that.
+        points += (3 if counted else 1.5) * (hero.id == starts)
+        # Who deals the damage is missed even beside a second one, and the one there to end the
+        # fight more than a sturdy one who hits as well.
+        points += 2 * (Role.DAMAGE in roles[hero.id]) or Role.BRUISER in roles[hero.id]
+        if field is not None:
+            points += 2 * any(loss.rule.by == hero.id and loss.points > 1
+                              for one in field.theirs for loss in field.losses(one.id))
         if interplay:  # whose turn it brings; more where the start of the team rests on that
             points += sum(max((link.points for link in interplay.beside(
                 hero.id, other.id, [one.id for one in mine])
@@ -135,10 +149,12 @@ def sturdiness(reader: RoleReader, hero: Hero) -> float | None:
 
 
 def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
-          interplay: Interplay | None = None, starts: str = ""
+          interplay: Interplay | None = None, starts: str = "", counted: bool = True,
+          field: Field | None = None
           ) -> tuple[tuple[Spot, Point], ...]:
     """The best places for four heroes, each with its reason, or an empty one. `starts`: the one
-    of them whose first turn the plan for the fight counts on."""
+    of them who acts first, and `counted`, whether the plan can count on it. `field`: the state
+    of the fight."""
     if len(mine) != len(SPOTS):
         return ()
     said = [says for hero in mine for says in _read(hero)]
@@ -149,18 +165,34 @@ def place(mine: tuple[Hero, ...], theirs: tuple[Hero, ...], reader: RoleReader,
                  if hero is not other and (why := interplay.leads(hero.id, other.id))]
     hits_front = [hero for hero in theirs if aims_in_front(hero)]
     gone = any(map(takes_the_front_away, hits_front))  # then being sturdy is no help
-    needed = missed(mine, reader, interplay, starts) if hits_front else {}
+    needed = missed(mine, reader, interplay, starts, counted, field) if hits_front else {}
     sturdy = {hero.id: found if (found := sturdiness(reader, hero)) is not None else FRAGILE
               for hero in mine}
     habit = {hero.id: sturdy[hero.id] - (reader.rank(hero, "Attack") or 0.0) / 2 for hero in mine}
+    # Two skills can ask for the same place: one takes whoever stands in front, another one makes
+    # him carry the damage of the team. Then both count, each by what it does to that hero.
+    carried = next((carry for carry in field.carries(True) if carry.front), None) if field else (
+        None)
+
+    def bears(hero: Hero) -> float:
+        """How well it stands what the front has to bear for the others. Whether a hero can give
+        that to itself no text says, so it better stands elsewhere."""
+        if carried is None:
+            return SETTLES * sturdy[hero.id] if gone else 0.0
+        return carried.percent / 100 * CARRIES * (sturdy[hero.id] - (hero.id == carried.by))
 
     def worth(order: tuple[Hero, ...]) -> float:
         at = dict(zip(SPOTS, order, strict=True))
         return ((0 if gone else habit[at[Spot.FRONT].id]) - habit[at[Spot.BACK].id]
+                + bears(at[Spot.FRONT])
                 - SPARED * (needed.get(at[Spot.FRONT].id, 0)
                             + NEXT * needed.get(at[Spot.TOP].id, 0))
                 + sum(says.worth for says in said if at[says.spot].id == says.hero))
 
+    if carried is not None:  # what it means to stand there is known more exactly than "depends"
+        said = [replace(says, text=f"takes {carried.percent:.0f}% of the damage")
+                if says.hero == carried.by and says.spot is Spot.FRONT and not says.own else says
+                for says in said]
     best = max(permutations(mine), key=worth)
     return tuple(
         (spot, _spared(hero, hits_front[0]) if spot is Spot.FRONT and hits_front
