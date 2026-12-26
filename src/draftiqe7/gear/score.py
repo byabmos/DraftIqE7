@@ -51,13 +51,13 @@ class Scorer:
         self.now = self.add(self.row(piece) for piece in hero.worn)
         self.now_aims = self.aims(self.now)
         self.floors: dict[Aim, float] = {}
+        self.least_chance = 0.0
         # A hero whose wishes are not met yet may give something up for them.
         if not wish.may_get_worse and not self.missed(self.now):
             for aim, amount in self.now_aims.items():
                 most = rules.speed_loss if aim is Aim.SPEED else rules.other_loss
                 self.floors[aim] = amount + (log(1 - most) if most < 1 else -inf) - SAME
         # The average alone would let sure critical hits go for more Critical Hit Damage.
-        self.least_chance = 0.0
         if self.floors and self.hits and self.critical is Critical.COUNTS:
             self.least_chance = (min(self.stats(self.now)[CHANCE], 100 - self.own_chance)
                                  - 100 * rules.other_loss)

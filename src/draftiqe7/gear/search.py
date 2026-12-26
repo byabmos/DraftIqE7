@@ -24,7 +24,8 @@ from draftiqe7.gear.wishes import Rules, Wish
 Progress = Callable[[float, str], None]
 ROUNDS = 4  # how often everybody may share again two at a time
 UNLIMITED = 10_000
-STEPS, FEWEST, MOST_STEPS = 10_000, 40_000, 200_000  # of shaking, for each hero and in all
+STEPS, FEWEST, MOST_STEPS = 10_000, 60_000, 200_000  # of shaking, for each hero and in all
+SHAKEN = 3  # rounds with shaking
 BACK = 0.3  # how often shaking tries to put back what is worn now
 HOT, COLD = 0.1, 0.0005
 TRIED = 6  # builds of one hero that are tried when others have to give a piece for it
@@ -185,11 +186,11 @@ class _Table:
                 if (builds := self.give_way({key: build})) and self.commit(builds):
                     break
 
-    def shake(self, most: int = UNLIMITED) -> bool:
+    def shake(self, most: int = UNLIMITED, seed: int = 0) -> bool:
         """Many small random exchanges, at first also bad ones, later only good ones (simulated
         annealing). It finds share-outs that no single good step leads to. The random numbers
         are always the same ones, so the answer is too."""
-        chance = Random(2026).random
+        chance = Random(seed).random
         back = BACK if most < UNLIMITED else 0.0
         used = {place for build in self.worn.values() for place in build}
         places = [[at for at in range(1, len(self.pieces))
@@ -304,8 +305,8 @@ class _Table:
         self.by_importance()
         for turn in range(ROUNDS):
             better = self.two_at_a_time()
-            if not turn:
-                better |= self.shake()
+            if turn < SHAKEN:
+                better |= self.shake(seed=turn)
             for _ in range(len(self.keys)):  # then single pieces go round
                 self.check()
                 if not self._one_step({}, UNLIMITED):
