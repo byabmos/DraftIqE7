@@ -5,8 +5,6 @@ drawn towards what the skills say of the two instead (coach/interplay.py). So co
 before skills, and skills before habit. docs/thinking.md says how that was checked.
 """
 
-import math
-import random
 from collections.abc import Iterable, Sequence
 
 from draftiqe7.coach.evidence import Observations
@@ -34,7 +32,6 @@ class Strength:
         self._gap: dict[tuple[str, str], float] = {}
         self._pair: dict[tuple[str, str], float] = {}
         self._flags: dict[str, int] = {}
-        self._chances: dict[tuple[int, str], float] = {}
 
     @staticmethod
     def _drawn(value: float, sample: int, towards: float = 0.0, usual: int = USUAL) -> float:
@@ -92,15 +89,6 @@ class Strength:
             self._pair[key] = self._drawn(100 * found.gap if found else 0.0, sample, says,
                                           USUAL_PAIR)
         return self._pair[key]
-
-    def chance(self, number: int, hero: str) -> float:
-        """How willingly somebody takes this hero in one of the plays, beyond how good it is: the
-        same number for the same play and hero, today and tomorrow."""
-        key = number, hero
-        if key not in self._chances:
-            dealt = random.Random(f"{number}:{hero}").random()
-            self._chances[key] = -math.log(-math.log(min(max(dealt, 1e-9), 1 - 1e-9)))
-        return self._chances[key]
 
     def _skills(self, hero: str, enemy: str) -> float:
         both, state = self._roles.interplay, self._roles.field((hero,), (enemy,))

@@ -81,7 +81,7 @@ class Coach:
         return True
 
     def _meetings(self) -> Iterator[int]:
-        """Works out one hero against and beside all others that are often met at a time."""
+        """Works out two of those that are often met, against and beside each other, at a time."""
         seen = self._observations(TOP)
         strength = self._strength(TOP)
         often = seen.popular(OFTEN_MET) if seen.pairings else ()
@@ -89,7 +89,7 @@ class Coach:
             for other in often[:number]:
                 strength.gap(one, other)
                 strength.pair(one, other)
-            yield number
+                yield number
 
     def use_book(self, book: KnowledgeBook) -> None:
         """After a decision in the review."""

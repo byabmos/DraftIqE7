@@ -255,11 +255,12 @@ def test_who_never_opens_a_draft_is_not_the_first_pick(tmp_path):
 def test_a_warning_is_never_dropped_for_the_praise():
     long = "Shepherd of the Sample Darkness"
     for praise in ("Brings damage, a front line and help for allies",
-                   f"Works well with your {long}", f"Strong against {long}, {long} and {long}", "You still need a healer"):
+                   f"Works well with your {long}", f"Strong against {long}, {long} and {long}",
+                   "You still need a healer"):
         said = warned(praise, f"{long} can still answer", f"{long} is open")
         assert long in said.partition(", but ")[2] and len(said) <= 60
-    assert warned("Brings damage, a front line and help for allies", "Psyche can still answer") == (
-        "Balanced, but Psyche can still answer")
+    assert warned("Brings damage, a front line and help for allies", "Sample A can still answer") == (
+        "Balanced, but Sample A can still answer")
 
 
 def test_the_best_reason_names_the_plan_it_breaks(tmp_path):

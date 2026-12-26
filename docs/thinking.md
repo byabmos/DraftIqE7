@@ -26,12 +26,22 @@ Speed limit (Harsetti) are counted in. "Probably" means at least three of four; 
 that this opponent is faster: his gear is not known.
 
 ## 3. Looking ahead
-The twelve best candidates are entered in thought, and each draft is played on 32 times, with the same chances for each of
-them. Then both sides ban, and the two teams of four are compared, in points of win rate:
+The best candidates are entered in thought and the draft is played on for each, with the same chances for all of them and
+every deal of chances also turned round (opposite draws). Then both sides ban, and the two teams of four are compared, in
+points of win rate:
 - what each hero wins beyond the average, less what it wins only because it is brought where it fits;
 - what each pair, against and beside each other, does beyond that. A gap is drawn towards zero where few matches stand
   behind it, or towards what the two skill texts say. So matches come before skills, and skills before habit;
-- small costs for a job nobody does, a plan that rests on a lost first turn, and a front nobody can be spared for.
+- small costs for a job nobody does, a plan that rests on a lost first turn, and a front nobody can be spared for;
+- Speed (`coach/pace.py`): up to 2 points for my own hero, faster or slower than my league builds the same one, up to 1 against
+  each fast enemy, and 3 lost by whoever wants to act first while somebody holds everybody back. These are chosen, not
+  measured. Without an entered Speed or without the figures of the league nothing counts.
+
+**In rounds**, so that chance does not decide: 32 plays for each of the twelve, then up to 256 for the best four, until they
+are clearly apart or a second is over. For two picks in one turn all pairs of the best 14 are tried (8 plays each, 32 for the
+best 18, then the best four), so the two shown are the best pair and not the nearest partners.
+**Close:** below about 2 points the one comes first who is not clearly beaten by somebody present or open, and the screen says "close".
+**The opponent** takes what is open about as often as top players do. Who practically never opens a draft is not my first pick.
 
 Reviewed entries, the playstyle and the Warfare Rule count on top. The number itself is never shown: it only orders.
 **Measured, not chosen:** how much a gap is drawn (its spread among often picked heroes) and how people decide (890 picks and
@@ -46,15 +56,26 @@ first target who is to be left alone or whom hits do not reach, a place against 
 hits whoever is to be left alone gets its price said. A first suggestion without a reason gives way to one close behind that has
 one. The log gets the rule that was broken and no name.
 
+**Words:** a warning is never dropped for lack of room, the praise is shortened instead (`evidence.warned`).
+**The front against a skill that takes the foremost:** there stands whoever the other three miss least, by the counted matches with
+and without him, his jobs, the opening, the chain and what the plan names for later. The only healer and whoever gives a buff
+to the front stay out. The check refuses a front hero whom the same plan needs later.
+
 ## What was found (2026-12-26, top players' figures until 2026-12-22, before the third awakening of most heroes)
 | Check | Before | Now |
 |---|---|---|
 | 96 real matches: whose team is better, by the first list (0.5 is guessing) | 0.600 ± 0.058 | 0.618 ± 0.057 |
 | The same by step 3, after the real bans | – | **0.738 ± 0.050**. Mine better: won 43 of 61. Theirs better: won 10 of 35 |
-| 40 simulated drafts, chosen by matchups and judged by teammates, against the most picked | +2.8 ± 1.2 points | +3.2 ± 1.5 |
-| Chosen by teammates, judged by matchups | +1.8 ± 1.4 | +4.1 ± 1.4 |
+| Front against a skill that takes the foremost, 260 fights with Notos: he stands there | 171 | 4 |
+| The same for any teams, twice 260 fights: whom the matches would miss most stands there | – | 4 and 1 |
+| Seven drafts, ten other deals of chance: the same first hero | about 70% | 94%; with "close" both times 98% |
+| 30 random steps, ten other deals | – | 87%; with "close" both times 97% |
+| Shown pair against the best of all pairs, 14 steps | up to 3.9 points behind | 1.3 at most, 13 of 14 within 0.4 |
 | 200 random drafts, 1,000 picks | – | No contradiction, no empty list, no card without a word |
-| Time here for a pick: first list / thinking | 16 ms | 20 ms / 90 ms on average, 375 ms at most |
+| Time here for a pick: first list / thinking | 16 ms | 35 ms / 100 ms in the middle, 750 ms at most (the very first one) |
+| On a PC four times slower (reckoned) | – | 0.4 s in the middle, 1.4 s at most |
+
+The front and the deals can be asked again with `tools/check_thinking.py`, with a folder of collected data.
 
 **Checked a second time by the Director** with a script of its own (2026-12-26): 0.738 after the bans, 0.683 five against five; own win rates alone 0.608, with
 the counted pairs 0.673. Better than win rates alone by 0.125 (95%: 0.018 to 0.234). The older half of the matches gives 0.736, the newer 0.732; with won and
@@ -64,9 +85,10 @@ lost dealt at random none of 4,000 tries came that far.
 thought-out list. That taking off the "fitting" helps was seen on the same matches (0.734 without it), within chance. For the
 jobs of a team (damage, front line, help) the matches show no effect at all, so they count little here.
 
-## Second exam (2026-12-26): not good enough yet
-The critic would play four of six new drafts, one by half and one not. Before the owner gets it: the front against a skill that takes the foremost, a first suggestion that does not
-depend on chance, and warnings that are never dropped. Then five smaller ones. Being repaired.
+## Second exam (2026-12-26)
+The critic would play four of six new drafts, one by half and one not. Eight points were repaired after it, the figures are above.
+**Not reached:** in single steps another deal still changes the first hero without "close" (one of the 35 steps, three of the 30). The
+96 matches do not test the entered Speeds. Nobody has examined the repaired version a third time.
 
 ## What it does not know, and does not decide by
 - Whether detain works on a hero "immune to debuffs which prevent movement"; whether Top or Bottom is hit after the front; whether
