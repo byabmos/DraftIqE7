@@ -43,6 +43,10 @@ it there: it turns on the parts for testers.
 You tap what happens in the game. The app suggests, you decide. It does not
 touch the game.
 
+DON'T TRUST A SUGGESTION? The suggestions are not good enough yet. Go your
+own way, and tell us why: a small "Why?" stands at the top, and after the
+draft come a few short questions. Skip any you like. That is what helps most.
+
 
 4. TELL US SOMETHING
 --------------------

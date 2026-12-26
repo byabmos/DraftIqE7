@@ -756,6 +756,9 @@ class HomePage(QWidget):
         page = self._window.draft_page
         page.practice.stop(follow=False)
         page._set_result(result)
+        if page.questions():  # they stand there, one at a time, and can be skipped
+            self.play.emit(Mode.MOCK_BATTLE if page.draft.mock else Mode.WORLD_ARENA)
+            return
         page.end_draft()
         self.refresh()
 

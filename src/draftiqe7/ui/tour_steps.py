@@ -274,6 +274,7 @@ PARTS: dict[str, Callable[[Ground], tuple]] = {
     "questions": lambda g: (g.window.library_page.questions,),
     "report": lambda g: (g.window.report_button,),
     "guide line": lambda g: (g.window.care.first,),
+    "ask line": lambda g: (g.window.asking_line,),
 }
 
 
@@ -378,6 +379,10 @@ HOME = Step(
     ("start draft", "home facts"), lambda g: g.show(g.window.home))
 
 DRAFT = (
+    Step("own way", "Don't trust a suggestion?",
+         "The suggestions are not good enough yet. Go your own way whenever you know better, and "
+         "tell the app why: that helps most.",
+         go=lambda g: g.show(g.window.home), when=lambda g: g.heroes >= 20),
     Step(PRACTICE, "Now a practice draft",
          "The app plays the opponent, and nothing is saved. In a match the game shows who picks "
          "first; here you choose.",
@@ -397,7 +402,8 @@ DRAFT = (
                   "it says here what is missing."),
               ("best choice",), lambda g: g.my(Kind.PICK)),
     _practice("pick", "Your first pick",
-              "Tap whom you take. In a match, always enter the hero you really took in the game.",
+              "Tap whom you take, suggested or not. In a match, always enter the hero you really "
+              "took in the game.",
               ("words of the step", "choices"), lambda g: g.my(Kind.PICK) or g.picks() > 0,
               done=lambda g: g.picks() > 0, do_it=Ground.take, onward=True),
     _practice("teams", "Both teams",
@@ -422,8 +428,8 @@ DRAFT = (
               "play them.",
               ("plan",), Ground.over),
     _practice("result", "After the battle",
-              "In a match the buttons Won and Lost stand here; tap how the battle ended. This was "
-              "practice, so they are missing.",
+              "In a match, tap Won or Lost here. Then come a few short questions, for example why "
+              "you went your own way; each can be skipped.",
               ("result",), Ground.over),
 )
 
@@ -479,6 +485,10 @@ NEWS: dict[str, tuple[Step, ...]] = {
              "It shows every page and plays a practice draft with you. Show me around starts it, "
              "whenever you want.",
              ("guide line",), lambda g: g.settings("Startup guide")),
+        Step("0.12.3 own way", "New: tell the app why",
+             "Go your own way whenever you do not trust a suggestion; after the draft the app asks "
+             "why, with short questions. Here you switch them on or off.",
+             ("ask line",), lambda g: g.settings("Ask me after a draft")),
     ),
     "0.12.2": (
         Step("0.12.2 report", "New: a report holds the whole draft",

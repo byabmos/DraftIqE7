@@ -43,6 +43,7 @@ CHANGES = (
         new=(
             "Patch notes open by themselves after every update.",
             "A tester version with a tour over the whole app and a practice draft.",
+            "Go your own way, and tell the app why: short questions after a draft.",
         ),
         fixed=(
             "A finished draft stays in My drafts, even if you tap Undo back to the start.",

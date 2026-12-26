@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 from draftiqe7 import edition
 from draftiqe7.access.checking import Access, State
 from draftiqe7.app_update.service import AppUpdate
+from draftiqe7.asking import switch
 from draftiqe7.branding import ICON, PRODUCT
 from draftiqe7.coach.model import Go
 from draftiqe7.db.arena import ArenaRepository
@@ -58,6 +59,8 @@ from draftiqe7.ui.access_dialog import AccessDialog
 from draftiqe7.ui.app_update import AppUpdatePanel, AppUpdateStrip
 from draftiqe7.ui.arena_page import ArenaPage
 from draftiqe7.ui.art import ArtLoader
+from draftiqe7.ui.asking_line import TITLE as ASKING_TITLE
+from draftiqe7.ui.asking_line import AskingLine
 from draftiqe7.ui.care import Care
 from draftiqe7.ui.controls import Button, NavBar, Notice, Toast
 from draftiqe7.ui.display_section import DisplaySection, apply_display, load_display
@@ -343,6 +346,8 @@ class MainWindow(QMainWindow):
             "report", "Something wrong, or an idea?",
             "You read the report before you pass it on.", report_words())
         report.clicked.connect(lambda: self.open_report())
+        self.asking_line = AskingLine(self.settings, self._ask_changed)
+        settings.add_line(ASKING_TITLE, self.asking_line)
         if self.testing:
             settings.add_button_line(
                 "question", "Questions for you", "Short ones about heroes. Skip any you like.",
@@ -541,6 +546,12 @@ class MainWindow(QMainWindow):
             book=self.book, stats=self.stats_book, settings=self.settings, shown=self.shown)
         if self._directory is not None:
             page.report = lambda number: self.open_report(draft=number)
+        page.asks = lambda: self._asking(switch.asks_today)
+        page.asks_later = lambda: self._asking(switch.is_on)
+        page.stop_asking = lambda: save_quietly(lambda: switch.enough(self.settings))
+        page.live.hear = lambda: self._asking(
+            lambda settings: switch.is_on(settings) and not settings.get(switch.SAID))
+        page.live.heard = lambda: save_quietly(lambda: self.settings.set(switch.SAID, "1"))
         page.kept.connect(self.toast.say)
         page.go.connect(self._go)
         page.league_chosen.connect(self._show_league)
@@ -548,6 +559,17 @@ class MainWindow(QMainWindow):
         if self.updates is not None:  # then the channels are there
             page.warfare_rules = self.warfare_channel.current
         return page
+
+    def _ask_changed(self) -> None:
+        self.draft_page.live.refresh()
+        self.home.refresh()
+
+    def _asking(self, question: Callable[[AppSettings], bool]) -> bool:
+        """Whether to ask the player for reasons. What cannot be read asks nothing."""
+        try:
+            return question(self.settings)
+        except sqlite3.Error:
+            return False
 
     def _mock_page(self) -> MockPage:
         page = MockPage(DraftRepository(self._connection), self.settings, self.catalog,

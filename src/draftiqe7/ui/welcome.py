@@ -67,7 +67,8 @@ _NEXT = {HEROES: "Next: check who is ready", CHECK: "Next: style and league",
 # The tester version's own words: what it is, how to say something, what to look out for.
 TESTER_PARTS = (
     ("This is a test version", (
-        "It has been used in very few real drafts. If something is odd, that is useful.",
+        "The suggestions are not good enough yet. Don't trust one? Go your own way, and tell us "
+        "why. That is what helps most.",
         "It is for our household. Please do not pass it on, nor its data.")),
     ("A report, a question or a wish", (
         "Press the warning sign at the top right, Report or ask. A few words are enough.",
