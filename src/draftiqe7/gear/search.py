@@ -72,7 +72,7 @@ class _Table:
     def __init__(self, collection: Collection, judges: Mapping[int, Scorer],
                  wishes: Mapping[int, Wish], rules: Rules, tell: Progress,
                  stop: Callable[[], bool]) -> None:
-        self.tell, self._stop, self.rules = tell, stop, rules
+        self._tell, self._told, self._stop, self.rules = tell, 0.0, stop, rules
         self.pieces = (None, *collection.pieces)
         self.sets = tuple(piece and piece.gear_set for piece in self.pieces)
         self.slot = tuple(piece and SLOTS.index(piece.slot) for piece in self.pieces)
@@ -107,6 +107,11 @@ class _Table:
     def check(self) -> None:
         if self._stop():
             raise _Stopped
+
+    def tell(self, share: float, what: str) -> None:
+        """Progress never goes back, although some steps are done again."""
+        self._told = max(self._told, share)
+        self._tell(self._told, what)
 
     def pool(self, key: int, places: set[int]) -> list[list[int]]:
         """What the hero may use out of these pieces and its own."""
@@ -327,18 +332,17 @@ class _Table:
                     if old in (new, EMPTY):
                         continue
                     builds = {key: _with(self.worn[key], slot, old)}
-                    count = 1
                     if old not in self.free:
                         wearer = next((other for other in self.keys
                                        if self.worn[other][slot] == old), None)
                         if wearer is None or self.first[wearer][slot] != new:
                             continue
                         builds[wearer] = _with(self.worn[wearer], slot, new)
-                        count = 2
                     values = {one: self.builders[one].value(build)
                               for one, build in builds.items()}
-                    lost = sum(self.values[one] - value for one, value in values.items())
-                    if lost < count * self.rules.worth and all(
+                    lost = sum(self.weight[one] * (self.values[one] - value)
+                               for one, value in values.items())
+                    if lost < self.rules.worth * sum(map(self.weight.get, builds)) and all(
                             self.judges[one].allowed(value) for one, value in values.items()):
                         self.put(builds, values)
                         changed = True
